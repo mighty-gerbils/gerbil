@@ -13,10 +13,10 @@
   ((thread : :thread))               ; the peer actor thread
   final: #t)
 
-;; direct fiber reply peer (zero-router-hop local Fiber <-> Actor RPC target)
-(defstruct (FiberReplyPeer Peer)
+;; direct reply peer (zero-router-hop local RPC target resolving a Completion directly)
+(defstruct (DirectReplyPeer Peer)
   ((callback : :procedure)           ; static (callback target msg) — zero closure alloc
-   (target   : :t)                   ; FiberPromise resolved directly by actor thread
+   (target   : :t)                   ; Completion resolved directly by actor thread
    (protocol : :string)              ; expected reply protocol for direct send-message!
    (seqno    : :fixnum))             ; expected reply seqno
   final: #t)

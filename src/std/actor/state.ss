@@ -8,9 +8,10 @@
 (export #t)
 
 (defstruct ActorState
-  ((host  :- ActorHost)
-   (peer  :- LocalActor)
-   (seqno :- :fixnum))
+  ((host         :- ActorHost)
+   (peer         :- LocalActor)
+   (seqno        :- :fixnum)
+   (direct-compl :- :t))
   final: #t
   constructor: :init!)
 
@@ -18,7 +19,8 @@
   (lambda (self)
     (set! self.peer
       (LocalActor (current-thread)))
-    (set! self.seqno 0)))
+    (set! self.seqno 0)
+    (set! self.direct-compl #f)))
 
 (def (actor-local-state)
   => ActorState

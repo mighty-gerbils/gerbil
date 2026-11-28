@@ -120,7 +120,25 @@
             (make-vector %LFQ-SEG-CAP 0)
             meta)))
 
-(def (%lfq-seg-try-push! (seg :- :vector) val)
+;; True when compiled (block-compiled direct C fast paths); false under gxi bootstrap interpretation.
+(def %lfq-compiled? (not (##interp-procedure? %make-lfq-seg)))
+
+(def (%lfq-seg-try-push-interp! (seg :- :vector) val)
+  (let* ((buf (##vector-ref seg 0))
+         (seq (##vector-ref seg 1))
+         (meta (##vector-ref seg 2))
+         (cur (:- (__atomic-fx-load meta 16 0) :fixnum)))
+    (if (fx>= cur %LFQ-SEG-CAP)
+      #f
+      (let ((t (:- (__atomic-fx-fetch-add! meta 16 1 2) :fixnum)))
+        (if (fx< t %LFQ-SEG-CAP)
+          (begin
+            (__atomic-slot-exchange! buf t val 0)
+            (__atomic-fx-store! seq t 1 2)
+            #t)
+          #f)))))
+
+(def (%lfq-seg-try-push-c! (seg :- :vector) val)
   (declare (not interrupts-enabled))
   (cond-expand
    (gerbil-smp
@@ -148,19 +166,36 @@
       }"
      seg val))
    (else
-    (let* ((buf (##vector-ref seg 0))
-           (seq (##vector-ref seg 1))
-           (meta (##vector-ref seg 2))
-           (t (:- (##vector-ref meta 16) :fixnum)))
-      (if (fx>= t %LFQ-SEG-CAP)
-        #f
-        (begin
-          (##vector-set! meta 16 (fx+ t 1))
-          (##vector-set! buf t val)
-          (##vector-set! seq t 1)
-          #t))))))
+    (%lfq-seg-try-push-interp! seg val))))
 
-(def (%lfq-seg-try-pop! (seg :- :vector) empty-tag full-tag retry-tag)
+(definline (%lfq-seg-try-push! (seg :- :vector) val)
+  (if %lfq-compiled?
+    (%lfq-seg-try-push-c! seg val)
+    (%lfq-seg-try-push-interp! seg val)))
+
+(def (%lfq-seg-try-pop-interp! (seg :- :vector) empty-tag full-tag retry-tag)
+  (let* ((buf (##vector-ref seg 0))
+         (seq (##vector-ref seg 1))
+         (meta (##vector-ref seg 2)))
+    (let loop ((tries 0))
+      (if (fx>= tries 64)
+        retry-tag
+        (let ((h (:- (__atomic-fx-load meta 0 0) :fixnum)))
+          (if (fx>= h %LFQ-SEG-CAP)
+            full-tag
+            (if (not (fx= (:- (__atomic-fx-load seq h 1) :fixnum) 0))
+              (if (fx= (:- (__atomic-fx-cas! meta 0 h (fx+ h 1) 0) :fixnum) h)
+                (let ((val (__atomic-slot-load buf h 0)))
+                  (__atomic-slot-exchange! buf h #f 0)
+                  val)
+                (loop (fx+ tries 1)))
+              (if (fx>= h (:- (__atomic-fx-load meta 16 1) :fixnum))
+                empty-tag
+                (begin
+                  (__cpu-relax!)
+                  (loop (fx+ tries 1)))))))))))
+
+(def (%lfq-seg-try-pop-c! (seg :- :vector) empty-tag full-tag retry-tag)
   (declare (not interrupts-enabled))
   (cond-expand
    (gerbil-smp
@@ -202,18 +237,12 @@
       ___RESULT = ___res;"
      seg empty-tag full-tag retry-tag))
    (else
-    (let* ((buf (##vector-ref seg 0))
-           (meta (##vector-ref seg 2))
-           (h (:- (##vector-ref meta 0) :fixnum))
-           (t (:- (##vector-ref meta 16) :fixnum)))
-      (cond
-       ((fx>= h %LFQ-SEG-CAP) full-tag)
-       ((fx>= h t) empty-tag)
-       (else
-        (let ((val (##vector-ref buf h)))
-          (##vector-set! buf h #f)
-          (##vector-set! meta 0 (fx+ h 1))
-          val)))))))
+    (%lfq-seg-try-pop-interp! seg empty-tag full-tag retry-tag))))
+
+(definline (%lfq-seg-try-pop! (seg :- :vector) empty-tag full-tag retry-tag)
+  (if %lfq-compiled?
+    (%lfq-seg-try-pop-c! seg empty-tag full-tag retry-tag)
+    (%lfq-seg-try-pop-interp! seg empty-tag full-tag retry-tag)))
 
 (defstruct LFQueue ((cells :- :vector)) final: #t)
 
@@ -318,7 +347,24 @@
          (d (fx- b t)))
     (if (fx> d 0) d 0)))
 
-(def (%wsd-push-fast! (slots :- :vector) (meta :- :vector) (cap :- :fixnum) (mask :- :fixnum) val)
+(def (%wsd-push-interp! (slots :- :vector) (meta :- :vector) (cap :- :fixnum) (mask :- :fixnum) val)
+  (let ((b (:- (__atomic-fx-load meta 16 0) :fixnum))
+        (ct (:- (##vector-ref meta 17) :fixnum)))
+    (if (fx< (fx- b ct) cap)
+      (begin
+        (__atomic-slot-exchange! slots (fxand b mask) val 0)
+        (__atomic-fx-store! meta 16 (fx+ b 1) 2)
+        #t)
+      (let ((t (:- (__atomic-fx-load meta 0 1) :fixnum)))
+        (##vector-set! meta 17 t)
+        (if (fx>= (fx- b t) cap)
+          #f
+          (begin
+            (__atomic-slot-exchange! slots (fxand b mask) val 0)
+            (__atomic-fx-store! meta 16 (fx+ b 1) 2)
+            #t))))))
+
+(def (%wsd-push-c! (slots :- :vector) (meta :- :vector) (cap :- :fixnum) (mask :- :fixnum) val)
   (declare (not interrupts-enabled))
   (cond-expand
    (gerbil-smp
@@ -351,16 +397,34 @@
       }"
      slots meta cap mask val))
    (else
-    (let ((b (:- (##vector-ref meta 16) :fixnum))
-          (t (:- (##vector-ref meta 0) :fixnum)))
-      (if (fx>= (fx- b t) cap)
-        #f
-        (begin
-          (##vector-set! slots (fxand b mask) val)
-          (##vector-set! meta 16 (fx+ b 1))
-          #t))))))
+    (%wsd-push-interp! slots meta cap mask val))))
 
-(def (%wsd-pop-fast! (slots :- :vector) (meta :- :vector) (mask :- :fixnum) empty-tag)
+(definline (%wsd-push-fast! (slots :- :vector) (meta :- :vector) (cap :- :fixnum) (mask :- :fixnum) val)
+  (if %lfq-compiled?
+    (%wsd-push-c! slots meta cap mask val)
+    (%wsd-push-interp! slots meta cap mask val)))
+
+(def (%wsd-pop-interp! (slots :- :vector) (meta :- :vector) (mask :- :fixnum) empty-tag)
+  (let* ((b (fx- (:- (__atomic-fx-load meta 16 0) :fixnum) 1))
+         (idx (fxand b mask)))
+    (__atomic-fx-store! meta 16 b 0)
+    (__atomic-fence! 4)
+    (let ((t (:- (__atomic-fx-load meta 0 0) :fixnum)))
+      (##vector-set! meta 17 t)
+      (cond
+       ((fx< t b)
+        (__atomic-slot-load slots idx 1))
+       ((fx= t b)
+        (let* ((val (__atomic-slot-load slots idx 1))
+               (prev (:- (__atomic-fx-cas! meta 0 t (fx+ t 1) 4) :fixnum)))
+          (__atomic-fx-store! meta 16 (fx+ b 1) 0)
+          (##vector-set! meta 17 (fx+ t 1))
+          (if (fx= prev t) val empty-tag)))
+       (else
+        (__atomic-fx-store! meta 16 (fx+ b 1) 0)
+        empty-tag)))))
+
+(def (%wsd-pop-c! (slots :- :vector) (meta :- :vector) (mask :- :fixnum) empty-tag)
   (declare (not interrupts-enabled))
   (cond-expand
    (gerbil-smp
@@ -389,15 +453,24 @@
       }"
      slots meta mask empty-tag))
    (else
-    (let ((b (fx- (:- (##vector-ref meta 16) :fixnum) 1))
-          (t (:- (##vector-ref meta 0) :fixnum)))
-      (if (fx< b t)
-        empty-tag
-        (begin
-          (##vector-set! meta 16 b)
-          (##vector-ref slots (fxand b mask))))))))
+    (%wsd-pop-interp! slots meta mask empty-tag))))
 
-(def (%wsd-steal-fast! (slots :- :vector) (meta :- :vector) (mask :- :fixnum) empty-tag)
+(definline (%wsd-pop-fast! (slots :- :vector) (meta :- :vector) (mask :- :fixnum) empty-tag)
+  (if %lfq-compiled?
+    (%wsd-pop-c! slots meta mask empty-tag)
+    (%wsd-pop-interp! slots meta mask empty-tag)))
+
+(def (%wsd-steal-interp! (slots :- :vector) (meta :- :vector) (mask :- :fixnum) empty-tag)
+  (let ((t (:- (__atomic-fx-load meta 0 1) :fixnum)))
+    (__atomic-fence! 4)
+    (let ((b (:- (__atomic-fx-load meta 16 1) :fixnum)))
+      (if (fx< t b)
+        (let* ((val (__atomic-slot-load slots (fxand t mask) 1))
+               (prev (:- (__atomic-fx-cas! meta 0 t (fx+ t 1) 4) :fixnum)))
+          (if (fx= prev t) val empty-tag))
+        empty-tag))))
+
+(def (%wsd-steal-c! (slots :- :vector) (meta :- :vector) (mask :- :fixnum) empty-tag)
   (declare (not interrupts-enabled))
   (cond-expand
    (gerbil-smp
@@ -419,13 +492,12 @@
       }"
      slots meta mask empty-tag))
    (else
-    (let ((t (:- (##vector-ref meta 0) :fixnum))
-          (b (:- (##vector-ref meta 16) :fixnum)))
-      (if (fx< t b)
-        (let ((val (##vector-ref slots (fxand t mask))))
-          (##vector-set! meta 0 (fx+ t 1))
-          val)
-        empty-tag)))))
+    (%wsd-steal-interp! slots meta mask empty-tag))))
+
+(definline (%wsd-steal-fast! (slots :- :vector) (meta :- :vector) (mask :- :fixnum) empty-tag)
+  (if %lfq-compiled?
+    (%wsd-steal-c! slots meta mask empty-tag)
+    (%wsd-steal-interp! slots meta mask empty-tag)))
 
 ;; Owner-only push at bottom. Returns #t on success, #f if bounded ring is full.
 (def (ws-deque-push! (dq : WSDeque) val)

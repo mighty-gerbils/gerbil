@@ -344,4 +344,136 @@
                     (check (and (fixnum? winner) (fx>= winner 0) (fx< winner 8)) => #t))))))
           (rloop (fx+ r 1))))
       (check (atomic-fxbox-ref total-wins (memory-order acquire)) => rounds)
-      (check (atomic-fxbox-ref total-losses (memory-order acquire)) => (* rounds 7)))))
+      (check (atomic-fxbox-ref total-losses (memory-order acquire)) => (* rounds 7)))
+
+    (test-case "Fixed-arity & variadic perform/resume/resume-multishot/perform-cap + all-core concurrent rewind stress"
+      ;; 1. Multi-value resume (0, 1, 2, 3 values) via def* fixed-arity and variadic paths
+      (def eff-mv (make-effect 'mv))
+      (check
+       (with-handler
+         (((eff-mv k mode)
+           (case mode
+             ((0) (resume k))
+             ((1) (resume k 11))
+             ((2) (resume k 20 22))
+             ((3) (resume k 30 31 32)))))
+         (let* ((r0 (call-with-values (lambda () (perform eff-mv 0)) list))
+                (r1 (perform eff-mv 1))
+                (r2 (call-with-values (lambda () (perform eff-mv 2)) list))
+                (r3 (call-with-values (lambda () (perform eff-mv 3)) list)))
+           (list r0 r1 r2 r3)))
+       => (list '() 11 '(20 22) '(30 31 32)))
+
+      ;; 2. Multi-value resume-multishot (0, 1, 2, 3 values)
+      (def eff-msmv (make-effect 'msmv))
+      (check
+       (with-handler
+         (((eff-msmv k)
+           (list (resume-multishot k 1 2)
+                 (resume-multishot k 10 20)))
+          (return: (v) v))
+         (let-values (((a b) (perform eff-msmv)))
+           (+ a b)))
+       => '(3 30))
+
+      ;; 3. 0/1/2/3-arg perform-cap for both tail and suspending capabilities
+      (check
+       (call-with-tail-capability
+        (lambda args (apply + args))
+        (lambda (cap)
+          (list (perform-cap cap)
+                (perform-cap cap 5)
+                (perform-cap cap 5 6)
+                (perform-cap cap 5 6 7))))
+       => '(0 5 11 18))
+      (check
+       (call-with-suspend-capability
+        (lambda (k . args) (resume k (apply + args)))
+        (lambda (cap)
+          (list (perform-cap cap)
+                (perform-cap cap 5)
+                (perform-cap cap 5 6)
+                (perform-cap cap 5 6 7))))
+       => '(0 5 11 18))
+
+      ;; 4. All-core concurrent suspending perform + one-shot rewind resume stress
+      (def nthr (max 4 (##current-vm-processor-count)))
+      (def iters 400)
+      (def eff-inc (make-effect 'par-inc))
+      (def threads
+        (for/collect (tid (in-range nthr))
+          (spawn/name 'ctrl-rewind-stress
+            (lambda ()
+              (with-handler
+                (((eff-inc k x) (resume k (fx+ x 1))))
+                (let loop ((i 0) (acc tid))
+                  (if (fx= i iters)
+                    acc
+                    (loop (fx+ i 1) (perform eff-inc acc)))))))))
+      (let ((results (map (lambda (t) (thread-join! t 10)) threads)))
+        (check results
+               => (for/collect (tid (in-range nthr)) (fx+ tid iters)))))
+
+    (test-case "SMP deep-stack cross-section continuation restore + variadic #!rest overflow (zero ABBA deadlock)"
+      (def nthr (max 4 (##current-vm-processor-count)))
+      (def iters 60)
+      (def eff-hop (make-effect 'deep-rest-hop))
+      (def (var-sum a b . rest)
+        (let loop ((xs rest) (acc (fx+ a b)))
+          (if (null? xs) acc (loop (cdr xs) (fx+ acc (car xs))))))
+      (def (deep-rest depth i)
+        (if (fx= depth 0)
+          (let ((v (make-vector 32 i)))
+            (fx+ (vector-ref v 0) (var-sum 1 2 3 4 5 6 7 8)))
+          (let ((a (fx+ depth 1))
+                (b (fx+ depth 2))
+                (c (fx+ depth 3))
+                (d (fx+ depth 4)))
+            (fx+ (deep-rest (fx- depth 1) i)
+                 (fxand (fx+ a b c d) 3)))))
+      (def (deep-cont depth i)
+        (if (fx= depth 0)
+          (fx+ (perform eff-hop i) (var-sum 1 2 3 4 5 6))
+          (let ((a (fx+ depth 1))
+                (b (fx+ depth 2))
+                (c (fx+ depth 3))
+                (d (fx+ depth 4)))
+            (fx+ (deep-cont (fx- depth 1) i)
+                 (fxand (fx+ a b c d) 1)))))
+      (def resumer
+        (spawn/name 'deep-rest-resumer
+          (lambda ()
+            (let loop ()
+              (let ((msg (thread-receive)))
+                (when (pair? msg)
+                  (let ((k (car msg))
+                        (v (cadr msg))
+                        (reply-thr (cddr msg)))
+                    (thread-send reply-thr (resume k (fx+ v 1)))
+                    (loop))))))))
+      (def threads
+        (for/collect (tid (in-range nthr))
+          (spawn/name 'deep-rest-cont-abba
+            (lambda ()
+              (let ((self (current-thread)))
+                (let loop ((i 0) (ok #t))
+                  (if (fx< i iters)
+                    (let* ((r1 (deep-rest 240 i))
+                           (r2 (with-handler
+                                 (((eff-hop k v)
+                                   (if (fx= (fxand i 3) 0)
+                                     (begin
+                                       (thread-send resumer (cons k (cons v self)))
+                                       (thread-receive))
+                                     (fx+ (resume k (fx+ v 1)) 0))))
+                                 (deep-cont 200 i))))
+                      (when (and (fx= tid 0) (fx= (fxand i 15) 15))
+                        (##gc))
+                      (loop (fx+ i 1)
+                            (and ok (fixnum? r1) (fx>= r1 i)
+                                 (fixnum? r2) (fx>= r2 (fx+ i 22)))))
+                    ok)))))))
+      (let ((results (map (lambda (t) (thread-join! t 15)) threads)))
+        (thread-send resumer 'stop)
+        (thread-join! resumer 5)
+        (check results => (for/collect (_ (in-range nthr)) #t))))))

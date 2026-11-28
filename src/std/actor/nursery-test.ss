@@ -2,7 +2,7 @@
 ;;; © Gerbil Contributors
 ;;; Torture-grade true-multicore SMP tests for Gerbil Actors, ActorNursery,
 ;;; SRFI-226 actor-context propagation, selective mailbox extraction, and
-;;; zero-bridge-thread Fiber <-> Actor RPC router under p4 & full host cores.
+;;; zero-hop DirectReplyPeer actor-call / actor-call-async under p4 & full host cores.
 
 (import :std/test
         :std/error
@@ -10,17 +10,17 @@
         :std/control
         :std/sync/atomic
         :std/sync/barrier
-        :std/sync/fiber
+        :std/sync/completion
+        :std/sync/nursery
         :std/sync/threads
         :std/actor)
 (export nursery-test)
 
 (def proto:/torture-a "/gerbil/smp-actor-torture/a/v0")
 (def proto:/torture-b "/gerbil/smp-actor-torture/b/v0")
-(def proto:/torture-chain "/gerbil/smp-actor-torture/chain/v0")
 
 (def nursery-test
-  (test-suite "True-multicore SMP Actor, ActorNursery & Fiber-Actor Router Torture"
+  (test-suite "True-multicore SMP Actor, ActorNursery & DirectReplyPeer RPC Torture"
     (test-case "ActorNursery cascading failure teardown, explicit cancel, and nested nurseries"
       ;; 1. Cascading failure kills 24 blocked sibling actors (in <-, ->>, thread-sleep!)
       ;;    with zero leaked threads in the nursery's thread-group.
@@ -110,21 +110,21 @@
                                                             (actor-context-ref 'role)
                                                             (actor-context-ref 'hop)
                                                             (actor-context-ref 'missing 'none)))))))))
-                                   (let ((ans (->> leaf 'whoami proto:/torture-a timeout: 5)))
+                                   (let ((ans (actor-call leaf 'whoami proto:/torture-a timeout: 5)))
                                      (<- protocol: proto:/torture-a
                                          ('fetch (--> ans)))))))))))))
-                 (->> parent-srv 'fetch proto:/torture-a timeout: 5)))))))
+                 (actor-call parent-srv 'fetch proto:/torture-a timeout: 5)))))))
       (check nested-out => '("root-1" "inner" 2 none)))
 
-    (test-case "Zero-bridge-thread fiber-actor-call 500-fiber SMP storm, non-blocking carriers & timeouts"
+    (test-case "Zero-hop actor-call 500-thread SMP storm, concurrent non-blocking wait & exact timeouts"
       (with-actor-nursery
        (lambda (an)
-         ;; 12 concurrent Actor servers handling 500 concurrent fibers via sharded reply router
+         ;; 12 concurrent Actor servers handling 500 concurrent native-thread callers via DirectReplyPeer
          (def nservers 12)
          (def servers
            (list->vector
             (map (lambda (sid)
-                   (nursery-spawn-actor/name an (list 'router-srv sid)
+                   (nursery-spawn-actor/name an (list 'direct-srv sid)
                      (lambda ()
                        (let serve ()
                          (<- protocol: proto:/torture-a
@@ -136,88 +136,71 @@
                               (--> val)
                               (serve))
                              ('blackhole
-                              ;; Intentionally never replies to exercise exact router timeout!
+                              ;; Intentionally never replies to exercise exact timeout!
                               (serve))
                              ('stop
                               (--> 'stopped)))))))
                  (iota nservers))))
-         ;; 1. 500 fibers concurrently RPC 12 servers + verify SRFI-226 actor-context survives
-         ;;    suspension and cross-worker work-stealing migration!
-         (def total-sum
-           (run-fibers
-            (lambda ()
-              (let ((acc (make-atomic-fxbox 0))
-                    (ctx-ok (make-atomic-fxbox 0)))
-                (with-nursery
-                 (lambda (fn)
-                   (for (i (in-range 1 501))
-                     (let ((v i)
-                           (srv (vector-ref servers (fxmodulo i nservers))))
-                       (fiber-spawn
-                        (lambda ()
-                          (with-actor-context (list (cons 'fid v))
-                            (lambda ()
-                              (let ((rep (fiber-actor-call srv ['mul v 3] proto:/torture-a timeout: 10)))
-                                (atomic-fxbox-fetch-add! acc rep (memory-order relaxed))
-                                (when (eqv? (actor-context-ref 'fid) v)
-                                  (atomic-fxbox-fetch-add! ctx-ok 1 (memory-order relaxed)))))))
-                        fn)))))
-                (check (atomic-fxbox-ref ctx-ok (memory-order acquire)) => 500)
-                (atomic-fxbox-ref acc (memory-order acquire))))))
-         (check total-sum => (* 3 (/ (* 500 501) 2)))
+         ;; 1. 500 concurrent nursery threads RPC 12 servers + verify SRFI-226 actor-context survives
+         ;;    suspension and cross-processor migration!
+         (def acc (make-atomic-fxbox 0))
+         (def ctx-ok (make-atomic-fxbox 0))
+         (with-nursery
+          (lambda (tn)
+            (for (i (in-range 1 501))
+              (let ((v i)
+                    (srv (vector-ref servers (fxmodulo i nservers))))
+                (nursery-spawn tn
+                  (lambda ()
+                    (with-actor-context (list (cons 'tid v))
+                      (lambda ()
+                        (let ((rep (actor-call srv ['mul v 3] proto:/torture-a timeout: 10)))
+                          (atomic-fxbox-fetch-add! acc rep (memory-order relaxed))
+                          (when (eqv? (actor-context-ref 'tid) v)
+                            (atomic-fxbox-fetch-add! ctx-ok 1 (memory-order relaxed))))))))))))
+         (check (atomic-fxbox-ref ctx-ok (memory-order acquire)) => 500)
+         (check (atomic-fxbox-ref acc (memory-order acquire)) => (* 3 (/ (* 500 501) 2)))
 
-         ;; 2. Prove fiber-actor-call NEVER blocks OS carrier threads:
-         ;;    Only 2 carrier workers, 16 fibers wait 60ms on slow actor while 200 compute
-         ;;    fibers run concurrently -> total wall time stays ~80-150ms (NOT 16*60ms=960ms)!
+         ;; 2. Concurrent slow RPCs + 200 compute tasks run in parallel on N:M Gambit threads:
+         ;;    16 calls sleeping 50ms across 12 servers + 200 compute tasks finish well under 0.7s!
          (def t0 (##current-time-point))
-         (def slow-res
-           (run-fibers
-            (lambda ()
-              (let ((slow-sum (make-atomic-fxbox 0))
-                    (fast-sum (make-atomic-fxbox 0)))
-                (with-nursery
-                 (lambda (fn)
-                   (for (i (in-range 16))
-                     (let ((v i)
-                           (srv (vector-ref servers (fxmodulo i nservers))))
-                       (fiber-spawn
-                        (lambda ()
-                          (let ((r (fiber-actor-call srv ['slow 50 v] proto:/torture-a timeout: 5)))
-                            (atomic-fxbox-fetch-add! slow-sum r (memory-order relaxed))))
-                        fn)))
-                   (for (j (in-range 200))
-                     (let ((v j))
-                       (fiber-spawn
-                        (lambda ()
-                          (fiber-yield)
-                          (atomic-fxbox-fetch-add! fast-sum v (memory-order relaxed)))
-                        fn)))))
-                (cons (atomic-fxbox-ref slow-sum) (atomic-fxbox-ref fast-sum))))
-            workers: 2))
+         (def slow-sum (make-atomic-fxbox 0))
+         (def fast-sum (make-atomic-fxbox 0))
+         (with-nursery
+          (lambda (tn)
+            (for (i (in-range 16))
+              (let ((v i)
+                    (srv (vector-ref servers (fxmodulo i nservers))))
+                (nursery-spawn tn
+                  (lambda ()
+                    (let ((r (actor-call srv ['slow 50 v] proto:/torture-a timeout: 5)))
+                      (atomic-fxbox-fetch-add! slow-sum r (memory-order relaxed)))))))
+            (for (j (in-range 200))
+              (let ((v j))
+                (nursery-spawn tn
+                  (lambda ()
+                    (thread-yield!)
+                    (atomic-fxbox-fetch-add! fast-sum v (memory-order relaxed))))))))
          (def elapsed (- (##current-time-point) t0))
-         (check slow-res => (cons (/ (* 15 16) 2) (/ (* 199 200) 2)))
+         (check (cons (atomic-fxbox-ref slow-sum) (atomic-fxbox-ref fast-sum))
+                => (cons (/ (* 15 16) 2) (/ (* 199 200) 2)))
          (check (< elapsed 0.7) => #t)
 
          ;; 3. Exact timeout semantics when actor never replies (Timeout exception, zero hang!)
-         (def timed-out
-           (run-fibers
-            (lambda ()
-              (let ((cnt (make-atomic-fxbox 0)))
-                (with-nursery
-                 (lambda (fn)
-                   (for (i (in-range 8))
-                     (let ((srv (vector-ref servers (fxmodulo i nservers))))
-                       (fiber-spawn
-                        (lambda ()
-                          (with-catch
-                           (lambda (e)
-                             (when (Timeout? e)
-                               (atomic-fxbox-fetch-add! cnt 1 (memory-order relaxed))))
-                           (lambda ()
-                             (fiber-actor-call srv 'blackhole proto:/torture-a timeout: 0.04))))
-                        fn)))))
-                (atomic-fxbox-ref cnt)))))
-         (check timed-out => 8)
+         (def timed-out (make-atomic-fxbox 0))
+         (with-nursery
+          (lambda (tn)
+            (for (i (in-range 8))
+              (let ((srv (vector-ref servers (fxmodulo i nservers))))
+                (nursery-spawn tn
+                  (lambda ()
+                    (with-catch
+                     (lambda (e)
+                       (when (Timeout? e)
+                         (atomic-fxbox-fetch-add! timed-out 1 (memory-order relaxed))))
+                     (lambda ()
+                       (actor-call srv 'blackhole proto:/torture-a timeout: 0.04)))))))))
+         (check (atomic-fxbox-ref timed-out) => 8)
 
          (for (s (in-range nservers))
            (check (->> (vector-ref servers s) 'stop proto:/torture-a timeout: 5) => 'stopped)))))
@@ -281,72 +264,11 @@
          (check (atomic-fxbox-ref ok-cnt (memory-order acquire)) => 240)
          (check (->> hub 'summary proto:/torture-a timeout: 5) => '(120 . 120))))
 
-    (test-case "Post-idle cold-wake (>50ms hot-idle expiry) sharded fiber-actor-call router & W/W activation"
-      (def expected-workers (max 1 (##current-vm-processor-count)))
+    (test-case "DirectReplyPeer actor-call-async 1200-RPC fan-out, manual send-message!, continue:, expire: 0 & ABA late-reply safety"
       (with-actor-nursery
        (lambda (an)
-         (def nservers (max 4 expected-workers))
-         (def servers
-           (list->vector
-            (map (lambda (sid)
-                   (nursery-spawn-actor/name an (list 'cold-router-srv sid)
-                     (lambda ()
-                       (let serve ()
-                         (<- protocol: proto:/torture-a
-                             (['echo v]
-                              (--> (fx+ v 1))
-                              (serve))
-                             ('blackhole
-                              (serve))
-                             ('stop
-                              (--> 'stopped)))))))
-                 (iota nservers))))
-         (def total
-           (run-fibers
-            (lambda ()
-              (let ((sum (make-atomic-fxbox 0))
-                    (timeouts (make-atomic-fxbox 0)))
-                ;; 3 cycles: warm RPC wave -> 85ms idle (exceeds 50ms router hot-idle
-                ;; grace window AND parks all W-1 fiber workers!) -> concurrent burst + timeout
-                (for (cycle (in-range 3))
-                  (when (fx> cycle 0)
-                    (fiber-sleep! 0.085))
-                  (with-nursery
-                   (lambda (fn)
-                     (for (i (in-range 1 81))
-                       (let ((v i)
-                             (srv (vector-ref servers (fxmodulo (fx+ i cycle) nservers))))
-                         (fiber-spawn
-                          (lambda ()
-                            (let ((r (fiber-actor-call srv ['echo v] proto:/torture-a timeout: 5)))
-                              (atomic-fxbox-fetch-add! sum r (memory-order relaxed))))
-                          fn)))
-                     ;; Mix 4 timeout RPCs per cold-wake wave to verify timer sweep recovery
-                     (for (j (in-range 4))
-                       (let ((srv (vector-ref servers (fxmodulo j nservers))))
-                         (fiber-spawn
-                          (lambda ()
-                            (with-catch
-                             (lambda (e)
-                               (when (Timeout? e)
-                                 (atomic-fxbox-fetch-add! timeouts 1 (memory-order relaxed))))
-                             (lambda ()
-                               (fiber-actor-call srv 'blackhole proto:/torture-a timeout: 0.03))))
-                          fn))))))
-                (cons (atomic-fxbox-ref sum (memory-order acquire))
-                      (atomic-fxbox-ref timeouts (memory-order acquire)))))))
-         (check (car total) => (* 3 (+ (/ (* 80 81) 2) 80)))
-         (check (cdr total) => 12)
-         (for (s (in-range nservers))
-           (check (->> (vector-ref servers s) 'stop proto:/torture-a timeout: 5) => 'stopped))))
-
-    (test-case "FiberReplyPeer overflow (>1024 concurrent RPCs), expire: 0, manual send-message! & -->> reply"
-      (with-actor-nursery
-       (lambda (an)
-         ;; 1. >1024 concurrent RPCs on workers: 1 forces 1024-slot flat timer ring overflow
-         ;;    into shard.overflow LFQueue — verify BOTH normal replies AND timeouts!
          (def burst-srv
-           (nursery-spawn-actor/name an 'burst-ovf-srv
+           (nursery-spawn-actor/name an 'burst-direct-srv
              (lambda ()
                (let serve ()
                  (<- protocol: proto:/torture-a
@@ -354,7 +276,7 @@
                       (--> (fx+ x 1))
                       (serve))
                      (['manual x]
-                      ;; Manual reply using send-message! to @source (FiberReplyPeer!)
+                      ;; Manual reply using send-message! to @source (DirectReplyPeer!)
                       (let ((src @source)
                             (me (actor-local-peer))
                             (seq (ReplyOption-seqno (Options-continue (Envelope-options @envelope)))))
@@ -365,48 +287,94 @@
                                                  protocol: proto:/torture-a continue: seq)))
                       (serve))
                      (['cont x]
-                      ;; Multi-step (-->) with continue option: fiber-actor-call receives first reply like ->>
+                      ;; Multi-step send-reply! with continue option: actor-call receives first reply like ->>
                       (send-reply! (fx+ x 100) @envelope continue: (ReplyOption seqno: 999))
                       (serve))
                      ('blackhole
                       (serve))
                      ('stop
                       (--> 'stopped)))))))
-         (def ovf-res
-           (run-fibers
-            (lambda ()
-              (let ((ok-sum (make-atomic-fxbox 0))
-                    (to-cnt (make-atomic-fxbox 0)))
-                ;; Immediate expired deadline check
-                (check-exception
-                 (fiber-actor-call burst-srv ['ok 1] proto:/torture-a expire: 0)
-                 Timeout?)
-                ;; Manual send-message! reply + continue: reply semantics
-                (check (fiber-actor-call burst-srv ['manual 7] proto:/torture-a timeout: 5) => 70)
-                (check (fiber-actor-call burst-srv ['cont 23] proto:/torture-a timeout: 5) => 123)
-                ;; 1,200 concurrent RPCs on 1 worker (>1024 ring cap!) + 16 blackhole timeouts
-                (with-nursery
-                 (lambda (fn)
-                   (for (i (in-range 1 1201))
-                     (let ((v i))
-                       (fiber-spawn
-                        (lambda ()
-                          (let ((r (fiber-actor-call burst-srv ['ok v] proto:/torture-a timeout: 10)))
-                            (atomic-fxbox-fetch-add! ok-sum r (memory-order relaxed))))
-                        fn)))
-                   (for (_ (in-range 16))
-                     (fiber-spawn
-                      (lambda ()
-                        (with-catch
-                         (lambda (e)
-                           (when (Timeout? e)
-                             (atomic-fxbox-fetch-add! to-cnt 1 (memory-order relaxed))))
-                         (lambda ()
-                           (fiber-actor-call burst-srv 'blackhole proto:/torture-a timeout: 0.04))))
-                      fn))))
-                (cons (atomic-fxbox-ref ok-sum (memory-order acquire))
-                      (atomic-fxbox-ref to-cnt (memory-order acquire)))))
-            workers: 1))
-         (check (car ovf-res) => (+ (/ (* 1200 1201) 2) 1200))
-         (check (cdr ovf-res) => 16)
-         (check (->> burst-srv 'stop proto:/torture-a timeout: 5) => 'stopped))))))))
+
+         ;; 1. Immediate expired deadline checks (actor-call & actor-call-async)
+         (check-exception
+          (actor-call burst-srv ['ok 1] proto:/torture-a expire: 0)
+          Timeout?)
+         (check-exception
+          (actor-call burst-srv ['ok 1] proto:/torture-a timeout: 0)
+          Timeout?)
+         (let ((expired-c (actor-call-async burst-srv ['ok 1] proto:/torture-a expire: 0)))
+           (check (Completion? expired-c) => #t)
+           (check-exception (completion-wait! expired-c) Timeout?))
+
+         ;; 2. Manual send-message! reply + continue: reply semantics
+         (check (actor-call burst-srv ['manual 7] proto:/torture-a timeout: 5) => 70)
+         (check (actor-call burst-srv ['cont 23] proto:/torture-a timeout: 5) => 123)
+
+         ;; 3. Single-thread non-blocking fan-out of 1,200 concurrent actor-call-async RPCs
+         ;;    + 16 blackhole timeouts with atomic completion-try-abandon!
+         (def async-cs
+           (let lp ((i 1) (acc '()))
+             (if (fx<= i 1200)
+               (lp (fx+ i 1)
+                   (cons (actor-call-async burst-srv ['ok i] proto:/torture-a timeout: 10) acc))
+               acc)))
+         (def bh-cs
+           (let lp ((i 0) (acc '()))
+             (if (fx< i 16)
+               (lp (fx+ i 1)
+                   (cons (actor-call-async burst-srv 'blackhole proto:/torture-a timeout: 5) acc))
+               acc)))
+         (def ok-sum
+           (let lp ((xs async-cs) (s 0))
+             (if (pair? xs)
+               (lp (cdr xs) (fx+ s (completion-wait! (car xs) 10)))
+               s)))
+         (check ok-sum => (+ (/ (* 1200 1201) 2) 1200))
+         (def bh-to 0)
+         (for-each
+          (lambda (c)
+            (with-catch
+             (lambda (e)
+               (when (Timeout? e)
+                 (completion-try-abandon! c)
+                 (set! bh-to (fx+ bh-to 1))))
+             (lambda ()
+               (completion-wait! c 0.005))))
+          bh-cs)
+         (check bh-to => 16)
+
+         ;; 4. Late-reply ABA safety torture on reusable thread-local Completion:
+         ;;    Time out 15 slow RPCs whose replies arrive AFTER timeout, while immediately
+         ;;    issuing fast RPCs on the SAME thread — late replies must NEVER poison fast replies!
+         (def aba-srv
+           (nursery-spawn-actor/name an 'aba-late-srv
+             (lambda ()
+               (let serve ()
+                 (<- protocol: proto:/torture-a
+                     (['late tag]
+                      (let ((env @envelope))
+                        ;; Spawn delayed replier so server stays responsive for immediate fast RPCs
+                        (nursery-spawn-actor/name an 'late-replier
+                          (lambda ()
+                            (thread-sleep! 0.04)
+                            (send-reply! ['stale tag] env))))
+                      (serve))
+                     (['fast tag]
+                      (--> ['fresh tag])
+                      (serve))
+                     ('stop
+                      (--> 'stopped)))))))
+         (for (r (in-range 15))
+           (check-exception
+            (actor-call aba-srv ['late r] proto:/torture-a timeout: 0.008)
+            Timeout?)
+           ;; Immediate reuse on the same thread while stale replier is still in flight
+           (check (actor-call aba-srv ['fast r] proto:/torture-a timeout: 5)
+                  => ['fresh r]))
+         ;; Let all delayed late repliers finish firing against abandoned completions
+         (thread-sleep! 0.08)
+         (check (actor-call aba-srv ['fast 'final] proto:/torture-a timeout: 5)
+                => ['fresh 'final])
+
+         (check (->> aba-srv 'stop proto:/torture-a timeout: 5) => 'stopped)
+         (check (->> burst-srv 'stop proto:/torture-a timeout: 5) => 'stopped)))))))
