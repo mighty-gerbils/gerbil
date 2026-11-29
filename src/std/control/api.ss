@@ -65,6 +65,10 @@
   make-generator
   yield
 
+  ;; Parallel Algebraic Effect & Dynamic-Thread Context Propagation
+  capture-parallel-control-context
+  call-with-parallel-control-context
+
   ;; Internal macro expansion hooks for with-handler
   %make-handler-entry
   %call-with-handler-entries)

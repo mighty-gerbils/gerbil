@@ -662,4 +662,31 @@
                                 (with-catch (lambda (e) 'rejected-ok)
                                             (lambda () (perform-cap cap 42))))))))
              (thread-join! tb 5))))
-        (check b-res => 'rejected-ok)))))
+        (check b-res => 'rejected-ok)))
+
+    (test-case "parallel control-context propagation: tail handlers & marks across spawned threads"
+      (let ((e-cfg (make-effect 'gb-par-cfg))
+            (e-susp (make-effect 'gb-par-susp))
+            (child-res #f)
+            (post-clean #f))
+        (with-handler ((tail: (e-cfg x) (fx+ x 10)))
+          (with-handler (((e-susp k v) (resume k v)))
+            (with-continuation-mark 'gb-par-mk 'trace-42
+              (let* ((pctx (capture-parallel-control-context))
+                     (t (spawn
+                         (lambda ()
+                           (set! child-res
+                             (call-with-parallel-control-context
+                              pctx
+                              (lambda ()
+                                (list (perform e-cfg 5)
+                                      (continuation-mark-set-first (current-continuation-marks) 'gb-par-mk #f)
+                                      (with-catch (lambda (_) 'susp-rejected)
+                                                  (lambda () (perform e-susp 1)))))))
+                           (set! post-clean
+                             (list (continuation-mark-set-first (current-continuation-marks) 'gb-par-mk #f)
+                                   (with-catch (lambda (_) 'unhandled-ok)
+                                               (lambda () (perform e-cfg 1)))))))))
+                (thread-join! t 5)))))
+        (check child-res => '(15 trace-42 susp-rejected))
+        (check post-clean => '(#f unhandled-ok))))))
