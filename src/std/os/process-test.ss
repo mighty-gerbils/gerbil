@@ -45,7 +45,8 @@
             (unwind-protect!
               (begin
                 (check (process-output (child.stdout))
-                       => (string-append "named-shell\na b λ\nexplicit\n" (path-strip-trailing-directory-separator directory) "\n"))
+                       => (string-append "named-shell\na b λ\nexplicit\n"
+                                         (path-strip-trailing-directory-separator (path-normalize directory)) "\n"))
                 (check (process-output (child.stderr)) => "error")
                 (using (result (child.wait timeout: 5) : ProcessExit)
                   (check result.code => 0)

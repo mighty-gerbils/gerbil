@@ -81,7 +81,7 @@
             help: "rebuild installed package dependents")
       (flag 'build-release "-R" "--release" help: "build released (static) executables")
       (flag 'build-optimized "-O" "--optimized" help: "build full program optimized executables")
-      (flag 'build-debug "-g" "--debug" help: "build with debug symbols")
+      (flag 'build-debug "--debug" help: "build with debug symbols")
       (rest-arguments 'pkg help: "package to build; all for all packages, omit to build in current directory")))
   (def clean-cmd
     (command 'clean help: "clean compilation artefacts from one or more packages"

@@ -107,6 +107,24 @@ static void child_error(int fd) {
   _exit(127);
 }
 
+static int kill_group(pid_t pgid, int sig) {
+  if (kill(-pgid, sig) == 0 || errno == ESRCH) return 0;
+#ifdef __APPLE__
+  /* On Darwin, kill(-pgid, sig) returns EPERM when the process group contains
+   * only an unreaped zombie leader and no remaining live members. */
+  if (errno == EPERM) {
+    siginfo_t info;
+    memset(&info, 0, sizeof info);
+    if (waitid(P_PID, (id_t)pgid, &info, WEXITED | WNOHANG | WNOWAIT) == 0 &&
+        info.si_pid) {
+      return 0;
+    }
+    errno = EPERM;
+  }
+#endif
+  return -1;
+}
+
 /* Only the monitor owns the leaf. Its child joins by writing 0 (self) before
  * exec. The monitor stays outside so it can finish cleanup after owner EOF. */
 #ifdef __linux__
@@ -260,7 +278,7 @@ int main(int argc, char **argv) {
       /* Keep the leader unreaped while signaling: its PID cannot be reused.
        * No delayed signal is ever sent after waitpid releases that identity.
        */
-      if (kill(-child, SIGKILL) < 0 && errno != ESRCH) { error = errno; break; }
+      if (kill_group(child, SIGKILL) < 0) { error = errno; break; }
       int status;
       do { n = waitpid(child, &status, 0); } while (n < 0 && errno == EINTR);
       if (n < 0) { error = errno; break; }
@@ -271,7 +289,7 @@ int main(int argc, char **argv) {
     if (!owner && !stopping) {
       stopping = 1;
       deadline = milliseconds() + grace;
-      if (kill(-child, SIGTERM) < 0 && errno != ESRCH) { error = errno; break; }
+      if (kill_group(child, SIGTERM) < 0) { error = errno; break; }
       /* A stopped job must be allowed to handle TERM. */
       kill(-child, SIGCONT);
     }
@@ -279,7 +297,7 @@ int main(int argc, char **argv) {
     if (stopping && !killed) {
       int64_t left = deadline - milliseconds();
       if (left <= 0) {
-        if (kill(-child, SIGKILL) < 0 && errno != ESRCH) { error = errno; break; }
+        if (kill_group(child, SIGKILL) < 0) { error = errno; break; }
         if (kill_cgroup() < 0) { error = errno; break; }
         killed = 1;
       } else timeout = (int)left;
@@ -300,7 +318,11 @@ int main(int argc, char **argv) {
         have = 0;
         if (command[0] == 3) { owner = 0; continue; }
         if (command[0] != 1 && command[0] != 2) { error = EINVAL; break; }
-        if (kill(command[0] == 1 ? child : -child, command[1]) < 0 && errno != ESRCH) {
+        if (command[0] == 1) {
+          if (kill(child, command[1]) < 0 && errno != ESRCH) {
+            error = errno; break;
+          }
+        } else if (kill_group(child, command[1]) < 0) {
           error = errno; break;
         }
       }
