@@ -5,12 +5,14 @@
 ;;; Usage: gxtags [-a] [-o tags-file] file-or-directory ...
 
 (import :gerbil/expander
-        (only-in :gerbil/compiler/base ast-case)
+        (only-in :gerbil/compiler/base ast-case available-build-cores)
         (only-in :gerbil/core/expander syntax)
         :std/cli/getopt
         :std/io/tempfile
-        (only-in :std/list/list delete-duplicates/hash)
+        (only-in :std/misc/process run-process/batch)
+        (only-in :std/list/list delete-duplicates/hash take drop)
         :std/string/utf8
+        :std/sync/wg
         ./env)
 (export main make-tags)
 
@@ -34,11 +36,15 @@
 (def (gxtags-main (opt : HashTable))
   => :void
   (setup-local-env! opt)
-  (let (inputs (hash-ref opt 'input []))
-    (make-tags (if (null? inputs) ["."] inputs)
-               (hash-get opt 'output)
-               (hash-get opt 'append)
-               (hash-get opt 'format))))
+  (let ((inputs (let (xs (hash-ref opt 'input []))
+                  (if (null? xs) ["."] xs)))
+        (output (hash-get opt 'output))
+        (append? (hash-get opt 'append))
+        (format (hash-get opt 'format))
+        (jobs (max 1 (available-build-cores))))
+    (if (= jobs 1)
+      (make-tags inputs output append? format)
+      (make-tags/parallel inputs output append? format jobs))))
 
 (def current-tags-path
   (make-parameter #f))
@@ -47,6 +53,23 @@
 
 (def (make-tags (inputs : :list) (tagfile : :string)
                 (append? : :boolean := #f) (format : :symbol := 'emacs))
+  => :void
+  (let* ((registry __module-registry)
+         (saved (hash-copy registry)))
+    (unwind-protect
+      (make-tags/context inputs tagfile append? format)
+      (restore-tag-registry! registry saved))))
+
+(def (restore-tag-registry! (registry : HashTable) (saved : HashTable))
+  => :void
+  (hash-clear! registry)
+  (hash-for-each
+    (lambda (key value)
+      (hash-put! registry key value))
+    saved))
+
+(def (make-tags/context (inputs : :list) (tagfile : :string)
+                        (append? : :boolean) (format : :symbol))
   => :void
   ;; Validate before opening the destination so a bad format cannot truncate it.
   (unless (memq format '(emacs vim))
@@ -65,29 +88,115 @@
 
 (def (tag-input (input : :string) (output : :character-port))
   => :void
-  (if (file-exists? input)
-    (if (file-directory? input)
-      (tag-directory input output)
-      (tag-source-file input output))
-    (error "No such file or directory" input)))
+  (walk-tag-input input (cut tag-source-file <> output)))
 
-(def (tag-directory (dirname : :string) (output : :character-port))
+(def (walk-tag-input (input : :string) (visit : :procedure))
   => :void
-  (let (files (list-sort string<? (directory-files dirname)))
+  (cond
+   ((not (file-exists? input)) (error "No such file or directory" input))
+   ((not (file-directory? input)) (visit input))
+   (else
     (for-each
       (lambda (file)
-        (let (path (path-expand file dirname))
+        (let (path (path-expand file input))
           (when (or (file-directory? path)
                     (member (path-extension path) '(".ss" ".ssi")))
-            (tag-input path output))))
-      files)))
+            (walk-tag-input path visit))))
+      (list-sort string<? (directory-files input))))))
+
+(def (make-tags/parallel (inputs : :list) (tagfile : :string)
+                         (append? : :boolean) (format : :symbol) (jobs : :integer))
+  => :void
+  ;; Because module expansion mutates a process-wide registry, run bounded
+  ;; worker subprocesses on small file chunks and concatenate their outputs in
+  ;; deterministic source order.
+  (unless (memq format '(emacs vim))
+    (error "unknown TAGS index format" format))
+  (def sources [])
+  (for-each (cut walk-tag-input <> (lambda (path) (set! sources (cons path sources)))) inputs)
+  (set! sources (reverse sources))
+  (def worker (path-expand "~~bin/gxtags"))
+  (if (or (< (length sources) 2) (not (file-exists? worker)))
+    (make-tags sources tagfile append? format)
+    (let* ((count (length sources))
+           (workers (min jobs count))
+           (width (min 64 (quotient (+ count workers -1) workers)))
+           (root (create-temporary-directory
+                  [path: (path-expand "gxtags-workers" (current-temporary-directory))
+                   permissions: #o700])))
+      (unwind-protect
+        (let ()
+          (def chunks
+            (let loop ((remaining sources) (index 0) (acc []))
+              (if (null? remaining)
+                (reverse acc)
+                (let* ((size (min width (length remaining)))
+                       (out (path-expand (string-append (number->string index) ".tags") root)))
+                  (loop (drop remaining size) (fx1+ index)
+                        (cons (cons (take remaining size) out) acc))))))
+          (def worker-env
+            (cons "GERBIL_BUILD_CORES=1"
+                  (map (lambda (entry) (string-append (car entry) "=" (cdr entry)))
+                       (filter (lambda (entry) (not (string=? (car entry) "GERBIL_BUILD_CORES")))
+                               (get-environment-variables)))))
+          (def mx (make-mutex 'gxtags-parallel))
+          (def first-error? #f)
+          (def first-error #f)
+          (def wg (make-wg (min workers (length chunks))))
+          (for-each
+            (lambda (chunk)
+              (wg-add! wg
+                (lambda ()
+                  (with-catch
+                    (lambda (exn)
+                      (with-lock mx
+                        (lambda ()
+                          (unless first-error?
+                            (set! first-error? #t)
+                            (set! first-error exn)))))
+                    (lambda ()
+                      (unless (with-lock mx (lambda () first-error?))
+                        (run-process/batch
+                          [worker "--global-env"
+                           "-o" (cdr chunk) "-t" (symbol->string format)
+                           "--" (car chunk) ...]
+                          environment: worker-env)))))))
+            chunks)
+          (wg-wait! wg)
+          (when first-error? (raise first-error))
+          (call-with-output-file [path: tagfile append: append?]
+            (lambda (output)
+              (for-each
+                (lambda (chunk) (display (read-file-string (cdr chunk)) output))
+                chunks)))
+          (when (eq? format 'vim) (sort-tags! tagfile)))
+        (delete-file-or-directory root #t)))))
 
 (def (tag-source-file (filename : :string) (output : :character-port))
+  => :void
+  ;; Release expanded source ASTs after each file while keeping compiled .ssi
+  ;; interfaces cached for the remainder of the scan.
+  (let* ((registry __module-registry)
+         (saved (hash-copy registry)))
+    (unwind-protect
+      (tag-source-file/context filename output)
+      (begin
+        (hash-for-each
+          (lambda (key value)
+            (when (and (module-context? value)
+                       (string? (module-context-path value))
+                       (equal? (path-extension (module-context-path value)) ".ssi"))
+              (hash-put! saved key value)))
+          registry)
+        (restore-tag-registry! registry saved)))))
+
+(def (tag-source-file/context (filename : :string) (output : :character-port))
   => :void
   (cond
    ((try-import-module filename)
     => (lambda (ctx)
          (displayln "TAG " filename)
+         (force-output)
          (let (xtab (make-hash-table-eq)) ; binding-id -> [export-name ...]
           (for-each
             (lambda (xport)
