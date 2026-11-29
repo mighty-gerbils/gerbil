@@ -111,11 +111,11 @@
 
 ;; the system logger thread
 (def (system-logger-thread (sys :- SystemLogger))
-  (mutex-lock! sys.mx)
-  (let ((level    sys.level)
-        (sources (hash-copy sys.sources))
-        (sinks   (hash-copy sys.sinks)))
-    (mutex-unlock! sys.mx)
+  (let-values (((level sources sinks)
+                (do-with-lock sys.mx
+                  (values sys.level
+                          (hash-copy sys.sources)
+                          (hash-copy sys.sinks)))))
     (let/cc exit
       (using (console (console-log-sink) :- LogSink)
         (deflogger-macros console "/system/log")

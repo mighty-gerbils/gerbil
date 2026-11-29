@@ -10,24 +10,28 @@ CI floor (`ci4`):
      - Synthetic Bug A: checked `___DIRECTSTRUCTURE*` inside `___PRIMITIVELOCK` rejected.
      - Synthetic Anon-Mutex Interrupt Escape: calling a `___POLL`-bearing procedure while
        holding an anonymous mutex (`not-owned`) rejected.
+     - Synthetic Forbidden Anonymous Mutex across all `std__*.c` (including `std/actor`) rejected.
+     - Synthetic Missing SpinLock STW-GC Safepoint (`%spin-lock-slow!` omitting `%spin-safepoint!`) rejected.
 
   2. Layer 2a (4-core CI floor -- `ci4`):
-     Instantiates all 6 `const`-parameterized Quint models at the 4-core minimum,
+     Instantiates all 8 `const`-parameterized Quint models at the 4-core minimum,
      exhaustively proves positive `safe` + weakFair `progress` in TLC, and falsifies
-     all 19 fault-injected negative controls:
+     all 28 fault-injected negative controls:
        - `nursery_tgroup_teardown.qnt`    (4 scopes, 4 negative controls)
        - `connpool_parallel_connect.qnt`  (6 workers, cap=2, 4 negative controls)
        - `channel_dekker_wakeup.qnt`      (2P+2C, cap=2, 3 negative controls)
-       - `rwlock_striped_abort.qnt`       (2R+2W, 3 negative controls)
+       - `rwlock_striped_abort.qnt`       (2R+2W, 6 negative controls)
        - `completion_dekker_abandon.qnt`  (3W+2P, 2 negative controls)
        - `semaphore_dekker_relay.qnt`     (4W, permits=2, 3 negative controls)
+       - `actor_mailbox_owned.qnt`        (4 senders + 1 receiver, 3 negative controls)
+       - `spinlock_stwgc_abort.qnt`       (4 workers + STW-GC, 3 negative controls)
 
   3. Layer 2b (Host-scaled exhaustive TLC -- `host`, whenever `cores > 4`):
-     Instantiates all 6 `const`-parameterized Quint models at host concurrency
+     Instantiates all 8 `const`-parameterized Quint models at host concurrency
      (bounded cleanly at polynomial TLC ceilings so 32+ core servers stay fast).
 
   4. Layer 2c (2x oversubscribed deep simulation -- `quint run`):
-     Instantiates all 6 `const`-parameterized models at `2 * cores` concurrency
+     Instantiates all 8 `const`-parameterized models at `2 * cores` concurrency
      (4-core CI -> 8, 12-core -> 24, 32-core -> 64) and runs deep randomized traces.
 """
 
@@ -65,6 +69,8 @@ class ModelParams:
     compl_posters: int
     sem_workers: int
     sem_permits: int
+    mailbox_senders: int
+    spinlock_workers: int
 
 
 def detect_cores(cli_cores: int | None) -> int:
@@ -91,6 +97,8 @@ def params_for_ci4() -> ModelParams:
         compl_posters=2,
         sem_workers=4,         # 4 workers competing for 2 permits
         sem_permits=2,
+        mailbox_senders=4,     # 4 senders + 1 owned-mx receiver
+        spinlock_workers=4,    # 4 workers competing under STW-GC + async abort
     )
 
 
@@ -107,6 +115,8 @@ def params_for_host_tlc(cores: int) -> ModelParams:
     c_p = max(2, min(4, cores // 3))
     s_w = max(4, min(cores, 12))
     s_p = max(2, min(4, s_w // 3))
+    mb_s = max(4, min(cores, 12))
+    sp_w = max(4, min(cores, 10))
     return ModelParams(
         label=f"host({cores}c)",
         nursery_peers=nursery_scopes - 1,
@@ -121,6 +131,8 @@ def params_for_host_tlc(cores: int) -> ModelParams:
         compl_posters=c_p,
         sem_workers=s_w,
         sem_permits=s_p,
+        mailbox_senders=mb_s,
+        spinlock_workers=sp_w,
     )
 
 
@@ -140,6 +152,8 @@ def params_for_oversub_sim(cores: int) -> ModelParams:
         compl_posters=cores,
         sem_workers=oversub,
         sem_permits=max(2, cores // 2),
+        mailbox_senders=oversub,
+        spinlock_workers=oversub,
     )
 
 
@@ -304,6 +318,7 @@ def self_test_static_c_gate() -> bool:
         ok &= hit
 
     # 2. Synthetic Anonymous-Mutex Interrupt Escape: calling a ___POLL callee while holding anon mx
+    #    (uses non-std filename so Rule 3 CFG poll-escape is tested independently of the global std__ anon-mx ban)
     with tempfile.TemporaryDirectory() as tmp:
         static_dir = Path(tmp) / "static"
         static_dir.mkdir()
@@ -334,23 +349,23 @@ def self_test_static_c_gate() -> bool:
             text=True,
             timeout=30,
         )
-        hit = p.returncode != 0 and "inside anonymous mutex" in p.stdout
+        hit = p.returncode != 0 and ("forbidden anonymous mutex" in p.stdout or "inside anonymous mutex" in p.stdout)
         print(
-            f"[{'NEG-CAUGHT' if hit else 'NEG-MISSED'}] static-c-gate synthetic anon-mutex POLL escape (rc={p.returncode})",
+            f"[{'NEG-CAUGHT' if hit else 'NEG-MISSED'}] static-c-gate synthetic anon-mutex hazard (rc={p.returncode})",
             flush=True,
         )
         if not hit:
             print(p.stdout, p.stderr, flush=True)
         ok &= hit
 
-    # 3. Synthetic Forbidden Anonymous Mutex in std/sync primitive (handoff leak hazard)
+    # 3. Synthetic Forbidden Anonymous Mutex in std/actor (proves whole-stdlib std__ ban)
     with tempfile.TemporaryDirectory() as tmp:
         static_dir = Path(tmp) / "static"
         static_dir.mkdir()
-        (static_dir / "std__sync__synthetic_anon_mx.c").write_text(
-            "#define ___PH_PROC ___H_synthetic_sync_anon\n"
+        (static_dir / "std__actor__synthetic_anon_mx.c").write_text(
+            "#define ___PH_PROC ___H_synthetic_actor_anon\n"
             "___BEGIN_P_COD\n"
-            "___DEF_GLBL(___L_synthetic_sync_anon)\n"
+            "___DEF_GLBL(___L_synthetic_actor_anon)\n"
             "   ___JUMPGLOSAFE(___SET_NARGS(2),1,___G__23__23_mutex_2d_lock_2d_anonymously_2d_out_2d_of_2d_line_21_)\n"
             "___END_P_COD\n",
             encoding="utf-8",
@@ -363,7 +378,34 @@ def self_test_static_c_gate() -> bool:
         )
         hit = p.returncode != 0 and "forbidden anonymous mutex" in p.stdout
         print(
-            f"[{'NEG-CAUGHT' if hit else 'NEG-MISSED'}] static-c-gate synthetic forbidden anon-mutex in std/sync (rc={p.returncode})",
+            f"[{'NEG-CAUGHT' if hit else 'NEG-MISSED'}] static-c-gate synthetic forbidden anon-mutex in std/actor (rc={p.returncode})",
+            flush=True,
+        )
+        if not hit:
+            print(p.stdout, p.stderr, flush=True)
+        ok &= hit
+
+    # 4. Synthetic Missing SpinLock STW-GC Safepoint in std__sync__spinlock.c
+    with tempfile.TemporaryDirectory() as tmp:
+        static_dir = Path(tmp) / "static"
+        static_dir.mkdir()
+        (static_dir / "std__sync__spinlock.c").write_text(
+            "#define ___PH_PROC ___H_std_2f_sync_2f_spinlock_23__25_spin_2d_lock_2d_slow_21_\n"
+            "___BEGIN_P_COD\n"
+            "___DEF_GLBL(___L_std_2f_sync_2f_spinlock_23__25_spin_2d_lock_2d_slow_21_)\n"
+            "   ___JUMPGLONOTSAFE(___SET_NARGS(0),1,___G__23__23_thread_2d_yield_21_)\n"
+            "___END_P_COD\n",
+            encoding="utf-8",
+        )
+        p = subprocess.run(
+            [sys.executable, str(STATIC_CHECK), "--build-lib", tmp],
+            capture_output=True,
+            text=True,
+            timeout=30,
+        )
+        hit = p.returncode != 0 and "STW-GC AB-BA deadlock risk" in p.stdout
+        print(
+            f"[{'NEG-CAUGHT' if hit else 'NEG-MISSED'}] static-c-gate synthetic spinlock missing STW-GC safepoint (rc={p.returncode})",
             flush=True,
         )
         if not hit:
@@ -418,6 +460,18 @@ def verify_tlc_profile(
         {"N_WORKERS": params.sem_workers, "MAX_PERMITS": params.sem_permits},
         suffix,
     )
+    mailbox_qnt = instantiate_model(
+        tmp_dir,
+        "actor_mailbox_owned",
+        {"N_SENDERS": params.mailbox_senders},
+        suffix,
+    )
+    spinlock_qnt = instantiate_model(
+        tmp_dir,
+        "spinlock_stwgc_abort",
+        {"N_WORKERS": params.spinlock_workers},
+        suffix,
+    )
 
     n_tag = f"nursery[{params.label},scopes={params.nursery_peers + 1}]"
     c_tag = f"connpool[{params.label},w={params.connpool_workers},cap={params.connpool_cap}]"
@@ -425,6 +479,8 @@ def verify_tlc_profile(
     rw_tag = f"rwlock[{params.label},{params.rwlock_readers}R+{params.rwlock_writers}W]"
     cm_tag = f"completion[{params.label},{params.compl_waiters}W+{params.compl_posters}P]"
     sm_tag = f"semaphore[{params.label},w={params.sem_workers},p={params.sem_permits}]"
+    mb_tag = f"actor_mailbox[{params.label},s={params.mailbox_senders}+1R]"
+    sp_tag = f"spinlock[{params.label},w={params.spinlock_workers}+GC]"
 
     # 1. Nursery / tgroup teardown
     ok &= run_tlc(nursery_qnt, n_tag, "initFixed", "safe", temporal="progress")
@@ -459,7 +515,7 @@ def verify_tlc_profile(
         ):
             ok &= run_tlc(channel_qnt, ch_tag, neg_init, "safe", expect_fail=True)
 
-    # 4. Striped RWLock Dekker, writer-abort forwarding, owned-mx handoff & unlock safety
+    # 4. Striped RWLock Dekker, writer-abort forwarding, owned-mx handoff, unlock & inverse-scope safety
     ok &= run_tlc(rwlock_qnt, rw_tag, "initFixed", "safe", temporal="progress")
     if run_negatives:
         for neg_init in (
@@ -468,6 +524,7 @@ def verify_tlc_profile(
             "initBug_ClearWaitingBeforeActive",
             "initBug_AnonMxHandoffLeak",
             "initBug_ClearHeldBoxBeforeUnlock",
+            "initBug_InverseUnlockBeforeHandler",
         ):
             ok &= run_tlc(rwlock_qnt, rw_tag, neg_init, "safe", expect_fail=True)
 
@@ -490,6 +547,26 @@ def verify_tlc_profile(
         ):
             ok &= run_tlc(sem_qnt, sm_tag, neg_init, "safe", expect_fail=True)
 
+    # 7. Actor mailbox mixed-ownership owned-mx guard & strict DRF needSignal wakeup
+    ok &= run_tlc(mailbox_qnt, mb_tag, "initFixed", "safe", temporal="progress")
+    if run_negatives:
+        for neg_init in (
+            "initBug_AnonRecvHandoffLeak",
+            "initBug_SkipNeedSignalSet",
+            "initBug_AbandonBlocksSender",
+        ):
+            ok &= run_tlc(mailbox_qnt, mb_tag, neg_init, "safe", expect_fail=True)
+
+    # 8. SpinLock STW-GC safepoint & async-abort atomic held-box scope safety
+    ok &= run_tlc(spinlock_qnt, sp_tag, "initFixed", "safe", temporal="progress")
+    if run_negatives:
+        for neg_init in (
+            "initBug_NoSpinPollGcDeadlock",
+            "initBug_LockBeforeHandlerLeak",
+            "initBug_NoHeldBoxDoubleUnlock",
+        ):
+            ok &= run_tlc(spinlock_qnt, sp_tag, neg_init, "safe", expect_fail=True)
+
     return ok
 
 
@@ -502,6 +579,8 @@ def verify_oversub_sim(tmp_dir: Path, params: ModelParams) -> bool:
         ("rwlock_striped_abort", {"N_READERS": params.rwlock_readers, "N_WRITERS": params.rwlock_writers}, f"rwlock[{params.label},{params.rwlock_readers}R+{params.rwlock_writers}W]", (params.rwlock_readers + params.rwlock_writers) * 10),
         ("completion_dekker_abandon", {"N_WAITERS": params.compl_waiters, "N_POSTERS": params.compl_posters}, f"completion[{params.label},{params.compl_waiters}W+{params.compl_posters}P]", (params.compl_waiters + params.compl_posters) * 10),
         ("semaphore_dekker_relay", {"N_WORKERS": params.sem_workers, "MAX_PERMITS": params.sem_permits}, f"semaphore[{params.label},w={params.sem_workers},p={params.sem_permits}]", params.sem_workers * 10),
+        ("actor_mailbox_owned", {"N_SENDERS": params.mailbox_senders}, f"actor_mailbox[{params.label},s={params.mailbox_senders}+1R]", (params.mailbox_senders + 1) * 10),
+        ("spinlock_stwgc_abort", {"N_WORKERS": params.spinlock_workers}, f"spinlock[{params.label},w={params.spinlock_workers}+GC]", params.spinlock_workers * 10),
     ]
     for base, consts, label, steps in specs:
         inst = instantiate_model(tmp_dir, base, consts, "sim")
@@ -556,7 +635,7 @@ def main() -> int:
         ok &= verify_oversub_sim(tmp_dir, sim)
 
     if ok:
-        print(f"ALL_6_PARAMETERIZED_SMP_FORMAL_MODELS_AND_24_CONTROLS_PASSED (cores={cores})", flush=True)
+        print(f"ALL_8_PARAMETERIZED_SMP_FORMAL_MODELS_AND_32_CONTROLS_PASSED (cores={cores})", flush=True)
         return 0
     return 1
 

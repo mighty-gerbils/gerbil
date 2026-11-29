@@ -192,34 +192,59 @@
     (%actor-nursery-wake! n))
   (void))
 
+(def (%actor-nursery-active-inc-into! (n :- ActorNursery) (done-box :- :vector))
+  (declare (not safe) (not interrupts-enabled))
+  (let loop ()
+    (let ((cur (:- (__atomic-struct-ref n 2 4) :fixnum)))
+      (if (##fx= (:- (__atomic-struct-cas! n 2 cur (##fx+ cur 1) 4) :fixnum) cur)
+        (__atomic-fx-store! done-box 0 0 2)
+        (begin
+          (__cpu-relax!)
+          (loop))))))
+
 (def (%actor-nursery-child-done! (n :- ActorNursery))
   (let ((prev (%actor-nursery-active-add! n -1)))
     (when (and (fx= prev 1)
                (fx> (:- (__atomic-struct-ref n 5 4) :fixnum) 0))
       (%actor-nursery-wake! n))))
 
+;; Atomic exactly-once completion token: done-box[0] transitions 1 (not added) ->
+;; 0 (active incremented) -> 2 (decremented once), eliminating both spawn-failure
+;; active leaks and double-decrement on async interrupt during actor exit.
+(def (%actor-nursery-child-done-once! (n :- ActorNursery) (done-box :- :vector))
+  (when (##fx= (:- (__atomic-fx-cas! done-box 0 0 2 3) :fixnum) 0)
+    (%actor-nursery-child-done! n)))
+
 (def (nursery-spawn-actor/name (n : ActorNursery) name (f : :procedure) . args)
   => LocalActor
-  (let ((inherited-ctx (current-actor-context)))
-    (%actor-nursery-active-add! n 1)
-    (let ((thr
-           (spawn-actor
-            (lambda ()
-              (with-catch
-               (lambda (e)
-                 (%actor-nursery-record-error! n e)
-                 (%actor-nursery-child-done! n))
+  (let ((inherited-ctx (current-actor-context))
+        (done-box (##vector 1))
+        (started? #f))
+    (with-catch
+     (lambda (e)
+       (unless started?
+         (%actor-nursery-child-done-once! n done-box))
+       (raise e))
+     (lambda ()
+       (%actor-nursery-active-inc-into! n done-box)
+       (let ((thr
+              (spawn-actor
                (lambda ()
-                 (let ((run (lambda ()
-                              (if (null? args) (f) (apply f args)))))
-                   (if inherited-ctx
-                     (call-with-continuation-mark actor-context-key inherited-ctx run)
-                     (run)))
-                 (%actor-nursery-child-done! n))))
-            '()
-            name
-            n.tgroup)))
-      (LocalActor thr))))
+                 (unwind-protect
+                   (with-catch
+                    (lambda (e) (%actor-nursery-record-error! n e))
+                    (lambda ()
+                      (let ((run (lambda ()
+                                   (if (null? args) (f) (apply f args)))))
+                        (if inherited-ctx
+                          (call-with-continuation-mark actor-context-key inherited-ctx run)
+                          (run)))))
+                   (%actor-nursery-child-done-once! n done-box)))
+               '()
+               name
+               n.tgroup)))
+         (set! started? #t)
+         (LocalActor thr))))))
 
 (def (nursery-spawn-actor (n : ActorNursery) (f : :procedure) . args)
   => LocalActor

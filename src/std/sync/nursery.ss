@@ -175,27 +175,53 @@
     (%nursery-wake! n))
   (void))
 
+(def (%nursery-active-inc-into! (n :- Nursery) (done-box :- :vector))
+  (declare (not safe) (not interrupts-enabled))
+  (let loop ()
+    (let ((cur (:- (__atomic-struct-ref n 2 4) :fixnum)))
+      (if (##fx= (:- (__atomic-struct-cas! n 2 cur (##fx+ cur 1) 4) :fixnum) cur)
+        (__atomic-fx-store! done-box 0 0 2)
+        (begin
+          (__cpu-relax!)
+          (loop))))))
+
 (def (%nursery-child-done! (n :- Nursery))
   (let ((prev (%nursery-active-add! n -1)))
     (when (and (fx= prev 1)
                (fx> (:- (__atomic-struct-ref n 5 4) :fixnum) 0))
       (%nursery-wake! n))))
 
+;; Atomic exactly-once completion token: done-box[0] transitions 1 (not added) ->
+;; 0 (active incremented) -> 2 (decremented once), eliminating both spawn-failure
+;; active leaks and double-decrement on async interrupt during child exit.
+(def (%nursery-child-done-once! (n :- Nursery) (done-box :- :vector))
+  (when (##fx= (:- (__atomic-fx-cas! done-box 0 0 2 3) :fixnum) 0)
+    (%nursery-child-done! n)))
+
 (def (nursery-spawn/name (n : Nursery) name (f : :procedure) . args)
   => :thread
-  (%nursery-active-add! n 1)
-  (spawn-actor
-   (lambda ()
-     (with-catch
-      (lambda (e)
-        (%nursery-record-error! n e)
-        (%nursery-child-done! n))
-      (lambda ()
-        (if (null? args) (f) (apply f args))
-        (%nursery-child-done! n))))
-   '()
-   name
-   n.tgroup))
+  (let ((done-box (##vector 1))
+        (started? #f))
+    (with-catch
+     (lambda (e)
+       (unless started?
+         (%nursery-child-done-once! n done-box))
+       (raise e))
+     (lambda ()
+       (%nursery-active-inc-into! n done-box)
+       (let ((thr
+              (spawn-actor
+               (lambda ()
+                 (unwind-protect
+                   (with-catch
+                    (lambda (e) (%nursery-record-error! n e))
+                    (lambda () (if (null? args) (f) (apply f args))))
+                   (%nursery-child-done-once! n done-box)))
+               '()
+               name
+               n.tgroup)))
+         (set! started? #t)
+         thr)))))
 
 (def (nursery-spawn (n : Nursery) (f : :procedure) . args)
   => :thread

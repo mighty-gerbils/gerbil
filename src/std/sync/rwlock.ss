@@ -15,6 +15,7 @@
         rwlock-write-unlock!
         with-read-lock
         with-write-lock
+        with-read-lock-released
         do-with-read-lock
         do-with-write-lock
         do-with-rwlock)
@@ -118,8 +119,8 @@
 
 ;; Non-interruptible Dekker fast path: prevents an async interrupt between
 ;; stripe fetch-add (+1) and rollback fetch-sub (-1) from stranding a phantom reader,
-;; and atomically marks held-box[0] = #t when provided (for with-read-lock).
-(def (%rwlock-try-read-fast! (cells :- :vector) (mask :- :fixnum) held-box)
+;; and atomically stores `flag-val` into `flag-box[0]` when provided.
+(def (%rwlock-try-read-fast! (cells :- :vector) (mask :- :fixnum) flag-box flag-val)
   (declare (not interrupts-enabled))
   ;; Relaxed pre-check avoids dirtying stripe while writer is active/waiting;
   ;; formal Dekker synchronization happens on the SeqCst fetch-add + SeqCst load below.
@@ -130,7 +131,7 @@
       (__atomic-fx-fetch-add! cells slot 1 4)
       (if (##fx= (:- (__atomic-fx-load cells 0 4) :fixnum) 0)
         (begin
-          (when held-box (##vector-set! held-box 0 #t))
+          (when flag-box (##vector-set! flag-box 0 flag-val))
           0)
         (begin
           ;; A writer became active or waiting concurrently: roll back on the
@@ -140,19 +141,19 @@
     2))
 
 (def (%rwlock-read-lock-inner! (rw :- RWLock) held-box)
-  (let ((rc (:- (%rwlock-try-read-fast! rw.cells rw.mask held-box) :fixnum)))
+  (let ((rc (:- (%rwlock-try-read-fast! rw.cells rw.mask held-box #t) :fixnum)))
     (cond
      ((##fx= rc 0) (void))
      ((##fx= rc 1)
       (%rwlock-maybe-wake-writer! rw)
-      (%rwlock-read-lock-slow! rw held-box))
+      (%rwlock-read-lock-slow! rw held-box #t))
      (else
-      (%rwlock-read-lock-slow! rw held-box)))))
+      (%rwlock-read-lock-slow! rw held-box #t)))))
 
 (def (rwlock-read-lock! (rw : RWLock))
   (%rwlock-read-lock-inner! rw #f))
 
-(def (%rwlock-read-lock-slow! (rw :- RWLock) held-box)
+(def (%rwlock-read-lock-slow! (rw :- RWLock) flag-box flag-val)
   (let ((cells rw.cells)
         (mask rw.mask)
         (mx rw.mx)
@@ -167,7 +168,7 @@
                    (if (##fx= (:- (__atomic-fx-load cells 0 1) :fixnum) 0)
                      (let ((slot (%rwlock-stripe-slot mask)))
                        (__atomic-fx-fetch-add! cells slot 1 3)
-                       (when held-box (##vector-set! held-box 0 #t))
+                       (when flag-box (##vector-set! flag-box 0 flag-val))
                        (when waiting?
                          (set! rw.readers-waiting (##fx- rw.readers-waiting 1))
                          (set! waiting? #f))
@@ -184,7 +185,7 @@
                  (if (fx= (:- (__atomic-fx-load cells 0 1) :fixnum) 0)
                    (let ((slot (%rwlock-stripe-slot mask)))
                      (__atomic-fx-fetch-add! cells slot 1 3)
-                     (when held-box (vector-set! held-box 0 #t))
+                     (when flag-box (vector-set! flag-box 0 flag-val))
                      (when waiting?
                        (set! rw.readers-waiting (fx- rw.readers-waiting 1))
                        (set! waiting? #f))
@@ -515,38 +516,55 @@
 ;; Pair only completed entry with exit; entry may itself release a read lock.
 ;; Guard body with SRFI-226 runtime continuation barrier so delimited captures
 ;; cannot escape or re-enter the critical section without balancing unlock.
-(defrule (do-with-rwlock rw expr enter! exit!)
-  (let (handler (current-exception-handler))
-    (enter! rw)
-    (with-exception-handler
-     (lambda (e)
-       (with-catch void
-         (lambda ()
-           (exit! rw)
-           (handler e)))
-       ;; if the handler returns here the state is inconsistent -- we need to bail
-       (##thread-end-with-uncaught-exception! e))
-     (lambda ()
-       (let (result (__call-with-runtime-barrier (lambda () expr)))
-         (exit! rw)
-         result)))))
+;; Standard read/write/inverse-read scopes dispatch directly to atomic flag-box
+;; helpers (`with-read-lock`, `with-write-lock`, `with-read-lock-released`) so
+;; async `##thread-intr!` cannot leak locks, double-unlock, or corrupt stripes.
+(defrules do-with-rwlock (rwlock-read-lock! rwlock-read-unlock! rwlock-write-lock! rwlock-write-unlock!)
+  ((_ rw expr rwlock-read-lock! rwlock-read-unlock!)
+   (with-read-lock rw (lambda () expr)))
+  ((_ rw expr rwlock-write-lock! rwlock-write-unlock!)
+   (with-write-lock rw (lambda () expr)))
+  ((_ rw expr rwlock-read-unlock! rwlock-read-lock!)
+   (with-read-lock-released rw (lambda () expr)))
+  ((_ rw expr enter! exit!)
+   (let ((__rw rw)
+         (handler (current-exception-handler))
+         (entered? #f))
+     (with-exception-handler
+      (lambda (e)
+        (with-catch void
+          (lambda ()
+            (when entered?
+              (set! entered? #f)
+              (exit! __rw))
+            (handler e)))
+        ;; if the handler returns here the state is inconsistent -- we need to bail
+        (##thread-end-with-uncaught-exception! e))
+      (lambda ()
+        (enter! __rw)
+        (set! entered? #t)
+        (let (result (__call-with-runtime-barrier (lambda () expr)))
+          (when entered?
+            (set! entered? #f)
+            (exit! __rw))
+          result))))))
 
 (defrules do-with-read-lock ()
   ((_ rw expr)
-   (do-with-rwlock rw expr rwlock-read-lock! rwlock-read-unlock!))
+   (with-read-lock rw (lambda () expr)))
   ((_ rw expr ~ type)
    (and (identifier? #'~)
         (member #'~ '(: :-) free-identifier=?))
-   (~ (do-with-rwlock rw expr rwlock-read-lock! rwlock-read-unlock!)
+   (~ (with-read-lock rw (lambda () expr))
       type)))
 
 (defrules do-with-write-lock ()
   ((_ rw expr)
-   (do-with-rwlock rw expr rwlock-write-lock! rwlock-write-unlock!))
+   (with-write-lock rw (lambda () expr)))
   ((_ rw expr ~ type)
    (and (identifier? #'~)
         (member #'~ '(: :-) free-identifier=?))
-   (~ (do-with-rwlock rw expr rwlock-write-lock! rwlock-write-unlock!)
+   (~ (with-write-lock rw (lambda () expr))
       type)))
 
 ;; Atomic non-interruptible check-and-unlock helpers for async-interrupt-safe
@@ -644,6 +662,93 @@
        (%rwlock-write-lock-inner! rw held-box)
        (let (result (__call-with-runtime-barrier proc))
          (%rwlock-write-unlock-if-held! rw held-box)
+         result)))))
+
+(def (%rwlock-read-release-into! (rw :- RWLock) rel-box)
+  (cond-expand
+   (gerbil-smp
+    (let ((cells rw.cells)
+          (mask rw.mask)
+          (mx rw.mx)
+          (wcv rw.wcv)
+          (nstripes rw.nstripes))
+      (declare (not interrupts-enabled))
+      (##vector-set! rel-box 0 #t)
+      (let* ((slot (##fx+ 16 (##fxarithmetic-shift-left (##fxand (##current-processor-id) mask) 4)))
+             (_ (__atomic-fx-fetch-sub! cells slot 1 4))
+             (ws (:- (__atomic-fx-load cells 0 4) :fixnum)))
+        (when (##fx> (##fxand ws 2) 0)
+          (with-internal-mutex-uninterruptible! mx
+            (let ((wake-w? (and (##fx= (%rwlock-sum-stripes cells nstripes 4) 0)
+                                (##fx> rw.writers-waiting 0))))
+              (macro-mutex-unlock! mx)
+              (when wake-w?
+                (##condvar-signal-no-reschedule! wcv #f))))))))
+   (else
+    (vector-set! rel-box 0 #t)
+    (rwlock-read-unlock! rw))))
+
+(def (%rwlock-read-reacquire-slow! (rw :- RWLock) rel-box init-rc reraise?)
+  (let ((has-err? #f)
+        (err-val #f)
+        (need-wake? (##fx= init-rc 1)))
+    (let loop ()
+      (when (##vector-ref rel-box 0)
+        (##continuation-capture
+         (lambda (cont)
+           (##with-exception-handler
+            (lambda (e)
+              (declare (not interrupts-enabled))
+              (unless has-err?
+                (set! has-err? #t)
+                (set! err-val e))
+              (##continuation-return cont #f))
+            (lambda ()
+              (when need-wake?
+                (set! need-wake? #f)
+                (%rwlock-maybe-wake-writer! rw))
+              (when (##vector-ref rel-box 0)
+                (%rwlock-read-lock-slow! rw rel-box #f))))))
+        (when (##vector-ref rel-box 0)
+          (loop))))
+    (when (and reraise? has-err?)
+      (raise err-val))))
+
+(def (%rwlock-read-reacquire-if-released! (rw :- RWLock) rel-box reraise?)
+  (cond-expand
+   (gerbil-smp
+    (let ((fast-state
+           (let ()
+             (declare (not interrupts-enabled))
+             (if (##not (##vector-ref rel-box 0))
+               0
+               (%rwlock-try-read-fast! rw.cells rw.mask rel-box #f)))))
+      (unless (##fx= (:- fast-state :fixnum) 0)
+        (%rwlock-read-reacquire-slow! rw rel-box fast-state reraise?))))
+   (else
+    (when (vector-ref rel-box 0)
+      (rwlock-read-lock! rw)
+      (vector-set! rel-box 0 #f)))))
+
+;; Async-interrupt-safe inverse read scope (temporarily relinquishes a held read lock
+;; while executing `proc`, e.g. blocking on socket I/O so another thread can close the
+;; socket, then restores the read lock on both normal return and exception unwind with
+;; zero double-unlock or double-reacquire windows).
+(def (with-read-lock-released (rw : RWLock) (proc : :procedure))
+  (let ((handler (current-exception-handler))
+        (rel-box (vector #f)))
+    (with-exception-handler
+     (lambda (e)
+       (with-catch void
+         (lambda ()
+           (%rwlock-read-reacquire-if-released! rw rel-box #f)
+           (handler e)))
+       ;; if the handler returns here the state is inconsistent -- we need to bail
+       (##thread-end-with-uncaught-exception! e))
+     (lambda ()
+       (%rwlock-read-release-into! rw rel-box)
+       (let (result (__call-with-runtime-barrier proc))
+         (%rwlock-read-reacquire-if-released! rw rel-box #t)
          result)))))
 
 ;; methods for the Locker interface

@@ -316,4 +316,119 @@
             (check (->> (vector-ref peers i) ['stop] proto:/test timeout: 10) => 'bye)
             (thread-join! (vector-ref servers i) 10)
             (check (thread-dead? (vector-ref servers i)) => #t)
-            (lp (fx+ i 1))))))))
+            (lp (fx+ i 1))))))
+
+    (test-case "Property: dynamic 2x oversubscribed mailbox async-abort storm & hard-terminate self-heal"
+      (let* ((vm-cores (##current-vm-processor-count))
+             (build-cores (let ((s (getenv "GERBIL_BUILD_CORES" #f)))
+                            (let ((v (and s (string->number s))))
+                              (if (and (fixnum? v) (fx> v 0)) v 0))))
+             (pcount (max 4 (if (fx> vm-cores 1) vm-cores build-cores)))
+             (nsenders (fx* pcount 2))
+             (msgs-per-sender 120)
+             (total-msgs (fx* nsenders msgs-per-sender))
+             (done-sending (make-vector 1 0))
+             (received 0)
+             (aborts-caught 0)
+             (receiver
+              (spawn/name 'mb-abort-recv
+                (lambda ()
+                  (let outer ((need-rewind? #f))
+                    (with-catch
+                     (lambda (e)
+                       (if (eq? e 'mb-aborted)
+                         (begin
+                           (set! aborts-caught (fx+ aborts-caught 1))
+                           (outer #t))
+                         (raise e)))
+                     (lambda ()
+                       (when need-rewind?
+                         (mailbox-rewind-fast!))
+                       (let lp ()
+                         (let ((still-sending? (fx= (vector-ref done-sending 0) 0)))
+                           (if still-sending?
+                             (let ((m (if (fx= (fxand received 3) 0)
+                                        (mailbox-take-deadline! (+ (##current-time-point) 0.02))
+                                        (mailbox-next-deadline! (+ (##current-time-point) 0.02)))))
+                               (unless (eq? m mailbox-timeout)
+                                 (unless (fx= (fxand received 3) 0)
+                                   (mailbox-extract-and-rewind-fast!))
+                                 (set! received (fx+ received 1)))
+                               (lp))
+                             (let ((m (mailbox-take-nonblocking!)))
+                               (if (eq? m mailbox-empty)
+                                 received
+                                 (begin
+                                   (set! received (fx+ received 1))
+                                   (lp)))))))))))))
+             (senders
+              (let lp ((s 0) (acc '()))
+                (if (fx< s nsenders)
+                  (lp (fx+ s 1)
+                      (cons (spawn/name 'mb-abort-sender
+                              (lambda ()
+                                (let iter ((i 0))
+                                  (when (fx< i msgs-per-sender)
+                                    (thread-send-fast! receiver (cons s i))
+                                    (iter (fx+ i 1))))
+                                'sent))
+                            acc))
+                  (reverse acc)))))
+        ;; Give receiver a tick to enter its catch loop before firing async interrupts.
+        (thread-sleep! 0.002)
+        ;; Blast async ##thread-intr! at the receiver while 2x senders hammer its mailbox mutex!
+        ;; Under the old anonymous mailbox mutex, contended handoff abort permanently deadlocked
+        ;; mb.mutex and hung both senders and receiver.
+        (let lp ((k 0))
+          (when (and (fx< k 120) (not (thread-dead? receiver)))
+            (with-catch void
+              (lambda ()
+                (##thread-intr! receiver #t (lambda () (raise 'mb-aborted)))))
+            (thread-sleep! 0.0002)
+            (lp (fx+ k 1))))
+        (for-each (lambda (t) (check (thread-join! t 30.0 'hung) => 'sent)) senders)
+        (vector-set! done-sending 0 1)
+        (let ((got (with-catch
+                    (lambda (e)
+                      (if (and (uncaught-exception? e)
+                               (eq? (uncaught-exception-reason e) 'mb-aborted))
+                        'aborted
+                        (raise e)))
+                    (lambda () (thread-join! receiver 30.0 'hung)))))
+          (check (or (eq? got 'aborted)
+                     (and (fixnum? got) (fx>= got 0) (fx<= got total-msgs)))
+                 => #t))
+        ;; Verify mailbox remains completely usable after async-abort storm
+        (let* ((echo-srv
+                (spawn/name 'mb-post-storm-echo
+                  (lambda ()
+                    (<- protocol: proto:/test
+                        (['ping x] (--> ['pong x]))))))
+               (echo-peer (LocalActor echo-srv)))
+          (check (->> echo-peer ['ping 42] proto:/test timeout: 10) => ['pong 42])
+          (thread-join! echo-srv 10))
+        ;; Hard-terminating a receiver under heavy send contention must NEVER deadlock senders
+        ;; (owned mb.mutex becomes `abandoned`, and Gambit `##thread-send-with-mb` self-heals it).
+        (let* ((doomed
+                (spawn/name 'mb-doomed-recv
+                  (lambda ()
+                    (let lp ()
+                      (mailbox-take-deadline! (+ (##current-time-point) 0.01))
+                      (lp)))))
+               (blast-senders
+                (let lp ((s 0) (acc '()))
+                  (if (fx< s nsenders)
+                    (lp (fx+ s 1)
+                        (cons (spawn/name 'mb-post-term-sender
+                                (lambda ()
+                                  (let iter ((i 0))
+                                    (when (fx< i 200)
+                                      (thread-send-fast! doomed i)
+                                      (iter (fx+ i 1))))
+                                  'ok))
+                              acc))
+                    (reverse acc)))))
+          (thread-sleep! 0.002)
+          (ignore-errors (thread-terminate! doomed))
+          (ignore-errors (thread-join! doomed 5.0))
+          (for-each (lambda (t) (check (thread-join! t 30.0 'hung) => 'ok)) blast-senders))))))

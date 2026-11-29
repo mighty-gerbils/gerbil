@@ -42,37 +42,31 @@
   (let* ((slot (fxand (eq?-hash proc) (fx- %ONE-SHOT-SHARDS 1)))
          (mtx (vector-ref %one-shot-mutexes slot))
          (tbl (vector-ref %cont-thunk-tables slot)))
-    (mutex-lock! mtx)
-    (table-set! tbl proc thunk-invoker)
-    (mutex-unlock! mtx)
+    (do-with-lock mtx
+      (table-set! tbl proc thunk-invoker))
     proc))
 
 (def (%lookup-cont-thunk proc)
   (let* ((slot (fxand (eq?-hash proc) (fx- %ONE-SHOT-SHARDS 1)))
          (mtx (vector-ref %one-shot-mutexes slot))
          (tbl (vector-ref %cont-thunk-tables slot)))
-    (mutex-lock! mtx)
-    (let ((fn (table-ref tbl proc #f)))
-      (mutex-unlock! mtx)
-      fn)))
+    (do-with-lock mtx
+      (table-ref tbl proc #f))))
 
 (def (%register-one-shot! proc state-box)
   (let* ((slot (fxand (eq?-hash proc) (fx- %ONE-SHOT-SHARDS 1)))
          (mtx (vector-ref %one-shot-mutexes slot))
          (tbl (vector-ref %one-shot-tables slot)))
-    (mutex-lock! mtx)
-    (table-set! tbl proc state-box)
-    (mutex-unlock! mtx)
+    (do-with-lock mtx
+      (table-set! tbl proc state-box))
     proc))
 
 (def (%lookup-one-shot-box proc)
   (let* ((slot (fxand (eq?-hash proc) (fx- %ONE-SHOT-SHARDS 1)))
          (mtx (vector-ref %one-shot-mutexes slot))
          (tbl (vector-ref %one-shot-tables slot)))
-    (mutex-lock! mtx)
-    (let ((b (table-ref tbl proc #f)))
-      (mutex-unlock! mtx)
-      b)))
+    (do-with-lock mtx
+      (table-ref tbl proc #f))))
 
 (def (one-shot-continuation? obj)
   => :boolean

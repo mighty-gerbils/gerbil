@@ -20,6 +20,7 @@
 //   - `initBug_ClearWaitingBeforeActive`: handoff clears bit 1 before setting bit 0.
 //   - `initBug_AnonMxHandoffLeak`      : async abort during contended anonymous-mx handoff leaks mx.
 //   - `initBug_ClearHeldBoxBeforeUnlock`: clearing held-box before contended mx lock leaks writerHeld.
+//   - `initBug_InverseUnlockBeforeHandler`: inverse `do-with-rwlock` unlocks before handler -> double-unlock stripe drift.
 
 module rwlock_striped_abort {
   const N_READERS: int
@@ -34,8 +35,10 @@ module rwlock_striped_abort {
     rSpeculated: int,         // passed relaxed cells[0]==0 pre-check, stripe NOT yet incremented
     rFastChecking: int,       // SeqCst fetch-add(+1) done, about to run SeqCst cells[0]==0 check
     rHolding: int,            // inside read critical section
+    rRelinquished: int,       // temporarily released read lock inside `with-read-lock-released` (socket I/O wait)
     rParked: int,             // sleeping on rw.rcv
     rDone: int,
+    rInverseUsed: int,        // bounded to 1 inverse release-reacquire cycle for finite TLC progress
     // Writers (sum == N_WRITERS):
     wIdle: int,
     wParked: int,             // sleeping on rw.wcv (counted in writersWaiting)
@@ -47,15 +50,17 @@ module rwlock_striped_abort {
     readersWaiting: int,
     wSignals: int,            // pending single-writer wcv signals
     rWakePending: bool,       // broadcast pending for rParked
-    // Liveness / internal-mutex fault witnesses:
+    // Liveness / internal-mutex / inverse-scope fault witnesses:
     strandedWriter: bool,
     mxLeaked: bool,           // internal rw.mx permanently stuck `not-owned` after handoff abort
+    stripeDrift: bool,        // inverse read-release double-unlock drove reader stripe negative
     // Fault-injection switches:
     cfgWriterAbortNoForward: bool,
     cfgSkipDekkerRollback: bool,
     cfgClearWaitBeforeActive: bool,
     cfgAnonMxHandoffLeak: bool,
     cfgClearHeldBoxBeforeUnlock: bool,
+    cfgInverseUnlockBeforeHandler: bool,
   }
 
   var s: State
@@ -65,7 +70,8 @@ module rwlock_striped_abort {
     skipDekker: bool,
     badHandoff: bool,
     anonMxLeak: bool,
-    earlyClearHeld: bool
+    earlyClearHeld: bool,
+    badInverse: bool
   ): State = {
     writeActiveBit: false,
     writeWaitingBit: false,
@@ -74,8 +80,10 @@ module rwlock_striped_abort {
     rSpeculated: 0,
     rFastChecking: 0,
     rHolding: 0,
+    rRelinquished: 0,
     rParked: 0,
     rDone: 0,
+    rInverseUsed: 0,
     wIdle: N_WRITERS,
     wParked: 0,
     wWoken: 0,
@@ -87,19 +95,22 @@ module rwlock_striped_abort {
     rWakePending: false,
     strandedWriter: false,
     mxLeaked: false,
+    stripeDrift: false,
     cfgWriterAbortNoForward: noFwd,
     cfgSkipDekkerRollback: skipDekker,
     cfgClearWaitBeforeActive: badHandoff,
     cfgAnonMxHandoffLeak: anonMxLeak,
     cfgClearHeldBoxBeforeUnlock: earlyClearHeld,
+    cfgInverseUnlockBeforeHandler: badInverse,
   }
 
-  action initFixed                           = s' = mkState(false, false, false, false, false)
-  action initBug_WriterAbortNoForward        = s' = mkState(true,  false, false, false, false)
-  action initBug_SkipDekkerRollback          = s' = mkState(false, true,  false, false, false)
-  action initBug_ClearWaitingBeforeActive    = s' = mkState(false, false, true,  false, false)
-  action initBug_AnonMxHandoffLeak           = s' = mkState(false, false, false, true,  false)
-  action initBug_ClearHeldBoxBeforeUnlock    = s' = mkState(false, false, false, false, true)
+  action initFixed                             = s' = mkState(false, false, false, false, false, false)
+  action initBug_WriterAbortNoForward          = s' = mkState(true,  false, false, false, false, false)
+  action initBug_SkipDekkerRollback            = s' = mkState(false, true,  false, false, false, false)
+  action initBug_ClearWaitingBeforeActive      = s' = mkState(false, false, true,  false, false, false)
+  action initBug_AnonMxHandoffLeak             = s' = mkState(false, false, false, true,  false, false)
+  action initBug_ClearHeldBoxBeforeUnlock      = s' = mkState(false, false, false, false, true,  false)
+  action initBug_InverseUnlockBeforeHandler    = s' = mkState(false, false, false, false, false, true)
 
   pure def activeStripes(st: State): int = st.rFastChecking + st.rHolding
 
@@ -162,6 +173,58 @@ module rwlock_striped_abort {
       readersWaiting: s.readersWaiting - 1,
       rHolding: s.rHolding + 1,
       rWakePending: if (s.rParked - 1 > 0) true else false,
+    },
+  }
+
+  // Reader temporarily releases read lock inside `with-read-lock-released` (e.g. socket I/O wait),
+  // waking a queued writer if active stripes drop to 0.
+  action readerInverseRelease = all {
+    s.rHolding > 0,
+    s.rInverseUsed == 0,
+    s' = {
+      ...s,
+      rHolding: s.rHolding - 1,
+      rRelinquished: s.rRelinquished + 1,
+      rInverseUsed: 1,
+      wSignals: if (activeStripes(s) - 1 == 0 and s.writersWaiting > 0 and s.wSignals < s.wParked)
+                  s.wSignals + 1 else s.wSignals,
+    },
+  }
+
+  // Inverse-scope reader reacquires via fast path when no writer is active or waiting.
+  action readerInverseReacquireFast = all {
+    s.rRelinquished > 0,
+    not(s.writeActiveBit),
+    not(s.writeWaitingBit),
+    s' = {
+      ...s,
+      rRelinquished: s.rRelinquished - 1,
+      rHolding: s.rHolding + 1,
+    },
+  }
+
+  // Inverse-scope reader parks on rcv when a writer is active or waiting (then wakes via readerWakeAndAcquire).
+  action readerInverseReacquirePark = all {
+    s.rRelinquished > 0,
+    s.writeActiveBit or s.writeWaitingBit,
+    s' = {
+      ...s,
+      rRelinquished: s.rRelinquished - 1,
+      rParked: s.rParked + 1,
+      readersWaiting: s.readersWaiting + 1,
+    },
+  }
+
+  // Bug witness: old `do-with-rwlock` unlocked BEFORE installing handler -> async abort
+  // skips inner reacquire and unwinds directly to outer `with-read-lock`, double-unlocking!
+  action readerInverseAbortBeforeHandler = all {
+    s.rRelinquished > 0,
+    s.cfgInverseUnlockBeforeHandler,
+    s' = {
+      ...s,
+      rRelinquished: s.rRelinquished - 1,
+      rDone: s.rDone + 1,
+      stripeDrift: true,
     },
   }
 
@@ -345,6 +408,10 @@ module rwlock_striped_abort {
     readerFastFinish,
     readerSlowPark,
     readerWakeAndAcquire,
+    readerInverseRelease,
+    readerInverseReacquireFast,
+    readerInverseReacquirePark,
+    readerInverseAbortBeforeHandler,
     readerUnlock,
     writerFastAcquire,
     writerSlowPark,
@@ -364,7 +431,7 @@ module rwlock_striped_abort {
   }
 
   val accountingExact = all {
-    s.rIdle + s.rSpeculated + s.rFastChecking + s.rHolding + s.rParked + s.rDone == N_READERS,
+    s.rIdle + s.rSpeculated + s.rFastChecking + s.rHolding + s.rRelinquished + s.rParked + s.rDone == N_READERS,
     s.wIdle + s.wParked + s.wWoken + s.wHolding + s.wDone == N_WRITERS,
     s.writersWaiting == s.wParked + s.wWoken,
     s.readersWaiting == s.rParked,
@@ -373,12 +440,14 @@ module rwlock_striped_abort {
 
   val noStrandedWriter = not(s.strandedWriter)
   val noMxLeak = not(s.mxLeaked)
+  val noStripeDrift = not(s.stripeDrift)
 
   val safe = all {
     mutualExclusion,
     accountingExact,
     noStrandedWriter,
     noMxLeak,
+    noStripeDrift,
   }
 
   temporal progress =

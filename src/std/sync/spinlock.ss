@@ -6,6 +6,10 @@
 (export SpinLock SpinLock?
         spin-lock!
         spin-unlock!
+        %spin-trylock-into!
+        %spin-lock-slow!
+        %spin-lock-into!
+        %spin-unlock-if-held!
         do-with-spin-lock)
 
 
@@ -19,34 +23,84 @@
     (set! self.lk #f)
     (set! self.max max-spin)))
 
-(definline (spin-lock! (lock : SpinLock))
-  (let ((max-spin lock.max))
+;; Explicit interrupt & STW-GC safepoint executed ONLY while the spinlock is NOT held.
+;; Calling `##thread-yield!` inside `(declare (interrupts-enabled))` makes this a
+;; non-leaf procedure so Gambit emits a real `___POLL(...)` checkpoint (acknowledging
+;; STW-GC sync barriers and pending async `##thread-intr!`) before yielding.
+(def (%spin-safepoint!)
+  (declare (interrupts-enabled))
+  (##thread-yield!))
+
+;; Non-interruptible single-CAS fast acquire (zero ___POLL, zero allocation).
+;; When `held-box` is non-#f, sets `held-box[0] = #t` atomically inside the same
+;; non-interruptible region so async `##thread-intr!` can never leak the spinlock.
+(def (%spin-trylock-into! lock self held-box)
+  (declare (not safe) (not interrupts-enabled))
+  (if (##not (__atomic-struct-cas! lock 1 #f self 1))
+    (begin
+      (when held-box
+        (##vector-set! held-box 0 #t))
+      #t)
+    #f))
+
+;; Bounded TTAS burst without interrupts; returns #t if acquired (with held-box set),
+;; or the observed owner value if still contended after `max-spin` pauses.
+(def (%spin-burst-into! lock self held-box max-spin)
+  (declare (not safe) (not interrupts-enabled))
+  (let again ((spin 0))
+    (let ((cur (__atomic-struct-ref lock 1 1)))
+      (cond
+       ((##not cur)
+        (let ((owner (__atomic-struct-cas! lock 1 #f self 1)))
+          (if (##not owner)
+            (begin
+              (when held-box
+                (##vector-set! held-box 0 #t))
+              #t)
+            (if (##fx< spin max-spin)
+              (begin
+                (__cpu-relax!)
+                (again (##fx+ spin 1)))
+              owner))))
+       ((##fx< spin max-spin)
+        (__cpu-relax!)
+        (cond-expand
+          ((not gerbil-smp)
+           (##thread-yield!)))
+        (again (##fx+ spin 1)))
+       (else cur)))))
+
+;; Contended slow path: zero ___POLL after acquire; executes `__check-spin-deadlock!`
+;; and `%spin-safepoint!` (___POLL + ##thread-yield!) ONLY while the lock is NOT held.
+(def (%spin-lock-slow! lock self held-box)
+  (declare (not safe) (not interrupts-enabled) (not inline))
+  (let ((max-spin (##unchecked-structure-ref lock 2 SpinLock::t '%spin-lock-slow!)))
+    (let retry ()
+      (let ((res (%spin-burst-into! lock self held-box max-spin)))
+        (unless (##eq? res #t)
+          (__check-spin-deadlock! lock res self)
+          (%spin-safepoint!)
+          (retry))))))
+
+;; Non-interruptible check-and-release for `do-with-spin-lock` (zero ___POLL).
+;; Prevents both leaked spinlocks and double-unlock on async `##thread-intr!`.
+(def (%spin-unlock-if-held! lock held-box)
+  (declare (not safe) (not interrupts-enabled))
+  (when (##vector-ref held-box 0)
+    (##vector-set! held-box 0 #f)
+    (__atomic-struct-cas! lock 1 (##current-thread) #f 2)))
+
+(definline (%spin-lock-into! (lock : SpinLock) held-box)
+  (let ((self (##current-thread)))
     (declare (not interrupts-enabled))
-    (let ((self (##current-thread)))
-      (let again ((spin 0))
-        (let ((cur (__atomic-struct-ref lock 1 1)))
-          (cond
-           ((not cur)
-            (let ((owner (__atomic-struct-cas! lock 1 #f self 1)))
-              (when owner
-                (if (##fx< spin max-spin)
-                  (begin
-                    (__cpu-relax!)
-                    (again (##fx+ spin 1)))
-                  (begin
-                    (__check-spin-deadlock! lock owner self)
-                    (##thread-yield!)
-                    (again 0))))))
-           ((##fx< spin max-spin)
-            (__cpu-relax!)
-            (cond-expand
-              ((not gerbil-smp)
-               (##thread-yield!)))
-            (again (##fx+ spin 1)))
-           (else
-            (__check-spin-deadlock! lock cur self)
-            (##thread-yield!)
-            (again 0))))))))
+    (unless (%spin-trylock-into! lock self held-box)
+      (%spin-lock-slow! lock self held-box))))
+
+(definline (spin-lock! (lock : SpinLock))
+  (let ((self (##current-thread)))
+    (declare (not interrupts-enabled))
+    (unless (%spin-trylock-into! lock self #f)
+      (%spin-lock-slow! lock self #f))))
 
 (def (__check-spin-deadlock! lock owner self)
   (declare (not interrupts-enabled))
@@ -71,13 +125,19 @@
    (~ (do-with-spin-lock lock-expr body rest ...)
       klass))
   ((_ lock-expr body rest ...)
-   (let ((__lock lock-expr))
-     (spin-lock! __lock)
-     (let ((__eh (##current-exception-handler)))
-       (##with-exception-handler
-        (lambda (__exn)
-          (spin-unlock! __lock)
-          (__eh __exn))
-        (lambda ()
-          (begin0 (__call-with-runtime-barrier (lambda () body rest ...))
-            (spin-unlock! __lock))))))))
+   (let ((__lock lock-expr)
+         (__eh (##current-exception-handler))
+         (__held-box (##vector #f)))
+     (##with-exception-handler
+      (lambda (__exn)
+        (with-catch void
+          (lambda ()
+            (%spin-unlock-if-held! __lock __held-box)
+            (__eh __exn)))
+        ;; if the handler returns here the state is inconsistent -- we need to bail
+        (##thread-end-with-uncaught-exception! __exn))
+      (lambda ()
+        (%spin-lock-into! __lock __held-box)
+        (let ((__res (__call-with-runtime-barrier (lambda () body rest ...))))
+          (%spin-unlock-if-held! __lock __held-box)
+          __res))))))

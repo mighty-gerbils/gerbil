@@ -5,6 +5,7 @@
         :std/iter
         :std/sync/atomic
         :std/sync/threads
+        :gerbil/runtime/util
         ./rwlock)
 (export rwlock-cooperative-test)
 
@@ -235,7 +236,104 @@
           (for-each (lambda (t) (thread-join! t 30.0)) workers)
           (check (atomic-fxbox-ref violations (memory-order acquire)) => 0)
           (check (rwlock-test-state rw) => [0 #f 0])
-          (check (fx> shared 0) => #t))))))
+          (check (fx> shared 0) => #t))
+        ;; 3. Oversubscribed do-with-read-lock / do-with-write-lock / inverse do-with-rwlock
+        ;;    async-abort storm (models concurrent socket I/O wait + close + cancellation).
+        (let* ((rw (make-rwlock 'prop-inverse-abort))
+               ;; Cleanup-free mutual-exclusion witnesses (immune to interpreter poll races):
+               ;; writers stamp `w-witness[0] = self` and check readers==0; readers stamp
+               ;; `r-epoch` and check `rw.writer == #f` before and after inverse release.
+               (w-witness (vector #f))
+               (violations (vector 0))
+               (stop (make-atomic-fxbox 0))
+               (nreaders (fx* pcount 2))
+               (readers
+                (for/collect (rid (in-range nreaders))
+                  (spawn
+                   (lambda ()
+                     (let ((i 0))
+                       (let outer ()
+                         (with-catch
+                          (lambda (_) (outer))
+                          (lambda ()
+                            (let lp ()
+                              (when (fx< i 60)
+                                (set! i (fx+ i 1))
+                                (do-with-read-lock rw
+                                  (using (r rw :- RWLock)
+                                    (when r.writer
+                                      (__atomic-fx-fetch-add! violations 0 1 0))
+                                    (do-with-rwlock rw
+                                      (thread-yield!)
+                                      rwlock-read-unlock!
+                                      rwlock-read-lock!)
+                                    (when r.writer
+                                      (__atomic-fx-fetch-add! violations 0 1 0))))
+                                (lp)))))))
+                     'r-done))))
+               (writers
+                (for/collect (_ (in-range pcount))
+                  (spawn
+                   (lambda ()
+                     (let ((self (current-thread))
+                           (i 0))
+                       (let outer ()
+                         (with-catch
+                          (lambda (_) (outer))
+                          (lambda ()
+                            (let lp ()
+                              (when (fx< i 40)
+                                (set! i (fx+ i 1))
+                                (do-with-write-lock rw
+                                  (begin
+                                    (vector-set! w-witness 0 self)
+                                    (thread-yield!)
+                                    (unless (eq? (vector-ref w-witness 0) self)
+                                      (__atomic-fx-fetch-add! violations 0 1 0))
+                                    (when (not (fx= (rwlock-readers rw) 0))
+                                      (__atomic-fx-fetch-add! violations 0 1 0))))
+                                (lp)))))))
+                     'w-done))))
+               (all-threads (append readers writers))
+               (ntotal (length all-threads))
+               (attacker
+                (spawn
+                 (lambda ()
+                   (let lp ((k 0))
+                     (when (and (fx< k 150)
+                                (fx= (atomic-fxbox-ref stop (memory-order acquire)) 0))
+                       (let ((target (list-ref all-threads (fxmodulo k ntotal))))
+                         (with-catch void
+                           (lambda ()
+                             (##thread-intr! target #t (lambda () (raise 'rw-macro-aborted))))))
+                       (thread-sleep! 0.0002)
+                       (lp (fx+ k 1))))
+                   'att-done))))
+          (for-each (lambda (t)
+                      (let ((r (with-catch
+                                (lambda (e)
+                                  (if (and (uncaught-exception? e)
+                                           (eq? (uncaught-exception-reason e) 'rw-macro-aborted))
+                                    'aborted
+                                    (raise e)))
+                                (lambda () (thread-join! t 30.0 'hung)))))
+                        (check (or (eq? r 'r-done) (eq? r 'aborted)) => #t)))
+                    readers)
+          (for-each (lambda (t)
+                      (let ((r (with-catch
+                                (lambda (e)
+                                  (if (and (uncaught-exception? e)
+                                           (eq? (uncaught-exception-reason e) 'rw-macro-aborted))
+                                    'aborted
+                                    (raise e)))
+                                (lambda () (thread-join! t 30.0 'hung)))))
+                        (check (or (eq? r 'w-done) (eq? r 'aborted)) => #t)))
+                    writers)
+          (atomic-fxbox-set! stop 1 (memory-order release))
+          (check (thread-join! attacker 10.0 'hung) => 'att-done)
+          (check (:- (__atomic-fx-load violations 0 1) :fixnum) => 0)
+          (check (rwlock-test-state rw) => [0 #f 0])
+          (rwlock-test-progress! rw))))))
 
 (cond-expand
   ;; this test is quite flaky on CI (it is a race condition after all)

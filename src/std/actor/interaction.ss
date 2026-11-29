@@ -3,6 +3,7 @@
 ;;; actor interaction primitives
 (import :std/error
         :std/stxparam
+        :std/sync/mutex-guard
         :std/time/time
         :std/time/precise
         :gerbil/runtime/util
@@ -423,6 +424,7 @@
 ;; mailbox utilities
 (def mailbox-timeout '#(timeout))
 (def mailbox-empty '#(empty))
+(def %mailbox-retry '#(mailbox-retry))
 
 (cond-expand
  (gerbil-smp
@@ -431,7 +433,6 @@
     macro-mailbox-mutex
     macro-mailbox-condvar
     macro-condvar-name-set!
-    macro-mutex-lock-anonymously!
     macro-mutex-unlock!
     ##thread-send-with-mb
     ##mutex-signal-and-condvar-wait!
@@ -463,31 +464,34 @@
           (##thread-send-with-mb thread mb obj))
         (thread-send thread obj))))
 
+  ;; All mailbox-mutex operations use owned mutex guards (`:std/sync/mutex-guard`)
+  ;; instead of `macro-mutex-lock-anonymously!`. This eliminates the Gambit SMP
+  ;; contended anonymous-mutex handoff deadlock under async `##thread-intr!`
+  ;; while remaining 100% compatible with Gambit's `##thread-send-with-mb`
+  ;; (whose anonymous acquire also transparently self-heals abandoned state).
   (def (mailbox-rewind-fast!)
     (declare (not interrupts-enabled))
     (let* ((mb (mailbox-get-self-fast!))
            (mutex (macro-mailbox-mutex mb)))
-      (##check-heap-limit)
-      (macro-mutex-lock-anonymously! mutex #f)
-      (macro-mailbox-cursor-set! mb #f)
-      (macro-mutex-unlock! mutex)
+      (with-internal-mutex-uninterruptible! mutex
+        (macro-mailbox-cursor-set! mb #f)
+        (macro-mutex-unlock! mutex))
       (void)))
 
   (def (mailbox-extract-and-rewind-fast!)
     (declare (not interrupts-enabled))
     (let* ((mb (mailbox-get-self-fast!))
            (mutex (macro-mailbox-mutex mb)))
-      (##check-heap-limit)
-      (macro-mutex-lock-anonymously! mutex #f)
-      (let ((cursor (macro-mailbox-cursor mb)))
-        (when cursor
-          (let* ((next (macro-fifo-next cursor))
-                 (next2 (macro-fifo-next next)))
-            (macro-fifo-next-set! cursor next2)
-            (when (##not (##pair? next2))
-              (macro-fifo-tail-set! (macro-mailbox-fifo mb) cursor))
-            (macro-mailbox-cursor-set! mb #f))))
-      (macro-mutex-unlock! mutex)
+      (with-internal-mutex-uninterruptible! mutex
+        (let ((cursor (macro-mailbox-cursor mb)))
+          (when cursor
+            (let* ((next (macro-fifo-next cursor))
+                   (next2 (macro-fifo-next next)))
+              (macro-fifo-next-set! cursor next2)
+              (when (##not (##pair? next2))
+                (macro-fifo-tail-set! (macro-mailbox-fifo mb) cursor))
+              (macro-mailbox-cursor-set! mb #f))))
+        (macro-mutex-unlock! mutex))
       (void)))
 
   ;; Unconditional single-lock FIFO pop for routers/consumers that consume every message.
@@ -495,24 +499,28 @@
     (declare (not interrupts-enabled))
     (let* ((mb (mailbox-get-self-fast!))
            (mutex (macro-mailbox-mutex mb))
-           (fifo (macro-mailbox-fifo mb)))
-      (##check-heap-limit)
-      (macro-mutex-lock-anonymously! mutex #f)
-      (let ((first (macro-fifo-next fifo)))
-        (if (##pair? first)
-          (let ((elem (macro-fifo-elem first))
-                (nxt (macro-fifo-next first)))
-            (macro-fifo-next-set! fifo nxt)
-            (when (##not (##pair? nxt))
-              (macro-fifo-tail-set! fifo fifo))
-            (macro-mailbox-cursor-set! mb #f)
-            (macro-mutex-unlock! mutex)
-            (let ()
-              (declare (interrupts-enabled))
-              elem))
-          (begin
-            (macro-mutex-unlock! mutex)
-            mailbox-empty)))))
+           (fifo (macro-mailbox-fifo mb))
+           (empty mailbox-empty))
+      (let ((res
+             (with-internal-mutex-uninterruptible! mutex
+               (let ((first (macro-fifo-next fifo)))
+                 (if (##pair? first)
+                   (let ((elem (macro-fifo-elem first))
+                         (nxt (macro-fifo-next first)))
+                     (macro-fifo-next-set! fifo nxt)
+                     (when (##not (##pair? nxt))
+                       (macro-fifo-tail-set! fifo fifo))
+                     (macro-mailbox-cursor-set! mb #f)
+                     (macro-mutex-unlock! mutex)
+                     elem)
+                   (begin
+                     (macro-mutex-unlock! mutex)
+                     empty))))))
+        (if (##eq? res empty)
+          empty
+          (let ()
+            (declare (interrupts-enabled))
+            res)))))
 
   ;; Single-lock FIFO pop with raw Unix flonum deadline (#f -> infinite wait).
   (def (mailbox-take-deadline! deadline)
@@ -521,33 +529,42 @@
            (mutex (macro-mailbox-mutex mb))
            (cv (macro-mailbox-condvar mb))
            (fifo (macro-mailbox-fifo mb))
+           (retry %mailbox-retry)
+           (tmout mailbox-timeout)
            (timeout
             (if (##not deadline)
               #t
               (let ((dl (if (##flonum? deadline) deadline (exact->inexact deadline))))
                 (if (##fl< (##current-time-point) dl) dl #f)))))
       (let loop ((tm timeout))
-        (##check-heap-limit)
-        (macro-mutex-lock-anonymously! mutex #f)
-        (let ((first (macro-fifo-next fifo)))
-          (if (##pair? first)
-            (let ((elem (macro-fifo-elem first))
-                  (nxt (macro-fifo-next first)))
-              (macro-fifo-next-set! fifo nxt)
-              (when (##not (##pair? nxt))
-                (macro-fifo-tail-set! fifo fifo))
-              (macro-mailbox-cursor-set! mb #f)
-              (macro-mutex-unlock! mutex)
-              (let ()
-                (declare (interrupts-enabled))
-                elem))
-            (begin
-              (macro-condvar-name-set! cv #t)
-              (if (##mutex-signal-and-condvar-wait! mutex cv tm)
-                (loop (if (##flonum? tm)
-                        (if (##fl< (##current-time-point) tm) tm #f)
-                        tm))
-                mailbox-timeout)))))))
+        (let ((res
+               (with-internal-mutex-cancellable! mutex
+                 (let ((first (macro-fifo-next fifo)))
+                   (if (##pair? first)
+                     (let ((elem (macro-fifo-elem first))
+                           (nxt (macro-fifo-next first)))
+                       (macro-fifo-next-set! fifo nxt)
+                       (when (##not (##pair? nxt))
+                         (macro-fifo-tail-set! fifo fifo))
+                       (macro-mailbox-cursor-set! mb #f)
+                       (macro-mutex-unlock! mutex)
+                       elem)
+                     (begin
+                       (macro-condvar-name-set! cv #t)
+                       (if (##mutex-signal-and-condvar-wait! mutex cv tm)
+                         retry
+                         tmout)))))))
+          (cond
+           ((##eq? res retry)
+            (loop (if (##flonum? tm)
+                    (if (##fl< (##current-time-point) tm) tm #f)
+                    tm)))
+           ((##eq? res tmout)
+            tmout)
+           (else
+            (let ()
+              (declare (interrupts-enabled))
+              res)))))))
 
   ;; Single-lock FIFO pop with standard Gambit absrel timeout (#f/absent/real/time).
   (def (mailbox-take-timeout! expiry)
@@ -556,57 +573,70 @@
            (mutex (macro-mailbox-mutex mb))
            (cv (macro-mailbox-condvar mb))
            (fifo (macro-mailbox-fifo mb))
+           (retry %mailbox-retry)
+           (tmout mailbox-timeout)
            (timeout
             (if (or (##not expiry) (##eq? expiry absent-obj))
               #t
               (##absrel-timeout->timeout expiry))))
       (let loop ((tm timeout))
-        (##check-heap-limit)
-        (macro-mutex-lock-anonymously! mutex #f)
-        (let ((first (macro-fifo-next fifo)))
-          (if (##pair? first)
-            (let ((elem (macro-fifo-elem first))
-                  (nxt (macro-fifo-next first)))
-              (macro-fifo-next-set! fifo nxt)
-              (when (##not (##pair? nxt))
-                (macro-fifo-tail-set! fifo fifo))
-              (macro-mailbox-cursor-set! mb #f)
-              (macro-mutex-unlock! mutex)
-              (let ()
-                (declare (interrupts-enabled))
-                elem))
-            (begin
-              (macro-condvar-name-set! cv #t)
-              (if (##mutex-signal-and-condvar-wait! mutex cv tm)
-                (loop (if (##flonum? tm)
-                        (if (##fl< (##current-time-point) tm) tm #f)
-                        tm))
-                mailbox-timeout)))))))
+        (let ((res
+               (with-internal-mutex-cancellable! mutex
+                 (let ((first (macro-fifo-next fifo)))
+                   (if (##pair? first)
+                     (let ((elem (macro-fifo-elem first))
+                           (nxt (macro-fifo-next first)))
+                       (macro-fifo-next-set! fifo nxt)
+                       (when (##not (##pair? nxt))
+                         (macro-fifo-tail-set! fifo fifo))
+                       (macro-mailbox-cursor-set! mb #f)
+                       (macro-mutex-unlock! mutex)
+                       elem)
+                     (begin
+                       (macro-condvar-name-set! cv #t)
+                       (if (##mutex-signal-and-condvar-wait! mutex cv tm)
+                         retry
+                         tmout)))))))
+          (cond
+           ((##eq? res retry)
+            (loop (if (##flonum? tm)
+                    (if (##fl< (##current-time-point) tm) tm #f)
+                    tm)))
+           ((##eq? res tmout)
+            tmout)
+           (else
+            (let ()
+              (declare (interrupts-enabled))
+              res)))))))
 
   (def (mailbox-next-blocking!)
     (declare (not interrupts-enabled))
     (let* ((mb (mailbox-get-self-fast!))
            (mutex (macro-mailbox-mutex mb))
-           (cv (macro-mailbox-condvar mb)))
+           (cv (macro-mailbox-condvar mb))
+           (retry %mailbox-retry))
       (let loop ()
-        (##check-heap-limit)
-        (macro-mutex-lock-anonymously! mutex #f)
-        (let* ((cursor (macro-mailbox-cursor mb))
-               (next (if cursor (macro-fifo-next cursor) (macro-mailbox-fifo mb)))
-               (next2 (macro-fifo-next next)))
-          (if (##pair? next2)
-            (let ((result (macro-fifo-elem next2)))
-              (macro-mailbox-cursor-set! mb next)
-              (macro-mutex-unlock! mutex)
-              (let ()
-                (declare (interrupts-enabled))
-                result))
-            (begin
-              ;; In Gambit's ##mutex-signal-and-condvar-wait!, #t means infinite wait
-              ;; (returned by (##absrel-timeout->timeout #f)), while #f means expired!
-              (macro-condvar-name-set! cv #t)
-              (##mutex-signal-and-condvar-wait! mutex cv #t)
-              (loop)))))))
+        (let ((res
+               (with-internal-mutex-cancellable! mutex
+                 (let* ((cursor (macro-mailbox-cursor mb))
+                        (next (if cursor (macro-fifo-next cursor) (macro-mailbox-fifo mb)))
+                        (next2 (macro-fifo-next next)))
+                   (if (##pair? next2)
+                     (let ((result (macro-fifo-elem next2)))
+                       (macro-mailbox-cursor-set! mb next)
+                       (macro-mutex-unlock! mutex)
+                       result)
+                     (begin
+                       ;; In Gambit's ##mutex-signal-and-condvar-wait!, #t means infinite wait
+                       ;; (returned by (##absrel-timeout->timeout #f)), while #f means expired!
+                       (macro-condvar-name-set! cv #t)
+                       (##mutex-signal-and-condvar-wait! mutex cv #t)
+                       retry))))))
+          (if (##eq? res retry)
+            (loop)
+            (let ()
+              (declare (interrupts-enabled))
+              res))))))
 
   ;; Single-lock cursor scan with raw Unix flonum deadline (#f -> infinite wait).
   (def (mailbox-next-deadline! deadline)
@@ -614,31 +644,40 @@
     (let* ((mb (mailbox-get-self-fast!))
            (mutex (macro-mailbox-mutex mb))
            (cv (macro-mailbox-condvar mb))
+           (retry %mailbox-retry)
+           (tmout mailbox-timeout)
            (timeout
             (if (##not deadline)
               #t
               (let ((dl (if (##flonum? deadline) deadline (exact->inexact deadline))))
                 (if (##fl< (##current-time-point) dl) dl #f)))))
       (let loop ((tm timeout))
-        (##check-heap-limit)
-        (macro-mutex-lock-anonymously! mutex #f)
-        (let* ((cursor (macro-mailbox-cursor mb))
-               (next (if cursor (macro-fifo-next cursor) (macro-mailbox-fifo mb)))
-               (next2 (macro-fifo-next next)))
-          (if (##pair? next2)
-            (let ((result (macro-fifo-elem next2)))
-              (macro-mailbox-cursor-set! mb next)
-              (macro-mutex-unlock! mutex)
-              (let ()
-                (declare (interrupts-enabled))
-                result))
-            (begin
-              (macro-condvar-name-set! cv #t)
-              (if (##mutex-signal-and-condvar-wait! mutex cv tm)
-                (loop (if (##flonum? tm)
-                        (if (##fl< (##current-time-point) tm) tm #f)
-                        tm))
-                mailbox-timeout)))))))
+        (let ((res
+               (with-internal-mutex-cancellable! mutex
+                 (let* ((cursor (macro-mailbox-cursor mb))
+                        (next (if cursor (macro-fifo-next cursor) (macro-mailbox-fifo mb)))
+                        (next2 (macro-fifo-next next)))
+                   (if (##pair? next2)
+                     (let ((result (macro-fifo-elem next2)))
+                       (macro-mailbox-cursor-set! mb next)
+                       (macro-mutex-unlock! mutex)
+                       result)
+                     (begin
+                       (macro-condvar-name-set! cv #t)
+                       (if (##mutex-signal-and-condvar-wait! mutex cv tm)
+                         retry
+                         tmout)))))))
+          (cond
+           ((##eq? res retry)
+            (loop (if (##flonum? tm)
+                    (if (##fl< (##current-time-point) tm) tm #f)
+                    tm)))
+           ((##eq? res tmout)
+            tmout)
+           (else
+            (let ()
+              (declare (interrupts-enabled))
+              res)))))))
 
   ;; Single-lock cursor scan with standard Gambit absrel timeout (#f/absent/real/time).
   (def (mailbox-next-timeout! expiry)
@@ -646,30 +685,39 @@
     (let* ((mb (mailbox-get-self-fast!))
            (mutex (macro-mailbox-mutex mb))
            (cv (macro-mailbox-condvar mb))
+           (retry %mailbox-retry)
+           (tmout mailbox-timeout)
            (timeout
             (if (or (##not expiry) (##eq? expiry absent-obj))
               #t
               (##absrel-timeout->timeout expiry))))
       (let loop ((tm timeout))
-        (##check-heap-limit)
-        (macro-mutex-lock-anonymously! mutex #f)
-        (let* ((cursor (macro-mailbox-cursor mb))
-               (next (if cursor (macro-fifo-next cursor) (macro-mailbox-fifo mb)))
-               (next2 (macro-fifo-next next)))
-          (if (##pair? next2)
-            (let ((result (macro-fifo-elem next2)))
-              (macro-mailbox-cursor-set! mb next)
-              (macro-mutex-unlock! mutex)
-              (let ()
-                (declare (interrupts-enabled))
-                result))
-            (begin
-              (macro-condvar-name-set! cv #t)
-              (if (##mutex-signal-and-condvar-wait! mutex cv tm)
-                (loop (if (##flonum? tm)
-                        (if (##fl< (##current-time-point) tm) tm #f)
-                        tm))
-                mailbox-timeout)))))))
+        (let ((res
+               (with-internal-mutex-cancellable! mutex
+                 (let* ((cursor (macro-mailbox-cursor mb))
+                        (next (if cursor (macro-fifo-next cursor) (macro-mailbox-fifo mb)))
+                        (next2 (macro-fifo-next next)))
+                   (if (##pair? next2)
+                     (let ((result (macro-fifo-elem next2)))
+                       (macro-mailbox-cursor-set! mb next)
+                       (macro-mutex-unlock! mutex)
+                       result)
+                     (begin
+                       (macro-condvar-name-set! cv #t)
+                       (if (##mutex-signal-and-condvar-wait! mutex cv tm)
+                         retry
+                         tmout)))))))
+          (cond
+           ((##eq? res retry)
+            (loop (if (##flonum? tm)
+                    (if (##fl< (##current-time-point) tm) tm #f)
+                    tm)))
+           ((##eq? res tmout)
+            tmout)
+           (else
+            (let ()
+              (declare (interrupts-enabled))
+              res)))))))
 
   ;; Dedicated single-lock SMP reply receiver for `->>>` / `->>`:
   ;; Keeps the entire scan+wait loop inside (declare (not interrupts-enabled)),
@@ -684,6 +732,8 @@
            (mutex (macro-mailbox-mutex mb))
            (cv (macro-mailbox-condvar mb))
            (fifo (macro-mailbox-fifo mb))
+           (retry %mailbox-retry)
+           (tmout mailbox-timeout)
            (dl-fl (if (##flonum? deadline) deadline (exact->inexact deadline)))
            (init-now-fl (if (##flonum? initial-now) initial-now (##current-time-point)))
            (init-sec (%fl->fixnum-floor init-now-fl))
@@ -693,142 +743,145 @@
             (let ()
               (declare (not interrupts-enabled))
               (let loop ((cur-sec init-sec) (tm init-tm) (woke? #f))
-                (##check-heap-limit)
-                (macro-mutex-lock-anonymously! mutex #f)
-                (let scan ((prev fifo)
-                           (cur (macro-fifo-next fifo))
-                           (csec cur-sec)
-                           (refreshed? (##not woke?)))
-                  (if (##pair? cur)
-                    (let ((elem (macro-fifo-elem cur))
-                          (nxt (macro-fifo-next cur)))
-                      (if (Envelope? elem)
-                        (let ((opts (&Envelope-options elem)))
-                          (if (and opts (&Options-expire opts))
-                            (let ((exp (&Options-expire opts)))
-                              (if (and (##fixnum? exp) (##fixnum? csec) (##fx<= exp csec))
-                                ;; Definitely expired: unlink in place
-                                (begin
-                                  (macro-fifo-next-set! prev nxt)
-                                  (when (##not (##pair? nxt))
-                                    (macro-fifo-tail-set! fifo prev))
-                                  (scan prev nxt csec refreshed?))
-                                ;; Lazily refresh clock only for earlier-deadline envelopes after wakeup
-                                (if (and (##not refreshed?)
-                                         (##fixnum? exp)
-                                         (##fixnum? dl-sec)
-                                         (##fx< exp dl-sec))
-                                  (let ((ns (%fl->fixnum-floor (##current-time-point))))
-                                    (if (and (##fixnum? ns) (##fx<= exp ns))
-                                      (begin
-                                        (macro-fifo-next-set! prev nxt)
-                                        (when (##not (##pair? nxt))
-                                          (macro-fifo-tail-set! fifo prev))
-                                        (scan prev nxt ns #t))
-                                      (if (and (##eqv? (&Envelope-continue elem) seqno)
-                                               (let ((ep (&Envelope-protocol elem)))
-                                                 (or (##eq? ep protocol) (##string=? ep protocol))))
-                                        (begin
-                                          (macro-fifo-next-set! prev nxt)
-                                          (when (##not (##pair? nxt))
-                                            (macro-fifo-tail-set! fifo prev))
-                                          (macro-mailbox-cursor-set! mb #f)
-                                          (macro-mutex-unlock! mutex)
-                                          elem)
-                                        (scan cur nxt ns #t))))
-                                  (if (and (##eqv? (&Envelope-continue elem) seqno)
-                                           (let ((ep (&Envelope-protocol elem)))
-                                             (or (##eq? ep protocol) (##string=? ep protocol))))
-                                    (begin
-                                      (macro-fifo-next-set! prev nxt)
-                                      (when (##not (##pair? nxt))
-                                        (macro-fifo-tail-set! fifo prev))
-                                      (macro-mailbox-cursor-set! mb #f)
-                                      (macro-mutex-unlock! mutex)
-                                      elem)
-                                    (scan cur nxt csec refreshed?)))))
-                            ;; No expire option on this envelope: direct match check
-                            (if (and (##eqv? (&Envelope-continue elem) seqno)
-                                     (let ((ep (&Envelope-protocol elem)))
-                                       (or (##eq? ep protocol) (##string=? ep protocol))))
-                              (begin
-                                (macro-fifo-next-set! prev nxt)
-                                (when (##not (##pair? nxt))
-                                  (macro-fifo-tail-set! fifo prev))
-                                (macro-mailbox-cursor-set! mb #f)
-                                (macro-mutex-unlock! mutex)
-                                elem)
-                              (scan cur nxt csec refreshed?))))
-                        (scan cur nxt csec refreshed?)))
-                    ;; Not found in current FIFO snapshot: only refresh clock before re-sleeping
-                    (let ((wait-tm (if woke?
-                                     (if (##fl< (##current-time-point) dl-fl) dl-fl #f)
-                                     tm)))
-                      (macro-condvar-name-set! cv #t)
-                      (if (##mutex-signal-and-condvar-wait! mutex cv wait-tm)
-                        (loop csec dl-fl #t)
-                        (begin
-                          (##check-heap-limit)
-                          (macro-mutex-lock-anonymously! mutex #f)
-                          (macro-mailbox-cursor-set! mb #f)
-                          (macro-mutex-unlock! mutex)
-                          mailbox-timeout)))))))))
-      (if (##eq? found mailbox-timeout)
+                (let ((res
+                       (with-internal-mutex-cancellable! mutex
+                         (let scan ((prev fifo)
+                                    (cur (macro-fifo-next fifo))
+                                    (csec cur-sec)
+                                    (refreshed? (##not woke?)))
+                           (if (##pair? cur)
+                             (let ((elem (macro-fifo-elem cur))
+                                   (nxt (macro-fifo-next cur)))
+                               (if (Envelope? elem)
+                                 (let ((opts (&Envelope-options elem)))
+                                   (if (and opts (&Options-expire opts))
+                                     (let ((exp (&Options-expire opts)))
+                                       (if (and (##fixnum? exp) (##fixnum? csec) (##fx<= exp csec))
+                                         ;; Definitely expired: unlink in place
+                                         (begin
+                                           (macro-fifo-next-set! prev nxt)
+                                           (when (##not (##pair? nxt))
+                                             (macro-fifo-tail-set! fifo prev))
+                                           (scan prev nxt csec refreshed?))
+                                         ;; Lazily refresh clock only for earlier-deadline envelopes after wakeup
+                                         (if (and (##not refreshed?)
+                                                  (##fixnum? exp)
+                                                  (##fixnum? dl-sec)
+                                                  (##fx< exp dl-sec))
+                                           (let ((ns (%fl->fixnum-floor (##current-time-point))))
+                                             (if (and (##fixnum? ns) (##fx<= exp ns))
+                                               (begin
+                                                 (macro-fifo-next-set! prev nxt)
+                                                 (when (##not (##pair? nxt))
+                                                   (macro-fifo-tail-set! fifo prev))
+                                                 (scan prev nxt ns #t))
+                                               (if (and (##eqv? (&Envelope-continue elem) seqno)
+                                                        (let ((ep (&Envelope-protocol elem)))
+                                                          (or (##eq? ep protocol) (##string=? ep protocol))))
+                                                 (begin
+                                                   (macro-fifo-next-set! prev nxt)
+                                                   (when (##not (##pair? nxt))
+                                                     (macro-fifo-tail-set! fifo prev))
+                                                   (macro-mailbox-cursor-set! mb #f)
+                                                   (macro-mutex-unlock! mutex)
+                                                   elem)
+                                                 (scan cur nxt ns #t))))
+                                           (if (and (##eqv? (&Envelope-continue elem) seqno)
+                                                    (let ((ep (&Envelope-protocol elem)))
+                                                      (or (##eq? ep protocol) (##string=? ep protocol))))
+                                             (begin
+                                               (macro-fifo-next-set! prev nxt)
+                                               (when (##not (##pair? nxt))
+                                                 (macro-fifo-tail-set! fifo prev))
+                                               (macro-mailbox-cursor-set! mb #f)
+                                               (macro-mutex-unlock! mutex)
+                                               elem)
+                                             (scan cur nxt csec refreshed?)))))
+                                     ;; No expire option on this envelope: direct match check
+                                     (if (and (##eqv? (&Envelope-continue elem) seqno)
+                                              (let ((ep (&Envelope-protocol elem)))
+                                                (or (##eq? ep protocol) (##string=? ep protocol))))
+                                       (begin
+                                         (macro-fifo-next-set! prev nxt)
+                                         (when (##not (##pair? nxt))
+                                           (macro-fifo-tail-set! fifo prev))
+                                         (macro-mailbox-cursor-set! mb #f)
+                                         (macro-mutex-unlock! mutex)
+                                         elem)
+                                       (scan cur nxt csec refreshed?))))
+                                 (scan cur nxt csec refreshed?)))
+                             ;; Not found in current FIFO snapshot: only refresh clock before re-sleeping
+                             (let ((wait-tm (if woke?
+                                              (if (##fl< (##current-time-point) dl-fl) dl-fl #f)
+                                              tm)))
+                               (macro-condvar-name-set! cv #t)
+                               (if (##mutex-signal-and-condvar-wait! mutex cv wait-tm)
+                                 retry
+                                 tmout)))))))
+                  (cond
+                   ((##eq? res retry)
+                    (loop cur-sec dl-fl #t))
+                   ((##eq? res tmout)
+                    (with-internal-mutex-uninterruptible! mutex
+                      (macro-mailbox-cursor-set! mb #f)
+                      (macro-mutex-unlock! mutex))
+                    tmout)
+                   (else res)))))))
+      (if (##eq? found tmout)
         (raise-timeout receive "receive timeout" (seconds->time deadline))
         (:- found Envelope))))
 
-  ;; Synchronize directly with Gambit's SMP mailbox mutex protocol
-  ;; (##check-heap-limit + anonymous lock), avoiding owned-mutex BTQ linking
-  ;; and abandoned-mutex state if an actor terminates concurrently.
+  ;; Nonblocking mailbox cursor inspection under owned mutex guard.
   (def (mailbox-next)
     (declare (not interrupts-enabled))
     (let* ((mb (mailbox-get-self-fast!))
-           (mutex (macro-mailbox-mutex mb)))
-      (##check-heap-limit)
-      (macro-mutex-lock-anonymously! mutex #f)
-      (let* ((cursor
-              (macro-mailbox-cursor mb))
-             (next
-              (if cursor
-                (macro-fifo-next cursor)
-                (macro-mailbox-fifo mb)))
-             (next2
-              (macro-fifo-next next)))
-        (if (##pair? next2)
-          (let ((result (macro-fifo-elem next2)))
-            (macro-mailbox-cursor-set! mb next)
-            (macro-mutex-unlock! mutex)
-            result)
-          (begin
-            (macro-mutex-unlock! mutex)
-            mailbox-empty)))))
+           (mutex (macro-mailbox-mutex mb))
+           (empty mailbox-empty))
+      (with-internal-mutex-uninterruptible! mutex
+        (let* ((cursor
+                (macro-mailbox-cursor mb))
+               (next
+                (if cursor
+                  (macro-fifo-next cursor)
+                  (macro-mailbox-fifo mb)))
+               (next2
+                (macro-fifo-next next)))
+          (if (##pair? next2)
+            (let ((result (macro-fifo-elem next2)))
+              (macro-mailbox-cursor-set! mb next)
+              (macro-mutex-unlock! mutex)
+              result)
+            (begin
+              (macro-mutex-unlock! mutex)
+              empty))))))
+
   ;; Removes the current message and returns the next without rewinding the cursor.
   (def (mailbox-extract-and-next)
     (declare (not interrupts-enabled))
     (let* ((mb (mailbox-get-self-fast!))
-           (mutex (macro-mailbox-mutex mb)))
-      (##check-heap-limit)
-      (macro-mutex-lock-anonymously! mutex #f)
-      (let* ((cursor
-              (macro-mailbox-cursor mb))
-             (result
-              (if cursor
-                (let* ((current
-                        (macro-fifo-next cursor))
-                       (next
-                        (macro-fifo-next current)))
-                  (macro-fifo-next-set! cursor next)
-                  (if (##pair? next)
-                    (macro-fifo-elem next)
-                    (begin
-                      (macro-fifo-tail-set! (macro-mailbox-fifo mb) cursor)
-                      ;; Keep traversal positioned at the new tail.
-                      (macro-fifo-next-set! current cursor)
-                      (macro-mailbox-cursor-set! mb current)
-                      mailbox-empty)))
-                mailbox-empty)))
-        (macro-mutex-unlock! mutex)
-        result))))
+           (mutex (macro-mailbox-mutex mb))
+           (empty mailbox-empty))
+      (with-internal-mutex-uninterruptible! mutex
+        (let* ((cursor
+                (macro-mailbox-cursor mb))
+               (result
+                (if cursor
+                  (let* ((current
+                          (macro-fifo-next cursor))
+                         (next
+                          (macro-fifo-next current)))
+                    (macro-fifo-next-set! cursor next)
+                    (if (##pair? next)
+                      (macro-fifo-elem next)
+                      (begin
+                        (macro-fifo-tail-set! (macro-mailbox-fifo mb) cursor)
+                        ;; Keep traversal positioned at the new tail.
+                        (macro-fifo-next-set! current cursor)
+                        (macro-mailbox-cursor-set! mb current)
+                        empty)))
+                  empty)))
+          (macro-mutex-unlock! mutex)
+          result)))))
  (else
   (def (thread-send-fast! thread obj)
     (thread-send thread obj))

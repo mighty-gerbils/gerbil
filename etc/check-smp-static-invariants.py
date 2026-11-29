@@ -61,9 +61,7 @@ MUTEX_UNLOCK_OOL = "___G__23__23_mutex_2d_unlock_2d_out_2d_of_2d_line_21_"
 MUTEX_CONDVAR_WAIT = "___G__23__23_mutex_2d_signal_2d_and_2d_condvar_2d_wait_21_"
 
 OWNED_MUTEX_ENFORCED_PREFIXES = (
-    "std__sync__",
-    "std__db__connpool.c",
-    "std__actor__nursery.c",
+    "std__",
 )
 
 FORBIDDEN_IN_ANON_LOCK = {
@@ -296,6 +294,54 @@ def check_c_file(
                 errors.append(
                     f"{path.name}:{proc_name}: ___POLL found in mutex-guard runtime helper"
                 )
+
+        # Rule 3c: std__sync__spinlock.c atomic lock/unlock helpers must be 100% ___POLL-free,
+        # while %spin-safepoint! MUST keep ___POLL( and %spin-lock-slow! MUST either execute
+        # ___POLL( (inlined safepoint) or call %spin-safepoint! on its unlocked retry path,
+        # with ZERO ___POLL( on its acquired return block.
+        if path.name == "std__sync__spinlock.c":
+            if any(
+                proc_name.endswith(s)
+                for s in (
+                    "_25_spin_2d_trylock_2d_into_21_",
+                    "_25_spin_2d_burst_2d_into_21_",
+                    "_25_spin_2d_unlock_2d_if_2d_held_21_",
+                )
+            ):
+                if POLL_RE.search(body):
+                    errors.append(
+                        f"{path.name}:{proc_name}: ___POLL found in atomic spinlock helper"
+                    )
+            elif proc_name.endswith("_25_spin_2d_safepoint_21_"):
+                if not POLL_RE.search(body):
+                    errors.append(
+                        f"{path.name}:{proc_name}: missing ___POLL STW-GC safepoint in %spin-safepoint!"
+                    )
+            elif proc_name.endswith("_25_spin_2d_lock_2d_slow_21_"):
+                has_safepoint = (
+                    POLL_RE.search(body) is not None
+                    or "_25_spin_2d_safepoint_21_" in body
+                )
+                if not has_safepoint:
+                    errors.append(
+                        f"{path.name}:{proc_name}: missing ___POLL / %spin-safepoint! in %spin-lock-slow! (STW-GC AB-BA deadlock risk)"
+                    )
+                # Ensure the acquired-return block (target of ___IF(___EQP(___R1,___TRU))) is 100% ___POLL-free.
+                m_acq = re.search(
+                    r"___IF\(___EQP\(___R1,___TRU\)\)\s*\n\s*___GOTO\((___L_[A-Za-z0-9_]+)\)",
+                    body,
+                )
+                if m_acq:
+                    acq_lbl = m_acq.group(1)
+                    idx_lbl = body.find(f"___DEF_GLBL({acq_lbl})")
+                    if idx_lbl != -1:
+                        acq_tail = body[idx_lbl:]
+                        end_ret = acq_tail.find("___JUMPRET(")
+                        acq_block = acq_tail[: end_ret + 32] if end_ret != -1 else acq_tail
+                        if POLL_RE.search(acq_block):
+                            errors.append(
+                                f"{path.name}:{proc_name}: ___POLL found on acquired-return block `{acq_lbl}`"
+                            )
 
     return errors
 

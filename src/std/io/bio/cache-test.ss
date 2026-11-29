@@ -88,10 +88,16 @@
 
     (test-case "concurrent SMP buffer-cache stress preserves capacities"
       (with-empty-buffer-cache
-        (let* ((sizes #(1 4 8 13 16 64 256 1024 4096 32768))
+        (let* ((vm-cores (##current-vm-processor-count))
+               (build-cores (let ((s (getenv "GERBIL_BUILD_CORES" #f)))
+                              (let ((v (and s (string->number s))))
+                                (if (and (fixnum? v) (fx> v 0)) v 0))))
+               (pcount (max 4 (if (fx> vm-cores 1) vm-cores build-cores)))
+               (nworkers (fx* pcount 2))
+               (sizes #(1 4 8 13 16 64 256 1024 4096 32768))
                (nsizes (vector-length sizes))
                (workers
-                (for/collect (w (in-range 12))
+                (for/collect (w (in-range nworkers))
                   (spawn
                    (lambda ()
                      (let loop ((i 0))
@@ -105,18 +111,23 @@
                            (loop (fx+ i 1)))))
                      'ok)))))
           (for (t workers)
-            (check (thread-join! t) => 'ok)))))
+            (check (thread-join! t 30.0 'hung) => 'ok)))))
 
     (test-case "sharded buffer-cache reuses across threads and tracks size/flush accurately"
       (with-empty-buffer-cache
-        (let* ((ops (make-CacheOps __buffer-cache))
-               (n 12)
+        (let* ((vm-cores (##current-vm-processor-count))
+               (build-cores (let ((s (getenv "GERBIL_BUILD_CORES" #f)))
+                              (let ((v (and s (string->number s))))
+                                (if (and (fixnum? v) (fx> v 0)) v 0))))
+               (pcount (max 4 (if (fx> vm-cores 1) vm-cores build-cores)))
+               (ops (make-CacheOps __buffer-cache))
+               (n (fx* pcount 2))
                (originals (for/collect (_ (in-range n)) (make-u8vector 1024)))
                (putters
                 (for/collect (buf originals)
                   (spawn (lambda () (buffer-cache.put! buf) 'ok)))))
           (for (t putters)
-            (check (thread-join! t) => 'ok))
+            (check (thread-join! t 30.0 'hung) => 'ok))
           (check (CacheOps-size ops) => n)
           (let (got (for/collect (_ (in-range n)) (buffer-cache.get 1024)))
             (check (CacheOps-size ops) => 0)
@@ -126,4 +137,54 @@
               (buffer-cache.put! buf))
             (check (CacheOps-size ops) => n)
             (CacheOps-flush! ops)
-            (check (CacheOps-size ops) => 0)))))))
+            (check (CacheOps-size ops) => 0)))))
+
+    (test-case "async-abort storm during buffer-cache and expt-cache spinlock ops never deadlocks"
+      (with-empty-buffer-cache
+        (let* ((vm-cores (##current-vm-processor-count))
+               (build-cores (let ((s (getenv "GERBIL_BUILD_CORES" #f)))
+                              (let ((v (and s (string->number s))))
+                                (if (and (fixnum? v) (fx> v 0)) v 0))))
+               (pcount (max 4 (if (fx> vm-cores 1) vm-cores build-cores)))
+               (nworkers (fx* pcount 2))
+               (eops (make-CacheOps __expt-cache))
+               (bops (make-CacheOps __buffer-cache))
+               (workers
+                (for/collect (w (in-range nworkers))
+                  (spawn
+                   (lambda ()
+                     (let ((i 0))
+                       (let outer ()
+                         (with-catch
+                          (lambda (_) (outer))
+                          (lambda ()
+                            (let loop ()
+                              (when (fx< i 120)
+                                (let ((cur i))
+                                  (set! i (fx+ cur 1))
+                                  (when (fx= (fxmodulo cur 25) 0)
+                                    (CacheOps-flush! eops))
+                                  (let ((e (expt-cache.get (fx+ 1 (fxmodulo (fx+ w cur) 32)))))
+                                    (unless (> e 0) (error "bad expt" e)))
+                                  (let ((buf (buffer-cache.get (fxshift 1 (fx+ 3 (fxmodulo (fx+ w cur) 8))))))
+                                    (buffer-cache.put! buf)))
+                                (loop)))))))
+                     'ok)))))
+          (for (k (in-range 60))
+            (let ((target (list-ref workers (fxmodulo k (fxquotient nworkers 2)))))
+              (with-catch void
+                (lambda ()
+                  (##thread-intr! target #t (lambda () (raise 'cache-aborted))))))
+            (thread-sleep! 0.0003))
+          (for (t workers)
+            (let ((r (with-catch
+                      (lambda (e)
+                        (if (and (uncaught-exception? e)
+                                 (eq? (uncaught-exception-reason e) 'cache-aborted))
+                          'aborted
+                          (raise e)))
+                      (lambda () (thread-join! t 30.0 'hung)))))
+              (check (or (eq? r 'ok) (eq? r 'aborted)) => #t)))
+          (CacheOps-flush! bops)
+          (check (CacheOps-size bops) => 0)
+          (check (expt-cache.get 10) => 1024))))))
