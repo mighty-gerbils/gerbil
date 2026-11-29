@@ -560,4 +560,69 @@
              (with-handler ((tail: (e2 x) (list 'inner-ok x)))
                (let ((v (perform e1 4)))
                  (list v (perform e2 v))))))
-         => '(41 (inner-ok 41)))))))
+         => '(41 (inner-ok 41)))))
+
+    (test-case "native continuation-barrier linearity, call-in-continuation & resume-with-exception"
+      ;; 1. Composable replay inside nested continuation barriers leaks 0 barriers and never poisons outer capture.
+      (let ((pt-out (make-continuation-prompt-tag 'gb-bar-out))
+            (pt-in  (make-continuation-prompt-tag 'gb-bar-in))
+            (saved #f))
+        (call-with-continuation-prompt
+         (lambda () (fx+ 1 (call-with-composable-continuation (lambda (k) (set! saved k) 0) pt-in)))
+         pt-in)
+        (check
+         (call-with-continuation-prompt
+          (lambda ()
+            (call-with-continuation-barrier
+             (lambda ()
+               (call-with-continuation-barrier
+                (lambda () (fx+ (saved 10) (saved 20))))))
+            (call-with-composable-continuation (lambda (k) (k 77)) pt-out))
+          pt-out)
+         => 77))
+
+      ;; 2. call-in-continuation on composable & one-shot continuations (with pre-CAS rejection).
+      (let ((pt (make-continuation-prompt-tag 'gb-cic-comp))
+            (saved #f))
+        (call-with-continuation-prompt
+         (lambda ()
+           (with-catch
+            (lambda (e) (list 'caught-in-k e))
+            (lambda ()
+              (fx+ 10 (call-with-composable-continuation (lambda (k) (set! saved k) 0) pt)))))
+         pt)
+        (check (call-in-continuation saved (lambda () 32)) => 42)
+        (check (call-in-continuation saved (lambda () (raise 'cic-err))) => '(caught-in-k cic-err)))
+
+      (let ((pt (make-continuation-prompt-tag 'gb-cic-1cc))
+            (saved #f))
+        (call-with-continuation-prompt
+         (lambda ()
+           (let ((v (call/1cc (lambda (k) (set! saved k) 'cap) pt)))
+             (if (eq? v 'cap) 'init (list 'got v))))
+         pt)
+        (check-exception (call-in-continuation saved (lambda () 1)) true)
+        (check (one-shot-continuation-consumed? saved) => #f)
+        (check (call-with-continuation-prompt
+                (lambda () (call-in-continuation saved (lambda () 88)))
+                pt)
+               => '(got 88))
+        (check (one-shot-continuation-consumed? saved) => #t))
+
+      ;; 3. resume-with-exception & resume-with-thunk on one-shot & promoted multi-shot effect continuations.
+      (let ((e1 (make-effect 'gb-rwe-1))
+            (e2 (make-effect 'gb-rwe-ms))
+            (k-ms #f))
+        (check
+         (with-handler (((e1 k v) (resume-with-exception k (list 'err v))))
+           (with-catch
+            (lambda (e) (list 'recovered e))
+            (lambda () (perform e1 9))))
+         => '(recovered (err 9)))
+        (with-handler (((e2 k v) (set! k-ms k) 'susp))
+          (with-catch
+           (lambda (e) (list 'ms-caught e))
+           (lambda () (fx+ 100 (perform e2 0)))))
+        (check (resume-multishot k-ms 23) => 123)
+        (check (resume-with-exception k-ms 'boom) => '(ms-caught boom))
+        (check (resume-with-thunk k-ms (lambda () 55)) => 155)))))

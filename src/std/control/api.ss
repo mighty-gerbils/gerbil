@@ -24,6 +24,7 @@
   call-with-non-composable-continuation
   call/1cc
   call-with-one-shot-composable-continuation
+  call-in-continuation
   one-shot-continuation?
   one-shot-continuation-consumed?
   promote-one-shot-continuation!
@@ -52,6 +53,8 @@
   perform
   resume
   resume-multishot
+  resume-with-thunk
+  resume-with-exception
   effect-continuation?
   effect-capability?
   call-with-tail-capability

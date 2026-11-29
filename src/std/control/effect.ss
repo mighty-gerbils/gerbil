@@ -457,6 +457,59 @@
   (((ek : EffectContinuation) v1 v2 . more)
    (%resume-multishot-dispatch ek v1 v2 more)))
 
+(def (%resume-checked-thunk ek thunk clear?)
+  (let ((sub-k (&EffectContinuation-sub-k ek))
+        (prefix (&EffectContinuation-prefix ek))
+        (cap-marks (&EffectContinuation-marks ek))
+        (cap-handlers (&EffectContinuation-handlers ek))
+        (frame (&EffectContinuation-frame ek)))
+    (when clear?
+      (set! (&EffectContinuation-sub-k ek) #f)
+      (set! (&EffectContinuation-pframe ek) #f)
+      (set! (&EffectContinuation-prefix ek) '())
+      (set! (&EffectContinuation-marks ek) '())
+      (set! (&EffectContinuation-handlers ek) '())
+      (set! (&EffectContinuation-frame ek) #f)
+      (set! (&EffectContinuation-thread ek) #f))
+    (##continuation-capture
+     (lambda (caller-k)
+       (let* ((cst (%tc-fast))
+              (caller-mc (&%TCState-mc cst))
+              (caller-marks (&%TCState-marks cst))
+              (caller-barriers (&%TCState-barriers cst))
+              (caller-handlers (&%TCState-handlers cst))
+              (pframe (%MCFrame 'prompt
+                                (&%HandlerFrame-tag frame)
+                                #f
+                                caller-k
+                                caller-marks
+                                caller-barriers
+                                caller-handlers)))
+         (set! (&%TCState-mc cst)
+           (if (null? prefix)
+             (cons pframe caller-mc)
+             (append prefix (cons pframe caller-mc))))
+         (set! (&%TCState-marks cst)
+           (if (null? cap-marks)
+             caller-marks
+             (append cap-marks caller-marks)))
+         (set! (&%TCState-barriers cst) caller-barriers)
+         (set! (&%TCState-handlers cst)
+           (if (null? cap-handlers)
+             (cons frame caller-handlers)
+             (append cap-handlers (cons frame caller-handlers))))
+         (##continuation-graft sub-k thunk))))))
+
+(def (resume-with-thunk (ek : EffectContinuation) (thunk : :procedure))
+  (let ((prev (:- (__atomic-struct-cas! ek 8 %CONT-ONE-SHOT-LIVE %CONT-ONE-SHOT-CONSUMED 3) :fixnum)))
+    (unless (or (fx= prev %CONT-ONE-SHOT-LIVE)
+                (fx= prev %CONT-MULTISHOT-COW))
+      (raise-context-error resume-with-thunk "effect continuation already consumed" ek))
+    (%resume-checked-thunk ek thunk (fx= prev %CONT-ONE-SHOT-LIVE))))
+
+(def (resume-with-exception (ek : EffectContinuation) exc)
+  (resume-with-thunk ek (lambda () (raise exc))))
+
 ;;;----------------------------------------------------------------------------
 ;;; Lexa O(1) Lexical Capability Handles
 
