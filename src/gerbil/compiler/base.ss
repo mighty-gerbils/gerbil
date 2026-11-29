@@ -283,55 +283,203 @@ namespace: gxc
                        props)))
           (else runtime-props))))
 
-;; parallel build support
-(def __compile-jobs [])
-(def __available-cores
-  (string->number
-   (getenv "GERBIL_BUILD_CORES" "1")))
-(def __jobs-mx (make-mutex))
-(def __jobs-cv (make-condition-variable))
+;; Parallel build support: a fixed worker pool starts when the first job is
+;; submitted, allowing native compilation to overlap with Scheme expansion.
+;; Job dependencies are tracked via completion handles rather than blocked
+;; threads.
+(def (available-build-cores)
+  (let* ((value (getenv "GERBIL_BUILD_CORES" #f))
+         (configured (and value (string->number value))))
+    (if (and (integer? configured) (> configured 0))
+      configured
+      (max 1 (##core-count)))))
 
-(def (add-compile-job! thunk (name (current-compile-context)))
-  (mutex-lock! __jobs-mx)
-  (let (job (make-compile-job thunk name))
-    (set! __compile-jobs (cons job __compile-jobs)))
-  (mutex-unlock! __jobs-mx))
+(def __available-cores (available-build-cores))
+(defstruct compile-executor (submit close))
+(defstruct compile-job-handle (owner completed? failed? dependents))
+(defstruct compile-job-record (body name handle remaining failed?))
+(def __compile-executor #f)
+(def __compile-executor-mx (make-mutex 'compile-executor-lifecycle))
 
-(def (pending-compile-jobs)
-  (mutex-lock! __jobs-mx)
-  (let (result (reverse! __compile-jobs))
-    (set! __compile-jobs [])
-    (mutex-unlock! __jobs-mx)
-    result))
+(def (open-compile-executor)
+  (def mx (make-mutex 'compile-worker-pool))
+  (def cv (make-condition-variable 'compile-worker-pool))
+  (def front [])
+  (def back [])
+  (def closing? #f)
+  (def active 0)
+  (def first-error? #f)
+  (def first-error #f)
+
+  (def (submit! thunk name dependencies)
+    (unless (and (list? dependencies) (andmap compile-job-handle? dependencies))
+      (error "Invalid compiler task dependencies" name))
+    (set! dependencies
+          (foldr (lambda (dep result) (if (memq dep result) result (cons dep result)))
+                 [] dependencies))
+    (match (make-compile-job thunk name)
+      ([body job-name]
+       (let* ((handle (make-compile-job-handle mx #f #f []))
+              (job (make-compile-job-record body job-name handle 0 #f)))
+         (with-lock mx
+           (lambda ()
+             (when (and closing? (not (memq (current-thread) workers)))
+               (error "Compiler executor is closing" name))
+             (for-each
+              (lambda (dep)
+                (unless (eq? (compile-job-handle-owner dep) mx)
+                  (error "Compiler dependency belongs to a different executor" name)))
+              dependencies)
+             (let* ((waiting (filter (lambda (dep) (not (compile-job-handle-completed? dep)))
+                                     dependencies))
+                    (links (map (lambda (dep)
+                                  (cons dep (cons job (compile-job-handle-dependents dep))))
+                                waiting))
+                    (queue (if (null? waiting) (cons job back) back)))
+               (set! (compile-job-record-remaining job) (length waiting))
+               (set! (compile-job-record-failed? job)
+                     (ormap compile-job-handle-failed? dependencies))
+               (for-each
+                (lambda (entry)
+                  (set! (compile-job-handle-dependents (car entry)) (cdr entry)))
+                links)
+               (set! back queue)
+               (condition-variable-broadcast! cv))))
+         handle))))
+
+  (def (next-job)
+    (mutex-lock! mx)
+    (let wait ()
+      (cond
+       ((pair? front)
+        (let (job (car front))
+          (set! front (cdr front))
+          (set! active (fx1+ active))
+          (mutex-unlock! mx)
+          job))
+       ((pair? back)
+        (set! front (reverse! back))
+        (set! back [])
+        (wait))
+       ((and closing? (fxzero? active))
+        (mutex-unlock! mx)
+        #f)
+       (else
+        (mutex-unlock! mx cv)
+        (mutex-lock! mx)
+        (wait)))))
+
+  (def (complete! job success? value)
+    (with-lock mx
+      (lambda ()
+        (let* ((handle (compile-job-record-handle job))
+               (dependents (compile-job-handle-dependents handle))
+               (ready (filter (lambda (dep) (fx= (compile-job-record-remaining dep) 1))
+                              dependents))
+               (queue (append ready back)))
+          (when (and (not success?) (not first-error?))
+            (set! first-error? #t)
+            (set! first-error value))
+          (set! (compile-job-handle-completed? handle) #t)
+          (set! (compile-job-handle-failed? handle) (not success?))
+          (for-each
+           (lambda (dep)
+             (unless success? (set! (compile-job-record-failed? dep) #t))
+             (set! (compile-job-record-remaining dep)
+                   (fx1- (compile-job-record-remaining dep))))
+           dependents)
+          (set! (compile-job-handle-dependents handle) [])
+          (set! back queue))
+        (set! active (fx1- active))
+        (condition-variable-broadcast! cv))))
+
+  (def (worker)
+    (let loop ()
+      (alet (job (next-job))
+        (with-catch
+         (lambda (exn) (complete! job #f exn))
+         (lambda ()
+           (if (compile-job-record-failed? job)
+             (complete! job #f #f)
+             (begin
+               (with-verbose-mutex
+                (displayln "... execute compile job " (compile-job-record-name job)))
+               ((compile-job-record-body job))
+               (complete! job #t #f)))))
+        (loop))))
+
+  (def workers
+    (map (lambda (index) (make-thread worker `(compile-worker ,index)))
+         (iota (max 1 __available-cores))))
+  (for-each thread-start! workers)
+
+  (def (close!)
+    (with-lock mx
+      (lambda ()
+        (set! closing? #t)
+        (condition-variable-broadcast! cv)))
+    (for-each join! workers)
+    (when first-error? (raise first-error)))
+
+  (make-compile-executor submit! close!))
+
+(def (current-or-open-compile-executor)
+  (with-lock __compile-executor-mx
+    (lambda ()
+      (unless __compile-executor
+        (set! __compile-executor (open-compile-executor)))
+      __compile-executor)))
+
+(def (add-compile-job! thunk (name (current-compile-context)) (dependencies []))
+  (let (executor (current-or-open-compile-executor))
+    ((compile-executor-submit executor) thunk name dependencies)))
 
 (def (execute-pending-compile-jobs!)
-  (let loop ()
-    (let (pending (pending-compile-jobs))
-      (unless (null? pending)
-        (for-each thread-start! pending)
-        (for-each join! pending)))))
+  (let (executor (with-lock __compile-executor-mx (lambda () __compile-executor)))
+    (when executor
+      (unwind-protect
+        ((compile-executor-close executor))
+        (with-lock __compile-executor-mx
+          (lambda ()
+            (when (eq? __compile-executor executor)
+              (set! __compile-executor #f))))))))
 
 (def (make-compile-job thunk name)
-  (make-thread
-   (lambda ()
-     (let loop ()
-       (mutex-lock! __jobs-mx)
-       (if (> __available-cores 0)
-         (begin
-           (set! __available-cores (1- __available-cores))
-           (mutex-unlock! __jobs-mx)
-           (with-verbose-mutex
-            (displayln "... execute compile job " name))
-           (unwind-protect
-             (thunk)
-             (mutex-lock! __jobs-mx)
-             (set! __available-cores (fx1+ __available-cores))
-             (condition-variable-signal! __jobs-cv)
-             (mutex-unlock! __jobs-mx)))
-         (begin
-           (mutex-unlock! __jobs-mx __jobs-cv)
-           (loop)))))
-   name))
+  ;; Capture compiler parameters at submission time so pooled workers observe
+  ;; the same dynamic environment as per-job threads did.
+  (let ((dir (current-directory))
+        (target (current-compilation-target))
+        (output-dir (current-compile-output-dir))
+        (invoke-gsc (current-compile-invoke-gsc))
+        (gsc-options (current-compile-gsc-options))
+        (keep-scm (current-compile-keep-scm))
+        (verbose (current-compile-verbose))
+        (optimize (current-compile-optimize))
+        (debug (current-compile-debug))
+        (generate-ssxi (current-compile-generate-ssxi))
+        (static (current-compile-static))
+        (timestamp (current-compile-timestamp))
+        (decls (current-compile-decls))
+        (context (current-compile-context))
+        (parallel (current-compile-parallel)))
+    [(lambda ()
+       (parameterize ((current-directory dir)
+                      (current-compilation-target target)
+                      (current-compile-output-dir output-dir)
+                      (current-compile-invoke-gsc invoke-gsc)
+                      (current-compile-gsc-options gsc-options)
+                      (current-compile-keep-scm keep-scm)
+                      (current-compile-verbose verbose)
+                      (current-compile-optimize optimize)
+                      (current-compile-debug debug)
+                      (current-compile-generate-ssxi generate-ssxi)
+                      (current-compile-static static)
+                      (current-compile-timestamp timestamp)
+                      (current-compile-decls decls)
+                      (current-compile-context context)
+                      (current-compile-parallel parallel))
+         (thunk)))
+     name]))
 
 (defrules go! ()
   ((_ expr)
