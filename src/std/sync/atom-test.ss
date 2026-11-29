@@ -109,4 +109,32 @@
           (atom-validator-set! wa #f)
           ;; Back on lock-free fast path
           (check-equal? (values->list (atom-reset-values! wa 999)) [(* w 200) 999])
-          (check-equal? (atom-deref wa) 999))))))
+          (check-equal? (atom-deref wa) 999))
+
+        ;; 4. Multi-arg swap! and concurrent lazy-sync initialization race
+        (let ((ma (atom 10)))
+          ;; Removing watch from fresh atom without sync is a clean no-op
+          (atom-remove-watch! ma 'nonexistent)
+          (check-equal? (atom-swap! ma + 1 2 3) 16)
+          (check-equal? (atom-deref ma) 16))
+        (let ((la (atom 0))
+              (seen (AtomicCounter 0)))
+          (let ((ts
+                 (for/collect (tid (in-range w))
+                   (spawn
+                    (lambda ()
+                      (if (fx< tid (fxquotient w 2))
+                        (begin
+                          (atom-add-watch! la tid (lambda (_k _a _o _n) (increment-atomic-counter-by-1! seen)))
+                          (let lp ((i 0))
+                            (when (fx< i 100)
+                              (atom-swap! la + 1 0)
+                              (lp (fx+ i 1))))
+                          (atom-remove-watch! la tid))
+                        (let lp ((i 0))
+                          (when (fx< i 100)
+                            (atom-increment! la 1)
+                            (lp (fx+ i 1))))))))))
+            (for-each thread-join! ts)
+            (check-equal? (atom-deref la) (* w 100))
+            (check-equal? (fx> (atomic-counter-ref seen) 0) #t)))))))

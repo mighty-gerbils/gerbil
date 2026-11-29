@@ -99,6 +99,8 @@
         (loop (cdr rest) chunked?))
       chunked?)))
 
+(def %empty-u8vector '#u8())
+
 (def (new-request (method : :string)
                   (target : :string)
                   (proto  : :string)
@@ -112,14 +114,15 @@
          (url
           (if (string-contains target "://")
             (URL target)
-            (URL-from-components
-             (if (is-TLS? sock)
-               "https"
-               "http")
-             (or (aget "Host" headers)
-                 (to-string (InetAddress-net (sock.address))))
-             target
-             (sock.address))))
+            (let ((local-addr (sock.address)))
+              (URL-from-components
+               (if (is-TLS? sock)
+                 "https"
+                 "http")
+               (or (aget "Host" headers)
+                   (to-string (InetAddress-net local-addr)))
+               target
+               local-addr))))
          (body-reader
           (cond
            (content-length
@@ -129,7 +132,7 @@
             (open-buffered-reader
              (open-chunked-reader reader)))
            (else
-            (open-buffered-reader '#u8())))))
+            (open-memory-buffered-reader %empty-u8vector #f)))))
     (Request url proto method headers body-reader
              (sock.peer-address)
              log)))
@@ -163,7 +166,7 @@
 
 (def (response-handler-act! (self : response-handler) (how : :symbol))
   => :void
-  (response-handler-check-act! self how)1
+  (response-handler-check-act! self how)
   (set! self.acted how))
 
 (def compress-threshold 4096)
@@ -200,7 +203,7 @@
            (begin
              (write-header! self.ctx.writer
                             "Content-Length"
-                            (number->string (u8vector-length body)))
+                            (number->string body-length))
              (write-header! self.ctx.writer
                             "Content-Encoding"
                             "identity"))))

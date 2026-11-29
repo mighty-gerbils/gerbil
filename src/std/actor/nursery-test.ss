@@ -377,4 +377,95 @@
                 => ['fresh 'final])
 
          (check (->> aba-srv 'stop proto:/torture-a timeout: 5) => 'stopped)
-         (check (->> burst-srv 'stop proto:/torture-a timeout: 5) => 'stopped)))))))
+         (check (->> burst-srv 'stop proto:/torture-a timeout: 5) => 'stopped))))
+
+    (test-case "Property: ActorNursery 4-deque topologies + dynamic oversubscribed chaos & abort"
+      ;; Dynamic sizing from active VM processors (`-:pN`), falling back to official
+      ;; `GERBIL_BUILD_CORES` on a single-VP VM, with a 4-core CI floor and 2x oversubscription.
+      (let* ((vm-cores (##current-vm-processor-count))
+             (build-cores (let ((s (getenv "GERBIL_BUILD_CORES" #f)))
+                            (let ((v (and s (string->number s))))
+                              (if (and (fixnum? v) (fx> v 0)) v 0))))
+             (pcount (max 4 (if (fx> vm-cores 1) vm-cores build-cores)))
+             (nworkers (fx* pcount 2))
+             (nvictims (max 2 (fxquotient pcount 3)))
+             (parent-tg (make-detached-thread-group 'actor-nursery-chaos))
+             (done (make-atomic-fxbox 0)))
+        ;; 1. Verify sole / tail / head / middle detach topologies on ActorNursery
+        (let ((run-in (lambda (tg th) (thread-join! (thread-start! (make-thread th 'an-topo tg))))))
+          (let ((tg (make-detached-thread-group 'an-sole)))
+            (run-in tg (lambda () (check (with-actor-nursery (lambda (an) (nursery-spawn-actor an (lambda () 1)) 'sole)) => 'sole)))
+            (check (thread-group->thread-group-list tg) => '())
+            (check (thread-group? (make-thread-group 'probe tg)) => #t))
+          (let ((tg (make-detached-thread-group 'an-middle)))
+            (make-thread-group 'sib-a tg)
+            (run-in tg (lambda ()
+                         (check (with-actor-nursery
+                                 (lambda (an)
+                                   (make-thread-group 'sib-b tg)
+                                   (nursery-spawn-actor an (lambda () 2))
+                                   'mid))
+                                => 'mid)))
+            (check (length (thread-group->thread-group-list tg)) => 2)
+            (check (thread-group? (make-thread-group 'probe tg)) => #t)))
+        ;; 2. Oversubscribed concurrent ActorNursery workers (normal + fault + cancel) + external abort
+        (let ((ts
+               (for/collect (wid (in-range nworkers))
+                 (let ((id wid))
+                   (thread-start!
+                    (make-thread
+                     (lambda ()
+                       (for (r (in-range 6))
+                         (let ((mode (fxmodulo (fx+ id r) 3)))
+                           (cond
+                            ((fx= mode 0)
+                             (let ((acc (make-atomic-fxbox 0)))
+                               (with-actor-nursery
+                                (lambda (an)
+                                  (for (_ (in-range 4))
+                                    (nursery-spawn-actor an (lambda () (atomic-fxbox-fetch-add! acc 1 (memory-order relaxed)))))))
+                               (check (atomic-fxbox-ref acc (memory-order acquire)) => 4)))
+                            ((fx= mode 1)
+                             (check-exception
+                              (with-actor-nursery
+                               (lambda (an)
+                                 (nursery-spawn-actor an (lambda () (thread-sleep! 1.0)))
+                                 (nursery-spawn-actor an (lambda () (error "actor-chaos-boom")))))
+                              Error?))
+                            (else
+                             (with-actor-nursery
+                              (lambda (an)
+                                (nursery-spawn-actor an (lambda () (thread-sleep! 1.0)))
+                                (actor-nursery-cancel! an)))))))
+                       (atomic-fxbox-fetch-add! done 1 (memory-order release)))
+                     'an-chaos
+                     parent-tg)))))
+              (victims
+               (for/collect (_ (in-range nvictims))
+                 (let ((started (make-completion 'an-v-start)))
+                   (cons (thread-start!
+                          (make-thread
+                           (lambda ()
+                             (with-catch void
+                               (lambda ()
+                                 (with-actor-nursery
+                                  (lambda (an)
+                                    (nursery-spawn-actor an (lambda ()
+                                                              (completion-try-post! started #t)
+                                                              (thread-sleep! 30)))
+                                    (nursery-spawn-actor an (lambda () (thread-sleep! 30))))))))
+                           'an-victim
+                           parent-tg))
+                         started)))))
+          (for-each (lambda (vs)
+                      (completion-wait! (cdr vs) 5.0)
+                      (ignore-errors (##thread-intr! (car vs) #t (lambda () (raise 'aborted))))
+                      (ignore-errors (thread-join! (car vs) 5.0)))
+                    victims)
+          (for-each (lambda (t) (thread-join! t 30.0)) ts)
+          (check (atomic-fxbox-ref done (memory-order acquire)) => nworkers)
+          (check (thread-group->thread-group-list parent-tg) => '())
+          (check (filter (lambda (t) (not (thread-dead? t)))
+                         (thread-group->thread-list* parent-tg))
+                 => '())
+          (check (thread-group? (make-thread-group 'post-an-chaos parent-tg)) => #t)))))))

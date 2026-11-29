@@ -206,6 +206,7 @@
             ___res = 0;
             break;
           }
+          ___CPU_RELAX();
         } else if (___dif < 0) {
           ___WORD ___tw2 = ___INT(___atomic_word_load(___tail_p, 1));
           if ((___tw2 & 3) != 0) {
@@ -214,6 +215,8 @@
             ___res = 1;
           }
           break;
+        } else {
+          ___CPU_RELAX();
         }
       }
       ___RESULT = ___FIX(___res);"
@@ -257,6 +260,7 @@
               ___res = ___item;
               break;
             }
+            ___CPU_RELAX();
           } else if (___dif < 0) {
             ___WORD ___tw = ___INT(___atomic_word_load(___tail_p, 1));
             if ((___tw & 2) != 0) {
@@ -273,6 +277,8 @@
               ___res = ___ARG2;
               break;
             }
+          } else {
+            ___CPU_RELAX();
           }
         }
         ___RESULT = ___res;
@@ -315,7 +321,8 @@
             ___res = ___item;
             break;
           }
-        } else if (___dif < 0) {
+          ___CPU_RELAX();
+        } else {
           ___CPU_RELAX();
         }
       }
@@ -355,6 +362,7 @@
           ___res = 0;
           break;
         }
+        ___CPU_RELAX();
       }
       ___RESULT = ___FIX(___res);"
      seg val))
@@ -403,6 +411,7 @@
               ___res = ___item;
               break;
             }
+            ___CPU_RELAX();
           } else {
             ___WORD ___tw = ___INT(___atomic_word_load(___tail_p, 1));
             if ((___tw & 2) != 0) {
@@ -450,6 +459,7 @@
             ___res = ___item;
             break;
           }
+          ___CPU_RELAX();
         } else {
           ___CPU_RELAX();
         }
@@ -562,14 +572,13 @@
               (freeze prev)))))))
 
   ;; Dekker SeqCst blocking step for unbounded lock-free segmented channel-get.
-  (def (%ch-u-get-wait-step! (ch :- Channel) (pack :- :vector) tm woke? state)
+  ;; Cleans up rx-waiters and attempts lock-free pop immediately after wakeup
+  ;; without re-locking ch.mx.
+  (def (%ch-u-get-wait-step! (ch :- Channel) (pack :- :vector) tm state)
     (declare (not interrupts-enabled))
     (let ((mx ch.mx)
           (meta (##vector-ref pack 1)))
       (%ch-lock-mx! mx)
-      (when woke?
-        (__atomic-fx-fetch-sub! meta 32 1 4)
-        (##vector-set! state 0 #f))
       (let ((r0 (%ch-u-try-pop! pack)))
         (cond
          ((##eq? r0 %ch-promoted-sentinel)
@@ -604,20 +613,15 @@
                     (macro-mutex-unlock! mx)
                     r1)
                    (else
-                    (if (##mutex-signal-and-condvar-wait! mx ch.rcv wait-tm)
-                      %ch-woke-sentinel
-                      %ch-empty-sentinel))))))))))))
-
-  (def (%ch-u-get-timeout-cleanup! (ch :- Channel) (pack :- :vector) state)
-    (declare (not interrupts-enabled))
-    (let ((mx ch.mx)
-          (meta (##vector-ref pack 1)))
-      (%ch-lock-mx! mx)
-      (when (##vector-ref state 0)
-        (##vector-set! state 0 #f)
-        (__atomic-fx-fetch-sub! meta 32 1 4))
-      (macro-mutex-unlock! mx)
-      (void)))
+                    (let ((woke? (##mutex-signal-and-condvar-wait! mx ch.rcv wait-tm)))
+                      (__atomic-fx-fetch-sub! meta 32 1 4)
+                      (##vector-set! state 0 #f)
+                      (if woke?
+                        (let ((r2 (%ch-u-try-pop! pack)))
+                          (if (##eq? r2 %ch-empty-sentinel)
+                            %ch-woke-sentinel
+                            r2))
+                        %ch-timedout-sentinel)))))))))))))
 
   (def (%ch-u-get-abort! (ch :- Channel) (pack :- :vector) state)
     (declare (not interrupts-enabled))
@@ -626,26 +630,28 @@
       (%ch-lock-mx! mx)
       (when (##vector-ref state 0)
         (##vector-set! state 0 #f)
-        (__atomic-fx-fetch-sub! meta 32 1 4)
-        (when (##fx> (:- (__atomic-fx-load meta 32 4) :fixnum) 0)
+        (__atomic-fx-fetch-sub! meta 32 1 4))
+      ;; Always forward wakeup to a remaining reader even if state[0] was already cleared on wake
+      (let ((wake? (##fx> (:- (__atomic-fx-load meta 32 4) :fixnum) 0)))
+        (macro-mutex-unlock! mx)
+        (when wake?
           (##condvar-signal-no-reschedule! ch.rcv #f)))
-      (macro-mutex-unlock! mx)
       (void)))
 
   (def (%ch-signal-rcv! (ch :- Channel))
     (declare (not interrupts-enabled))
     (let ((mx ch.mx))
       (%ch-lock-mx! mx)
-      (##condvar-signal-no-reschedule! ch.rcv #f)
       (macro-mutex-unlock! mx)
+      (##condvar-signal-no-reschedule! ch.rcv #f)
       (void)))
 
   (def (%ch-signal-wcv! (ch :- Channel))
     (declare (not interrupts-enabled))
     (let ((mx ch.mx))
       (%ch-lock-mx! mx)
-      (##condvar-signal-no-reschedule! ch.wcv #f)
       (macro-mutex-unlock! mx)
+      (##condvar-signal-no-reschedule! ch.wcv #f)
       (void)))
 
   ;; Permanently promote a lock-free channel (bounded Vyukov or unbounded segmented)
@@ -706,21 +712,20 @@
               (##condvar-signal-no-reschedule! ch.rcv #t)))))))
 
   ;; Dekker SeqCst blocking step for lock-free Vyukov channel-put.
-  (def (%ch-lf-put-wait-step! (ch :- Channel) (pack :- :vector) val tm woke? state)
+  ;; Cleans up tx-waiters and retries push lock-free immediately after wakeup.
+  (def (%ch-lf-put-wait-step! (ch :- Channel) (pack :- :vector) val tm state)
     (declare (not interrupts-enabled))
     (let ((mx ch.mx)
           (meta (##vector-ref pack 4)))
       (%ch-lock-mx! mx)
-      (when woke?
-        (__atomic-fx-fetch-sub! meta 48 1 4)
-        (##vector-set! state 0 #f))
       ;; Fast check before incrementing tx-waiters
       (let ((st0 (:- (%ch-vyukov-try-push! pack val) :fixnum)))
         (cond
          ((##fx= st0 0)
-          (when (##fx> (:- (__atomic-fx-load meta 32 4) :fixnum) 0)
-            (##condvar-signal-no-reschedule! ch.rcv #f))
-          (macro-mutex-unlock! mx)
+          (let ((wake? (##fx> (:- (__atomic-fx-load meta 32 4) :fixnum) 0)))
+            (macro-mutex-unlock! mx)
+            (when wake?
+              (##condvar-signal-no-reschedule! ch.rcv #f)))
           'ok)
          ((##fx= st0 3)
           (macro-mutex-unlock! mx)
@@ -750,9 +755,10 @@
                      ((##fx= st1 0)
                       (__atomic-fx-fetch-sub! meta 48 1 4)
                       (##vector-set! state 0 #f)
-                      (when (##fx> (:- (__atomic-fx-load meta 32 4) :fixnum) 0)
-                        (##condvar-signal-no-reschedule! ch.rcv #f))
-                      (macro-mutex-unlock! mx)
+                      (let ((wake? (##fx> (:- (__atomic-fx-load meta 32 4) :fixnum) 0)))
+                        (macro-mutex-unlock! mx)
+                        (when wake?
+                          (##condvar-signal-no-reschedule! ch.rcv #f)))
                       'ok)
                      ((##fx= st1 3)
                       (__atomic-fx-fetch-sub! meta 48 1 4)
@@ -768,18 +774,21 @@
                       (__cpu-relax!)
                       (recheck))
                      (else
-                      (##mutex-signal-and-condvar-wait! mx ch.wcv wait-tm)))))))))))))
-
-  (def (%ch-lf-put-timeout-cleanup! (ch :- Channel) (pack :- :vector) state)
-    (declare (not interrupts-enabled))
-    (let ((mx ch.mx)
-          (meta (##vector-ref pack 4)))
-      (%ch-lock-mx! mx)
-      (when (##vector-ref state 0)
-        (##vector-set! state 0 #f)
-        (__atomic-fx-fetch-sub! meta 48 1 4))
-      (macro-mutex-unlock! mx)
-      (void)))
+                      (let ((woke? (##mutex-signal-and-condvar-wait! mx ch.wcv wait-tm)))
+                        (__atomic-fx-fetch-sub! meta 48 1 4)
+                        (##vector-set! state 0 #f)
+                        (if (##not woke?)
+                          'timeout
+                          (let ((st2 (:- (%ch-vyukov-try-push! pack val) :fixnum)))
+                            (cond
+                             ((##fx= st2 0)
+                              (when (##fx> (:- (__atomic-fx-load meta 32 4) :fixnum) 0)
+                                (%ch-signal-rcv! ch))
+                              'ok)
+                             ((##fx= st2 3) 'closed)
+                             ((##fx= st2 4) 'promoted)
+                             ((##fx= st2 2) 'retry)
+                             (else #t)))))))))))))))))
 
   (def (%ch-lf-put-abort! (ch :- Channel) (pack :- :vector) state)
     (declare (not interrupts-enabled))
@@ -788,22 +797,21 @@
       (%ch-lock-mx! mx)
       (when (##vector-ref state 0)
         (##vector-set! state 0 #f)
-        (__atomic-fx-fetch-sub! meta 48 1 4)
-        ;; Forward any wakeup signal to a sibling writer so none is stranded on termination
-        (when (##fx> (:- (__atomic-fx-load meta 48 4) :fixnum) 0)
+        (__atomic-fx-fetch-sub! meta 48 1 4))
+      ;; Always forward wakeup to a remaining sibling writer even if state[0] was cleared on wake
+      (let ((wake? (##fx> (:- (__atomic-fx-load meta 48 4) :fixnum) 0)))
+        (macro-mutex-unlock! mx)
+        (when wake?
           (##condvar-signal-no-reschedule! ch.wcv #f)))
-      (macro-mutex-unlock! mx)
       (void)))
 
   ;; Dekker SeqCst blocking step for lock-free Vyukov channel-get.
-  (def (%ch-lf-get-wait-step! (ch :- Channel) (pack :- :vector) tm woke? state)
+  ;; Cleans up rx-waiters and retries pop lock-free immediately after wakeup.
+  (def (%ch-lf-get-wait-step! (ch :- Channel) (pack :- :vector) tm state)
     (declare (not interrupts-enabled))
     (let ((mx ch.mx)
           (meta (##vector-ref pack 4)))
       (%ch-lock-mx! mx)
-      (when woke?
-        (__atomic-fx-fetch-sub! meta 32 1 4)
-        (##vector-set! state 0 #f))
       (let ((r0 (%ch-vyukov-try-pop! pack %ch-empty-sentinel %ch-retry-sentinel #!eof %ch-promoted-sentinel)))
         (cond
          ((##eq? r0 %ch-promoted-sentinel)
@@ -813,10 +821,11 @@
           (macro-mutex-unlock! mx)
           %ch-retry-sentinel)
          ((##not (##eq? r0 %ch-empty-sentinel))
-          (when (and (##not (##eq? r0 #!eof))
-                     (##fx> (:- (__atomic-fx-load meta 48 4) :fixnum) 0))
-            (##condvar-signal-no-reschedule! ch.wcv #f))
-          (macro-mutex-unlock! mx)
+          (let ((wake? (and (##not (##eq? r0 #!eof))
+                            (##fx> (:- (__atomic-fx-load meta 48 4) :fixnum) 0))))
+            (macro-mutex-unlock! mx)
+            (when wake?
+              (##condvar-signal-no-reschedule! ch.wcv #f)))
           r0)
          (else
           (let ((wait-tm (if (##flonum? tm)
@@ -845,26 +854,28 @@
                      ((##not (##eq? r1 %ch-empty-sentinel))
                       (__atomic-fx-fetch-sub! meta 32 1 4)
                       (##vector-set! state 0 #f)
-                      (when (and (##not (##eq? r1 #!eof))
-                                 (##fx> (:- (__atomic-fx-load meta 48 4) :fixnum) 0))
-                        (##condvar-signal-no-reschedule! ch.wcv #f))
-                      (macro-mutex-unlock! mx)
+                      (let ((wake? (and (##not (##eq? r1 #!eof))
+                                        (##fx> (:- (__atomic-fx-load meta 48 4) :fixnum) 0))))
+                        (macro-mutex-unlock! mx)
+                        (when wake?
+                          (##condvar-signal-no-reschedule! ch.wcv #f)))
                       r1)
                      (else
-                      (if (##mutex-signal-and-condvar-wait! mx ch.rcv wait-tm)
-                        %ch-woke-sentinel
-                        %ch-empty-sentinel)))))))))))))
-
-  (def (%ch-lf-get-timeout-cleanup! (ch :- Channel) (pack :- :vector) state)
-    (declare (not interrupts-enabled))
-    (let ((mx ch.mx)
-          (meta (##vector-ref pack 4)))
-      (%ch-lock-mx! mx)
-      (when (##vector-ref state 0)
-        (##vector-set! state 0 #f)
-        (__atomic-fx-fetch-sub! meta 32 1 4))
-      (macro-mutex-unlock! mx)
-      (void)))
+                      (let ((woke? (##mutex-signal-and-condvar-wait! mx ch.rcv wait-tm)))
+                        (__atomic-fx-fetch-sub! meta 32 1 4)
+                        (##vector-set! state 0 #f)
+                        (if (##not woke?)
+                          %ch-timedout-sentinel
+                          (let ((r2 (%ch-vyukov-try-pop! pack %ch-empty-sentinel %ch-retry-sentinel #!eof %ch-promoted-sentinel)))
+                            (cond
+                             ((##eq? r2 %ch-promoted-sentinel) %ch-promoted-sentinel)
+                             ((##eq? r2 %ch-retry-sentinel) %ch-retry-sentinel)
+                             ((##eq? r2 %ch-empty-sentinel) %ch-woke-sentinel)
+                             (else
+                              (when (and (##not (##eq? r2 #!eof))
+                                         (##fx> (:- (__atomic-fx-load meta 48 4) :fixnum) 0))
+                                (%ch-signal-wcv! ch))
+                              r2)))))))))))))))))
 
   (def (%ch-lf-get-abort! (ch :- Channel) (pack :- :vector) state)
     (declare (not interrupts-enabled))
@@ -873,11 +884,12 @@
       (%ch-lock-mx! mx)
       (when (##vector-ref state 0)
         (##vector-set! state 0 #f)
-        (__atomic-fx-fetch-sub! meta 32 1 4)
-        ;; Forward any wakeup signal to a sibling reader so none is stranded on termination
-        (when (##fx> (:- (__atomic-fx-load meta 32 4) :fixnum) 0)
+        (__atomic-fx-fetch-sub! meta 32 1 4))
+      ;; Always forward wakeup to a remaining sibling reader even if state[0] was cleared on wake
+      (let ((wake? (##fx> (:- (__atomic-fx-load meta 32 4) :fixnum) 0)))
+        (macro-mutex-unlock! mx)
+        (when wake?
           (##condvar-signal-no-reschedule! ch.rcv #f)))
-      (macro-mutex-unlock! mx)
       (void)))
 
   ;; Non-blocking anonymous-mutex fast path for locked/unbounded channel-put.
@@ -891,9 +903,10 @@
         'closed)
        ((or (##not ch.limit) (##fx< ch.count (:- ch.limit :fixnum)))
         (%ch-push! ch val)
-        (when (##fx> ch.readers-waiting 0)
-          (##condvar-signal-no-reschedule! ch.rcv #f))
-        (macro-mutex-unlock! mx)
+        (let ((wake? (##fx> ch.readers-waiting 0)))
+          (macro-mutex-unlock! mx)
+          (when wake?
+            (##condvar-signal-no-reschedule! ch.rcv #f)))
         'ok)
        (else
         (macro-mutex-unlock! mx)
@@ -913,9 +926,10 @@
         'closed)
        ((or (##not ch.limit) (##fx< ch.count (:- ch.limit :fixnum)))
         (%ch-push! ch val)
-        (when (##fx> ch.readers-waiting 0)
-          (##condvar-signal-no-reschedule! ch.rcv #f))
-        (macro-mutex-unlock! mx)
+        (let ((wake? (##fx> ch.readers-waiting 0)))
+          (macro-mutex-unlock! mx)
+          (when wake?
+            (##condvar-signal-no-reschedule! ch.rcv #f)))
         'ok)
        (else
         (let ((wait-tm (if (##flonum? tm)
@@ -946,12 +960,14 @@
       (%ch-lock-mx! mx)
       (when (##vector-ref state 0)
         (##vector-set! state 0 #f)
-        (set! ch.writers-waiting (##fx- ch.writers-waiting 1))
-        (when (and (##fx> ch.writers-waiting 0)
-                   (or ch.eof (##not ch.limit)
-                       (##fx< ch.count (:- ch.limit :fixnum))))
+        (set! ch.writers-waiting (##fx- ch.writers-waiting 1)))
+      (let ((wake?
+             (and (##fx> ch.writers-waiting 0)
+                  (or ch.eof (##not ch.limit)
+                      (##fx< ch.count (:- ch.limit :fixnum))))))
+        (macro-mutex-unlock! mx)
+        (when wake?
           (##condvar-signal-no-reschedule! ch.wcv #f)))
-      (macro-mutex-unlock! mx)
       (void)))
 
   (def (%ch-put-locked! (ch :- Channel) val timeo)
@@ -992,7 +1008,7 @@
         (if (##fx= (##vector-length pack) 5)
           ;; Bounded Vyukov lock-free fast path
           (let ((meta (##vector-ref pack 4)))
-            (let fast-loop ()
+            (let fast-loop ((spins 16))
               (let ((st (:- (%ch-vyukov-try-push! pack val) :fixnum)))
                 (cond
                  ((##fx= st 0)
@@ -1001,11 +1017,14 @@
                   #t)
                  ((##fx= st 2)
                   (__cpu-relax!)
-                  (fast-loop))
+                  (fast-loop spins))
                  ((##fx= st 3)
                   (raise-io-closed channel-put "channel is closed" ch))
                  ((##fx= st 4)
                   (%ch-put-locked! ch val timeo))
+                 ((and (##not timeo) (##fx> spins 0))
+                  (__cpu-relax!)
+                  (fast-loop (##fx- spins 1)))
                  (else
                   ;; Ring full: Dekker SeqCst blocking wait on ch.wcv
                   (let ((tm (if timeo (timeout->abs-timeout timeo #t) #t))
@@ -1014,8 +1033,8 @@
                         (promoted? #f))
                     (let ((res
                            (unwind-protect
-                             (let loop ((woke? #f))
-                               (let ((r (%ch-lf-put-wait-step! ch pack val tm woke? state)))
+                             (let loop ()
+                               (let ((r (%ch-lf-put-wait-step! ch pack val tm state)))
                                  (cond
                                   ((##eq? r 'ok)
                                    (set! done? #t)
@@ -1032,13 +1051,9 @@
                                    #f)
                                   ((##eq? r 'retry)
                                    (__cpu-relax!)
-                                   (loop #f))
-                                  ((##eq? r #t)
-                                   (loop #t))
+                                   (loop))
                                   (else
-                                   (%ch-lf-put-timeout-cleanup! ch pack state)
-                                   (set! done? #t)
-                                   #f))))
+                                   (loop)))))
                              (unless done?
                                (%ch-lf-put-abort! ch pack state)))))
                       (if promoted?
@@ -1114,15 +1129,18 @@
         (begin
           (macro-mutex-unlock! mx)
           'closed)
-        (begin
-          (unless (##null? vals)
-            (let lp ((xs vals))
-              (when (##pair? xs)
-                (%ch-push! ch (##car xs))
-                (lp (##cdr xs))))
-            (when (##fx> ch.readers-waiting 0)
-              (##condvar-signal-no-reschedule! ch.rcv #t)))
+        (let ((wake?
+               (if (##null? vals)
+                 #f
+                 (begin
+                   (let lp ((xs vals))
+                     (when (##pair? xs)
+                       (%ch-push! ch (##car xs))
+                       (lp (##cdr xs))))
+                   (##fx> ch.readers-waiting 0)))))
           (macro-mutex-unlock! mx)
+          (when wake?
+            (##condvar-signal-no-reschedule! ch.rcv #t))
           'ok))))
 
   (def (channel-sync (ch : Channel) . vals)
@@ -1140,11 +1158,12 @@
         (let ((eof ch.eof))
           (macro-mutex-unlock! mx)
           (if eof #!eof %ch-empty-sentinel))
-        (let ((next (if dequeue? (%ch-pop! ch) (%ch-peek ch))))
-          (when (and dequeue? ch.limit (##fx> ch.writers-waiting 0)
-                     (##fx< ch.count (:- ch.limit :fixnum)))
-            (##condvar-signal-no-reschedule! ch.wcv #f))
+        (let* ((next (if dequeue? (%ch-pop! ch) (%ch-peek ch)))
+               (wake? (and dequeue? ch.limit (##fx> ch.writers-waiting 0)
+                           (##fx< ch.count (:- ch.limit :fixnum)))))
           (macro-mutex-unlock! mx)
+          (when wake?
+            (##condvar-signal-no-reschedule! ch.wcv #f))
           next))))
 
   (def (%ch-front-wait-step! (ch :- Channel) tm dequeue? woke? state)
@@ -1172,11 +1191,12 @@
                 (if (##mutex-signal-and-condvar-wait! mx ch.rcv wait-tm)
                   %ch-woke-sentinel
                   %ch-empty-sentinel)))))
-        (let ((next (if dequeue? (%ch-pop! ch) (%ch-peek ch))))
-          (when (and dequeue? ch.limit (##fx> ch.writers-waiting 0)
-                     (##fx< ch.count (:- ch.limit :fixnum)))
-            (##condvar-signal-no-reschedule! ch.wcv #f))
+        (let* ((next (if dequeue? (%ch-pop! ch) (%ch-peek ch)))
+               (wake? (and dequeue? ch.limit (##fx> ch.writers-waiting 0)
+                           (##fx< ch.count (:- ch.limit :fixnum)))))
           (macro-mutex-unlock! mx)
+          (when wake?
+            (##condvar-signal-no-reschedule! ch.wcv #f))
           next))))
 
   (def (%ch-front-timeout-cleanup! (ch :- Channel) state)
@@ -1195,11 +1215,13 @@
       (%ch-lock-mx! mx)
       (when (##vector-ref state 0)
         (##vector-set! state 0 #f)
-        (set! ch.readers-waiting (##fx- ch.readers-waiting 1))
-        (when (and (##fx> ch.readers-waiting 0)
-                   (or ch.eof (##fx> ch.count 0)))
+        (set! ch.readers-waiting (##fx- ch.readers-waiting 1)))
+      (let ((wake?
+             (and (##fx> ch.readers-waiting 0)
+                  (or ch.eof (##fx> ch.count 0)))))
+        (macro-mutex-unlock! mx)
+        (when wake?
           (##condvar-signal-no-reschedule! ch.rcv #f)))
-      (macro-mutex-unlock! mx)
       (void)))
 
   (def (%ch-front-locked! (ch :- Channel) timeo default dequeue?)
@@ -1237,19 +1259,22 @@
         (if (##fx= (##vector-length pack) 5)
           ;; Bounded Vyukov lock-free fast path
           (let ((meta (##vector-ref pack 4)))
-            (let fast-loop ()
+            (let fast-loop ((spins 16))
               (let ((r (%ch-vyukov-try-pop! pack %ch-empty-sentinel %ch-retry-sentinel #!eof %ch-promoted-sentinel)))
                 (cond
                  ((##eq? r %ch-promoted-sentinel)
                   (%ch-front-locked! ch timeo default #t))
                  ((##eq? r %ch-retry-sentinel)
                   (__cpu-relax!)
-                  (fast-loop))
+                  (fast-loop spins))
                  ((##not (##eq? r %ch-empty-sentinel))
                   (when (and (##not (##eq? r #!eof))
                              (##fx> (:- (__atomic-fx-load meta 48 4) :fixnum) 0))
                     (%ch-signal-wcv! ch))
                   r)
+                 ((and (##not timeo) (##fx> spins 0))
+                  (__cpu-relax!)
+                  (fast-loop (##fx- spins 1)))
                  (else
                   ;; Ring empty: Dekker SeqCst blocking wait on ch.rcv
                   (let ((tm (if timeo (timeout->abs-timeout timeo #t) #t))
@@ -1258,8 +1283,8 @@
                         (promoted? #f))
                     (let ((res
                            (unwind-protect
-                             (let loop ((woke? #f))
-                               (let ((v (%ch-lf-get-wait-step! ch pack tm woke? state)))
+                             (let loop ()
+                               (let ((v (%ch-lf-get-wait-step! ch pack tm state)))
                                  (cond
                                   ((##eq? v %ch-promoted-sentinel)
                                    (set! done? #t)
@@ -1267,14 +1292,10 @@
                                    #f)
                                   ((##eq? v %ch-retry-sentinel)
                                    (__cpu-relax!)
-                                   (loop #f))
+                                   (loop))
                                   ((##eq? v %ch-woke-sentinel)
-                                   (loop #t))
+                                   (loop))
                                   ((##eq? v %ch-timedout-sentinel)
-                                   (set! done? #t)
-                                   default)
-                                  ((##eq? v %ch-empty-sentinel)
-                                   (%ch-lf-get-timeout-cleanup! ch pack state)
                                    (set! done? #t)
                                    default)
                                   (else
@@ -1286,43 +1307,43 @@
                         (%ch-front-locked! ch timeo default #t)
                         res))))))))
           ;; Unbounded segmented lock-free fast path
-          (let ((r (%ch-u-try-pop! pack)))
-            (cond
-             ((##eq? r %ch-promoted-sentinel)
-              (%ch-front-locked! ch timeo default #t))
-             ((##not (##eq? r %ch-empty-sentinel))
-              r)
-             (else
-              (let ((tm (if timeo (timeout->abs-timeout timeo #t) #t))
-                    (state (vector #f))
-                    (done? #f)
-                    (promoted? #f))
-                (let ((res
-                       (unwind-protect
-                         (let loop ((woke? #f))
-                           (let ((v (%ch-u-get-wait-step! ch pack tm woke? state)))
-                             (cond
-                              ((##eq? v %ch-promoted-sentinel)
-                               (set! done? #t)
-                               (set! promoted? #t)
-                               #f)
-                              ((##eq? v %ch-woke-sentinel)
-                               (loop #t))
-                              ((##eq? v %ch-timedout-sentinel)
-                               (set! done? #t)
-                               default)
-                              ((##eq? v %ch-empty-sentinel)
-                               (%ch-u-get-timeout-cleanup! ch pack state)
-                               (set! done? #t)
-                               default)
-                              (else
-                               (set! done? #t)
-                               v))))
-                         (unless done?
-                           (%ch-u-get-abort! ch pack state)))))
-                  (if promoted?
-                    (%ch-front-locked! ch timeo default #t)
-                    res)))))))
+          (let fast-loop ((spins 16))
+            (let ((r (%ch-u-try-pop! pack)))
+              (cond
+               ((##eq? r %ch-promoted-sentinel)
+                (%ch-front-locked! ch timeo default #t))
+               ((##not (##eq? r %ch-empty-sentinel))
+                r)
+               ((and (##not timeo) (##fx> spins 0))
+                (__cpu-relax!)
+                (fast-loop (##fx- spins 1)))
+               (else
+                (let ((tm (if timeo (timeout->abs-timeout timeo #t) #t))
+                      (state (vector #f))
+                      (done? #f)
+                      (promoted? #f))
+                  (let ((res
+                         (unwind-protect
+                           (let loop ()
+                             (let ((v (%ch-u-get-wait-step! ch pack tm state)))
+                               (cond
+                                ((##eq? v %ch-promoted-sentinel)
+                                 (set! done? #t)
+                                 (set! promoted? #t)
+                                 #f)
+                                ((##eq? v %ch-woke-sentinel)
+                                 (loop))
+                                ((##eq? v %ch-timedout-sentinel)
+                                 (set! done? #t)
+                                 default)
+                                (else
+                                 (set! done? #t)
+                                 v))))
+                           (unless done?
+                             (%ch-u-get-abort! ch pack state)))))
+                    (if promoted?
+                      (%ch-front-locked! ch timeo default #t)
+                      res))))))))
         (%ch-front-locked! ch timeo default #t))))
 
   (def (channel-try-get (ch : Channel) (default #f))
@@ -1366,11 +1387,13 @@
           (if (##fx= (##vector-length pack) 5)
             (__atomic-fx-fetch-ior! (##vector-ref pack 4) 16 1 4)
             (%ch-u-close-locked! pack)))
-        (unless ch.eof
-          (set! ch.eof #t)
-          (##condvar-signal-no-reschedule! ch.rcv #t)
-          (##condvar-signal-no-reschedule! ch.wcv #t))
-        (macro-mutex-unlock! mx)))
+        (let ((wake? (##not ch.eof)))
+          (when wake?
+            (set! ch.eof #t))
+          (macro-mutex-unlock! mx)
+          (when wake?
+            (##condvar-signal-no-reschedule! ch.rcv #t)
+            (##condvar-signal-no-reschedule! ch.wcv #t)))))
     (void))
 
   (def (channel-closed? (ch : Channel))

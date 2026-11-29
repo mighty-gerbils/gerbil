@@ -61,50 +61,153 @@
 ;;;----------------------------------------------------------------------------
 ;;; Structured Actor Nursery (Zero Orphaned Actors + Deterministic Cancellation)
 
+(cond-expand
+ (gerbil-smp
+  (extern namespace: #f
+    macro-mutex-lock-anonymously!
+    macro-mutex-unlock!
+    ##mutex-signal-and-condvar-wait!
+    ##condvar-signal-no-reschedule!
+    macro-lock-tgroup!
+    macro-unlock-tgroup!
+    macro-tgroup-tgroups-deq-next
+    macro-tgroup-tgroups-deq-prev
+    macro-tgroup-tgroups-deq-next-set!
+    macro-tgroup-tgroups-deq-prev-set!
+    macro-tgroup-tgroups-deq-remove!)))
+
+(def (%actor-tgroup-detach-from-parent! (tgroup :- :thread-group) parent)
+  (cond-expand
+   (gerbil-smp
+    (when (and parent (##not (##eq? tgroup parent)))
+      (let ()
+        (declare (not interrupts-enabled) (not safe))
+        (macro-lock-tgroup! parent)
+        (let ((nxt (macro-tgroup-tgroups-deq-next tgroup))
+              (prv (macro-tgroup-tgroups-deq-prev tgroup)))
+          (when (and nxt prv)
+            (macro-tgroup-tgroups-deq-remove! tgroup)
+            (macro-tgroup-tgroups-deq-next-set! tgroup #f)
+            (macro-tgroup-tgroups-deq-prev-set! tgroup #f)))
+        (macro-unlock-tgroup! parent))))
+   (else (void))))
+
+;; Inline atomic slots on ActorNursery (zero eager AtomicFxBox/mutex/condvar):
+;;   slot 1 = tgroup    (:thread-group)
+;;   slot 2 = active    (live actor tasks + 1 for parent scope; SeqCst CAS)
+;;   slot 3 = cancelled (0 = live, 1 = cancelled/faulted; SeqCst)
+;;   slot 4 = sync      (#f until parent parks; CAS-installed to `(mx . cv)`)
+;;   slot 5 = waiters   (0/1; SeqCst Dekker flag)
+;;   slot 6 = err-state (0=none, 1=claiming, 2=published)
+;;   slot 7 = first-err
 (defstruct ActorNursery
   ((tgroup    :- :thread-group)
-   (active    :- AtomicFxBox)
-   (cancelled :- AtomicFxBox)
-   (mx        :- :mutex)
-   (cv        :- :condvar)
-   first-err
-   (has-err?  :- :boolean))
+   (active    :- :fixnum)
+   (cancelled :- :fixnum)
+   sync
+   (waiters   :- :fixnum)
+   (err-state :- :fixnum)
+   first-err)
   final: #t)
 
 (defalias actor-nursery? ActorNursery?)
 
+(def (%actor-nursery-ensure-sync! (n :- ActorNursery))
+  (let ((s (__atomic-struct-ref n 4 1)))
+    (if s
+      s
+      (let* ((cand (cons (make-mutex 'actor-nursery)
+                         (make-condition-variable 'actor-nursery)))
+             (prev (__atomic-struct-cas! n 4 #f cand 3)))
+        (if prev prev cand)))))
+
+(def (%actor-nursery-wake! (n :- ActorNursery))
+  (let ((sync (__atomic-struct-ref n 4 1)))
+    (when sync
+      (let ((mx (##car sync))
+            (cv (##cdr sync)))
+        (cond-expand
+         (gerbil-smp
+          (let ()
+            (declare (not interrupts-enabled))
+            (##check-heap-limit)
+            (macro-mutex-lock-anonymously! mx #f)
+            (macro-mutex-unlock! mx)
+            (##condvar-signal-no-reschedule! cv #t)))
+         (else
+          (mutex-lock! mx)
+          (condition-variable-broadcast! cv)
+          (mutex-unlock! mx)))))))
+
+(def (%actor-nursery-park-step! (n :- ActorNursery) mx cv)
+  (cond-expand
+   (gerbil-smp
+    (let ()
+      (declare (not interrupts-enabled))
+      (##check-heap-limit)
+      (macro-mutex-lock-anonymously! mx #f)
+      (if (or (##fx> (:- (__atomic-struct-ref n 3 4) :fixnum) 0)
+              (##fx> (:- (__atomic-struct-ref n 6 4) :fixnum) 0)
+              (##fx<= (:- (__atomic-struct-ref n 2 4) :fixnum) 0))
+        (begin
+          (macro-mutex-unlock! mx)
+          #t)
+        (begin
+          (##mutex-signal-and-condvar-wait! mx cv #t)
+          #f))))
+   (else
+    (mutex-lock! mx)
+    (if (or (fx> (:- (__atomic-struct-ref n 3 4) :fixnum) 0)
+            (fx> (:- (__atomic-struct-ref n 6 4) :fixnum) 0)
+            (fx<= (:- (__atomic-struct-ref n 2 4) :fixnum) 0))
+      (begin
+        (mutex-unlock! mx)
+        #t)
+      (begin
+        (mutex-unlock! mx cv)
+        #f)))))
+
+(def (%actor-nursery-active-add! (n :- ActorNursery) (delta :- :fixnum))
+  => :fixnum
+  (let loop ()
+    (let ((cur (:- (__atomic-struct-ref n 2 4) :fixnum)))
+      (if (fx= (:- (__atomic-struct-cas! n 2 cur (fx+ cur delta) 4) :fixnum) cur)
+        cur
+        (begin
+          (__cpu-relax!)
+          (loop))))))
+
 (def (actor-nursery-cancelled? (n : ActorNursery))
   => :boolean
-  (fx> (atomic-fxbox-ref n.cancelled (memory-order acquire)) 0))
+  (fx> (:- (__atomic-struct-ref n 3 1) :fixnum) 0))
 
 (def (%actor-nursery-record-error! (n :- ActorNursery) exc)
-  (atomic-fxbox-set! n.cancelled 1 (memory-order release))
-  (mutex-lock! n.mx)
-  (unless n.has-err?
-    (set! n.has-err? #t)
-    (set! n.first-err exc))
-  (condition-variable-broadcast! n.cv)
-  (mutex-unlock! n.mx))
+  (let ()
+    (declare (not interrupts-enabled))
+    (when (##fx= (:- (__atomic-struct-cas! n 6 0 1 3) :fixnum) 0)
+      (set! n.first-err exc)
+      (__atomic-struct-set! n 6 2 4)))
+  (__atomic-struct-set! n 3 1 4)
+  (when (fx> (:- (__atomic-struct-ref n 5 4) :fixnum) 0)
+    (%actor-nursery-wake! n)))
 
 (def (actor-nursery-cancel! (n : ActorNursery))
   => :void
-  (atomic-fxbox-set! n.cancelled 1 (memory-order release))
-  (mutex-lock! n.mx)
-  (condition-variable-broadcast! n.cv)
-  (mutex-unlock! n.mx)
+  (__atomic-struct-set! n 3 1 4)
+  (when (fx> (:- (__atomic-struct-ref n 5 4) :fixnum) 0)
+    (%actor-nursery-wake! n))
   (void))
 
 (def (%actor-nursery-child-done! (n :- ActorNursery))
-  (let ((prev (atomic-fxbox-fetch-sub! n.active 1 (memory-order acquire-release))))
-    (when (fx= prev 1)
-      (mutex-lock! n.mx)
-      (condition-variable-broadcast! n.cv)
-      (mutex-unlock! n.mx))))
+  (let ((prev (%actor-nursery-active-add! n -1)))
+    (when (and (fx= prev 1)
+               (fx> (:- (__atomic-struct-ref n 5 4) :fixnum) 0))
+      (%actor-nursery-wake! n))))
 
 (def (nursery-spawn-actor/name (n : ActorNursery) name (f : :procedure) . args)
   => LocalActor
   (let ((inherited-ctx (current-actor-context)))
-    (atomic-fxbox-fetch-add! n.active 1 (memory-order acquire-release))
+    (%actor-nursery-active-add! n 1)
     (let ((thr
            (spawn-actor
             (lambda ()
@@ -129,36 +232,45 @@
   (:- (apply nursery-spawn-actor/name n 'nursery-actor f args) LocalActor))
 
 (def (with-actor-nursery (proc : :procedure) name: (name : :t := 'actor-nursery))
-  (let* ((tgroup (make-thread-group name (current-thread-group)))
-         (n (ActorNursery tgroup
-                          (make-atomic-fxbox 1)
-                          (make-atomic-fxbox 0)
-                          (make-mutex 'actor-nursery)
-                          (make-condition-variable 'actor-nursery)
-                          #f
-                          #f))
+  (let* ((parent-tg (current-thread-group))
+         (tgroup (make-thread-group name parent-tg))
+         (n (ActorNursery tgroup 1 0 #f 0 0 #f))
          (parent-res #f))
-    (with-catch
-     (lambda (e) (%actor-nursery-record-error! n e))
-     (lambda () (set! parent-res (proc n))))
-    ;; Decrement parent scope count
-    (atomic-fxbox-fetch-sub! (&ActorNursery-active n) 1 (memory-order acquire-release))
-    ;; Wait until all children finish OR an error / explicit cancel triggers teardown
-    (let wait-loop ()
-      (mutex-lock! (&ActorNursery-mx n))
-      (cond
-       ((or (&ActorNursery-has-err? n)
-            (fx> (atomic-fxbox-ref (&ActorNursery-cancelled n) (memory-order acquire)) 0))
-        (mutex-unlock! (&ActorNursery-mx n))
-        (thread-group-kill! tgroup))
-       ((fx> (atomic-fxbox-ref (&ActorNursery-active n) (memory-order acquire)) 0)
-        (mutex-unlock! (&ActorNursery-mx n) (&ActorNursery-cv n))
-        (wait-loop))
-       (else
-        (mutex-unlock! (&ActorNursery-mx n)))))
-    ;; Ensure zero orphaned threads remain in child thread-group
-    (thread-group-kill! tgroup)
-    (if (&ActorNursery-has-err? n)
+    ;; Single-site unwind-protect teardown guarantees thread-group-kill! and
+    ;; %actor-tgroup-detach-from-parent! each run at most once on all exits.
+    (unwind-protect
+      (begin
+        (with-catch
+         (lambda (e) (%actor-nursery-record-error! n e))
+         (lambda () (set! parent-res (proc n))))
+        ;; Decrement parent scope count
+        (%actor-nursery-active-add! n -1)
+        (let spin ((k 32))
+          (cond
+           ((or (fx> (:- (__atomic-struct-ref n 3 4) :fixnum) 0)
+                (fx> (:- (__atomic-struct-ref n 6 4) :fixnum) 0)
+                (fx<= (:- (__atomic-struct-ref n 2 4) :fixnum) 0))
+            (void))
+           ((fx> k 0)
+            (__cpu-relax!)
+            (spin (fx- k 1)))
+           (else
+            (let* ((sync (%actor-nursery-ensure-sync! n))
+                   (mx (##car sync))
+                   (cv (##cdr sync)))
+              (__atomic-struct-set! n 5 1 4)
+              (let wait-loop ()
+                (unless (%actor-nursery-park-step! n mx cv)
+                  (wait-loop)))
+              (__atomic-struct-set! n 5 0 2))))))
+      (unwind-protect
+        (thread-group-kill! tgroup)
+        (%actor-tgroup-detach-from-parent! tgroup parent-tg)))
+    (let spin-err ()
+      (when (fx= (:- (__atomic-struct-ref n 6 1) :fixnum) 1)
+        (__cpu-relax!)
+        (spin-err)))
+    (if (fx= (:- (__atomic-struct-ref n 6 1) :fixnum) 2)
       (raise (&ActorNursery-first-err n))
       parent-res)))
 

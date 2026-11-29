@@ -47,7 +47,7 @@
     (gxc: "sync/rwlock" ,@(include-gambit-sharp))
     "sync/spinlock"
     "sync/threads"
-    "sync/nursery"
+    (gxc: "sync/nursery" ,@(include-gambit-sharp))
     (gxc: "sync/semaphore" ,@(include-gambit-sharp))
 
     "net/address/types"
@@ -347,7 +347,7 @@
     "db/db"
     "db/cache"
     "db/schema"
-    "db/connpool"
+    (gxc: "db/connpool" ,@(include-gambit-sharp))
     "db/query"
     "db/postgresql-driver"
     "db/postgresql"
@@ -357,7 +357,7 @@
     "actor/state"
     (gxc: "actor/interaction" ,@(include-gambit-sharp))
     "actor/proto"
-    "actor/nursery"
+    (gxc: "actor/nursery" ,@(include-gambit-sharp))
     "actor/serde"
     "actor/api"
     "actor"
