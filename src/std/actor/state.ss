@@ -11,7 +11,8 @@
   ((host         :- ActorHost)
    (peer         :- LocalActor)
    (seqno        :- :fixnum)
-   (direct-compl :- :t))
+   (direct-compl :- :t)
+   (direct-peer  :- :t))
   final: #t
   constructor: :init!)
 
@@ -20,7 +21,8 @@
     (set! self.peer
       (LocalActor (current-thread)))
     (set! self.seqno 0)
-    (set! self.direct-compl #f)))
+    (set! self.direct-compl #f)
+    (set! self.direct-peer #f)))
 
 (def (actor-local-state)
   => ActorState

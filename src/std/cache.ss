@@ -63,35 +63,53 @@
   final: #t)
 
 (def (object-cache-flush! (cache : ObjectCache))
-  (do-with-spin-lock cache.lock
+  => :void
+  (spin-lock! cache.lock)
+  (let ()
+    (declare (not interrupts-enabled))
     (set! cache.objects [])
-    (set! cache.size 0)))
+    (set! cache.size 0))
+  (spin-unlock! cache.lock))
 
 (implement CacheOps ObjectCache
   (size   &ObjectCache-size)
   (flush! __object-cache-flush!))
 
 (def (object-cache-get (cache : ObjectCache))
-  (let (cached
-        (do-with-spin-lock cache.lock
-          (if (null? cache.objects)
-            absent-obj
-            (using (p cache.objects :- :pair)
-              (let (obj (car p))
-                (set! cache.objects (cdr p))
-                (set! cache.size    (fx- cache.size 1))
-                obj)))))
-    (if (eq? cached absent-obj)
-      (cache.new)
-      cached)))
+  (if (null? cache.objects)
+    (cache.new)
+    (let (cached
+          (begin
+            (spin-lock! cache.lock)
+            (let ()
+              (declare (not interrupts-enabled))
+              (let (objs cache.objects)
+                (if (null? objs)
+                  (begin
+                    (spin-unlock! cache.lock)
+                    absent-obj)
+                  (let (obj (##car objs))
+                    (set! cache.objects (##cdr objs))
+                    (set! cache.size    (##fx- cache.size 1))
+                    (spin-unlock! cache.lock)
+                    obj))))))
+      (if (eq? cached absent-obj)
+        (cache.new)
+        cached))))
 
 (def (object-cache-put! (cache : ObjectCache) o)
   => :void
-  (do-with-spin-lock cache.lock
-    (when (fx< cache.size cache.max-size)
-      (cache.reset! o)
-      (set! cache.objects (cons o cache.objects))
-      (set! cache.size    (fx+ cache.size 1)))))
+  (when (fx< cache.size cache.max-size)
+    (cache.reset! o)
+    (let (cell (cons o []))
+      (spin-lock! cache.lock)
+      (let ()
+        (declare (not interrupts-enabled))
+        (when (##fx< cache.size cache.max-size)
+          (##set-cdr! cell cache.objects)
+          (set! cache.objects cell)
+          (set! cache.size    (##fx+ cache.size 1))))
+      (spin-unlock! cache.lock))))
 
 (defsyntax-case defobject-cache ()
   ((_ cache name klass new reset! max-size)

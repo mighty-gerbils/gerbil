@@ -48,7 +48,7 @@
     "sync/spinlock"
     "sync/threads"
     "sync/nursery"
-    "sync/semaphore"
+    (gxc: "sync/semaphore" ,@(include-gambit-sharp))
 
     "net/address/types"
     "net/address/parser"
@@ -150,7 +150,7 @@
 
     "sync/atom"
     (gxc: "sync/channel" ,@(include-gambit-sharp))
-    "sync/completion"
+    (gxc: "sync/completion" ,@(include-gambit-sharp))
     "sync/barrier"
     "sync/wg"
 

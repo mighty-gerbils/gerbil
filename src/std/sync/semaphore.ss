@@ -1,7 +1,7 @@
 ;;; -*- Gerbil -*-
 ;;; © Gerbil Contributors
 ;;; Lock-free fast-path counting semaphore on unified N:M Gambit threads
-;;; (inline atomic CAS permit fast path + lazy sync + Dekker SeqCst slow path)
+;;; (inline atomic CAS permit fast path + lazy sync + raw-flonum anonymous-mutex Dekker slow path)
 
 (import :std/error
         :gerbil/runtime/util)
@@ -14,6 +14,14 @@
         semaphore-acquire!
         semaphore-release!
         with-semaphore)
+
+(cond-expand
+ (gerbil-smp
+  (extern namespace: #f
+    macro-mutex-lock-anonymously!
+    macro-mutex-unlock!
+    ##mutex-signal-and-condvar-wait!
+    ##condvar-signal-no-reschedule!)))
 
 ;; Inline atomic layout (slot 0 = type descriptor):
 ;;   slot 1 = sync    (#f until slow path needed, lazily CAS-installed (mx . cv))
@@ -57,6 +65,22 @@
       (unless (fx= (:- (__atomic-struct-cas! s 4 cur (fx+ cur delta) 4) :fixnum) cur)
         (loop)))))
 
+(def (%sem-signal! mx cv broadcast?)
+  (cond-expand
+   (gerbil-smp
+    (let ()
+      (declare (not interrupts-enabled))
+      (##check-heap-limit)
+      (macro-mutex-lock-anonymously! mx #f)
+      (macro-mutex-unlock! mx)
+      (##condvar-signal-no-reschedule! cv broadcast?)))
+   (else
+    (mutex-lock! mx)
+    (if broadcast?
+      (condition-variable-broadcast! cv)
+      (condition-variable-signal! cv))
+    (mutex-unlock! mx))))
+
 (def (semaphore-count (s : Semaphore))
   => :fixnum
   (:- (__atomic-struct-ref s 3 1) :fixnum))
@@ -72,7 +96,47 @@
           (loop))
         #f))))
 
-(def (%sem-acquire-slow! (s :- Semaphore) deadline orig-timeout)
+;; Single park step on raw Gambit timeout (`#t` = infinite, flonum = abs Unix time).
+;; Returns fixnum: 0=woke/retry, 1=timed-out, 2=acquired.
+(def (%sem-park-step! (s :- Semaphore) mx cv tm)
+  (cond-expand
+   (gerbil-smp
+    (let ()
+      (declare (not interrupts-enabled))
+      (##check-heap-limit)
+      (macro-mutex-lock-anonymously! mx #f)
+      (if (semaphore-try-acquire! s)
+        (begin
+          (macro-mutex-unlock! mx)
+          2)
+        (let ((wait-tm (if (##flonum? tm)
+                         (if (##fl< (##current-time-point) tm) tm #f)
+                         tm)))
+          (if (##not wait-tm)
+            (begin
+              (macro-mutex-unlock! mx)
+              1)
+            (let ((woke? (##mutex-signal-and-condvar-wait! mx cv wait-tm)))
+              ;; Lock-free immediate try-acquire on wakeup/timeout avoids second mutex lock
+              (cond
+               ((semaphore-try-acquire! s) 2)
+               (woke? 0)
+               (else 1))))))))
+   (else
+    (mutex-lock! mx)
+    (cond
+     ((semaphore-try-acquire! s)
+      (mutex-unlock! mx)
+      2)
+     ((flonum? tm)
+      (if (mutex-unlock! mx cv (seconds->time tm))
+        0
+        (if (semaphore-try-acquire! s) 2 1)))
+     (else
+      (mutex-unlock! mx cv)
+      0)))))
+
+(def (%sem-acquire-slow! (s :- Semaphore) tm orig-timeout)
   ;; Ensure (mx . cv) is published BEFORE incrementing waiters (SeqCst) so any
   ;; releaser observing waiters > 0 is guaranteed to see non-#f sync.
   (let* ((sync (%sem-ensure-sync! s))
@@ -84,53 +148,41 @@
       (let lp ()
         (if (semaphore-try-acquire! s)
           (set! acquired? #t)
-          (begin
-            (mutex-lock! mx)
+          (let ((rc (:- (%sem-park-step! s mx cv tm) :fixnum)))
             (cond
-             ((semaphore-try-acquire! s)
-              (mutex-unlock! mx)
-              (set! acquired? #t))
-             (deadline
-              (let ((woke? (mutex-unlock! mx cv deadline)))
-                (if woke?
-                  (lp)
-                  ;; Final check at deadline so a concurrent release is never lost
-                  (if (semaphore-try-acquire! s)
-                    (set! acquired? #t)
-                    (raise-timeout semaphore-acquire! "semaphore acquire timeout" s orig-timeout)))))
+             ((fx= rc 2) (set! acquired? #t))
+             ((fx= rc 0) (lp))
              (else
-              (mutex-unlock! mx cv)
-              (lp))))))
+              (raise-timeout semaphore-acquire! "semaphore acquire timeout" s orig-timeout))))))
       (finally
         (%sem-waiters-add! s -1)
         ;; Relay wakeup if timed out / terminated while permits and other waiters remain
         (when (and (not acquired?)
                    (fx> (:- (__atomic-struct-ref s 3 4) :fixnum) 0)
                    (fx> (:- (__atomic-struct-ref s 4 4) :fixnum) 0))
-          (mutex-lock! mx)
-          (condition-variable-signal! cv)
-          (mutex-unlock! mx))))
+          (%sem-signal! mx cv #f))))
     (void)))
 
 (def* semaphore-acquire!
   (((s : Semaphore))
    (unless (semaphore-try-acquire! s)
-     (%sem-acquire-slow! s #f #f))
+     (%sem-acquire-slow! s #t #f))
    (void))
   (((s : Semaphore) timeout)
    (unless (semaphore-try-acquire! s)
      (cond
       ((not timeout)
-       (%sem-acquire-slow! s #f #f))
+       (%sem-acquire-slow! s #t #f))
       ((time? timeout)
-       (%sem-acquire-slow! s timeout timeout))
+       (let* ((sec (time->seconds timeout))
+              (dl (if (##flonum? sec) sec (exact->inexact sec))))
+         (%sem-acquire-slow! s dl timeout)))
       ((real? timeout)
        (if (<= timeout 0)
          (raise-timeout semaphore-acquire! "semaphore acquire timeout" s timeout)
-         (let ((dl (seconds->time
-                    (if (##flonum? timeout)
-                      (##fl+ (##current-time-point) timeout)
-                      (+ (##current-time-point) timeout)))))
+         (let ((dl (if (##flonum? timeout)
+                     (##fl+ (##current-time-point) timeout)
+                     (##fl+ (##current-time-point) (exact->inexact timeout)))))
            (%sem-acquire-slow! s dl timeout))))
       (else
        (raise-bad-argument semaphore-acquire! "time, real, or #f" timeout))))
@@ -148,13 +200,7 @@
     (when (fx> (:- (__atomic-struct-ref s 4 4) :fixnum) 0)
       (let ((sync (__atomic-struct-ref s 1 1)))
         (when sync
-          (let ((mx (##car sync))
-                (cv (##cdr sync)))
-            (mutex-lock! mx)
-            (if (fx= n 1)
-              (condition-variable-signal! cv)
-              (condition-variable-broadcast! cv))
-            (mutex-unlock! mx))))))
+          (%sem-signal! (##car sync) (##cdr sync) (fx> n 1))))))
   (void))
 
 (def* semaphore-release!

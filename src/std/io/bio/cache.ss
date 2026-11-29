@@ -1,7 +1,8 @@
 ;;; -*- Gerbil -*-
 ;;; © vyzo
 ;;; buffered io related caches
-(import :std/error
+(import :gerbil/runtime/util
+        :std/error
         :std/interface
         :std/iter
         :std/cache
@@ -16,16 +17,20 @@
 (implement CacheOps ExptCache
   (size
    (lambda (self)
-     (do-with-spin-lock self.lock : :fixnum
-       (for/fold (r 0) (e self.expts)
-         (unless (immediate? e) (fx+ r 1))))))
+     (do-with-spin-lock self.lock :- :fixnum
+       (let (expts self.expts)
+         (for/fold (r 0) (i (in-range (vector-length expts)))
+           (if (immediate? (__atomic-slot-load expts i 0))
+             r
+             (fx+ r 1)))))))
   (flush!
    (lambda (self)
      (do-with-spin-lock self.lock
-       (for (i (in-range 64))
-         (let (e (vector-ref self.expts i))
-           (unless (immediate? e)
-             (vector-set! self.expts i #f))))))))
+       (let (expts self.expts)
+         (for (i (in-range (vector-length expts)))
+           (let (e (__atomic-slot-load expts i 0))
+             (unless (immediate? e)
+               (__atomic-slot-exchange! expts i #f 2)))))))))
 
 (def __expt-cache
   (ExptCache '/system/cache/bio/expt (SpinLock) (make-vector 64 #f)))
@@ -34,17 +39,22 @@
 
 (def (expt-cache.get (len :- :fixnum))
   => :integer
-  (using (cache __expt-cache : ExptCache)
-    (do-with-spin-lock cache.lock :- :integer
-      (if (fx<= len (vector-length cache.expts))
-        (let (index (fx- len 1))
-          (cond
-           ((vector-ref cache.expts index))
-           (else
+  (using (cache __expt-cache :- ExptCache)
+    (let (expts cache.expts)
+      (if (and (fx> len 0) (fx<= len (vector-length expts)))
+        (let* ((index (fx- len 1))
+               (cached (__atomic-slot-load expts index 1)))
+          (if cached
+            (:- cached :integer)
             (let (e (expt 2 len))
-              (vector-set! cache.expts index e)
-              e)))
-          (expt 2 len))))))
+              (do-with-spin-lock cache.lock :- :integer
+                (let (cur (__atomic-slot-load expts index 0))
+                  (if cur
+                    (:- cur :integer)
+                    (begin
+                      (__atomic-slot-exchange! expts index e 2)
+                      e)))))))
+        (expt 2 len)))))
 
 (defstruct (BufferCache Cache)
   ((caches         :- :vector)
@@ -54,14 +64,19 @@
 (implement CacheOps BufferCache
   (size
    (lambda (self)
-     (do-with-spin-lock self.lock :- :fixnum
-       (for/fold (r 0) (cache (in-vector self.caches) when cache :- ObjectCache)
-         (fx+ r (__cache-size cache))))))
+     (let (caches self.caches)
+       (for/fold (r 0) (i (in-range (vector-length caches)))
+         (let (cache (__atomic-slot-load caches i 1))
+           (if cache
+             (fx+ r (__cache-size (:- cache ObjectCache)))
+             r))))))
   (flush!
    (lambda (self)
-     (do-with-spin-lock self.lock :- :fixnum
-       (for (cache (in-vector self.caches) when cache :- ObjectCache)
-         (__cache-flush! cache))))))
+     (let (caches self.caches)
+       (for (i (in-range (vector-length caches)))
+         (let (cache (__atomic-slot-load caches i 1))
+           (when cache
+             (__cache-flush! (:- cache ObjectCache)))))))))
 
 (def __buffer-cache
   (BufferCache '/system/cache/bio/buffer (SpinLock)
@@ -77,15 +92,15 @@
     ;; Ceiling bucket without shifting a capacity beyond the fixnum range.
     (let (bucket (integer-length (fx- size 1)))
       (using (cache __buffer-cache :- BufferCache)
-        (cond
-         ((do-with-spin-lock cache.lock
-            (and (fx< bucket (vector-length cache.caches))
-                 (vector-ref cache.caches bucket)))
-          => (lambda ((ocache :- ObjectCache))
-               => :u8vector
-               (:- (object-cache-get ocache) :u8vector)))
-         (else
-          (make-u8vector size))))))
+        (let (caches cache.caches)
+          (cond
+           ((and (fx< bucket (vector-length caches))
+                 (__atomic-slot-load caches bucket 1))
+            => (lambda ((ocache :- ObjectCache))
+                 => :u8vector
+                 (:- (object-cache-get ocache) :u8vector)))
+           (else
+            (make-u8vector size)))))))
    ((fxzero? size)
     #u8())
    (else
@@ -99,25 +114,25 @@
       (let* ((bucket (fx- (integer-length size) 1))
              (bucket-size (fxshift 1 bucket)))
         (using (cache __buffer-cache :- BufferCache)
-          (do-with-spin-lock cache.lock
-            (when (fx< bucket (vector-length cache.caches))
-              (cond
-               ((vector-ref cache.caches bucket)
-                => (lambda ((ocache :- ObjectCache))
-                     (object-cache-put! ocache buf)))
-               (else
-                (let (ocache
-                      (ObjectCache (make-symbol "system/cache/bio/buffer/" size)
-                                   (SpinLock)
-                                   []
-                                   0
-                                   cache.max-cache-size
-                                   (lambda () (make-u8vector bucket-size))
-                                   (lambda ((buf :- :u8vector))
-                                     (when (fx> (u8vector-length buf) bucket-size)
-                                       (u8vector-shrink! buf bucket-size)))))
-                  (vector-set! cache.caches bucket ocache)
-                  (object-cache-put! ocache buf)))))))))))
+          (let (caches cache.caches)
+            (when (fx< bucket (vector-length caches))
+              (let (ocache
+                    (or (__atomic-slot-load caches bucket 1)
+                        (do-with-spin-lock cache.lock
+                          (or (__atomic-slot-load caches bucket 0)
+                              (let (oc
+                                    (ObjectCache (make-symbol "system/cache/bio/buffer/" bucket-size)
+                                                 (SpinLock)
+                                                 []
+                                                 0
+                                                 cache.max-cache-size
+                                                 (lambda () (make-u8vector bucket-size))
+                                                 (lambda ((buf :- :u8vector))
+                                                   (when (fx> (u8vector-length buf) bucket-size)
+                                                     (u8vector-shrink! buf bucket-size)))))
+                                (__atomic-slot-exchange! caches bucket oc 2)
+                                oc)))))
+                (object-cache-put! (:- ocache ObjectCache) buf)))))))))
 
 (def very-small-buffer-size 256)
 (def small-buffer-size      1024)

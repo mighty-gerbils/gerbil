@@ -29,6 +29,7 @@
    (cv        :- :condvar)
    (tgroup    :- :thread-group)
    (running   :- :boolean)
+   (stopping? :- :boolean)
    (cfg       :- ServerConfig)
    ;; ServerSocket -> thread
    (listeners :- HashTable)
@@ -43,7 +44,7 @@
     (make-mutex 'httpd)
     (make-condition-variable 'httpd)
     (make-thread-group 'httpd)
-    #f cfg
+    #f #f cfg
     (make-hash-table-eq)
     (make-hash-table-eq))))
 
@@ -114,6 +115,7 @@
      (raise-io-error server-start! "all configured listeners failed"
                      addresses: self.cfg.listen))
    (self.cfg.log.start!)
+   (set! self.stopping? #f)
    (set! self.running #t)
    (catch (e)
      (syslog.error "unhandled exception in start"
@@ -123,6 +125,7 @@
 
 (def (do-server-stop! (self : http-server))
   => :void
+  (set! self.stopping? #t)
   (for (sock (in-hash-keys self.listeners) :- ServerSocket)
     (ignore-errors (sock.close)))
   (for (sock (in-hash-keys self.handlers) :- StreamSocket)
@@ -148,6 +151,7 @@
        (self.listeners.clear!)
        (self.handlers.clear!))))
   (self.cfg.log.stop!)
+  (set! self.stopping? #f)
   (set! self.running #f))
 
 (def (server-active-connections (self : http-server))
@@ -170,7 +174,8 @@
                     client: (cli.peer-address))
       (let (accepted
             (do-with-lock self.mx
-              (if (fx< (self.handlers.length) self.cfg.max-connections)
+              (if (and (not self.stopping?)
+                       (fx< (self.handlers.length) self.cfg.max-connections))
                 (let (thread (spawn/name 'httpd/handler (cut server-handler self cli)))
                   (self.handlers.set! cli thread)
                   #t)
@@ -183,7 +188,8 @@
   (def (unregister!)
     (do-with-lock self.mx
       (self.listeners.delete! sock)
-      (condition-variable-broadcast! self.cv)))
+      (when self.stopping?
+        (condition-variable-broadcast! self.cv))))
 
   (syslog.info "listener starting" address: address)
   (let loop ()
@@ -339,7 +345,8 @@
       (ignore-errors (sock.close))
       (do-with-lock self.mx
         (self.handlers.delete! sock)
-        (condition-variable-broadcast! self.cv))))))
+        (when self.stopping?
+          (condition-variable-broadcast! self.cv)))))))
 
 (implement Server http-server
   (start!   __server-start!)

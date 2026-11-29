@@ -71,4 +71,38 @@
                     (check (fx>= (u8vector-length buf) size) => #t)
                     (cons buf buffers))))
             (for (buf (reverse! buffers))
-              (buffer-cache.put! buf))))))))
+              (buffer-cache.put! buf))))))
+
+    (test-case "expt-cache caches bignums and handles out-of-range lengths"
+      (let (ops (make-CacheOps __expt-cache))
+        (CacheOps-flush! ops)
+        (check (CacheOps-size ops) => 0)
+        (check (expt-cache.get 0) => 1)
+        (check (expt-cache.get 8) => 256)
+        (check (expt-cache.get 64) => (expt 2 64))
+        (let (cached (expt-cache.get 64))
+          (check-eq? (expt-cache.get 64) cached))
+        (check (fx>= (CacheOps-size ops) 1) => #t)
+        (check (expt-cache.get 65) => (expt 2 65))
+        (check (expt-cache.get 128) => (expt 2 128))))
+
+    (test-case "concurrent SMP buffer-cache stress preserves capacities"
+      (with-empty-buffer-cache
+        (let* ((sizes #(1 4 8 13 16 64 256 1024 4096 32768))
+               (nsizes (vector-length sizes))
+               (workers
+                (for/collect (w (in-range 12))
+                  (spawn
+                   (lambda ()
+                     (let loop ((i 0))
+                       (when (fx< i 500)
+                         (let* ((sz (vector-ref sizes (fxmodulo (fx+ i w) nsizes)))
+                                (buf (buffer-cache.get sz)))
+                           (unless (fx>= (u8vector-length buf) sz)
+                             (error "undersized buffer" sz (u8vector-length buf)))
+                           (u8vector-set! buf 0 (fxand i #xff))
+                           (buffer-cache.put! buf)
+                           (loop (fx+ i 1)))))
+                     'ok)))))
+          (for (t workers)
+            (check (thread-join! t) => 'ok)))))))

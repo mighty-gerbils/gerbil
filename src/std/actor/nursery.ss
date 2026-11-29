@@ -179,6 +179,7 @@
 ;;;   - Existing `->>` / `->>>` remain 100% `@source = LocalActor`-compatible.
 
 (def %direct-reply-option (ReplyOption seqno: 0))
+(def %actor-call-timeout '#(actor-call-timeout))
 
 (defrule (%fl->fixnum-ceiling x)
   (let ((fl x))
@@ -214,14 +215,20 @@
                     (<= exp now)))
           (raise-timeout actor-call "actor call already expired" dest protocol deadline))
         (let* ((st (actor-local-state))
-               (compl (let ((cached (&ActorState-direct-compl st)))
-                        (if cached
-                          (begin
-                            ;; Borrow out of ActorState so nested calls & timeouts never alias
-                            (set! (&ActorState-direct-compl st) #f)
-                            (:- cached Completion))
-                          (make-completion 'actor-call))))
-               (reply-peer (DirectReplyPeer completion-try-post! compl protocol 0))
+               (cached-compl (&ActorState-direct-compl st))
+               (cached-peer (&ActorState-direct-peer st))
+               (compl (if cached-compl
+                        (begin
+                          ;; Borrow out of ActorState so nested calls & timeouts never alias
+                          (set! (&ActorState-direct-compl st) #f)
+                          (set! (&ActorState-direct-peer st) #f)
+                          (:- cached-compl Completion))
+                        (make-completion 'actor-call)))
+               (reply-peer (if (and cached-compl cached-peer
+                                    (##eq? (&DirectReplyPeer-protocol (:- cached-peer DirectReplyPeer))
+                                           protocol))
+                             (:- cached-peer DirectReplyPeer)
+                             (DirectReplyPeer completion-try-post! compl protocol 0)))
                (env (Envelope source: reply-peer
                               dest: dest
                               message: msg
@@ -230,23 +237,19 @@
                                                 continue: %direct-reply-option))))
           (using (d dest :- LocalActor)
             (thread-send-fast! d.thread env))
-          ;; Fast skip: if actor already resolved `compl`, avoid seconds->time allocation
-          (let ((res
-                 (if (completion-ready? compl)
-                   (completion-wait! compl)
-                   (with-catch
-                    (lambda (e)
-                      ;; Atomically mark ABANDONED (0 -> 4) and leave detached from ActorState
-                      ;; so any late server reply is dropped harmlessly (ABA-free).
-                      (completion-try-abandon! compl)
-                      (if (Timeout? e)
-                        (raise-timeout actor-call "actor call timeout" dest protocol deadline)
-                        (raise e)))
-                    (lambda ()
-                      (completion-wait! compl (seconds->time deadline)))))))
-            (%completion-fast-reset! compl)
-            (set! (&ActorState-direct-compl st) compl)
-            res))))
+          ;; Zero-allocation raw-flonum wait: 0 seconds->time, 0 with-catch, 0 continuation-capture!
+          (let ((res (%completion-wait-deadline! compl deadline %actor-call-timeout)))
+            (if (##eq? res %actor-call-timeout)
+              (begin
+                ;; Atomically mark ABANDONED (0 -> 4) and leave detached from ActorState
+                ;; so any late server reply is dropped harmlessly (ABA-free).
+                (completion-try-abandon! compl)
+                (raise-timeout actor-call "actor call timeout" dest protocol deadline))
+              (begin
+                (%completion-fast-reset! compl)
+                (set! (&ActorState-direct-compl st) compl)
+                (set! (&ActorState-direct-peer st) reply-peer)
+                res))))))
     ;; Remote ensemble Handle / ActorGroup: delegate directly to standard ->>
     (->> dest msg protocol timeout: timeo expire: expire)))
 
