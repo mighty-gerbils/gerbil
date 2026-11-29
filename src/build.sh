@@ -266,7 +266,27 @@ debug_stage1_bach() {
 ## commands
 build_stdlib () {
   feedback_low "Building stdlib"
-  (cd std && gxi ./build.ss) || die
+  (
+    cd std
+    if [ "${GERBIL_BUILD_TARGET:-C}" = C ]; then
+      gambuild="$GERBIL_BUILD_PREFIX/bin/gambuild-C"
+      # GCC otherwise retains expansion history for Gambit's C macros, spiking RSS.
+      if native_cc="$("$gambuild" C_COMPILER)" &&
+         [ -n "$native_cc" ] &&
+         (set -f; $native_cc -Werror -ftrack-macro-expansion=0 -x c -fsyntax-only /dev/null) >/dev/null 2>&1 &&
+         native_flags="$("$gambuild" CORCXXFLAGS_GAMBUILD)"; then
+        CORCXXFLAGS_GAMBUILD="-ftrack-macro-expansion=0 $native_flags"
+        export CORCXXFLAGS_GAMBUILD
+      fi
+      # Exit the expander frontend before starting native gsc/C compilation.
+      plan_dir="$(mktemp -d "${TMPDIR:-/tmp}/gerbil-stdlib.XXXXXXXX")" || exit 1
+      trap 'rm -rf -- "$plan_dir"' EXIT
+      gxi -:live-ratio=60 ./build.ss --emit-native "$plan_dir/output" &&
+        gxi ./build.ss --compile-native "$plan_dir/output"
+    else
+      gxi ./build.ss
+    fi
+  ) || die
 }
 
 debug_stdlib () {
@@ -281,16 +301,6 @@ build_libgerbil () {
 build_lang () {
   feedback_low "Building languages"
   (cd lang && gxi ./build.ss) || die
-}
-
-build_r7rs_large() {
-  feedback_low "Building R7RS large"
-  (cd r7rs-large && gxi ./build.ss) || die
-}
-
-build_srfi() {
-    feedback_low "Building SRFI shims"
-    (cd srfi && gxi ./build.ss) || die
 }
 
 build_tools () {
@@ -402,7 +412,7 @@ else
       *)
          feedback_err "Unknown command."
          feedback_err \
-           "Correct usage: ./build.sh [prepare|gambit|boot-gxi|stage0|stage1|stdlib|libgerbil|lang|r7rs-large|srfi|tools|tags]"
+           "Correct usage: ./build.sh [prepare|gambit|boot-gxi|stage0|stage1|stdlib|libgerbil|lang|tools|tags]"
          die
          ;;
   esac

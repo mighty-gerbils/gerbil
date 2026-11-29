@@ -331,28 +331,42 @@
          (libgerbil-ldd (filter (? (not string-empty?)) (string-split ld-options #\space)))
          (libgerbil.ldd (library-file-path "libgerbil.ldd")))
     ;; compile each .scm to .c separately as we need them to link in the compiler
-    ;; this also allows us to parallelize the build.
-    (let (wg (make-wg/build-cores))
+    ;; this also allows us to parallelize the build. Reuse static .c/.o already
+    ;; built by stage1 (build-bach.ss) when up to date.
+    (let ((wg (make-wg/build-cores))
+          (debug? (getenv "GERBIL_BUILD_DEBUG" #f)))
       (for (scm-path static-module-scm-paths)
-        (wg-add! wg
-          (lambda ()
-            (displayln "... compile " scm-path)
-            (invoke-gsc ["-c"
-                         gsc-debug-opts ...
-                         gsc-gx-macros ...
-                         gsc-gx-features ...
-                         scm-path]))))
+        (let ((c-path (module-c-file scm-path))
+              (o-path (module-o-file (module-c-file scm-path))))
+          (unless (and (not debug?)
+                       (file-exists? c-path)
+                       (file-exists? o-path)
+                       (not (file-newer? scm-path c-path))
+                       (not (file-newer? c-path o-path)))
+            (wg-add! wg
+              (lambda ()
+                (displayln "... compile " scm-path)
+                (invoke-gsc ["-c"
+                             gsc-debug-opts ...
+                             gsc-gx-macros ...
+                             gsc-gx-features ...
+                             scm-path]))))))
       (wg-wait! wg))
 
     ;; build them
-    (let (wg (make-wg/build-cores))
+    (let ((wg (make-wg/build-cores))
+          (debug? (getenv "GERBIL_BUILD_DEBUG" #f)))
       (for (c-path static-module-c-paths)
-        (wg-add! wg
-          (lambda ()
-            (displayln "... compile " c-path)
-            (invoke-gsc ["-obj"
-                         "-cc-options" cc-options
-                         c-path]))))
+        (let (o-path (module-o-file c-path))
+          (unless (and (not debug?)
+                       (file-exists? o-path)
+                       (not (file-newer? c-path o-path)))
+            (wg-add! wg
+              (lambda ()
+                (displayln "... compile " c-path)
+                (invoke-gsc ["-obj"
+                             "-cc-options" cc-options
+                             c-path]))))))
       (wg-wait! wg))
 
     (call-with-output-file libgerbil.ldd
