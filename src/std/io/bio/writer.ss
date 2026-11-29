@@ -29,29 +29,30 @@
    (syntax-error "unsupported target")))
 
 
+;; Reload bio.buf after drain because memory output buffers grow by replacing it.
 (def (bio-write-uint (bio : basic-output-buffer) (uint : :integer) (len : :fixnum))
   => :fixnum
-  (let* ((buf bio.buf)
-         (buflen (u8vector-length buf)))
-    (let again ()
-      => :fixnum
-      (let* ((whi bio.whi)
-             (whi+len (fx+ whi len)))
-        (cond
-         ((fx< whi+len buflen)
-          (let loop ((whi whi :- :fixnum)
-                     (shift (fx- (fxarithmetic-shift-left len 3) 8) :- :fixnum))
-            => :fixnum
-            (if (fx< whi whi+len)
-              (let (u8 (bitwise-and (arithmetic-shift uint (fx- shift)) #xff))
-                (u8vector-set! buf whi u8)
-                (loop (fx+ whi 1) (fx- shift 8)))
-              (begin
-                (__bio-output-advance! bio whi+len)
-                len))))
-         (else
-          (__bio-output-buffer-drain! bio buf whi)
-          (again)))))))
+  (let again ()
+    => :fixnum
+    (let* ((buf bio.buf)
+           (buflen (u8vector-length buf))
+           (whi bio.whi)
+           (whi+len (fx+ whi len)))
+      (cond
+       ((fx< whi+len buflen)
+        (let loop ((whi whi :- :fixnum)
+                   (shift (fx- (fxarithmetic-shift-left len 3) 8) :- :fixnum))
+          => :fixnum
+          (if (fx< whi whi+len)
+            (let (u8 (bitwise-and (arithmetic-shift uint (fx- shift)) #xff))
+              (u8vector-set! buf whi u8)
+              (loop (fx+ whi 1) (fx- shift 8)))
+            (begin
+              (__bio-output-advance! bio whi+len)
+              len))))
+       (else
+        (__bio-output-buffer-drain! bio buf whi)
+        (again))))))
 
 (def (bio-write-uint-generic (writer : BufferedWriter) (uint : :integer) (len : :fixnum))
   => :fixnum
@@ -112,10 +113,10 @@
 
 (def (bio-write-varuint (bio : basic-output-buffer) (uint : :integer) (max-bits : :fixnum))
   => :fixnum
-  (let* ((buf bio.buf)
-         (buflen (u8vector-length buf)))
-    (let loop ((whi bio.whi :- :fixnum) (uint uint :- :integer) (wrote 0 :- :fixnum))
-      => :fixnum
+  (let loop ((whi bio.whi :- :fixnum) (uint uint :- :integer) (wrote 0 :- :fixnum))
+    => :fixnum
+    (let* ((buf bio.buf)
+           (buflen (u8vector-length buf)))
       (cond
        ((fx< whi buflen)
         (if (> uint #x7f)

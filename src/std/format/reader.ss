@@ -33,7 +33,13 @@
 (def (parse (reader : BufferedReader)
             (env    : ReaderEnv)
             (anchor : Anchor))
-  (let loop ((sk [] :- :list) (esc? #f :- :boolean))
+  (parse-seeded reader env anchor []))
+
+(def (parse-seeded (reader : BufferedReader)
+                   (env    : ReaderEnv)
+                   (anchor : Anchor)
+                   (prefix : :list))
+  (let loop ((sk prefix :- :list) (esc? #f :- :boolean))
     (let (next (reader.peek-char-utf8))
       (cond
        ((eof-object? next)
@@ -200,6 +206,14 @@
                ((eq? next #\.)
                 (reader.read-char-utf8)
                 (cond
+                 ;; A leading dot followed by a non-delimiter starts a token
+                 ;; (e.g. .1, ..., .foo) rather than a dotted pair.
+                 ((let (following (reader.peek-char-utf8))
+                    (and (char? following)
+                         (not (char-whitespace? following))
+                         (not (char-symbolic-delimiter? following))
+                         (char-readable? following)))
+                  (loop (cons (parse-seeded reader env (anchor.temporary) [#\.]) lst)))
                  ((not allow-improper?)
                   (raise-parse-error parse-list "unexpected character; improper list not allowed" char: next anchor: anchor))
                  ((null? lst)

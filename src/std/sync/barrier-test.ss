@@ -16,4 +16,9 @@
     (test-case "test barrier error"
       (def b (make-barrier 2))
       (def thr (spawn barrier-error! b 'fail))
-      (check-exception (barrier-wait! b) (cut eq? <> 'fail)))))
+      (check-exception (barrier-wait! b) (cut eq? <> 'fail)))
+    (test-case "test barrier false error"
+      (def b (make-barrier 2))
+      (barrier-error! b #f)
+      (barrier-error! b 'second)
+      (check-exception (barrier-wait! b) not))))
