@@ -105,4 +105,25 @@
                            (loop (fx+ i 1)))))
                      'ok)))))
           (for (t workers)
-            (check (thread-join! t) => 'ok)))))))
+            (check (thread-join! t) => 'ok)))))
+
+    (test-case "sharded buffer-cache reuses across threads and tracks size/flush accurately"
+      (with-empty-buffer-cache
+        (let* ((ops (make-CacheOps __buffer-cache))
+               (n 12)
+               (originals (for/collect (_ (in-range n)) (make-u8vector 1024)))
+               (putters
+                (for/collect (buf originals)
+                  (spawn (lambda () (buffer-cache.put! buf) 'ok)))))
+          (for (t putters)
+            (check (thread-join! t) => 'ok))
+          (check (CacheOps-size ops) => n)
+          (let (got (for/collect (_ (in-range n)) (buffer-cache.get 1024)))
+            (check (CacheOps-size ops) => 0)
+            (for (buf got)
+              (check (not (not (memq buf originals))) => #t))
+            (for (buf got)
+              (buffer-cache.put! buf))
+            (check (CacheOps-size ops) => n)
+            (CacheOps-flush! ops)
+            (check (CacheOps-size ops) => 0)))))))

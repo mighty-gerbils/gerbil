@@ -56,6 +56,9 @@
                       e)))))))
         (expt 2 len)))))
 
+(def BUFFER-CACHE-SHARDS     16)
+(def BUFFER-CACHE-SHARD-MASK 15)
+
 (defstruct (BufferCache Cache)
   ((caches         :- :vector)
    (max-cache-size :- :fixnum))
@@ -66,17 +69,26 @@
    (lambda (self)
      (let (caches self.caches)
        (for/fold (r 0) (i (in-range (vector-length caches)))
-         (let (cache (__atomic-slot-load caches i 1))
-           (if cache
-             (fx+ r (__cache-size (:- cache ObjectCache)))
+         (let (shards (__atomic-slot-load caches i 1))
+           (if shards
+             (let (sv (:- shards :vector))
+               (for/fold (r r) (s (in-range (vector-length sv)))
+                 (let (oc (__atomic-slot-load sv s 1))
+                   (if oc
+                     (fx+ r (__cache-size (:- oc ObjectCache)))
+                     r))))
              r))))))
   (flush!
    (lambda (self)
      (let (caches self.caches)
        (for (i (in-range (vector-length caches)))
-         (let (cache (__atomic-slot-load caches i 1))
-           (when cache
-             (__cache-flush! (:- cache ObjectCache)))))))))
+         (let (shards (__atomic-slot-load caches i 1))
+           (when shards
+             (let (sv (:- shards :vector))
+               (for (s (in-range (vector-length sv)))
+                 (let (oc (__atomic-slot-load sv s 1))
+                   (when oc
+                     (__cache-flush! (:- oc ObjectCache)))))))))))))
 
 (def __buffer-cache
   (BufferCache '/system/cache/bio/buffer (SpinLock)
@@ -96,9 +108,29 @@
           (cond
            ((and (fx< bucket (vector-length caches))
                  (__atomic-slot-load caches bucket 1))
-            => (lambda ((ocache :- ObjectCache))
+            => (lambda ((shards :- :vector))
                  => :u8vector
-                 (:- (object-cache-get ocache) :u8vector)))
+                 (let* ((start (fxand (##current-processor-id) BUFFER-CACHE-SHARD-MASK))
+                        (local (__atomic-slot-load shards start 1))
+                        (hit (if local
+                               (object-cache-try-get (:- local ObjectCache))
+                               absent-obj)))
+                   (if (not (eq? hit absent-obj))
+                     (:- hit :u8vector)
+                     ;; Local shard missed or empty: steal from sibling shards before
+                     ;; allocating to preserve reuse across green-thread migrations.
+                     (let loop ((off 1))
+                       => :u8vector
+                       (if (fx< off BUFFER-CACHE-SHARDS)
+                         (let* ((idx (fxand (fx+ start off) BUFFER-CACHE-SHARD-MASK))
+                                (oc (__atomic-slot-load shards idx 1)))
+                           (if oc
+                             (let (sh (object-cache-try-get (:- oc ObjectCache)))
+                               (if (eq? sh absent-obj)
+                                 (loop (fx+ off 1))
+                                 (:- sh :u8vector)))
+                             (loop (fx+ off 1))))
+                         (make-u8vector (if (fx< bucket 60) (fxshift 1 bucket) size))))))))
            (else
             (make-u8vector size)))))))
    ((fxzero? size)
@@ -116,22 +148,31 @@
         (using (cache __buffer-cache :- BufferCache)
           (let (caches cache.caches)
             (when (fx< bucket (vector-length caches))
-              (let (ocache
-                    (or (__atomic-slot-load caches bucket 1)
-                        (do-with-spin-lock cache.lock
-                          (or (__atomic-slot-load caches bucket 0)
-                              (let (oc
-                                    (ObjectCache (make-symbol "system/cache/bio/buffer/" bucket-size)
-                                                 (SpinLock)
-                                                 []
-                                                 0
-                                                 cache.max-cache-size
-                                                 (lambda () (make-u8vector bucket-size))
-                                                 (lambda ((buf :- :u8vector))
-                                                   (when (fx> (u8vector-length buf) bucket-size)
-                                                     (u8vector-shrink! buf bucket-size)))))
-                                (__atomic-slot-exchange! caches bucket oc 2)
-                                oc)))))
+              (let* ((shards
+                      (:- (or (__atomic-slot-load caches bucket 1)
+                              (do-with-spin-lock cache.lock
+                                (or (__atomic-slot-load caches bucket 0)
+                                    (let (sv (make-vector BUFFER-CACHE-SHARDS #f))
+                                      (__atomic-slot-exchange! caches bucket sv 2)
+                                      sv))))
+                          :vector))
+                     (shard (fxand (##current-processor-id) BUFFER-CACHE-SHARD-MASK))
+                     (ocache
+                      (or (__atomic-slot-load shards shard 1)
+                          (do-with-spin-lock cache.lock
+                            (or (__atomic-slot-load shards shard 0)
+                                (let (oc
+                                      (ObjectCache (make-symbol "system/cache/bio/buffer/" bucket-size)
+                                                   (SpinLock)
+                                                   []
+                                                   0
+                                                   (fxmax 16 (fxquotient cache.max-cache-size 4))
+                                                   (lambda () (make-u8vector bucket-size))
+                                                   (lambda ((buf :- :u8vector))
+                                                     (when (fx> (u8vector-length buf) bucket-size)
+                                                       (u8vector-shrink! buf bucket-size)))))
+                                  (__atomic-slot-exchange! shards shard oc 2)
+                                  oc))))))
                 (object-cache-put! (:- ocache ObjectCache) buf)))))))))
 
 (def very-small-buffer-size 256)

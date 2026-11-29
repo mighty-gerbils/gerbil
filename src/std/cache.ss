@@ -75,27 +75,29 @@
   (size   &ObjectCache-size)
   (flush! __object-cache-flush!))
 
-(def (object-cache-get (cache : ObjectCache))
+(def (object-cache-try-get (cache : ObjectCache))
   (if (null? cache.objects)
-    (cache.new)
-    (let (cached
-          (begin
-            (spin-lock! cache.lock)
-            (let ()
-              (declare (not interrupts-enabled))
-              (let (objs cache.objects)
-                (if (null? objs)
-                  (begin
-                    (spin-unlock! cache.lock)
-                    absent-obj)
-                  (let (obj (##car objs))
-                    (set! cache.objects (##cdr objs))
-                    (set! cache.size    (##fx- cache.size 1))
-                    (spin-unlock! cache.lock)
-                    obj))))))
-      (if (eq? cached absent-obj)
-        (cache.new)
-        cached))))
+    absent-obj
+    (begin
+      (spin-lock! cache.lock)
+      (let ()
+        (declare (not interrupts-enabled))
+        (let (objs cache.objects)
+          (if (null? objs)
+            (begin
+              (spin-unlock! cache.lock)
+              absent-obj)
+            (let (obj (##car objs))
+              (set! cache.objects (##cdr objs))
+              (set! cache.size    (##fx- cache.size 1))
+              (spin-unlock! cache.lock)
+              obj)))))))
+
+(def (object-cache-get (cache : ObjectCache))
+  (let (cached (object-cache-try-get cache))
+    (if (eq? cached absent-obj)
+      (cache.new)
+      cached)))
 
 (def (object-cache-put! (cache : ObjectCache) o)
   => :void

@@ -44,7 +44,7 @@
     "control/generator"
     "control/api"
     "control"
-    "sync/rwlock"
+    (gxc: "sync/rwlock" ,@(include-gambit-sharp))
     "sync/spinlock"
     "sync/threads"
     "sync/nursery"
@@ -151,8 +151,8 @@
     "sync/atom"
     (gxc: "sync/channel" ,@(include-gambit-sharp))
     (gxc: "sync/completion" ,@(include-gambit-sharp))
-    "sync/barrier"
-    "sync/wg"
+    (gxc: "sync/barrier" ,@(include-gambit-sharp))
+    (gxc: "sync/wg" ,@(include-gambit-sharp))
 
     "make"
     "build-script"

@@ -1,7 +1,8 @@
 ;;; -*- Gerbil -*-
 ;;; © vyzo
 ;;; http server implementation
-(import :std/error
+(import (only-in :gerbil/runtime/thread construct-actor-thread thread-main)
+        :std/error
         :std/interface
         :std/log
         :std/iter
@@ -172,17 +173,27 @@
     (using (cli (sock.accept) : StreamSocket)
       (syslog.debug "incoming connection"
                     client: (cli.peer-address))
-      (let (accepted
-            (do-with-lock self.mx
-              (if (and (not self.stopping?)
-                       (fx< (self.handlers.length) self.cfg.max-connections))
-                (let (thread (spawn/name 'httpd/handler (cut server-handler self cli)))
-                  (self.handlers.set! cli thread)
-                  #t)
-                #f)))
-        (unless accepted
-          (syslog.warn "rejected connection; active request limit reached")
-          (ignore-errors (cli.close)))))
+      (let* ((thunk (cut with-exception-stack-trace (cut server-handler self cli)))
+             (thread (thread-init!
+                      (construct-actor-thread #f #f)
+                      (cut thread-main thunk)
+                      'httpd/handler
+                      self.tgroup))
+             (accepted
+              (do-with-lock self.mx
+                (if (and (not self.stopping?)
+                         (fx< (self.handlers.length) self.cfg.max-connections))
+                  (begin
+                    (self.handlers.set! cli thread)
+                    #t)
+                  #f))))
+        (if accepted
+          (with-catch
+           (lambda (e) (unless self.stopping? (raise e)))
+           (cut thread-start! thread))
+          (begin
+            (syslog.warn "rejected connection; active request limit reached")
+            (ignore-errors (cli.close))))))
       (accept))
 
   (def (unregister!)

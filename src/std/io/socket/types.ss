@@ -43,7 +43,7 @@
 (defmethod {:init! basic-socket}
   (lambda (self (dev : SocketDevice))
     (set! self.dev dev)
-    (set! self.lock (make-rwlock 'socket))
+    (set! self.lock (make-rwlock 'socket 1))
     (set! self.timeo-in !NoTimeout)
     (set! self.timeo-out !NoTimeout)))
 

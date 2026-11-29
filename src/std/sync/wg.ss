@@ -8,6 +8,14 @@
         ./concurrent)
 (export WG? make-wg wg-add! wg-wait!)
 
+(cond-expand
+ (gerbil-smp
+  (extern namespace: #f
+    macro-mutex-lock-anonymously!
+    macro-mutex-unlock!
+    ##mutex-signal-and-condvar-wait!
+    ##condvar-signal-no-reschedule!)))
+
 ;; Packed fixnum park-state word (lives at state[16], 128B isolated from closed at state[0]):
 ;;   bits  0..11 : spinning worker count (+1, up to 4095 workers)
 ;;   bits 12..23 : sleeping worker count (+4096 = #x1000)
@@ -42,17 +50,84 @@
   ;; SeqCst fence orders prior enqueue before observing packed park-state.
   (__atomic-fence! 4)
   (let* ((state wg.state)
-         (ps (:- (__atomic-fx-load state 16 1) :fixnum)))
+         (ps (:- (__atomic-fx-load state 16 0) :fixnum)))
     (when (and (fx> (fxand ps %WG-SLEEP-MASK) 0)
                (fx= (fxand ps %WG-ACTIVE-MASK) 0))
-      (mutex-lock! wg.mx)
-      (when (fx= (:- (__atomic-fx-load state 0 1) :fixnum) 0)
-        (let ((ps2 (:- (__atomic-fx-load state 16 1) :fixnum)))
-          (when (and (fx> (fxand ps2 %WG-SLEEP-MASK) 0)
-                     (fx= (fxand ps2 %WG-ACTIVE-MASK) 0))
-            (__atomic-fx-fetch-ior! state 16 %WG-WAKING-BIT 2)
-            (condition-variable-signal! wg.cv))))
-      (mutex-unlock! wg.mx))))
+      (cond-expand
+       (gerbil-smp
+        (let ((mx wg.mx) (cv wg.cv))
+          (declare (not interrupts-enabled))
+          (##check-heap-limit)
+          (macro-mutex-lock-anonymously! mx #f)
+          (let ((wake?
+                 (and (##fx= (:- (__atomic-fx-load state 0 1) :fixnum) 0)
+                      (let ((ps2 (:- (__atomic-fx-load state 16 1) :fixnum)))
+                        (and (##fx> (##fxand ps2 %WG-SLEEP-MASK) 0)
+                             (##fx= (##fxand ps2 %WG-ACTIVE-MASK) 0)
+                             (begin
+                               (__atomic-fx-fetch-ior! state 16 %WG-WAKING-BIT 2)
+                               #t))))))
+            (macro-mutex-unlock! mx)
+            (when wake?
+              (##condvar-signal-no-reschedule! cv #f)))))
+       (else
+        (mutex-lock! wg.mx)
+        (when (fx= (:- (__atomic-fx-load state 0 1) :fixnum) 0)
+          (let ((ps2 (:- (__atomic-fx-load state 16 1) :fixnum)))
+            (when (and (fx> (fxand ps2 %WG-SLEEP-MASK) 0)
+                       (fx= (fxand ps2 %WG-ACTIVE-MASK) 0))
+              (__atomic-fx-fetch-ior! state 16 %WG-WAKING-BIT 2)
+              (condition-variable-signal! wg.cv))))
+        (mutex-unlock! wg.mx))))))
+
+;; Atomically transition sleeper -> spinning (+1 - sleep_unit) and clear waking bit
+;; in a single SeqCst CAS.
+(def (%wg-wake-to-spinning! (state :- :vector))
+  (let loop ()
+    (let* ((cur (:- (__atomic-fx-load state 16 0) :fixnum))
+           (nxt (fxand (fx+ cur (fx- 1 %WG-SLEEP-UNIT)) (fxnot %WG-WAKING-BIT))))
+      (unless (fx= (:- (__atomic-fx-cas! state 16 cur nxt 4) :fixnum) cur)
+        (loop)))))
+
+;; Single slow-path park step: returns (values code thunk) where
+;; code=0 woke/parked, code=1 dequeued thunk, code=2 closed.
+(def (%wg-park-step! (q :- LFQueue) (state :- :vector) mx cv)
+  (cond-expand
+   (gerbil-smp
+    (let ()
+      (declare (not interrupts-enabled))
+      (##check-heap-limit)
+      (macro-mutex-lock-anonymously! mx #f)
+      (__atomic-fx-fetch-add! state 16 %WG-SLEEP-UNIT 4)
+      (let-values (((ok2 thunk2) (lf-queue-try-dequeue! q)))
+        (cond
+         (ok2
+          (__atomic-fx-fetch-sub! state 16 %WG-SLEEP-UNIT 2)
+          (macro-mutex-unlock! mx)
+          (values 1 thunk2))
+         ((##fx> (:- (__atomic-fx-load state 0 1) :fixnum) 0)
+          (__atomic-fx-fetch-sub! state 16 %WG-SLEEP-UNIT 2)
+          (macro-mutex-unlock! mx)
+          (values 2 #f))
+         (else
+          (##mutex-signal-and-condvar-wait! mx cv #t)
+          (values 0 #f))))))
+   (else
+    (mutex-lock! mx)
+    (__atomic-fx-fetch-add! state 16 %WG-SLEEP-UNIT 4)
+    (let-values (((ok2 thunk2) (lf-queue-try-dequeue! q)))
+      (cond
+       (ok2
+        (__atomic-fx-fetch-sub! state 16 %WG-SLEEP-UNIT 2)
+        (mutex-unlock! mx)
+        (values 1 thunk2))
+       ((fx> (:- (__atomic-fx-load state 0 1) :fixnum) 0)
+        (__atomic-fx-fetch-sub! state 16 %WG-SLEEP-UNIT 2)
+        (mutex-unlock! mx)
+        (values 2 #f))
+       (else
+        (mutex-unlock! mx cv)
+        (values 0 #f)))))))
 
 (def (worker (wg :- WG))
   (let ((q wg.q)
@@ -93,27 +168,17 @@
            (else
             (when is-spinning?
               (__atomic-fx-fetch-sub! state 16 1 4))
-            (mutex-lock! mx)
-            (__atomic-fx-fetch-add! state 16 %WG-SLEEP-UNIT 4)
-            (let-values (((ok2 thunk2) (lf-queue-try-dequeue! q)))
+            (let-values (((rc thunk2) (%wg-park-step! q state mx cv)))
               (cond
-               (ok2
-                (__atomic-fx-fetch-sub! state 16 %WG-SLEEP-UNIT 2)
-                (mutex-unlock! mx)
+               ((fx= rc 1)
                 (when (not (lf-queue-empty? q))
                   (wg-wake-one! wg))
                 (thunk2)
                 (loop 0 #f))
-               ((fx> (:- (__atomic-fx-load state 0 1) :fixnum) 0)
-                (__atomic-fx-fetch-sub! state 16 %WG-SLEEP-UNIT 2)
-                (mutex-unlock! mx)
+               ((fx= rc 2)
                 (void))
                (else
-                (mutex-unlock! mx cv)
-                ;; Atomically transition sleeper -> spinning (+1 - sleep_unit)
-                ;; and clear waking bit in one CAS loop (or fetch-add + fetch-and).
-                (__atomic-fx-fetch-add! state 16 (fx- 1 %WG-SLEEP-UNIT) 4)
-                (__atomic-fx-fetch-and! state 16 (fxnot %WG-WAKING-BIT) 4)
+                (%wg-wake-to-spinning! state)
                 (loop 0 #t)))))))))))
 
 (def (wg-add! wg thunk)
@@ -128,10 +193,19 @@
 (def (wg-wait! wg)
   (if (WG? wg)
     (using (wg :- WG)
-      (__atomic-fx-store! wg.state 0 1 2)
-      (mutex-lock! wg.mx)
-      (condition-variable-broadcast! wg.cv)
-      (mutex-unlock! wg.mx)
+      (__atomic-fx-store! wg.state 0 1 4)
+      (cond-expand
+       (gerbil-smp
+        (let ((mx wg.mx) (cv wg.cv))
+          (declare (not interrupts-enabled))
+          (##check-heap-limit)
+          (macro-mutex-lock-anonymously! mx #f)
+          (macro-mutex-unlock! mx)
+          (##condvar-signal-no-reschedule! cv #t)))
+       (else
+        (mutex-lock! wg.mx)
+        (condition-variable-broadcast! wg.cv)
+        (mutex-unlock! wg.mx)))
       (for (w wg.workers)
         (with-catch
           (lambda (e) (raise (if (uncaught-exception? e) (uncaught-exception-reason e) e)))
