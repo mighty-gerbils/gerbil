@@ -625,4 +625,41 @@
            (lambda () (fx+ 100 (perform e2 0)))))
         (check (resume-multishot k-ms 23) => 123)
         (check (resume-with-exception k-ms 'boom) => '(ms-caught boom))
-        (check (resume-with-thunk k-ms (lambda () 55)) => 155)))))
+        (check (resume-with-thunk k-ms (lambda () 55)) => 155)))
+
+    (test-case "modal tail capability region confinement: deactivation, scope isolation & cross-thread rejection"
+      ;; 1. Leaked tail capability is deactivated after normal exit and after escaping exception.
+      (let ((leaked #f) (leaked-exc #f))
+        (check (call-with-tail-capability (lambda (x) (fx+ x 1))
+                                          (lambda (c) (set! leaked c) (perform-cap c 41)))
+               => 42)
+        (check-exception (perform-cap leaked 99) true)
+        (check (with-catch (lambda (e) e)
+                           (lambda ()
+                             (call-with-tail-capability (lambda (x) x)
+                                                        (lambda (c) (set! leaked-exc c) (raise 'cap-boom)))))
+               => 'cap-boom)
+        (check-exception (perform-cap leaked-exc 1) true))
+
+      ;; 2. Creation-site dynamic handler scope isolation for tail capabilities.
+      (let ((e-outer (make-effect 'gb-cap-outer)))
+        (check
+         (with-handler ((tail: (e-outer) 'outer-val))
+           (call-with-tail-capability
+            (lambda () (perform e-outer))
+            (lambda (cap)
+              (with-handler ((tail: (e-outer) 'inner-val))
+                (list (perform-cap cap) (perform e-outer))))))
+         => '(outer-val inner-val)))
+
+      ;; 3. Cross-thread invocation of an active tail capability is strictly rejected.
+      (let ((b-res #f))
+        (call-with-tail-capability
+         (lambda (x) (list 'bad-cross x))
+         (lambda (cap)
+           (let ((tb (spawn (lambda ()
+                              (set! b-res
+                                (with-catch (lambda (e) 'rejected-ok)
+                                            (lambda () (perform-cap cap 42))))))))
+             (thread-join! tb 5))))
+        (check b-res => 'rejected-ok)))))
