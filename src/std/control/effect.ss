@@ -66,6 +66,16 @@
           (values frame entry)
           (loop (##cdr hs)))))))
 
+(def (%find-handler-frame-and-tail handlers eff)
+  (let loop ((hs handlers))
+    (if (null? hs)
+      (values #f #f '())
+      (let* ((frame (##car hs))
+             (entry (%entries-lookup (&%HandlerFrame-entries frame) eff)))
+        (if entry
+          (values frame entry (##cdr hs))
+          (loop (##cdr hs)))))))
+
 (def (%handlers-prefix-before handlers target-frame)
   (if (or (null? handlers) (eq? (##car handlers) target-frame))
     '()
@@ -212,17 +222,42 @@
 (def (%perform-dispatch (eff :- Effect) a1 a2 more)
   (let* ((st (%tc-fast))
          (handlers (&%TCState-handlers st)))
-    (let-values (((frame entry) (%find-handler-frame handlers eff)))
+    (let-values (((frame entry outer-handlers) (%find-handler-frame-and-tail handlers eff)))
       (unless frame
         (raise-context-error perform "unhandled effect" (effect-name eff)))
       (if (eq? (&%HandlerEntry-kind entry) 'tail)
-        ;; Koka Tail-Resumptive Fast Path: direct call, zero capture!
-        (let ((proc (&%HandlerEntry-proc entry)))
-          (cond
-           ((eq? a1 %ABSENT) (proc))
-           ((eq? a2 %ABSENT) (proc a1))
-           ((null? more)     (proc a1 a2))
-           (else             (apply proc a1 a2 more))))
+        ;; Koka Tail-Resumptive Fast Path with deep-handler dynamic scope isolation:
+        ;; temporarily shift (&%TCState-handlers st) to outer-handlers so outer
+        ;; tail clauses cannot be hijacked by inner handlers and same-effect
+        ;; delegation reaches enclosing handlers without self-recursion.
+        (let ((proc (&%HandlerEntry-proc entry))
+              (eh (current-exception-handler)))
+          (set! (&%TCState-handlers st) outer-handlers)
+          (let ((res
+                 (with-exception-handler
+                  (lambda (e)
+                    (let* ((cst (%tc-fast))
+                           (saved-h (&%TCState-handlers cst)))
+                      (set! (&%TCState-handlers cst)
+                        (if (eq? saved-h outer-handlers)
+                          handlers
+                          (append (%list-prefix-until handlers outer-handlers) saved-h)))
+                      (let ((r (eh e)))
+                        (set! (&%TCState-handlers (%tc-fast)) saved-h)
+                        r)))
+                  (lambda ()
+                    (cond
+                     ((eq? a1 %ABSENT) (proc))
+                     ((eq? a2 %ABSENT) (proc a1))
+                     ((null? more)     (proc a1 a2))
+                     (else             (apply proc a1 a2 more)))))))
+            (let* ((cst (%tc-fast))
+                   (cur-h (&%TCState-handlers cst)))
+              (set! (&%TCState-handlers cst)
+                (if (eq? cur-h outer-handlers)
+                  handlers
+                  (append (%list-prefix-until handlers outer-handlers) cur-h))))
+            res))
         ;; Suspending Effect: zero-closure ##continuation-capture + ##continuation-graft!
         (let ((tag (&%HandlerFrame-tag frame))
               (proc (&%HandlerEntry-proc entry))

@@ -476,4 +476,88 @@
       (let ((results (map (lambda (t) (thread-join! t 15)) threads)))
         (thread-send resumer 'stop)
         (thread-join! resumer 5)
-        (check results => (for/collect (_ (in-range nthr)) #t))))))
+        (check results => (for/collect (_ (in-range nthr)) #t))))
+
+    (test-case "call/1cc pre-CAS validation: barrier or missing prompt never burns live one-shot k"
+      ;; 1. Missing target prompt rejects without consuming; later invocation under active prompt succeeds.
+      (let ((pt (make-continuation-prompt-tag 'one-shot-precheck-pt))
+            (saved #f))
+        (call-with-continuation-prompt
+         (lambda ()
+           (let ((v (call/1cc (lambda (k) (set! saved k) 'cap) pt)))
+             (if (eq? v 'cap) 'done (list 'resumed v))))
+         pt)
+        (check-exception (saved 1) true)
+        (check (one-shot-continuation-consumed? saved) => #f)
+        (check (call-with-continuation-prompt (lambda () (saved 42)) pt) => '(resumed 42))
+        (check (one-shot-continuation-consumed? saved) => #t)
+        (check-exception (saved 99) true))
+
+      ;; 2. Prompted call/1cc captured inside barrier: rejected outside barrier without burning,
+      ;;    remains promotable & unconsumed.
+      (let ((pt (make-continuation-prompt-tag 'one-shot-barrier-pt))
+            (saved #f)
+            (reentered #f))
+        (call-with-continuation-prompt
+         (lambda ()
+           (call-with-continuation-barrier
+            (lambda ()
+              (let ((v (call/1cc (lambda (k) (set! saved k) 'cap) pt)))
+                (unless (eq? v 'cap) (set! reentered v))))))
+         pt)
+        (check-exception
+         (call-with-continuation-prompt (lambda () (saved 'bad)) pt)
+         true)
+        (check reentered => #f)
+        (check (one-shot-continuation-consumed? saved) => #f)
+        (check (promote-one-shot-continuation! saved) => #t))
+
+      ;; 3. Unprompted call/1cc captured inside barrier: rejected outside barrier without burning.
+      (let ((saved #f))
+        (call-with-continuation-barrier
+         (lambda ()
+           (call/1cc (lambda (k) (set! saved k) 'cap))))
+        (check-exception (saved 'bad) true)
+        (check (one-shot-continuation-consumed? saved) => #f)
+        (check (promote-one-shot-continuation! saved) => #t)))
+
+    (test-case "tail-resumptive handler dynamic scope isolation and same-effect delegation"
+      ;; 1. Outer tail: handler performing e2 MUST reach outer e2 handler, never hijacked by inner e2.
+      (let ((e1 (make-effect 'tail-scope-e1))
+            (e2 (make-effect 'tail-scope-e2)))
+        (check
+         (with-handler ((tail: (e2 x) (list 'outer-e2 x)))
+           (with-handler ((tail: (e1 x) (perform e2 x)))
+             (with-handler ((tail: (e2 x) (list 'inner-e2 x)))
+               (list (perform e1 99) (perform e2 7)))))
+         => '((outer-e2 99) (inner-e2 7))))
+
+      ;; 2. Same-effect tail: handler delegating (perform e1 ...) reaches enclosing handler cleanly.
+      (let ((e1 (make-effect 'tail-delegate-e1)))
+        (check
+         (with-handler ((tail: (e1 x) (list 'outer-e1 x)))
+           (with-handler ((tail: (e1 x) (list 'inner-e1 (perform e1 (fx+ x 1)))))
+             (perform e1 10)))
+         => '(inner-e1 (outer-e1 11))))
+
+      ;; 3. Exception raised inside outer tail: handler restores inner handlers cleanly.
+      (let ((e1 (make-effect 'tail-exc-e1))
+            (e2 (make-effect 'tail-exc-e2)))
+        (check
+         (with-handler ((tail: (e1 x) (raise 'tail-boom)))
+           (with-handler ((tail: (e2 x) (list 'inner-alive x)))
+             (let ((caught (with-catch (lambda (e) e) (lambda () (perform e1 1)))))
+               (list caught (perform e2 5)))))
+         => '(tail-boom (inner-alive 5))))
+
+      ;; 4. Outer suspending effect triggered inside tail: handler splices paused prefix on resume.
+      (let ((e-susp (make-effect 'tail-outer-susp))
+            (e1 (make-effect 'tail-mid-e1))
+            (e2 (make-effect 'tail-inner-e2)))
+        (check
+         (with-handler (((e-susp k x) (resume k (fx* x 10))))
+           (with-handler ((tail: (e1 x) (fx+ (perform e-susp x) 1)))
+             (with-handler ((tail: (e2 x) (list 'inner-ok x)))
+               (let ((v (perform e1 4)))
+                 (list v (perform e2 v))))))
+         => '(41 (inner-ok 41)))))))

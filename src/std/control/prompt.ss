@@ -260,31 +260,57 @@
 ;;;----------------------------------------------------------------------------
 ;;; Atomic One-Shot Continuations (call/1cc & composable one-shot)
 
-(def (%wrap-one-shot raw-k)
+(def (%wrap-one-shot raw-k (pre-check #f))
   (let ((state-box (make-atomic-fxbox %CONT-ONE-SHOT-LIVE)))
     (let ((guarded-k
            (lambda ((v1 %ABSENT) (v2 %ABSENT) (v3 %ABSENT) . more)
-             (let ((prev (atomic-fxbox-compare-and-swap! state-box
-                                                         %CONT-ONE-SHOT-LIVE
-                                                         %CONT-ONE-SHOT-CONSUMED
-                                                         (memory-order acquire-release))))
-               (if (or (fx= prev %CONT-ONE-SHOT-LIVE)
-                       (fx= prev %CONT-MULTISHOT-COW))
+             (let ((st0 (atomic-fxbox-ref state-box (memory-order acquire))))
+               (cond
+                ((fx= st0 %CONT-ONE-SHOT-CONSUMED)
+                 (raise-context-error call/1cc "one-shot continuation already consumed"))
+                ((fx= st0 %CONT-MULTISHOT-COW)
                  (cond
                   ((eq? v1 %ABSENT) (raw-k))
                   ((eq? v2 %ABSENT) (raw-k v1))
                   ((eq? v3 %ABSENT) (raw-k v1 v2))
                   ((null? more) (raw-k v1 v2 v3))
-                  (else (apply raw-k v1 v2 v3 more)))
-                 (raise-context-error call/1cc "one-shot continuation already consumed"))))))
+                  (else (apply raw-k v1 v2 v3 more))))
+                (else
+                 ;; Pre-validate barrier & target prompt BEFORE atomic consumption
+                 ;; so a rejected call/1cc invocation never burns a live one-shot k.
+                 (when pre-check (pre-check))
+                 (let ((prev (atomic-fxbox-compare-and-swap! state-box
+                                                             %CONT-ONE-SHOT-LIVE
+                                                             %CONT-ONE-SHOT-CONSUMED
+                                                             (memory-order acquire-release))))
+                   (if (or (fx= prev %CONT-ONE-SHOT-LIVE)
+                           (fx= prev %CONT-MULTISHOT-COW))
+                     (cond
+                      ((eq? v1 %ABSENT) (raw-k))
+                      ((eq? v2 %ABSENT) (raw-k v1))
+                      ((eq? v3 %ABSENT) (raw-k v1 v2))
+                      ((null? more) (raw-k v1 v2 v3))
+                      (else (apply raw-k v1 v2 v3 more)))
+                     (raise-context-error call/1cc "one-shot continuation already consumed")))))))))
       (%register-one-shot! guarded-k state-box))))
 
 (def (call/1cc (proc : :procedure)
                (tag : ContinuationPromptTag := %default-prompt-tag))
   (if (continuation-prompt-available? tag)
-    (call-with-non-composable-continuation
-     (lambda (raw-k) (proc (%wrap-one-shot raw-k)))
-     tag)
+    (let ((captured-barriers (&%TCState-barriers (%tc-current))))
+      (call-with-non-composable-continuation
+       (lambda (raw-k)
+         (proc (%wrap-one-shot
+                raw-k
+                (lambda ()
+                  (let ((cst (%tc-current)))
+                    (when (%entering-barrier? captured-barriers (&%TCState-barriers cst))
+                      (raise-context-error call/1cc
+                                           "continuation invocation blocked by continuation barrier"))
+                    (unless (continuation-prompt-available? tag)
+                      (raise-context-error call/1cc
+                                           "target prompt not active" tag)))))))
+       tag))
     (let ((captured-barriers (&%TCState-barriers (%tc-current))))
       (##continuation-capture
        (lambda (raw-k)
@@ -298,7 +324,11 @@
                    ((eq? v2 %ABSENT) (##continuation-return raw-k v1))
                    ((eq? v3 %ABSENT) (##continuation-return raw-k v1 v2))
                    ((null? more) (##continuation-return raw-k v1 v2 v3))
-                   (else (##apply ##continuation-return raw-k v1 v2 v3 more)))))))))))
+                   (else (##apply ##continuation-return raw-k v1 v2 v3 more))))
+                (lambda ()
+                  (when (%entering-barrier? captured-barriers (&%TCState-barriers (%tc-current)))
+                    (raise-context-error call/1cc
+                                         "continuation invocation blocked by continuation barrier"))))))))))
 
 (def (call-with-one-shot-composable-continuation (proc : :procedure)
                                                  (tag : ContinuationPromptTag := %default-prompt-tag))
