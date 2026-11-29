@@ -40,11 +40,20 @@
         (thunk))
       (begin
         (set! (&%TCState-marks st) (cons (list (cons key val)) ms))
-        (let ((eh (current-exception-handler)))
+        (let ((eh (current-exception-handler))
+              (entry-dw (%current-dynwind)))
           (with-exception-handler
-           (lambda (e)
-             (%mark-pop-frame #f)
-             (eh e))
+           (%mc-make-cleanup-eh
+            eh
+            entry-dw
+            (lambda ()
+              (let* ((cst (%tc-current))
+                     (saved (&%TCState-marks cst)))
+                (when (pair? saved)
+                  (set! (&%TCState-marks cst) (##cdr saved)))
+                saved))
+            (lambda (saved)
+              (set! (&%TCState-marks (%tc-current)) saved)))
            (lambda ()
              (%mark-pop-frame (thunk)))))))))
 
@@ -53,16 +62,23 @@
     (%tail-call-with-r0-prim %mark-dispatch (cons key val) thunk)
     (let* ((st (%tc-current))
            (ms (&%TCState-marks st))
-           (eh (current-exception-handler)))
+           (eh (current-exception-handler))
+           (entry-dw (%current-dynwind)))
       (set! (&%TCState-marks st) (cons (list (cons key val)) ms))
       (call-with-values
         (lambda ()
           (with-exception-handler
-           (lambda (e)
-             (let ((cst (%tc-current)))
-               (when (pair? (&%TCState-marks cst))
-                 (set! (&%TCState-marks cst) (##cdr (&%TCState-marks cst)))))
-             (eh e))
+           (%mc-make-cleanup-eh
+            eh
+            entry-dw
+            (lambda ()
+              (let* ((cst (%tc-current))
+                     (saved (&%TCState-marks cst)))
+                (when (pair? saved)
+                  (set! (&%TCState-marks cst) (##cdr saved)))
+                saved))
+            (lambda (saved)
+              (set! (&%TCState-marks (%tc-current)) saved)))
            thunk))
         (lambda vals
           (let ((cst (%tc-current)))

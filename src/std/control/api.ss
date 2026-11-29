@@ -68,6 +68,7 @@
   ;; Parallel Algebraic Effect & Dynamic-Thread Context Propagation
   capture-parallel-control-context
   call-with-parallel-control-context
+  spawn/control
 
   ;; Internal macro expansion hooks for with-handler
   %make-handler-entry

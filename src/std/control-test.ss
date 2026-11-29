@@ -729,4 +729,69 @@
                   (lambda () (perform e-elide 0))
                   (lambda () (set! after-val (perform e-elide 10)))))))
            => 'gb-dw-boom)
-          (check after-val => 15))))))
+          (check after-val => 15))))
+
+    (test-case "transactional prompt, mark & barrier unwinding across inner dynamic-wind + spawn/control"
+      (let ((pt-out (make-continuation-prompt-tag 'gb-tx-pt-out))
+            (pt (make-continuation-prompt-tag 'gb-tx-pt))
+            (after-obs #f))
+        ;; 1. Inner dynamic-wind after-thunk sees enclosing prompt, mark & barrier intact,
+        ;;    and outer catcher observes zero leaked prompt, mark, or barrier!
+        (check
+         (call-with-continuation-prompt
+          (lambda ()
+            (with-catch
+             (lambda (e)
+               (list e
+                     (continuation-prompt-available? pt)
+                     (continuation-mark-set-first (current-continuation-marks) 'gb-tx-mk #f)
+                     (call-with-composable-continuation (lambda (k) 'no-leaked-barrier) pt-out)))
+             (lambda ()
+               (call-with-continuation-prompt
+                (lambda ()
+                  (with-continuation-mark 'gb-tx-mk 'mk-live
+                    (call-with-continuation-barrier
+                     (lambda ()
+                       (dynamic-wind
+                         void
+                         (lambda () (raise 'tx-boom))
+                         (lambda ()
+                           (set! after-obs
+                             (list (continuation-prompt-available? pt)
+                                   (continuation-mark-set-first (current-continuation-marks pt) 'gb-tx-mk #f)
+                                   (with-catch (lambda (_) 'barrier-enforced)
+                                               (lambda () (call-with-composable-continuation (lambda (k) (k 0)) pt)))))))))))
+                pt))))
+          pt-out)
+         => '(tx-boom #f #f no-leaked-barrier))
+        (check after-obs => '(#t mk-live barrier-enforced)))
+
+      ;; 2. abort-current-continuation recovery inside inner dynamic-wind after-thunk succeeds!
+      (let ((pt (make-continuation-prompt-tag 'gb-tx-abort)))
+        (check
+         (with-catch
+          (lambda (e) (list 'escaped e))
+          (lambda ()
+            (call-with-continuation-prompt
+             (lambda ()
+               (dynamic-wind
+                 void
+                 (lambda () (raise 'orig-err))
+                 (lambda () (abort-current-continuation pt 'recovered-in-after))))
+             pt
+             (lambda (v) v))))
+         => 'recovered-in-after))
+
+      ;; 3. spawn/control propagates tail: handlers & marks automatically into spawned threads.
+      (let ((e-cfg (make-effect 'gb-spawn-cfg))
+            (res #f))
+        (with-handler ((tail: (e-cfg x) (fx+ x 100)))
+          (with-continuation-mark 'gb-spawn-mk 'tr-88
+            (let ((t (spawn/control
+                      (lambda (a)
+                        (set! res
+                          (list (perform e-cfg a)
+                                (continuation-mark-set-first (current-continuation-marks) 'gb-spawn-mk #f))))
+                      23)))
+              (thread-join! t 5))))
+        (check res => '(123 tr-88))))))

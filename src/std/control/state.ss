@@ -253,31 +253,37 @@
   (not (eq? current-barriers pframe-barriers)))
 
 (def (%call-with-prompt-exception-guard tag thunk)
-  (let ((outer-eh (current-exception-handler)))
+  (let ((outer-eh (current-exception-handler))
+        (entry-dw (%current-dynwind)))
     (with-exception-handler
-     (lambda (e)
-       ;; Dynamically locate and pop up to `tag` on the CURRENT thread's %TCState
-       ;; (critical for continuations resumed across SMP threads) before forwarding
-       ;; to `outer-eh`. Restores state only if a continuable handler returns.
-       (let* ((cst (%tc-current))
-              (prev-mc (&%TCState-mc cst))
-              (prev-marks (&%TCState-marks cst))
-              (prev-barriers (&%TCState-barriers cst))
-              (prev-handlers (&%TCState-handlers cst)))
-         (let-values (((_ pf rest) (%mc-split-at-tag prev-mc tag)))
-           (when pf
-             (set! (&%TCState-mc cst) rest)
-             (set! (&%TCState-marks cst) (&%MCFrame-marks pf))
-             (set! (&%TCState-barriers cst) (&%MCFrame-barriers pf))
-             (set! (&%TCState-handlers cst) (&%MCFrame-handlers pf)))
-           (let ((res (outer-eh e)))
-             (when pf
-               (let ((rst (%tc-current)))
-                 (set! (&%TCState-mc rst) prev-mc)
-                 (set! (&%TCState-marks rst) prev-marks)
-                 (set! (&%TCState-barriers rst) prev-barriers)
-                 (set! (&%TCState-handlers rst) prev-handlers)))
-             res))))
+     (%mc-make-cleanup-eh
+      outer-eh
+      entry-dw
+      (lambda ()
+        ;; Transactional prompt unwind: inner dynamic-wind after-thunks have
+        ;; already executed with the enclosing prompt/marks/barriers/handlers
+        ;; intact; now locate and pop up to `tag` on the CURRENT thread's %TCState.
+        (let* ((cst (%tc-current))
+               (prev-mc (&%TCState-mc cst))
+               (prev-marks (&%TCState-marks cst))
+               (prev-barriers (&%TCState-barriers cst))
+               (prev-handlers (&%TCState-handlers cst)))
+          (let-values (((_ pf rest) (%mc-split-at-tag prev-mc tag)))
+            (if pf
+              (begin
+                (set! (&%TCState-mc cst) rest)
+                (set! (&%TCState-marks cst) (&%MCFrame-marks pf))
+                (set! (&%TCState-barriers cst) (&%MCFrame-barriers pf))
+                (set! (&%TCState-handlers cst) (&%MCFrame-handlers pf))
+                (##vector prev-mc prev-marks prev-barriers prev-handlers))
+              #f))))
+      (lambda (saved)
+        (when saved
+          (let ((rst (%tc-current)))
+            (set! (&%TCState-mc rst) (##vector-ref saved 0))
+            (set! (&%TCState-marks rst) (##vector-ref saved 1))
+            (set! (&%TCState-barriers rst) (##vector-ref saved 2))
+            (set! (&%TCState-handlers rst) (##vector-ref saved 3))))))
      thunk)))
 
 (def (capture-parallel-control-context)
@@ -336,3 +342,16 @@
               (set! (&%TCState-pctx-eh cst) prev-pctx-eh)
               (set! (&%TCState-pctx-dw cst) prev-pctx-dw))
             res))))))
+
+(def (spawn/control (proc : :procedure) . args)
+  (let ((pctx (capture-parallel-control-context)))
+    (if (not pctx)
+      (if (null? args)
+        (spawn proc)
+        (apply spawn proc args))
+      (spawn
+       (lambda ()
+         (call-with-parallel-control-context
+          pctx
+          (lambda ()
+            (if (null? args) (proc) (apply proc args)))))))))
