@@ -124,37 +124,42 @@
   (with-exception-catcher
    (lambda (e) e)
    (lambda ()
-     (let ((eh (current-exception-handler)))
+     (let ((eh (##current-exception-handler)))
        (and (##closure? eh) (##closure-code eh))))))
 
 (def %gerbil-catch-eh-code
   (with-catch
    (lambda (e) e)
    (lambda ()
-     (let ((eh (current-exception-handler)))
+     (let ((eh (##current-exception-handler)))
        (and (##closure? eh) (##closure-code eh))))))
 
-(def (%make-escaping-cleanup-eh-raw cur-eh entry-dw cleanup! restore!)
-  (lambda (exc)
-    (let ((cur-dw (%current-dynwind)))
-      (if (and cur-dw entry-dw
-               (not (eq? cur-dw entry-dw))
-               (fx> (%dw-level cur-dw) (%dw-level entry-dw)))
-        (%mc-unwind-dw-to!
-         cur-dw
-         entry-dw
-         (lambda ()
-           (let ((saved (cleanup!)))
-             (let ((r (with-exception-handler cur-eh (lambda () (cur-eh exc)))))
-               (restore! saved)
-               r))))
-        (let ((saved (cleanup!)))
-          (let ((r (with-exception-handler cur-eh (lambda () (cur-eh exc)))))
-            (restore! saved)
-            r))))))
+;; Non-inlinable constructor ensures every escaping cleanup EH closure shares
+;; the exact same `##closure-code` pointer (`%mc-escaping-cleanup-eh-code`)
+;; even under `gxc -O` intra-module inlining.
+(def %make-escaping-cleanup-eh-ctor #f)
+(set! %make-escaping-cleanup-eh-ctor
+  (lambda (cur-eh entry-dw cleanup! restore!)
+    (lambda (exc)
+      (let ((cur-dw (%current-dynwind)))
+        (if (and cur-dw entry-dw
+                 (not (eq? cur-dw entry-dw))
+                 (fx> (%dw-level cur-dw) (%dw-level entry-dw)))
+          (%mc-unwind-dw-to!
+           cur-dw
+           entry-dw
+           (lambda ()
+             (let ((saved (cleanup!)))
+               (let ((r (##with-exception-handler cur-eh (lambda () (cur-eh exc)))))
+                 (restore! saved)
+                 r))))
+          (let ((saved (cleanup!)))
+            (let ((r (##with-exception-handler cur-eh (lambda () (cur-eh exc)))))
+              (restore! saved)
+              r)))))))
 
 (def %mc-escaping-cleanup-eh-code
-  (let ((eh (%make-escaping-cleanup-eh-raw #f #f #f #f)))
+  (let ((eh (%make-escaping-cleanup-eh-ctor #f #f #f #f)))
     (and (##closure? eh) (##closure-code eh))))
 
 (def (%mc-escaping-eh? eh)
@@ -166,10 +171,10 @@
 
 (def (%mc-make-cleanup-eh cur-eh entry-dw cleanup! restore!)
   (if (%mc-escaping-eh? cur-eh)
-    (%make-escaping-cleanup-eh-raw cur-eh entry-dw cleanup! restore!)
+    (%make-escaping-cleanup-eh-ctor cur-eh entry-dw cleanup! restore!)
     (lambda (exc)
       (let ((saved (cleanup!)))
-        (let ((r (with-exception-handler cur-eh (lambda () (cur-eh exc)))))
+        (let ((r (##with-exception-handler cur-eh (lambda () (cur-eh exc)))))
           (restore! saved)
           r)))))
 
@@ -253,9 +258,9 @@
   (not (eq? current-barriers pframe-barriers)))
 
 (def (%call-with-prompt-exception-guard tag thunk)
-  (let ((outer-eh (current-exception-handler))
+  (let ((outer-eh (##current-exception-handler))
         (entry-dw (%current-dynwind)))
-    (with-exception-handler
+    (##with-exception-handler
      (%mc-make-cleanup-eh
       outer-eh
       entry-dw
@@ -308,7 +313,7 @@
         (thunk)
         (let* ((prev-pctx-eh (&%TCState-pctx-eh st))
                (prev-pctx-dw (&%TCState-pctx-dw st))
-               (eh (current-exception-handler))
+               (eh (##current-exception-handler))
                (entry-dw (%current-dynwind))
                (wrapper-eh
                 (%mc-make-cleanup-eh
@@ -335,7 +340,7 @@
           (set! (&%TCState-handlers st) new-hs)
           (set! (&%TCState-pctx-eh st) wrapper-eh)
           (set! (&%TCState-pctx-dw st) entry-dw)
-          (let ((res (with-exception-handler wrapper-eh thunk)))
+          (let ((res (##with-exception-handler wrapper-eh thunk)))
             (let ((cst (%tc-current)))
               (set! (&%TCState-marks cst) prev-ms)
               (set! (&%TCState-handlers cst) prev-hs)

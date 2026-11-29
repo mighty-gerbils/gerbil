@@ -794,4 +794,46 @@
                                 (continuation-mark-set-first (current-continuation-marks) 'gb-spawn-mk #f))))
                       23)))
               (thread-join! t 5))))
-        (check res => '(123 tr-88))))))
+        (check res => '(123 tr-88)))
+
+      ;; 4. Direct ##with-exception-handler scope-matched tail: elision & transactional
+      ;;    call-with-tail-capability unwinding across inner dynamic-wind after-thunk.
+      (let ((e-fast (make-effect 'gb-fast-tail))
+            (cap-after-obs #f)
+            (cap-outer-obs #f))
+        (check
+         (with-handler ((tail: (e-fast x) (fx+ x 1)))
+           (let loop ((i 0) (acc 0))
+             (if (fx< i 1000)
+               (loop (fx+ i 1) (perform e-fast acc))
+               acc)))
+         => 1000)
+        ;; Inside inner with-catch, fallback restores handlers cleanly if tail: raises.
+        (check
+         (with-handler ((tail: (e-fast x) (if (fx= x 0) (raise 'tail-err) (fx+ x 10))))
+           (list
+            (with-catch (lambda (e) (list 'caught e (perform e-fast 5)))
+                        (lambda () (perform e-fast 0)))
+            (perform e-fast 7)))
+         => '((caught tail-err 15) 17))
+        ;; Transactional call-with-tail-capability: live during inner after-thunk, revoked at outer catcher.
+        (let ((escaped-cap #f))
+          (check
+           (with-catch
+            (lambda (e)
+              (set! cap-outer-obs
+                (with-catch (lambda (_) 'revoked)
+                            (lambda () (perform-cap escaped-cap 1))))
+              e)
+            (lambda ()
+              (call-with-tail-capability
+               (lambda (x) (fx* x 3))
+               (lambda (cap)
+                 (set! escaped-cap cap)
+                 (dynamic-wind
+                   void
+                   (lambda () (raise 'cap-boom))
+                   (lambda () (set! cap-after-obs (perform-cap cap 7))))))))
+           => 'cap-boom)
+          (check cap-after-obs => 21)
+          (check cap-outer-obs => 'revoked))))))

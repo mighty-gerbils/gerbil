@@ -190,10 +190,10 @@
 (def (call-with-continuation-barrier (thunk : :procedure))
   (let* ((st (%tc-current))
          (barrier-token (list 'continuation-barrier))
-         (eh (current-exception-handler))
+         (eh (##current-exception-handler))
          (entry-dw (%current-dynwind)))
     (set! (&%TCState-barriers st) (cons barrier-token (&%TCState-barriers st)))
-    (let ((res (with-exception-handler
+    (let ((res (##with-exception-handler
                 (%mc-make-cleanup-eh
                  eh
                  entry-dw

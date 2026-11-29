@@ -40,9 +40,9 @@
         (thunk))
       (begin
         (set! (&%TCState-marks st) (cons (list (cons key val)) ms))
-        (let ((eh (current-exception-handler))
+        (let ((eh (##current-exception-handler))
               (entry-dw (%current-dynwind)))
-          (with-exception-handler
+          (##with-exception-handler
            (%mc-make-cleanup-eh
             eh
             entry-dw
@@ -62,12 +62,12 @@
     (%tail-call-with-r0-prim %mark-dispatch (cons key val) thunk)
     (let* ((st (%tc-current))
            (ms (&%TCState-marks st))
-           (eh (current-exception-handler))
+           (eh (##current-exception-handler))
            (entry-dw (%current-dynwind)))
       (set! (&%TCState-marks st) (cons (list (cons key val)) ms))
       (call-with-values
         (lambda ()
-          (with-exception-handler
+          (##with-exception-handler
            (%mc-make-cleanup-eh
             eh
             entry-dw
