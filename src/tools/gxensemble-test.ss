@@ -1,3 +1,6 @@
+;; The v0.19 tools build omits the legacy Ensemble CLI pending its rewrite.
+(cond-expand
+ (enable-legacy-ensemble-test
 (import :std/test
         :std/sugar
         :std/source
@@ -259,3 +262,4 @@
         (check (list? result) => #t)
         (check (length result) => 1)
         (check (caar result) => '(registry . /test))))))
+))

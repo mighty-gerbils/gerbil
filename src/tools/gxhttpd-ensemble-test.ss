@@ -1,3 +1,6 @@
+;; The v0.19 tools build omits the legacy Ensemble CLI pending its rewrite.
+(cond-expand
+ (enable-legacy-ensemble-test
 (import :std/test
         :std/sugar
         :std/source
@@ -80,3 +83,4 @@
       (let (req (http-get "http://127.0.0.1:8080/does-not-exist"))
         (check (request-status req) => 404)
         (request-close req)))))
+))

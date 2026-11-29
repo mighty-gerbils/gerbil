@@ -22,6 +22,8 @@
     program: "gxtest"
     help: "run Gerbil tests"
     global-env-flag
+    (flag 'quiet "-q" "--quiet"
+          help: "run tests at quiet verbosity")
     (option 'verbosity "-v" "--verbosity"
             value: string->number
             default: 3
@@ -46,12 +48,13 @@
 (def (gxtest-main opt)
   (setup-local-env! opt)
   (let-hash opt
-    (let (args (if (null? .args) ["."] .args))
+    (let ((args (if (null? .args) ["."] .args))
+          (verbosity (if .?quiet VERBOSITY-QUIET .verbosity)))
       (exit
        (if (or .?isolate .?parallel .?cgroup)
-         (run-isolated-tests args .?run .features .verbosity .?global-env
+         (run-isolated-tests args .?run .features verbosity .?global-env
                              (or .?parallel 1) .?cgroup)
-         (run-tests args .?run .features .verbosity))))))
+         (run-tests args .?run .features verbosity))))))
 
 (def (parse-parallelism (value : :string))
   => :fixnum
