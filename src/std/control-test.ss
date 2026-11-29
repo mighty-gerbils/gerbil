@@ -689,4 +689,44 @@
                                                (lambda () (perform e-cfg 1)))))))))
                 (thread-join! t 5)))))
         (check child-res => '(15 trace-42 susp-rejected))
-        (check post-clean => '(#f unhandled-ok))))))
+        (check post-clean => '(#f unhandled-ok))))
+
+    (test-case "scope-matched tail-perform elision: intervening catcher, dynamic-wind & continuable exceptions"
+      (let ((e-elide (make-effect 'gb-elide-e)))
+        ;; 1. Direct elided tail perform loop + continuable outer exception
+        (check
+         (with-exception-handler
+          (lambda (exc)
+            (if (with-catch (lambda (_) #t) (lambda () (perform e-elide 0) #f))
+              100
+              -999))
+          (lambda ()
+            (with-handler ((tail: (e-elide x)
+                             (if (fx= x 0) (raise 'gb-cont-sig) (fx+ x 1))))
+              (let ((a (perform e-elide 0)))
+                (perform e-elide a)))))
+         => 101)
+
+        ;; 2. Intervening catcher inside with-handler disables elision and sees e-elide active
+        (check
+         (with-handler ((tail: (e-elide x)
+                          (if (fx= x 0) (raise 'gb-catch-boom) (fx+ x 2))))
+           (with-catch
+            (lambda (_) (perform e-elide 40))
+            (lambda () (perform e-elide 0))))
+         => 42)
+
+        ;; 3. Intervening dynamic-wind disables elision and sees e-elide active in after-thunk
+        (let ((after-val #f))
+          (check
+           (with-catch
+            (lambda (e) e)
+            (lambda ()
+              (with-handler ((tail: (e-elide x)
+                               (if (fx= x 0) (raise 'gb-dw-boom) (fx+ x 5))))
+                (dynamic-wind
+                  void
+                  (lambda () (perform e-elide 0))
+                  (lambda () (set! after-val (perform e-elide 10)))))))
+           => 'gb-dw-boom)
+          (check after-val => 15))))))

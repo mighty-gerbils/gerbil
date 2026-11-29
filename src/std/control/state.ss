@@ -58,16 +58,120 @@
    cap-frame     ; slot 7: transient scratch for zero-closure ##continuation-capture
    cap-proc      ; slot 8: transient scratch handler proc
    cap-a1        ; slot 9: transient scratch arg 1
-   cap-a2)       ; slot 10: transient scratch arg 2
+   cap-a2        ; slot 10: transient scratch arg 2
+   pctx-eh       ; slot 11: scope-matched exception handler for parallel ctx
+   pctx-dw)      ; slot 12: scope-matched dynwind for parallel ctx
   final: #t)
 
 (def (%tc-current)
   (let ((st (##thread-control-state)))
     (if (%TCState? st)
       st
-      (let ((fresh (%TCState '() '() '() '() #f #f #f #f #f #f)))
+      (let ((fresh (%TCState '() '() '() '() #f #f #f #f #f #f #f #f)))
         (##thread-control-state-set! fresh)
         fresh))))
+
+;; Discover the current thread's `denv` field slot once at load time so
+;; `%current-dynwind` stays O(1) without hardcoding Gambit struct layouts.
+(def %thread-denv-slot
+  (##continuation-capture
+   (lambda (k)
+     (let* ((d (##continuation-denv k))
+            (t (##current-thread))
+            (n (##structure-length t)))
+       (let loop ((i 1))
+         (cond
+          ((fx>= i n) #f)
+          ((eq? (##unchecked-structure-ref t i #f #f) d) i)
+          (else (loop (fx+ i 1)))))))))
+
+(def (%current-dynwind)
+  (and %thread-denv-slot
+       (##vector-ref
+        (##unchecked-structure-ref (##current-thread) %thread-denv-slot #f #f)
+        1)))
+
+(def (%dw-level d) (##vector-ref d 0))
+(def (%dw-after d) (##vector-ref d 2))
+(def (%dw-cont d)  (##vector-ref d 3))
+
+(def (%mc-dw-lca d1 d2)
+  (let loop ((a d1) (b d2))
+    (cond
+     ((eq? a b) a)
+     ((fx> (%dw-level a) (%dw-level b))
+      (loop (##vector-ref (##continuation-denv (%dw-cont a)) 1) b))
+     ((fx> (%dw-level b) (%dw-level a))
+      (loop a (##vector-ref (##continuation-denv (%dw-cont b)) 1)))
+     (else
+      (loop (##vector-ref (##continuation-denv (%dw-cont a)) 1)
+            (##vector-ref (##continuation-denv (%dw-cont b)) 1))))))
+
+(def (%mc-unwind-dw-to! cur-dw target-dw continue-thunk)
+  (let ((lca (%mc-dw-lca cur-dw target-dw)))
+    (let loop ((c cur-dw))
+      (if (or (eq? c lca) (fx= (%dw-level c) 0))
+        (continue-thunk)
+        (let ((c-cont (%dw-cont c))
+              (c-after (%dw-after c)))
+          (##continuation-graft-no-winding
+           c-cont
+           (lambda ()
+             (c-after)
+             (loop (##vector-ref (##continuation-denv c-cont) 1)))))))))
+
+(def %gambit-catcher-eh-code
+  (with-exception-catcher
+   (lambda (e) e)
+   (lambda ()
+     (let ((eh (current-exception-handler)))
+       (and (##closure? eh) (##closure-code eh))))))
+
+(def %gerbil-catch-eh-code
+  (with-catch
+   (lambda (e) e)
+   (lambda ()
+     (let ((eh (current-exception-handler)))
+       (and (##closure? eh) (##closure-code eh))))))
+
+(def (%make-escaping-cleanup-eh-raw cur-eh entry-dw cleanup! restore!)
+  (lambda (exc)
+    (let ((cur-dw (%current-dynwind)))
+      (if (and cur-dw entry-dw
+               (not (eq? cur-dw entry-dw))
+               (fx> (%dw-level cur-dw) (%dw-level entry-dw)))
+        (%mc-unwind-dw-to!
+         cur-dw
+         entry-dw
+         (lambda ()
+           (let ((saved (cleanup!)))
+             (let ((r (with-exception-handler cur-eh (lambda () (cur-eh exc)))))
+               (restore! saved)
+               r))))
+        (let ((saved (cleanup!)))
+          (let ((r (with-exception-handler cur-eh (lambda () (cur-eh exc)))))
+            (restore! saved)
+            r))))))
+
+(def %mc-escaping-cleanup-eh-code
+  (let ((eh (%make-escaping-cleanup-eh-raw #f #f #f #f)))
+    (and (##closure? eh) (##closure-code eh))))
+
+(def (%mc-escaping-eh? eh)
+  (and (##closure? eh)
+       (let ((c (##closure-code eh)))
+         (or (eq? c %gambit-catcher-eh-code)
+             (eq? c %gerbil-catch-eh-code)
+             (eq? c %mc-escaping-cleanup-eh-code)))))
+
+(def (%mc-make-cleanup-eh cur-eh entry-dw cleanup! restore!)
+  (if (%mc-escaping-eh? cur-eh)
+    (%make-escaping-cleanup-eh-raw cur-eh entry-dw cleanup! restore!)
+    (lambda (exc)
+      (let ((saved (cleanup!)))
+        (let ((r (with-exception-handler cur-eh (lambda () (cur-eh exc)))))
+          (restore! saved)
+          r)))))
 
 ;;;----------------------------------------------------------------------------
 ;;; Continuation Mark Sets
@@ -196,23 +300,39 @@
            (new-hs (##cdr pctx)))
       (if (and (eq? prev-ms new-ms) (eq? prev-hs new-hs))
         (thunk)
-        (let ((eh (current-exception-handler)))
+        (let* ((prev-pctx-eh (&%TCState-pctx-eh st))
+               (prev-pctx-dw (&%TCState-pctx-dw st))
+               (eh (current-exception-handler))
+               (entry-dw (%current-dynwind))
+               (wrapper-eh
+                (%mc-make-cleanup-eh
+                 eh
+                 entry-dw
+                 (lambda ()
+                   (let* ((cst (%tc-current))
+                          (saved (##vector (&%TCState-marks cst)
+                                           (&%TCState-handlers cst)
+                                           (&%TCState-pctx-eh cst)
+                                           (&%TCState-pctx-dw cst))))
+                     (set! (&%TCState-marks cst) prev-ms)
+                     (set! (&%TCState-handlers cst) prev-hs)
+                     (set! (&%TCState-pctx-eh cst) prev-pctx-eh)
+                     (set! (&%TCState-pctx-dw cst) prev-pctx-dw)
+                     saved))
+                 (lambda (saved)
+                   (let ((rst (%tc-current)))
+                     (set! (&%TCState-marks rst) (##vector-ref saved 0))
+                     (set! (&%TCState-handlers rst) (##vector-ref saved 1))
+                     (set! (&%TCState-pctx-eh rst) (##vector-ref saved 2))
+                     (set! (&%TCState-pctx-dw rst) (##vector-ref saved 3)))))))
           (set! (&%TCState-marks st) new-ms)
           (set! (&%TCState-handlers st) new-hs)
-          (let ((res (with-exception-handler
-                      (lambda (e)
-                        (let* ((cst (%tc-current))
-                               (saved-ms (&%TCState-marks cst))
-                               (saved-hs (&%TCState-handlers cst)))
-                          (set! (&%TCState-marks cst) prev-ms)
-                          (set! (&%TCState-handlers cst) prev-hs)
-                          (let ((r (eh e)))
-                            (let ((rst (%tc-current)))
-                              (set! (&%TCState-marks rst) saved-ms)
-                              (set! (&%TCState-handlers rst) saved-hs))
-                            r)))
-                      thunk)))
+          (set! (&%TCState-pctx-eh st) wrapper-eh)
+          (set! (&%TCState-pctx-dw st) entry-dw)
+          (let ((res (with-exception-handler wrapper-eh thunk)))
             (let ((cst (%tc-current)))
               (set! (&%TCState-marks cst) prev-ms)
-              (set! (&%TCState-handlers cst) prev-hs))
+              (set! (&%TCState-handlers cst) prev-hs)
+              (set! (&%TCState-pctx-eh cst) prev-pctx-eh)
+              (set! (&%TCState-pctx-dw cst) prev-pctx-dw))
             res))))))

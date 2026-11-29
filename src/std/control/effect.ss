@@ -32,7 +32,7 @@
 (def (%make-handler-entry eff kind proc)
   (%HandlerEntry eff kind proc))
 
-(defstruct %HandlerFrame (tag entries) final: #t)
+(defstruct %HandlerFrame (tag entries eh dw) final: #t)
 
 ;; IMPORTANT: EffectContinuation slot 8 MUST remain `state` (inline fixnum:
 ;; 0=LIVE, 1=CONSUMED, 2=MULTISHOT_COW) for zero-box __atomic-struct-cas!.
@@ -96,19 +96,27 @@
     ;; Koka ICFP '21 Tail-Resumptive Fast Path: zero prompt, zero capture!
     (let* ((st (%tc-fast))
            (saved-handlers (&%TCState-handlers st))
-           (frame (%HandlerFrame #f entries))
-           (eh (current-exception-handler)))
+           (eh (current-exception-handler))
+           (entry-dw (%current-dynwind))
+           (wrapper-eh
+            (%mc-make-cleanup-eh
+             eh
+             entry-dw
+             (lambda ()
+               (let* ((cst (%tc-fast))
+                      (saved-h (&%TCState-handlers cst)))
+                 (set! (&%TCState-handlers cst) saved-handlers)
+                 saved-h))
+             (lambda (saved-h)
+               (set! (&%TCState-handlers (%tc-fast)) saved-h))))
+           (frame (%HandlerFrame #f entries wrapper-eh entry-dw)))
       (set! (&%TCState-handlers st) (cons frame saved-handlers))
-      (let ((res (with-exception-handler
-                  (lambda (e)
-                    (set! (&%TCState-handlers (%tc-fast)) saved-handlers)
-                    (eh e))
-                  thunk)))
+      (let ((res (with-exception-handler wrapper-eh thunk)))
         (set! (&%TCState-handlers (%tc-fast)) saved-handlers)
         (if return-fn (return-fn res) res)))
     ;; Suspending Handler Path: single ##continuation-capture prompt
     (let* ((tag (make-continuation-prompt-tag 'effect-handler))
-           (frame (%HandlerFrame tag entries)))
+           (frame (%HandlerFrame tag entries #f #f)))
       (##continuation-capture
        (lambda (escape-k)
          (let* ((st (%tc-fast))
@@ -231,26 +239,44 @@
         ;; tail clauses cannot be hijacked by inner handlers and same-effect
         ;; delegation reaches enclosing handlers without self-recursion.
         (let ((proc (&%HandlerEntry-proc entry))
-              (eh (current-exception-handler)))
+              (eh (current-exception-handler))
+              (cur-dw (%current-dynwind)))
           (set! (&%TCState-handlers st) outer-handlers)
           (let ((res
-                 (with-exception-handler
-                  (lambda (e)
-                    (let* ((cst (%tc-fast))
-                           (saved-h (&%TCState-handlers cst)))
-                      (set! (&%TCState-handlers cst)
-                        (if (eq? saved-h outer-handlers)
-                          handlers
-                          (append (%list-prefix-until handlers outer-handlers) saved-h)))
-                      (let ((r (eh e)))
-                        (set! (&%TCState-handlers (%tc-fast)) saved-h)
-                        r)))
-                  (lambda ()
-                    (cond
-                     ((eq? a1 %ABSENT) (proc))
-                     ((eq? a2 %ABSENT) (proc a1))
-                     ((null? more)     (proc a1 a2))
-                     (else             (apply proc a1 a2 more)))))))
+                 (if (or (and (eq? eh (&%HandlerFrame-eh frame))
+                              cur-dw
+                              (eq? cur-dw (&%HandlerFrame-dw frame)))
+                         (and (eq? eh (&%TCState-pctx-eh st))
+                              cur-dw
+                              (eq? cur-dw (&%TCState-pctx-dw st))))
+                   ;; Scope-matched zero-allocation fast path: no exception handler
+                   ;; or dynamic-wind intervenes between the handler / parallel-ctx
+                   ;; boundary and this perform.
+                   (cond
+                    ((eq? a1 %ABSENT) (proc))
+                    ((eq? a2 %ABSENT) (proc a1))
+                    ((null? more)     (proc a1 a2))
+                    (else             (apply proc a1 a2 more)))
+                   (with-exception-handler
+                    (%mc-make-cleanup-eh
+                     eh
+                     cur-dw
+                     (lambda ()
+                       (let* ((cst (%tc-fast))
+                              (saved-h (&%TCState-handlers cst)))
+                         (set! (&%TCState-handlers cst)
+                           (if (eq? saved-h outer-handlers)
+                             handlers
+                             (append (%list-prefix-until handlers outer-handlers) saved-h)))
+                         saved-h))
+                     (lambda (saved-h)
+                       (set! (&%TCState-handlers (%tc-fast)) saved-h)))
+                    (lambda ()
+                      (cond
+                       ((eq? a1 %ABSENT) (proc))
+                       ((eq? a2 %ABSENT) (proc a1))
+                       ((null? more)     (proc a1 a2))
+                       (else             (apply proc a1 a2 more))))))))
             (let* ((cst (%tc-fast))
                    (cur-h (&%TCState-handlers cst)))
               (set! (&%TCState-handlers cst)
@@ -551,7 +577,7 @@
   (let* ((eff (Effect 'capability))
          (tag (make-continuation-prompt-tag 'cap-handler))
          (entry (%HandlerEntry eff 'suspend handler-proc))
-         (frame (%HandlerFrame tag (list entry)))
+         (frame (%HandlerFrame tag (list entry) #f #f))
          (cap (EffectCapability 'suspend handler-proc frame)))
     (##continuation-capture
      (lambda (escape-k)
