@@ -204,6 +204,125 @@ TODO:
   (when (> (settings-parallelize settings) 1)
     (execute-pending-compile-jobs!)))
 
+;; Order specs by declared consumer count so shared dependencies expand first.
+;; Hints are advisory only; actual dependency waits still come from expansion.
+(def (dependency-build-order specs module-id source-path)
+  (def consumers (make-hash-table-eq))
+  (def positions (make-hash-table-eq))
+  (def source-ids (make-hash-table))
+  (for-each (lambda (spec position)
+              (let ((id (module-id spec)) (path (source-path spec)))
+                (hash-put! consumers id 0)
+                (hash-put! positions id position)
+                (when (member (path-extension path) '(".ss" ".ssi"))
+                  (hash-put! source-ids
+                             (path-normalize (core-resolve-module-path path))
+                             id))))
+            specs (iota (length specs)))
+  (def (source-hints path)
+    (def seen (make-hash-table-eq))
+    (def (hint! datum)
+      (cond
+       ((symbol? datum)
+        (let (text (symbol->string datum))
+          (when (and (> (string-length text) 1)
+                     (eqv? (string-ref text 0) #\:))
+            (hash-put! seen (module-strip-nesting
+                             (string->symbol (substring text 1 (string-length text))))
+                       #t))))
+       ((string? datum)
+        (alet (resolved
+               (with-catch false
+                 (lambda () (core-resolve-module-path datum path))))
+          (alet (id (hash-get source-ids (path-normalize resolved)))
+            (hash-put! seen id #t))))
+       ((pair? datum) (for-each hint! datum))))
+    (def (form! syntax)
+      (when (stx-pair? syntax)
+        (case (stx-e (stx-car syntax))
+          ((import) (for-each hint! (syntax->datum (stx-cdr syntax))))
+          ((begin) (for-each form! (syntax->list (stx-cdr syntax))))
+          ((module)
+           (for-each form! (syntax->list (stx-cdr (stx-cdr syntax)))))
+          ((cond-expand)
+           (for-each
+             (lambda (branch)
+               (when (stx-pair? branch)
+                 (for-each form! (syntax->list (stx-cdr branch)))))
+             (syntax->list (stx-cdr syntax)))))))
+    (when (and (member (path-extension path) '(".ss" ".ssi"))
+               (hash-key? source-ids
+                          (path-normalize (core-resolve-module-path path))))
+      (alet (body (core-read-module-declaration path))
+        (for-each form! (syntax->list body))))
+    (hash-keys seen))
+  (for-each
+    (lambda (spec)
+      (let (self (module-id spec))
+        (for-each
+          (lambda (dependency)
+            (when (and (not (eq? dependency self)) (hash-key? consumers dependency))
+              (hash-update! consumers dependency 1+ 0)))
+          (source-hints (source-path spec)))))
+    specs)
+  (list-sort
+    (lambda (left right)
+      (let* ((left-id (module-id left)) (right-id (module-id right))
+             (a (hash-ref consumers left-id)) (b (hash-ref consumers right-id)))
+        (if (= a b)
+          (< (hash-ref positions left-id) (hash-ref positions right-id))
+          (> a b))))
+    specs))
+
+(def (latest-compiled-object base)
+  (let lp ((n 1) (obj #f))
+    (let (next (string-append base ".o" (number->string n)))
+      (if (file-exists? next)
+        (lp (fx1+ n) next)
+        obj))))
+
+;; Ensure every emitted Scheme phase for a C-target module has an up-to-date
+;; compiled .oN image so retries after an interrupted gsc build do not succeed
+;; with missing native phase products.
+(def (gxc-native-outputs-ready? mod settings)
+  (if (eq? (settings-target settings) 'C)
+    (let* ((ssi (library-path mod ".ssi" settings))
+           (dir (path-directory ssi))
+           (stem (path-strip-directory (path-strip-extension ssi)))
+           (loader-base (path-expand stem dir))
+           (loader-scm (string-append loader-base ".scm"))
+           (loader-obj (latest-compiled-object loader-base))
+           (static-scm (static-path mod settings))
+           (runtime-base (path-expand (string-append stem "~0") dir))
+           (runtime-scm (string-append runtime-base ".scm"))
+           (runtime-obj (latest-compiled-object runtime-base))
+           (phase-prefix (string-append stem "~")))
+      (and (file-exists? dir)
+           loader-obj
+           (or (not (file-exists? loader-scm))
+               (not (file-newer? loader-scm loader-obj)))
+           (or (not (file-exists? static-scm))
+               (zero? (file-info-size (file-info static-scm)))
+               (and runtime-obj
+                    (or (not (file-exists? runtime-scm))
+                        (not (file-newer? runtime-scm runtime-obj)))))
+           (andmap
+            (lambda (name)
+              (if (and (string-prefix? phase-prefix name)
+                       (string-suffix? ".scm" name))
+                (let* ((scm (path-expand name dir))
+                       (obj (latest-compiled-object (path-strip-extension scm))))
+                  (and obj (not (file-newer? scm obj))))
+                #t))
+            (directory-files dir))))
+    #t))
+
+(def (spec-outputs-complete? spec settings)
+  (match spec
+    ((? string? modf) (gxc-native-outputs-ready? modf settings))
+    ([gxc: modf . _] (gxc-native-outputs-ready? modf settings))
+    (else #t)))
+
 (def (make-build buildspec-in settings)
   (parameterize ((current-compilation-target (settings-target settings)))
     (def buildspec (normalize-buildspec buildspec-in))
@@ -233,27 +352,35 @@ TODO:
     ;; import with mutex
     (def (import/mx mod)
       (with-lock import-mx (cut import-module mod #f #f)))
+    (def source-identities (make-hash-table))
     ;; spec module id
     (def (module-id spec)
       (let* ((file (spec-file spec settings))
              (ext (path-extension file)))
         (case ext
           ((".ss" ".ssi")
-           (expander-context-id (import/mx file)))
+           (with-lock import-mx
+             (lambda ()
+               (or (hash-get source-identities file)
+                   (let (id (core-read-module-id file))
+                     (hash-put! source-identities file id)
+                     id)))))
           (else
            (string->symbol file)))))
 
     ;; does the spec need building?
     (def (build? spec)
-      (let ((inputs (spec-inputs spec settings))
-            (outputs (spec-outputs spec settings)))
-        (or (ormap (lambda (f) (not (file-exists? f)))
-                   outputs)
-            (ormap
-             (lambda (input)
-               (ormap (cut file-newer? input <>)
-                      outputs))
-             inputs))))
+      (or (settings-force settings)
+          (not (spec-outputs-complete? spec settings))
+          (let ((inputs (spec-inputs spec settings))
+                (outputs (spec-outputs spec settings)))
+            (or (ormap (lambda (f) (not (and f (file-exists? f))))
+                       outputs)
+                (ormap
+                 (lambda (input)
+                   (ormap (cut file-newer? input <>)
+                          outputs))
+                 inputs)))))
     ;; does the spec needs building because of newer dependencies?
     (def (build-dependent? spec mod)
       (def outputs (spec-outputs spec settings))
@@ -290,28 +417,33 @@ TODO:
 
     ;; the build worker itself
     (def (build-worker)
-      (try
-       (for (spec workch)
-         (build spec settings)
-         (completion-post! (hash-ref completions (module-id spec)) 'done))
-       (catch (e)
-         (barrier-error! build-barrier e)
-         (raise e))))
+      (with-barrier-error build-barrier
+        (for (spec workch)
+          (build spec settings)
+          (completion-post! (hash-ref completions (module-id spec)) 'done))))
 
     ;; the build coordinator
     (def (build-coordinator spec)
-      (let* ((file (spec-file spec settings))
-             (mod (import/mx file)))
-        (for (in (module-context-import mod))
-          (consider in (expander-context-id mod)))
-        (if (or (build? spec)
-                (build-dependent? spec mod))
-          ;; it needs to be built, put it to the work channel
-          (channel-put workch spec)
-          ;; no need to build, unblock dependents
-          (completion-post! (hash-ref completions (module-id spec)) 'done))
-        ;; clear the barrrier
-        (barrier-post! build-barrier)))
+      (with-barrier-error build-barrier
+        (let* ((file (spec-file spec settings))
+               (mod (import/mx file))
+               (id (expander-context-id mod)))
+          (when (hash-key? source-identities file)
+            (unless (eq? (module-id spec) id)
+              (error "module identity changed between header read and expansion" file)))
+          ;; Wait for custom preludes built in the same buildspec before compiling.
+          (alet (prelude (core-context-prelude mod))
+            (consider prelude id))
+          (for (in (module-context-import mod))
+            (consider in id))
+          (if (or (build? spec)
+                  (build-dependent? spec mod))
+            ;; it needs to be built, put it to the work channel
+            (channel-put workch spec)
+            ;; no need to build, unblock dependents
+            (completion-post! (hash-ref completions (module-id spec)) 'done))
+          ;; clear the barrier
+          (barrier-post! build-barrier))))
 
     (def (consider in self)
       (cond
@@ -342,14 +474,13 @@ TODO:
       (let (id (module-id spec))
         (hash-put! completions id (make-completion `(build ,id)))))
 
-    ;; spawn a thread for each spec that waits for the dependency completions
-    ;; and pushes to the work channel if necessary.
-    (for (spec buildspec)
-      (spawn/name `(build ,(spec-file spec settings)) build-coordinator spec))
-
-    ;; spawn the workers and wait
-    (let (workers (map (lambda (i) (spawn/name `(worker ,i) build-worker))
-                       (iota build-worker-count)))
+    ;; Order specs by dependency fanout before starting workers and coordinators.
+    (let* ((ordered-specs
+            (dependency-build-order buildspec module-id (cut spec-file <> settings)))
+           (workers (map (lambda (i) (spawn/name `(worker ,i) build-worker))
+                         (iota build-worker-count))))
+      (for (spec ordered-specs)
+        (spawn/name `(build ,(spec-file spec settings)) build-coordinator spec))
       ;; wait for the coordinators to complete
       (barrier-wait! build-barrier)
       ;; close the channel (no more work)
@@ -581,20 +712,18 @@ TODO:
     (else opts)))
 
 (def (compile-exe/context mod opts settings)
-  (cond
-   ((or (settings-build-release settings)
-        (getenv "GERBIL_BUILD_RELEASE" #f))
-    (cond
-     ((or (settings-build-optimized settings)
-          (getenv "GERBIL_BUILD_OPTIMIZED" #f))
-      (compile-optimized-exe/static-linkage mod opts settings))
-      (else
-       (compile-exe/static-linkage mod opts settings))))
-   ((or (settings-build-optimized settings)
-        (getenv "GERBIL_BUILD_OPTIMIZED" #f))
-    (compile-optimized-exe mod opts settings))
-   (else
-    (compile-exe mod opts settings))))
+  (let* ((optimized? (or (settings-build-optimized settings)
+                         (getenv "GERBIL_BUILD_OPTIMIZED" #f)))
+         (compile-e (if optimized? compile-optimized-exe compile-exe))
+         ;; macOS does not support statically linked executables (-static / crt0.o).
+         (static-release?
+          (cond-expand
+           (darwin #f)
+           (else (or (settings-build-release settings)
+                     (getenv "GERBIL_BUILD_RELEASE" #f))))))
+    (if static-release?
+      (compile/static-linkage mod opts settings compile-e)
+      (compile-e mod opts settings))))
 
 (def (compile-exe mod opts settings)
   (def srcpath (source-path mod ".ss" settings))
