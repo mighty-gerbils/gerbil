@@ -2,6 +2,7 @@
 ;;; © vyzo
 ;;; tool to run tests without the need of glue code
 (import :gerbil/expander
+        (only-in :gerbil/runtime/init gerbil-load-expander!)
         :std/cli/getopt
         :std/error
         :std/iter
@@ -141,6 +142,7 @@
       42)))
 
 (def (run-tests args filter features verbosity)
+  (gerbil-load-expander!)
   (def import-errors [])
 
   (def (display-test-result result)

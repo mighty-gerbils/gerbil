@@ -5,6 +5,7 @@
 ;;; Usage: gxtags [-a] [-o tags-file] file-or-directory ...
 
 (import :gerbil/expander
+        (only-in :gerbil/runtime/init gerbil-load-expander!)
         (only-in :gerbil/compiler/base ast-case available-build-cores)
         (only-in :gerbil/core/expander syntax)
         :std/cli/getopt
@@ -54,6 +55,7 @@
 (def (make-tags (inputs : :list) (tagfile : :string)
                 (append? : :boolean := #f) (format : :symbol := 'emacs))
   => :void
+  (gerbil-load-expander!)
   (let* ((registry __module-registry)
          (saved (hash-copy registry)))
     (unwind-protect

@@ -66,6 +66,8 @@ namespace: gxc
   (make-parameter #f))
 (def current-compile-parallel
   (make-parameter #f))
+(def current-compile-bundle-libdir
+  (make-parameter #f))
 
 ;; quote-syntax lifts
 (def current-compile-lift
@@ -461,7 +463,8 @@ namespace: gxc
         (timestamp (current-compile-timestamp))
         (decls (current-compile-decls))
         (context (current-compile-context))
-        (parallel (current-compile-parallel)))
+        (parallel (current-compile-parallel))
+        (bundle-libdir (current-compile-bundle-libdir)))
     [(lambda ()
        (parameterize ((current-directory dir)
                       (current-compilation-target target)
@@ -477,7 +480,8 @@ namespace: gxc
                       (current-compile-timestamp timestamp)
                       (current-compile-decls decls)
                       (current-compile-context context)
-                      (current-compile-parallel parallel))
+                      (current-compile-parallel parallel)
+                      (current-compile-bundle-libdir bundle-libdir))
          (thunk)))
      name]))
 

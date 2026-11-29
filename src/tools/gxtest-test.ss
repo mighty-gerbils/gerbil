@@ -291,4 +291,120 @@
             (lambda (value)
               (let-values (((status _) (run-cli directory ["--parallel" value])))
                 (check (zero? status) => #f)))
-            '("0" "-1" "1.5" "nope")))))))
+            '("0" "-1" "1.5" "nope")))))
+
+    (test-case "installed gxtest and gerbil test load expander and build support"
+      (call-with-temporary-directory "gxtest-installed-"
+        (lambda (directory)
+          (write-fixture directory "support-test.ss"
+            '((import :std/test :std/make)
+              (export support-test)
+              (def support-test
+                (test-suite "support"
+                  (test-case "make proc available"
+                    (check (procedure? make) => #t))))))
+          (let ((gxtest (path-expand "~~bin/gxtest"))
+                (gerbil (path-expand "~~bin/gerbil"))
+                (override (path-expand "override" directory)))
+            (create-directory* (path-expand "std" override))
+            (when (file-exists? gxtest)
+              (let (status #f)
+                (invoke gxtest ["-q" "support-test.ss"]
+                        directory: directory
+                        coprocess: read-all-as-string
+                        stdout-redirection: #t stderr-redirection: #t
+                        check-status: (lambda (value _) (set! status value)))
+                (check status => 0)))
+            (when (file-exists? gerbil)
+              (let (status #f)
+                (invoke gerbil ["test" "-q" "support-test.ss"]
+                        directory: directory
+                        coprocess: read-all-as-string
+                        stdout-redirection: #t stderr-redirection: #t
+                        check-status: (lambda (value _) (set! status value)))
+                (check status => 0))
+              ;; A load-path entry containing std/ must fall back cleanly instead of
+              ;; bypassing load-path overrides via a precompiled AOT tool.
+              (let* ((status #f)
+                     (existing (getenv "GERBIL_LOADPATH" #f))
+                     (loadpath (if (and existing (not (string-empty? existing)))
+                                 (string-append override ":" existing)
+                                 override))
+                     (env (cons (string-append "GERBIL_LOADPATH=" loadpath)
+                                (map (lambda (e) (string-append (car e) "=" (cdr e)))
+                                     (filter (lambda (e) (not (string=? (car e) "GERBIL_LOADPATH")))
+                                             (get-environment-variables))))))
+                (invoke gerbil ["test" "-q" "support-test.ss"]
+                        directory: directory
+                        environment: env
+                        coprocess: read-all-as-string
+                        stdout-redirection: #t stderr-redirection: #t
+                        check-status: (lambda (value _) (set! status value)))
+                (check status => 0)))
+            (let ((bundle (path-expand "~~lib/libgerbil-std.o1"))
+                  (gxi (path-expand "~~bin/gxi")))
+              (when (and (file-exists? bundle) (file-exists? gxi))
+                (let* ((status #f)
+                       (output
+                        (invoke gxi
+                                ["-e" "(import :std/encoding/json :std/db/sqlite)"
+                                 "-e" "(displayln (list __shared-bundle-state (json->string (hash (ok #t)))))"]
+                                directory: directory
+                                coprocess: read-all-as-string
+                                stdout-redirection: #t stderr-redirection: #t
+                                check-status: (lambda (value _) (set! status value)))))
+                  (check status => 0)
+                  (check (and (pregexp-match "ready \\{\"ok\":true\\}" output) #t) => #t))
+                ;; Verify third-party packages built with std/make emit and load
+                ;; their own libgerbil-bundle.o1 alongside libgerbil-std.o1.
+                (let* ((pkg-src (path-expand "pkg-src" directory))
+                       (pkg-lib (path-expand "pkg-lib" directory))
+                       (pkg-bin (path-expand "pkg-bin" directory))
+                       (status #f))
+                  (create-directory* pkg-src)
+                  (call-with-output-file (path-expand "gerbil.pkg" pkg-src)
+                    (lambda (p) (write '(package: bundle-pkg) p) (newline p)))
+                  (write-fixture pkg-src "a.ss"
+                    '((export pkg-a)
+                      (def (pkg-a) 21)))
+                  (write-fixture pkg-src "b.ss"
+                    '((import ./a)
+                      (export pkg-b)
+                      (def (pkg-b) (* 2 (pkg-a)))))
+                  (let (build-out
+                        (invoke gxi
+                                ["-e"
+                                 (string-append
+                                  "(import :std/make)"
+                                  "(make '(\"a\" \"b\")"
+                                  " srcdir: " (object->string pkg-src)
+                                  " libdir: " (object->string pkg-lib)
+                                  " bindir: " (object->string pkg-bin)
+                                  " force: #t)")]
+                                directory: pkg-src
+                                coprocess: read-all-as-string
+                                stdout-redirection: #t stderr-redirection: #t
+                                check-status: (lambda (value _) (set! status value))))
+                    (check status => 0)
+                    (unless (file-exists? (path-expand "libgerbil-bundle.o1" pkg-lib))
+                      (display build-out))
+                    (check (file-exists? (path-expand "libgerbil-bundle.o1" pkg-lib)) => #t))
+                  (let* ((existing (getenv "GERBIL_LOADPATH" #f))
+                         (loadpath (if (and existing (not (string-empty? existing)))
+                                     (string-append pkg-lib ":" existing)
+                                     pkg-lib))
+                         (env (cons (string-append "GERBIL_LOADPATH=" loadpath)
+                                    (map (lambda (e) (string-append (car e) "=" (cdr e)))
+                                         (filter (lambda (e) (not (string=? (car e) "GERBIL_LOADPATH")))
+                                                 (get-environment-variables)))))
+                         (out
+                          (invoke gxi
+                                  ["-e" "(import :bundle-pkg/b :std/encoding/json)"
+                                   "-e" "(displayln (list (pkg-b) __shared-bundle-state (hash-length __shared-bundles) (json->string (hash (v (pkg-b))))))"]
+                                  directory: directory
+                                  environment: env
+                                  coprocess: read-all-as-string
+                                  stdout-redirection: #t stderr-redirection: #t
+                                  check-status: (lambda (value _) (set! status value)))))
+                    (check status => 0)
+                    (check (and (pregexp-match "\\(42 ready [2-9] \\{\"v\":42\\}\\)" out) #t) => #t)))))))))))

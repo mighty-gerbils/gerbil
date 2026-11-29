@@ -71,6 +71,14 @@ if [ "x${GERBIL_BUILD_FLAGS:-}" != "x" ]; then
     fi
 fi
 
+if [ -z "${GERBIL_BUILD_AOT_TOOLS:-}" ]; then
+  case "$(uname -s)" in
+    Darwin) GERBIL_BUILD_AOT_TOOLS=yes ;;
+    *) GERBIL_BUILD_AOT_TOOLS=no ;;
+  esac
+fi
+export GERBIL_BUILD_AOT_TOOLS
+
 if [ "x${GERBIL_BUILD_CORES:-}" != "x" ]; then
     echo "--- using ${GERBIL_BUILD_CORES} cores for the build"
 fi
@@ -99,6 +107,7 @@ target_setup() {
   local target="${1}"
   rm -rf "${target:?}/bin"  # warning: `:?` necessary for safety
   rm -rf "${target:?}/lib"  # warning: `:?` necessary for safety
+  rm -rf "${target:?}/.bundle-obj"
   mkdir -p "${target}/bin"
   mkdir -p "${target}/lib"
   mkdir -p "${target}/include"
@@ -282,7 +291,8 @@ build_stdlib () {
       plan_dir="$(mktemp -d "${TMPDIR:-/tmp}/gerbil-stdlib.XXXXXXXX")" || exit 1
       trap 'rm -rf -- "$plan_dir"' EXIT
       gxi -:live-ratio=60 ./build.ss --emit-native "$plan_dir/output" &&
-        gxi ./build.ss --compile-native "$plan_dir/output"
+        gxi ./build.ss --compile-native "$plan_dir/output" &&
+        (cd .. && gxi ./build/build-bundle.ss)
     else
       gxi ./build.ss
     fi
@@ -308,11 +318,23 @@ build_tools () {
   (cd tools && gxi ./build.ss) || die
   ${CC:-cc} -std=c11 -O2 -Wall -Wextra tools/gxexec.c -o "${GERBIL_BUILD_PREFIX}/bin/gxexec.tmp" || die
   mv -f "${GERBIL_BUILD_PREFIX}/bin/gxexec.tmp" "${GERBIL_BUILD_PREFIX}/bin/gxexec" || die
+  if [ "${GERBIL_BUILD_AOT_TOOLS:-no}" = yes ]; then
+    (cd tools && gxi ./build-aot.ss) || die
+  fi
+  gxi ./build/build-bundle.ss || die
   for tool in tools/gx*.ss; do
       # Test modules are run by gxtest, not installed as commands.
       case "${tool}" in *-test.ss) continue ;; esac
       toolname=$(basename "${tool}" .ss)
-      (cd "${GERBIL_BUILD_PREFIX}/bin" && ln -sf gerbil "${toolname}")
+      case "${GERBIL_BUILD_AOT_TOOLS:-no}:$toolname" in
+        yes:gxpkg|yes:gxtags|yes:gxtest)
+          test -x "${GERBIL_BUILD_PREFIX}/bin/$toolname" || die
+          test ! -L "${GERBIL_BUILD_PREFIX}/bin/$toolname" || die
+          ;;
+        *)
+          (cd "${GERBIL_BUILD_PREFIX}/bin" && ln -sf gerbil "${toolname}") || die
+          ;;
+      esac
   done
 }
 
