@@ -9,6 +9,7 @@
         :std/time/precise
         :std/sync/atomic
         :std/sync/completion
+        :std/sync/mutex-guard
         :std/sync/threads
         :gerbil/runtime/thread
         :gerbil/runtime/util
@@ -64,7 +65,6 @@
 (cond-expand
  (gerbil-smp
   (extern namespace: #f
-    macro-mutex-lock-anonymously!
     macro-mutex-unlock!
     ##mutex-signal-and-condvar-wait!
     ##condvar-signal-no-reschedule!
@@ -128,10 +128,7 @@
             (cv (##cdr sync)))
         (cond-expand
          (gerbil-smp
-          (let ()
-            (declare (not interrupts-enabled))
-            (##check-heap-limit)
-            (macro-mutex-lock-anonymously! mx #f)
+          (with-internal-mutex-uninterruptible! mx
             (macro-mutex-unlock! mx)
             (##condvar-signal-no-reschedule! cv #t)))
          (else
@@ -142,10 +139,7 @@
 (def (%actor-nursery-park-step! (n :- ActorNursery) mx cv)
   (cond-expand
    (gerbil-smp
-    (let ()
-      (declare (not interrupts-enabled))
-      (##check-heap-limit)
-      (macro-mutex-lock-anonymously! mx #f)
+    (with-internal-mutex-cancellable! mx
       (if (or (##fx> (:- (__atomic-struct-ref n 3 4) :fixnum) 0)
               (##fx> (:- (__atomic-struct-ref n 6 4) :fixnum) 0)
               (##fx<= (:- (__atomic-struct-ref n 2 4) :fixnum) 0))

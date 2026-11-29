@@ -10,7 +10,13 @@ Catches low-level macro/lock hazards at compile time before tests even run:
        - ZERO `___POLL(` interrupt checkpoints while the primitive spinlock is held
          (prevents async thread-termination lock leaks).
        - Every procedure with `___PRIMITIVELOCK(` must contain a matching `___PRIMITIVEUNLOCK(`.
-  3. Build-artifact freshness invariants (`--check-build`):
+  3. Whole-program CFG anonymous-mutex non-interruptibility gate (`std__*.c`):
+     Tracks live anonymous-mutex ownership (`macro-mutex-lock-anonymously!` setting slot 8
+     to `not-owned` through `macro-mutex-unlock!` / `##mutex-signal-and-condvar-wait!`):
+       - ZERO direct `___POLL(` checkpoints while an anonymous mutex is held.
+       - ZERO calls to any `___POLL`-bearing procedure (or `thread-yield!`/`raise`/`error`)
+         while an anonymous mutex is held (prevents permanent lock leak under async interrupt).
+  4. Build-artifact freshness invariants (`--check-build`):
        - Zero stray `*_.c` in `build/lib/static/`.
        - Zero `scm > c` or `c > o` in `build/lib/static/`.
        - Zero missing or stale `.o1*` for any `.scm` in `build/lib/std/`.
@@ -23,6 +29,7 @@ import glob
 import os
 import re
 import sys
+from collections import deque
 from pathlib import Path
 
 
@@ -33,8 +40,205 @@ DIRECT_STRUCT_RE = re.compile(r"\b___DIRECTSTRUCTURE(?:REF|SET)\s*\(")
 POLL_RE = re.compile(r"\b___POLL\s*\(")
 UNEXPANDED_MACRO_RE = re.compile(r"\b___G_macro_2d_[A-Za-z0-9_]+")
 
+GLBL_RE = re.compile(r"___DEF_GLBL\((___L_[A-Za-z0-9_]+)\)")
+SLBL_RE = re.compile(r"___DEF_SLBL\((\d+),(___L_[A-Za-z0-9_]+)\)")
+GOTO_RE = re.compile(r"___GOTO\((___L_[A-Za-z0-9_]+)\)")
+SET_R0_LBL_RE = re.compile(r"___SET_R0\(___LBL\((\d+)\)\)")
+JUMP_INT_RE = re.compile(r"___JUMPINT\([^,]+,[^,]+,(___L_[A-Za-z0-9_]+)\)")
+JUMP_GLO_RE = re.compile(r"___JUMPGLO(?:SAFE|NOTSAFE)\([^,]+,[^,]+,(___G_[A-Za-z0-9_]+)\)")
 
-def check_c_file(path: Path, check_primitive_locks: bool) -> list[str]:
+ANON_LOCK_SET_RE = re.compile(r"___UNCHECKEDSTRUCTURESET\([^,]+,___SYM_not_2d_owned,___FIX\(8L\)")
+ANON_UNLOCK_SET_RE = re.compile(r"___UNCHECKEDSTRUCTURESET\([^,]+,___SYM_not_2d_abandoned,___FIX\(8L\)")
+
+MUTEX_LOCK_OOL_SET = {
+    "___G__23__23_mutex_2d_lock_2d_out_2d_of_2d_line_21_",
+    "___G__23__23_mutex_2d_lock_2d_anonymously_2d_out_2d_of_2d_line_21_",
+    "___G__23__23_mutex_2d_lock_2d_unlocked_2d_owner_2d_out_2d_of_2d_line_21_",
+    "___G_std_2f_sync_2f_mutex_2d_guard_23__25_mx_2d_trylock_2d_owned_21_",
+}
+ANON_MUTEX_OOL = "___G__23__23_mutex_2d_lock_2d_anonymously_2d_out_2d_of_2d_line_21_"
+MUTEX_UNLOCK_OOL = "___G__23__23_mutex_2d_unlock_2d_out_2d_of_2d_line_21_"
+MUTEX_CONDVAR_WAIT = "___G__23__23_mutex_2d_signal_2d_and_2d_condvar_2d_wait_21_"
+
+OWNED_MUTEX_ENFORCED_PREFIXES = (
+    "std__sync__",
+    "std__db__connpool.c",
+    "std__actor__nursery.c",
+)
+
+FORBIDDEN_IN_ANON_LOCK = {
+    "___G_thread_2d_yield_21_",
+    "___G__23__23_thread_2d_yield_21_",
+    "___G_raise",
+    "___G_error",
+}
+
+
+def build_poll_map(c_files: list[Path]) -> dict[str, bool]:
+    """Pass 1: map every Gambit procedure label & global symbol to whether it has ___POLL(."""
+    poll_map: dict[str, bool] = {}
+    for path in c_files:
+        text = path.read_text(encoding="utf-8", errors="replace")
+        matches = list(PROC_SPLIT_RE.finditer(text))
+        for idx, m in enumerate(matches):
+            start = m.start()
+            end = matches[idx + 1].start() if idx + 1 < len(matches) else len(text)
+            body = text[start:end]
+            has_poll = POLL_RE.search(body) is not None
+            for gm in GLBL_RE.finditer(body):
+                lbl = gm.group(1)
+                poll_map[lbl] = has_poll
+                if lbl.startswith("___L_"):
+                    poll_map["___G_" + lbl[5:]] = has_poll
+    return poll_map
+
+
+def check_anon_mutex_cfg(
+    file_name: str,
+    proc_name: str,
+    body: str,
+    poll_map: dict[str, bool],
+) -> list[str]:
+    """Rule 3: basic-block CFG check that no ___POLL or interruptible callee runs under internal mutex."""
+    is_enforced_owned = any(file_name.startswith(p) for p in OWNED_MUTEX_ENFORCED_PREFIXES)
+    has_anon = (
+        ANON_LOCK_SET_RE.search(body) is not None
+        or ANON_MUTEX_OOL in body
+    )
+    if is_enforced_owned and has_anon:
+        return [
+            f"{file_name}:{proc_name}: forbidden anonymous mutex (`macro-mutex-lock-anonymously!`) "
+            f"in SMP sync primitive (use `:std/sync/mutex-guard` owned mutex guard)"
+        ]
+    # Note: for owned mutexes acquired via `%mx-trylock-owned!`, the return value is
+    # boolean (#t on acquired, #f on contended); only direct anonymous locks or
+    # unconditional `macro-mutex-lock!` hold unconditionally after acquisition.
+    has_uncond_lock = (
+        ANON_LOCK_SET_RE.search(body) is not None
+        or "___G__23__23_mutex_2d_lock_2d_unlocked_2d_owner_2d_out_2d_of_2d_line_21_" in body
+    )
+    if not has_uncond_lock:
+        return []
+
+    lines = body.splitlines()
+    blocks: list[tuple[str, list[tuple[int, str]]]] = []
+    lbl_to_idx: dict[str, int] = {}
+    slbl_num_to_lbl: dict[str, str] = {}
+
+    cur_lbl = "__entry__"
+    cur_lines: list[tuple[int, str]] = []
+    for rel_ln, line in enumerate(lines, start=1):
+        sm = SLBL_RE.search(line)
+        gm = GLBL_RE.search(line)
+        new_lbl = None
+        if sm:
+            slbl_num_to_lbl[sm.group(1)] = sm.group(2)
+            new_lbl = sm.group(2)
+        elif gm:
+            new_lbl = gm.group(1)
+        if new_lbl is not None:
+            blocks.append((cur_lbl, cur_lines))
+            cur_lbl = new_lbl
+            cur_lines = []
+        else:
+            cur_lines.append((rel_ln, line))
+    blocks.append((cur_lbl, cur_lines))
+
+    for i, (lbl, _) in enumerate(blocks):
+        lbl_to_idx[lbl] = i
+
+    # Forward worklist over (block_idx, lock_held_on_entry).
+    visited: set[tuple[int, bool]] = set()
+    work: deque[tuple[int, bool]] = deque([(0, False)])
+    errors: list[str] = []
+    seen_errors: set[str] = set()
+
+    def record(msg: str) -> None:
+        if msg not in seen_errors:
+            seen_errors.add(msg)
+            errors.append(msg)
+
+    def enqueue(lbl: str | None, held_val: bool) -> None:
+        if lbl is not None and lbl in lbl_to_idx:
+            st = (lbl_to_idx[lbl], held_val)
+            if st not in visited:
+                work.append(st)
+
+    while work:
+        bidx, held = work.popleft()
+        if (bidx, held) in visited:
+            continue
+        visited.add((bidx, held))
+        _, blines = blocks[bidx]
+
+        cur_held = held
+        pending_ret: str | None = None
+        prev_was_if = False
+        terminated = False
+
+        for rel_ln, line in blines:
+            stripped = line.strip()
+            if ANON_LOCK_SET_RE.search(line):
+                cur_held = True
+            elif ANON_UNLOCK_SET_RE.search(line):
+                cur_held = False
+
+            if cur_held and POLL_RE.search(line):
+                record(
+                    f"{file_name}:{proc_name}+L{rel_ln}: direct ___POLL inside anonymous mutex"
+                )
+
+            rm = SET_R0_LBL_RE.search(line)
+            if rm:
+                pending_ret = slbl_num_to_lbl.get(rm.group(1))
+
+            gm = GOTO_RE.search(line)
+            if gm:
+                enqueue(gm.group(1), cur_held)
+                if not prev_was_if:
+                    terminated = True
+                    break
+                prev_was_if = False
+                continue
+
+            ji = JUMP_INT_RE.search(line)
+            jg = JUMP_GLO_RE.search(line)
+            target = ji.group(1) if ji else (jg.group(1) if jg else None)
+            if target is not None:
+                if target in MUTEX_LOCK_OOL_SET and target != "___G_std_2f_sync_2f_mutex_2d_guard_23__25_mx_2d_trylock_2d_owned_21_":
+                    enqueue(pending_ret, True)
+                elif target in (MUTEX_UNLOCK_OOL, MUTEX_CONDVAR_WAIT):
+                    enqueue(pending_ret, False)
+                else:
+                    if cur_held:
+                        if target in FORBIDDEN_IN_ANON_LOCK or poll_map.get(target) is True:
+                            record(
+                                f"{file_name}:{proc_name}+L{rel_ln}: interruptible/yielding call "
+                                f"`{target}` inside anonymous mutex"
+                            )
+                    enqueue(pending_ret, cur_held)
+                terminated = True
+                break
+
+            if "___JUMPRET(" in line or "___END_P_COD" in line:
+                terminated = True
+                break
+
+            prev_was_if = stripped.startswith("___IF(")
+
+        if not terminated and bidx + 1 < len(blocks):
+            st = (bidx + 1, cur_held)
+            if st not in visited:
+                work.append(st)
+
+    return errors
+
+
+def check_c_file(
+    path: Path,
+    check_locks: bool,
+    poll_map: dict[str, bool],
+) -> list[str]:
     errors: list[str] = []
     text = path.read_text(encoding="utf-8", errors="replace")
 
@@ -44,50 +248,54 @@ def check_c_file(path: Path, check_primitive_locks: bool) -> list[str]:
         sample = ", ".join(bad_macros[:5])
         errors.append(f"{path.name}: unexpanded Gambit macro(s): {sample}")
 
-    if not check_primitive_locks:
+    if not check_locks:
         return errors
 
-    # 2. Primitive-lock critical-section safety per C host procedure
+    # 2 & 3. Primitive-lock and anonymous-mutex critical-section safety per C host procedure
     matches = list(PROC_SPLIT_RE.finditer(text))
     for idx, m in enumerate(matches):
         proc_name = m.group(1)
         start = m.start()
         end = matches[idx + 1].start() if idx + 1 < len(matches) else len(text)
         body = text[start:end]
-        if not LOCK_RE.search(body):
-            continue
 
-        if not UNLOCK_RE.search(body):
-            errors.append(
-                f"{path.name}:{proc_name}: ___PRIMITIVELOCK without ___PRIMITIVEUNLOCK"
-            )
-            continue
-
-        # Walk lines tracking whether a primitive spinlock is currently held.
-        # Gambit emits straight-line C macros between LOCK and UNLOCK; any
-        # checked structure op or ___POLL while held can raise/terminate and
-        # permanently leak the spinlock.
-        held = False
-        for rel_ln, line in enumerate(body.splitlines(), start=1):
-            if LOCK_RE.search(line):
-                held = True
-            if held:
-                if DIRECT_STRUCT_RE.search(line):
-                    errors.append(
-                        f"{path.name}:{proc_name}+L{rel_ln}: checked ___DIRECTSTRUCTURE* "
-                        f"inside ___PRIMITIVELOCK (missing `(declare (not safe))`?)"
-                    )
-                if POLL_RE.search(line):
-                    errors.append(
-                        f"{path.name}:{proc_name}+L{rel_ln}: interrupt ___POLL "
-                        f"inside ___PRIMITIVELOCK (missing `(declare (not interrupts-enabled))`?)"
-                    )
-            if UNLOCK_RE.search(line):
+        if LOCK_RE.search(body):
+            if not UNLOCK_RE.search(body):
+                errors.append(
+                    f"{path.name}:{proc_name}: ___PRIMITIVELOCK without ___PRIMITIVEUNLOCK"
+                )
+            else:
                 held = False
-        if held:
-            errors.append(
-                f"{path.name}:{proc_name}: ___PRIMITIVELOCK still held at procedure end"
-            )
+                for rel_ln, line in enumerate(body.splitlines(), start=1):
+                    if LOCK_RE.search(line):
+                        held = True
+                    if held:
+                        if DIRECT_STRUCT_RE.search(line):
+                            errors.append(
+                                f"{path.name}:{proc_name}+L{rel_ln}: checked ___DIRECTSTRUCTURE* "
+                                f"inside ___PRIMITIVELOCK (missing `(declare (not safe))`?)"
+                            )
+                        if POLL_RE.search(line):
+                            errors.append(
+                                f"{path.name}:{proc_name}+L{rel_ln}: interrupt ___POLL "
+                                f"inside ___PRIMITIVELOCK (missing `(declare (not interrupts-enabled))`?)"
+                            )
+                    if UNLOCK_RE.search(line):
+                        held = False
+                if held:
+                    errors.append(
+                        f"{path.name}:{proc_name}: ___PRIMITIVELOCK still held at procedure end"
+                    )
+
+        errors.extend(check_anon_mutex_cfg(path.name, proc_name, body, poll_map))
+
+        # Rule 3b: every runtime helper in std__sync__mutex-guard.c (except module init)
+        # must be 100% ___POLL-free so callers have zero interrupt window across owned mx ops.
+        if path.name == "std__sync__mutex-guard.c" and not proc_name.endswith("_23_"):
+            if POLL_RE.search(body):
+                errors.append(
+                    f"{path.name}:{proc_name}: ___POLL found in mutex-guard runtime helper"
+                )
 
     return errors
 
@@ -170,19 +378,20 @@ def main() -> int:
         print(f"ERROR: static directory not found: {static_dir}", file=sys.stderr)
         return 2
 
+    target_files = [
+        p
+        for p in sorted(static_dir.glob("*.c"))
+        if p.name.startswith("std__") or p.name.startswith("gerbil__runtime__")
+    ]
+    poll_map = build_poll_map(target_files)
+
     errors: list[str] = []
-    scanned = 0
     lock_procs_files = 0
-    for c_path in sorted(static_dir.glob("*.c")):
-        name = c_path.name
-        is_std = name.startswith("std__")
-        is_rt = name.startswith("gerbil__runtime__")
-        if not (is_std or is_rt):
-            continue
-        scanned += 1
+    for c_path in target_files:
+        is_std = c_path.name.startswith("std__")
         if is_std and LOCK_RE.search(c_path.read_text(encoding="utf-8", errors="replace")):
             lock_procs_files += 1
-        errors.extend(check_c_file(c_path, check_primitive_locks=is_std))
+        errors.extend(check_c_file(c_path, check_locks=is_std, poll_map=poll_map))
 
     if args.check_build:
         errors.extend(check_build_freshness(args.build_lib))
@@ -195,7 +404,8 @@ def main() -> int:
 
     print(
         f"SMP STATIC INVARIANTS OK "
-        f"(scanned={scanned} static C files, std_primitive_lock_files={lock_procs_files}, violations=0)"
+        f"(scanned={len(target_files)} static C files, std_primitive_lock_files={lock_procs_files}, "
+        f"indexed_procs={len(poll_map)}, violations=0)"
     )
     return 0
 

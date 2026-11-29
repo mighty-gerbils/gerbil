@@ -112,4 +112,51 @@
         (thread-terminate! wt)
         (ignore-errors (thread-join! wt))
         (check (completion-try-post! c3 'after-term) => #t)
-        (check (completion-wait! c3) => 'after-term)))))
+        (check (completion-wait! c3) => 'after-term)))
+
+    (test-case "Property: abandon wakes parked waiters & async-abort waiter conservation"
+      ;; Dynamic sizing from active VM processors (`-:pN`), falling back to official
+      ;; `GERBIL_BUILD_CORES` on a single-VP VM, with a 4-core CI floor and 2x oversubscription.
+      (let* ((vm-cores (##current-vm-processor-count))
+             (build-cores (let ((s (getenv "GERBIL_BUILD_CORES" #f)))
+                            (let ((v (and s (string->number s))))
+                              (if (and (fixnum? v) (fx> v 0)) v 0))))
+             (pcount (max 4 (if (fx> vm-cores 1) vm-cores build-cores)))
+             (nwait (fx* pcount 2)))
+        ;; 1. completion-try-abandon! MUST wake all parked infinite waiters immediately (Bug 2A)
+        (for (_ (in-range 10))
+          (let* ((c (make-completion 'abandon-wake))
+                 (waiters
+                  (for/collect (_ (in-range nwait))
+                    (spawn (lambda ()
+                             (with-catch
+                              (lambda (e) (if (ContextError? e) 'abandoned e))
+                              (lambda () (completion-wait! c) 'unexpected)))))))
+            (thread-sleep! 0.005)
+            (check (completion-try-abandon! c) => #t)
+            (for-each (lambda (t) (check (thread-join! t 5.0 'hung) => 'abandoned))
+                      waiters)
+            (check (using (c :- Completion) c.waiters) => 0)))
+        ;; 2. Async-aborting waiters inside %completion-wait-deadline! & completion-wait!
+        ;; must NEVER leak Completion.waiters (Bug 2B/2C)
+        (let* ((c (make-completion 'abort-conservation))
+               (dl (+ (##current-time-point) 10.0))
+               (waiters
+                (for/collect (i (in-range nwait))
+                  (let ((use-dl? (fx= (fxand i 1) 0)))
+                    (spawn (lambda ()
+                             (with-catch (lambda (_) 'aborted)
+                               (lambda ()
+                                 (if use-dl?
+                                   (%completion-wait-deadline! c dl 'timeout)
+                                   (completion-wait! c))))))))))
+          (thread-sleep! 0.005)
+          (for-each (lambda (t) (ignore-errors (##thread-intr! t #t (lambda () (raise 'aborted)))))
+                    waiters)
+          (for-each (lambda (t) (check (thread-join! t 5.0 'hung) => 'aborted))
+                    waiters)
+          (check (using (c :- Completion) c.waiters) => 0)
+          (check (completion-try-post! c 'clean-after-abort) => #t)
+          (check (completion-wait! c) => 'clean-after-abort)
+          (%completion-fast-reset! c)
+          (check (completion-ready? c) => #f))))))

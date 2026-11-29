@@ -6,26 +6,28 @@ concurrency scale is derived directly from Gerbil's official `GERBIL_BUILD_CORES
 environment variable (falling back to `os.cpu_count()`), with a guaranteed 4-core
 CI floor (`ci4`):
 
-  1. Layer 1 (Compile-time C gate):
-     Synthetic Bug A self-test proving `etc/check-smp-static-invariants.py` rejects
-     checked `___DIRECTSTRUCTURE*` inside `___PRIMITIVELOCK` critical sections.
+  1. Layer 1 (Compile-time static C gate self-tests):
+     - Synthetic Bug A: checked `___DIRECTSTRUCTURE*` inside `___PRIMITIVELOCK` rejected.
+     - Synthetic Anon-Mutex Interrupt Escape: calling a `___POLL`-bearing procedure while
+       holding an anonymous mutex (`not-owned`) rejected.
 
   2. Layer 2a (4-core CI floor -- `ci4`):
-     Instantiates all 3 `const`-parameterized Quint models at the 4-core minimum
-     (`nursery`: 4 scopes, `connpool`: 6 workers / cap 2, `channel`: 2P+2C / cap 2),
+     Instantiates all 6 `const`-parameterized Quint models at the 4-core minimum,
      exhaustively proves positive `safe` + weakFair `progress` in TLC, and falsifies
-     all 11 fault-injected negative controls.
+     all 19 fault-injected negative controls:
+       - `nursery_tgroup_teardown.qnt`    (4 scopes, 4 negative controls)
+       - `connpool_parallel_connect.qnt`  (6 workers, cap=2, 4 negative controls)
+       - `channel_dekker_wakeup.qnt`      (2P+2C, cap=2, 3 negative controls)
+       - `rwlock_striped_abort.qnt`       (2R+2W, 3 negative controls)
+       - `completion_dekker_abandon.qnt`  (3W+2P, 2 negative controls)
+       - `semaphore_dekker_relay.qnt`     (4W, permits=2, 3 negative controls)
 
   3. Layer 2b (Host-scaled exhaustive TLC -- `host`, whenever `cores > 4`):
-     Instantiates all 3 `const`-parameterized Quint models at the host core count
-     (clamped cleanly at the polynomial TLC ceiling so 32+ core servers stay fast
-     and bounded in RAM):
-       - `nursery` : `N_PEERS = min(cores, 16) - 1`  (12-core -> 12 scopes, 16+ -> 16 scopes)
-       - `connpool`: `N_WORKERS = min(cores, 16), MAX_CAP = max(2, min(4, N_WORKERS // 3))`
-       - `channel` : `N_PRODS = N_CONSS = max(2, min(cores, 12) // 2), CAP = max(2, min(4, N_PRODS))`
+     Instantiates all 6 `const`-parameterized Quint models at host concurrency
+     (bounded cleanly at polynomial TLC ceilings so 32+ core servers stay fast).
 
   4. Layer 2c (2x oversubscribed deep simulation -- `quint run`):
-     Instantiates all 3 `const`-parameterized models at `2 * cores` concurrency
+     Instantiates all 6 `const`-parameterized models at `2 * cores` concurrency
      (4-core CI -> 8, 12-core -> 24, 32-core -> 64) and runs deep randomized traces.
 """
 
@@ -57,6 +59,12 @@ class ModelParams:
     channel_prods: int
     channel_conss: int
     channel_cap: int
+    rwlock_readers: int
+    rwlock_writers: int
+    compl_waiters: int
+    compl_posters: int
+    sem_workers: int
+    sem_permits: int
 
 
 def detect_cores(cli_cores: int | None) -> int:
@@ -77,6 +85,12 @@ def params_for_ci4() -> ModelParams:
         channel_prods=2,       # 2P + 2C = 4 threads on cap=2 ring
         channel_conss=2,
         channel_cap=2,
+        rwlock_readers=2,      # 2R + 2W = 4 threads (covers multi-writer abort forward!)
+        rwlock_writers=2,
+        compl_waiters=3,       # 3 waiters + 2 racing posters/abandoners
+        compl_posters=2,
+        sem_workers=4,         # 4 workers competing for 2 permits
+        sem_permits=2,
     )
 
 
@@ -87,6 +101,12 @@ def params_for_host_tlc(cores: int) -> ModelParams:
     ch_threads = min(cores, 12)
     ch_half = max(2, ch_threads // 2)
     ch_cap = max(2, min(4, ch_half))
+    rw_r = max(2, min(cores, 12) // 2)
+    rw_w = max(2, min(4, cores // 3))
+    c_w = max(3, min(cores, 12))
+    c_p = max(2, min(4, cores // 3))
+    s_w = max(4, min(cores, 12))
+    s_p = max(2, min(4, s_w // 3))
     return ModelParams(
         label=f"host({cores}c)",
         nursery_peers=nursery_scopes - 1,
@@ -95,6 +115,12 @@ def params_for_host_tlc(cores: int) -> ModelParams:
         channel_prods=ch_half,
         channel_conss=ch_half,
         channel_cap=ch_cap,
+        rwlock_readers=rw_r,
+        rwlock_writers=rw_w,
+        compl_waiters=c_w,
+        compl_posters=c_p,
+        sem_workers=s_w,
+        sem_permits=s_p,
     )
 
 
@@ -108,6 +134,12 @@ def params_for_oversub_sim(cores: int) -> ModelParams:
         channel_prods=cores,
         channel_conss=cores,
         channel_cap=max(2, cores // 2),
+        rwlock_readers=cores,
+        rwlock_writers=cores,
+        compl_waiters=oversub,
+        compl_posters=cores,
+        sem_workers=oversub,
+        sem_permits=max(2, cores // 2),
     )
 
 
@@ -242,11 +274,12 @@ def run_quint_sim(
 
 
 def self_test_static_c_gate() -> bool:
+    ok = True
+    # 1. Synthetic Bug A: checked ___DIRECTSTRUCTURESET inside ___PRIMITIVELOCK
     with tempfile.TemporaryDirectory() as tmp:
         static_dir = Path(tmp) / "static"
         static_dir.mkdir()
-        bug_a_c = static_dir / "std__synthetic__bug_a.c"
-        bug_a_c.write_text(
+        (static_dir / "std__synthetic__bug_a.c").write_text(
             "#define ___PH_PROC ___H_synthetic_bug_a\n"
             "___BEGIN_P_COD\n"
             "   ___PRIMITIVELOCK(___R2,___FIX(1L),___FIX(9L))\n"
@@ -261,14 +294,83 @@ def self_test_static_c_gate() -> bool:
             text=True,
             timeout=30,
         )
-        ok = p.returncode != 0 and "checked ___DIRECTSTRUCTURE*" in p.stdout
+        hit = p.returncode != 0 and "checked ___DIRECTSTRUCTURE*" in p.stdout
         print(
-            f"[{'NEG-CAUGHT' if ok else 'NEG-MISSED'}] static-c-gate synthetic Bug A (rc={p.returncode})",
+            f"[{'NEG-CAUGHT' if hit else 'NEG-MISSED'}] static-c-gate synthetic Bug A (rc={p.returncode})",
             flush=True,
         )
-        if not ok:
+        if not hit:
             print(p.stdout, p.stderr, flush=True)
-        return ok
+        ok &= hit
+
+    # 2. Synthetic Anonymous-Mutex Interrupt Escape: calling a ___POLL callee while holding anon mx
+    with tempfile.TemporaryDirectory() as tmp:
+        static_dir = Path(tmp) / "static"
+        static_dir.mkdir()
+        (static_dir / "std__synthetic__anon_poll.c").write_text(
+            "#define ___PH_PROC ___H_synthetic_poll_callee\n"
+            "___BEGIN_P_COD\n"
+            "___DEF_GLBL(___L_synthetic_poll_callee)\n"
+            "   ___POLL(1)\n"
+            "   ___JUMPRET(___R0)\n"
+            "___END_P_COD\n"
+            "#define ___PH_PROC ___H_synthetic_anon_caller\n"
+            "___BEGIN_P_COD\n"
+            "___DEF_GLBL(___L_synthetic_anon_caller)\n"
+            "   ___PRIMITIVELOCK(___R1,___FIX(1L),___FIX(9L))\n"
+            "   ___UNCHECKEDSTRUCTURESET(___R1,___SYM_not_2d_owned,___FIX(8L),___FAL,___FAL)\n"
+            "   ___PRIMITIVEUNLOCK(___R1,___FIX(1L),___FIX(9L))\n"
+            "   ___SET_R0(___LBL(2))\n"
+            "   ___JUMPINT(___SET_NARGS(0),___PRC(1),___L_synthetic_poll_callee)\n"
+            "___DEF_SLBL(2,___L2_synthetic_anon_caller)\n"
+            "   ___UNCHECKEDSTRUCTURESET(___R1,___SYM_not_2d_abandoned,___FIX(8L),___FAL,___FAL)\n"
+            "   ___JUMPRET(___R0)\n"
+            "___END_P_COD\n",
+            encoding="utf-8",
+        )
+        p = subprocess.run(
+            [sys.executable, str(STATIC_CHECK), "--build-lib", tmp],
+            capture_output=True,
+            text=True,
+            timeout=30,
+        )
+        hit = p.returncode != 0 and "inside anonymous mutex" in p.stdout
+        print(
+            f"[{'NEG-CAUGHT' if hit else 'NEG-MISSED'}] static-c-gate synthetic anon-mutex POLL escape (rc={p.returncode})",
+            flush=True,
+        )
+        if not hit:
+            print(p.stdout, p.stderr, flush=True)
+        ok &= hit
+
+    # 3. Synthetic Forbidden Anonymous Mutex in std/sync primitive (handoff leak hazard)
+    with tempfile.TemporaryDirectory() as tmp:
+        static_dir = Path(tmp) / "static"
+        static_dir.mkdir()
+        (static_dir / "std__sync__synthetic_anon_mx.c").write_text(
+            "#define ___PH_PROC ___H_synthetic_sync_anon\n"
+            "___BEGIN_P_COD\n"
+            "___DEF_GLBL(___L_synthetic_sync_anon)\n"
+            "   ___JUMPGLOSAFE(___SET_NARGS(2),1,___G__23__23_mutex_2d_lock_2d_anonymously_2d_out_2d_of_2d_line_21_)\n"
+            "___END_P_COD\n",
+            encoding="utf-8",
+        )
+        p = subprocess.run(
+            [sys.executable, str(STATIC_CHECK), "--build-lib", tmp],
+            capture_output=True,
+            text=True,
+            timeout=30,
+        )
+        hit = p.returncode != 0 and "forbidden anonymous mutex" in p.stdout
+        print(
+            f"[{'NEG-CAUGHT' if hit else 'NEG-MISSED'}] static-c-gate synthetic forbidden anon-mutex in std/sync (rc={p.returncode})",
+            flush=True,
+        )
+        if not hit:
+            print(p.stdout, p.stderr, flush=True)
+        ok &= hit
+
+    return ok
 
 
 def verify_tlc_profile(
@@ -280,10 +382,7 @@ def verify_tlc_profile(
 ) -> bool:
     ok = True
     nursery_qnt = instantiate_model(
-        tmp_dir,
-        "nursery_tgroup_teardown",
-        {"N_PEERS": params.nursery_peers},
-        suffix,
+        tmp_dir, "nursery_tgroup_teardown", {"N_PEERS": params.nursery_peers}, suffix
     )
     connpool_qnt = instantiate_model(
         tmp_dir,
@@ -301,10 +400,31 @@ def verify_tlc_profile(
         },
         suffix,
     )
+    rwlock_qnt = instantiate_model(
+        tmp_dir,
+        "rwlock_striped_abort",
+        {"N_READERS": params.rwlock_readers, "N_WRITERS": params.rwlock_writers},
+        suffix,
+    )
+    compl_qnt = instantiate_model(
+        tmp_dir,
+        "completion_dekker_abandon",
+        {"N_WAITERS": params.compl_waiters, "N_POSTERS": params.compl_posters},
+        suffix,
+    )
+    sem_qnt = instantiate_model(
+        tmp_dir,
+        "semaphore_dekker_relay",
+        {"N_WORKERS": params.sem_workers, "MAX_PERMITS": params.sem_permits},
+        suffix,
+    )
 
     n_tag = f"nursery[{params.label},scopes={params.nursery_peers + 1}]"
     c_tag = f"connpool[{params.label},w={params.connpool_workers},cap={params.connpool_cap}]"
     ch_tag = f"channel[{params.label},{params.channel_prods}P+{params.channel_conss}C,cap={params.channel_cap}]"
+    rw_tag = f"rwlock[{params.label},{params.rwlock_readers}R+{params.rwlock_writers}W]"
+    cm_tag = f"completion[{params.label},{params.compl_waiters}W+{params.compl_posters}P]"
+    sm_tag = f"semaphore[{params.label},w={params.sem_workers},p={params.sem_permits}]"
 
     # 1. Nursery / tgroup teardown
     ok &= run_tlc(nursery_qnt, n_tag, "initFixed", "safe", temporal="progress")
@@ -329,7 +449,6 @@ def verify_tlc_profile(
             ok &= run_tlc(connpool_qnt, c_tag, neg_init, "safe", expect_fail=True)
 
     # 3. Channel Dekker SeqCst wakeup & abort-forwarding
-    # Check temporal progress on smaller ci4 profile (instant) and safety exhaustively on all profiles.
     ch_temporal = "progress" if (params.channel_prods + params.channel_conss) <= 4 else None
     ok &= run_tlc(channel_qnt, ch_tag, "initFixed", "safe", temporal=ch_temporal)
     if run_negatives:
@@ -340,57 +459,53 @@ def verify_tlc_profile(
         ):
             ok &= run_tlc(channel_qnt, ch_tag, neg_init, "safe", expect_fail=True)
 
+    # 4. Striped RWLock Dekker, writer-abort forwarding, owned-mx handoff & unlock safety
+    ok &= run_tlc(rwlock_qnt, rw_tag, "initFixed", "safe", temporal="progress")
+    if run_negatives:
+        for neg_init in (
+            "initBug_WriterAbortNoForward",
+            "initBug_SkipDekkerRollback",
+            "initBug_ClearWaitingBeforeActive",
+            "initBug_AnonMxHandoffLeak",
+            "initBug_ClearHeldBoxBeforeUnlock",
+        ):
+            ok &= run_tlc(rwlock_qnt, rw_tag, neg_init, "safe", expect_fail=True)
+
+    # 5. Completion Dekker abandon wakeup & async-abort waiter registration
+    ok &= run_tlc(compl_qnt, cm_tag, "initFixed", "safe", temporal="progress")
+    if run_negatives:
+        for neg_init in (
+            "initBug_AbandonNoWake",
+            "initBug_AbortLeaksWaiters",
+        ):
+            ok &= run_tlc(compl_qnt, cm_tag, neg_init, "safe", expect_fail=True)
+
+    # 6. Semaphore permit conservation & async-abort wakeup relay
+    ok &= run_tlc(sem_qnt, sm_tag, "initFixed", "safe", temporal="progress")
+    if run_negatives:
+        for neg_init in (
+            "initBug_NoAbortRelay",
+            "initBug_AbortLeaksWaiters",
+            "initBug_PermitOverAcquire",
+        ):
+            ok &= run_tlc(sem_qnt, sm_tag, neg_init, "safe", expect_fail=True)
+
     return ok
 
 
 def verify_oversub_sim(tmp_dir: Path, params: ModelParams) -> bool:
     ok = True
-    nursery_qnt = instantiate_model(
-        tmp_dir,
-        "nursery_tgroup_teardown",
-        {"N_PEERS": params.nursery_peers},
-        "sim",
-    )
-    connpool_qnt = instantiate_model(
-        tmp_dir,
-        "connpool_parallel_connect",
-        {"N_WORKERS": params.connpool_workers, "MAX_CAP": params.connpool_cap},
-        "sim",
-    )
-    channel_qnt = instantiate_model(
-        tmp_dir,
-        "channel_dekker_wakeup",
-        {
-            "N_PRODS": params.channel_prods,
-            "N_CONSS": params.channel_conss,
-            "CAP": params.channel_cap,
-        },
-        "sim",
-    )
-    ok &= run_quint_sim(
-        nursery_qnt,
-        f"nursery[{params.label},scopes={params.nursery_peers + 1}]",
-        "initFixed",
-        "safe",
-        samples=2000,
-        steps=max(120, (params.nursery_peers + 1) * 10),
-    )
-    ok &= run_quint_sim(
-        connpool_qnt,
-        f"connpool[{params.label},w={params.connpool_workers},cap={params.connpool_cap}]",
-        "initFixed",
-        "safe",
-        samples=2000,
-        steps=max(150, params.connpool_workers * 10),
-    )
-    ok &= run_quint_sim(
-        channel_qnt,
-        f"channel[{params.label},{params.channel_prods}P+{params.channel_conss}C,cap={params.channel_cap}]",
-        "initFixed",
-        "safe",
-        samples=2000,
-        steps=max(150, (params.channel_prods + params.channel_conss) * 10),
-    )
+    specs = [
+        ("nursery_tgroup_teardown", {"N_PEERS": params.nursery_peers}, f"nursery[{params.label},scopes={params.nursery_peers + 1}]", (params.nursery_peers + 1) * 10),
+        ("connpool_parallel_connect", {"N_WORKERS": params.connpool_workers, "MAX_CAP": params.connpool_cap}, f"connpool[{params.label},w={params.connpool_workers},cap={params.connpool_cap}]", params.connpool_workers * 10),
+        ("channel_dekker_wakeup", {"N_PRODS": params.channel_prods, "N_CONSS": params.channel_conss, "CAP": params.channel_cap}, f"channel[{params.label},{params.channel_prods}P+{params.channel_conss}C,cap={params.channel_cap}]", (params.channel_prods + params.channel_conss) * 10),
+        ("rwlock_striped_abort", {"N_READERS": params.rwlock_readers, "N_WRITERS": params.rwlock_writers}, f"rwlock[{params.label},{params.rwlock_readers}R+{params.rwlock_writers}W]", (params.rwlock_readers + params.rwlock_writers) * 10),
+        ("completion_dekker_abandon", {"N_WAITERS": params.compl_waiters, "N_POSTERS": params.compl_posters}, f"completion[{params.label},{params.compl_waiters}W+{params.compl_posters}P]", (params.compl_waiters + params.compl_posters) * 10),
+        ("semaphore_dekker_relay", {"N_WORKERS": params.sem_workers, "MAX_PERMITS": params.sem_permits}, f"semaphore[{params.label},w={params.sem_workers},p={params.sem_permits}]", params.sem_workers * 10),
+    ]
+    for base, consts, label, steps in specs:
+        inst = instantiate_model(tmp_dir, base, consts, "sim")
+        ok &= run_quint_sim(inst, label, "initFixed", "safe", samples=2000, steps=max(120, steps))
     return ok
 
 
@@ -428,12 +543,9 @@ def main() -> int:
         sim = params_for_oversub_sim(cores)
 
         if args.profile in ("ci4", "all"):
-            # Always run all 11 negative controls on the fast 4-core CI floor.
             ok &= verify_tlc_profile(tmp_dir, ci4, "ci4", run_negatives=True)
 
         if args.profile in ("host", "all") and cores > 4:
-            # Also exhaustively verify positive models at host-scaled concurrency
-            # (and run negative controls if running --profile host standalone).
             ok &= verify_tlc_profile(
                 tmp_dir,
                 host,
@@ -441,11 +553,10 @@ def main() -> int:
                 run_negatives=(args.profile == "host"),
             )
 
-        # Deep 2x oversubscribed randomized simulation (4c->8w, 12c->24w, 32c->64w)
         ok &= verify_oversub_sim(tmp_dir, sim)
 
     if ok:
-        print(f"ALL_PARAMETERIZED_SMP_FORMAL_MODELS_PASSED (cores={cores})", flush=True)
+        print(f"ALL_6_PARAMETERIZED_SMP_FORMAL_MODELS_AND_24_CONTROLS_PASSED (cores={cores})", flush=True)
         return 0
     return 1
 

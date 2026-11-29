@@ -17,6 +17,7 @@
         :gerbil/runtime/thread
         :gerbil/runtime/util
         ./atomic
+        ./mutex-guard
         ./threads)
 (export
   ;; Structured Thread Nursery
@@ -36,12 +37,11 @@
   parallel-reduce)
 
 ;;;============================================================================
-;;; 0. Low-Level Gambit SMP Primitives (Anonymous Mutex + Thread-Group Detach)
+;;; 0. Low-Level Gambit SMP Primitives (Owned Mutex Guard + Thread-Group Detach)
 
 (cond-expand
  (gerbil-smp
   (extern namespace: #f
-    macro-mutex-lock-anonymously!
     macro-mutex-unlock!
     ##mutex-signal-and-condvar-wait!
     ##condvar-signal-no-reschedule!
@@ -111,10 +111,7 @@
             (cv (##cdr sync)))
         (cond-expand
          (gerbil-smp
-          (let ()
-            (declare (not interrupts-enabled))
-            (##check-heap-limit)
-            (macro-mutex-lock-anonymously! mx #f)
+          (with-internal-mutex-uninterruptible! mx
             (macro-mutex-unlock! mx)
             (##condvar-signal-no-reschedule! cv #t)))
          (else
@@ -125,10 +122,7 @@
 (def (%nursery-park-step! (n :- Nursery) mx cv)
   (cond-expand
    (gerbil-smp
-    (let ()
-      (declare (not interrupts-enabled))
-      (##check-heap-limit)
-      (macro-mutex-lock-anonymously! mx #f)
+    (with-internal-mutex-cancellable! mx
       (if (or (##fx> (:- (__atomic-struct-ref n 3 4) :fixnum) 0)
               (##fx> (:- (__atomic-struct-ref n 6 4) :fixnum) 0)
               (##fx<= (:- (__atomic-struct-ref n 2 4) :fixnum) 0))
@@ -297,10 +291,7 @@
             (cv (##cdr sync)))
         (cond-expand
          (gerbil-smp
-          (let ()
-            (declare (not interrupts-enabled))
-            (##check-heap-limit)
-            (macro-mutex-lock-anonymously! mx #f)
+          (with-internal-mutex-uninterruptible! mx
             (macro-mutex-unlock! mx)
             (##condvar-signal-no-reschedule! cv #t)))
          (else
@@ -311,10 +302,7 @@
 (def (%pfor-park-step! (ctrl :- :vector) mx cv)
   (cond-expand
    (gerbil-smp
-    (let ()
-      (declare (not interrupts-enabled))
-      (##check-heap-limit)
-      (macro-mutex-lock-anonymously! mx #f)
+    (with-internal-mutex-cancellable! mx
       (if (or (##fx> (:- (__atomic-fx-load ctrl 16 4) :fixnum) 0)
               (##fx<= (:- (__atomic-fx-load ctrl 48 4) :fixnum) 0))
         (begin

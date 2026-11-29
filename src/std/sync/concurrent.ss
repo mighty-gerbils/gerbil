@@ -24,6 +24,7 @@
   lf-queue?
   lf-queue-enqueue!
   lf-queue-try-dequeue!
+  %lf-queue-try-dequeue-ni!
   lf-queue-empty?
 
   WSDeque
@@ -174,6 +175,7 @@
     (%lfq-seg-try-push-interp! seg val)))
 
 (def (%lfq-seg-try-pop-interp! (seg :- :vector) empty-tag full-tag retry-tag)
+  (declare (not interrupts-enabled))
   (let* ((buf (##vector-ref seg 0))
          (seq (##vector-ref seg 1))
          (meta (##vector-ref seg 2)))
@@ -225,6 +227,7 @@
             ___res = ___item;
             break;
           }
+          ___CPU_RELAX();
         } else {
           ___WORD ___t = ___INT(___atomic_word_load(___tail_p, 1));
           if (___h >= ___t) {
@@ -287,6 +290,32 @@
                   (__atomic-slot-cas! cells 16 seg fresh 2)
                   (__atomic-slot-cas! cells 16 seg prev 2))
                 (loop)))))))))
+
+;; Non-interruptible, non-yielding bounded-probe dequeue safe inside anonymous-mutex
+;; critical sections (e.g. :std/sync/wg park re-check).
+;; Returns (values code val): 0 = empty, 1 = dequeued val, 2 = retry outside lock.
+(def (%lf-queue-try-dequeue-ni! (q :- LFQueue))
+  (declare (not interrupts-enabled))
+  (let ((cells q.cells))
+    (let loop ((adv 0))
+      (let* ((seg (__atomic-slot-load cells 0 1))
+             (r (%lfq-seg-try-pop! seg %LFQ-EMPTY %LFQ-FULL %LFQ-RETRY)))
+        (cond
+         ((##eq? r %LFQ-EMPTY)
+          (values 0 #f))
+         ((##eq? r %LFQ-FULL)
+          (let* ((meta (##vector-ref seg 2))
+                 (nxt (__atomic-slot-load meta 32 1)))
+            (if (and nxt (##fx< adv 8))
+              (begin
+                (__atomic-slot-cas! cells 0 seg nxt 3)
+                (__atomic-slot-cas! cells 16 seg nxt 2)
+                (loop (##fx+ adv 1)))
+              (if nxt (values 2 #f) (values 0 #f)))))
+         ((##eq? r %LFQ-RETRY)
+          (values 2 #f))
+         (else
+          (values 1 r)))))))
 
 ;; Returns (values #t val) on success, or (values #f #f) when empty.
 (def (lf-queue-try-dequeue! (q : LFQueue))

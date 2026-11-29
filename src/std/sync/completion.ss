@@ -1,9 +1,10 @@
 ;;; -*- Gerbil -*-
 ;;; © vyzo
 ;;; asynchronous completions (4-state inline atomic lock-free fast path +
-;;; lazy sync + raw-flonum anonymous-mutex Dekker SeqCst slow path)
+;;; lazy sync + raw-flonum owned-mutex Dekker SeqCst slow path)
 (import :std/error
-        :gerbil/runtime/util)
+        :gerbil/runtime/util
+        ./mutex-guard)
 (export Completion
         Completion?
         (rename: make-Completion make-completion)
@@ -22,7 +23,6 @@
 (cond-expand
  (gerbil-smp
   (extern namespace: #f
-    macro-mutex-lock-anonymously!
     macro-mutex-unlock!
     ##mutex-signal-and-condvar-wait!
     ##condvar-signal-no-reschedule!)))
@@ -68,10 +68,24 @@
         (if prev prev cand)))))
 
 (def (%compl-waiters-add! (c :- Completion) (delta :- :fixnum))
+  (declare (not interrupts-enabled))
   (let loop ()
     (let ((cur (:- (__atomic-struct-ref c 4 4) :fixnum)))
-      (unless (fx= (:- (__atomic-struct-cas! c 4 cur (fx+ cur delta) 4) :fixnum) cur)
+      (unless (##fx= (:- (__atomic-struct-cas! c 4 cur (##fx+ cur delta) 4) :fixnum) cur)
+        (__cpu-relax!)
         (loop)))))
+
+(def (%compl-waiter-register! (c :- Completion) reg-box)
+  (declare (not interrupts-enabled))
+  (unless (##vector-ref reg-box 0)
+    (%compl-waiters-add! c 1)
+    (##vector-set! reg-box 0 #t)))
+
+(def (%compl-waiter-unregister! (c :- Completion) reg-box)
+  (declare (not interrupts-enabled))
+  (when (##vector-ref reg-box 0)
+    (##vector-set! reg-box 0 #f)
+    (%compl-waiters-add! c -1)))
 
 (def (%compl-spin-published (c :- Completion))
   (let spin ()
@@ -91,10 +105,7 @@
             (cv (##cdr sync)))
         (cond-expand
          (gerbil-smp
-          (let ()
-            (declare (not interrupts-enabled))
-            (##check-heap-limit)
-            (macro-mutex-lock-anonymously! mx #f)
+          (with-internal-mutex-uninterruptible! mx
             (macro-mutex-unlock! mx)
             (##condvar-signal-no-reschedule! cv #t)))
          (else
@@ -107,10 +118,7 @@
 (def (%compl-wait-park-step! (c :- Completion) mx cv tm)
   (cond-expand
    (gerbil-smp
-    (let ()
-      (declare (not interrupts-enabled))
-      (##check-heap-limit)
-      (macro-mutex-lock-anonymously! mx #f)
+    (with-internal-mutex-cancellable! mx
       (let ((s (:- (__atomic-struct-ref c 3 4) :fixnum)))
         (cond
          ((##fx= s 2) (macro-mutex-unlock! mx) 2)
@@ -168,10 +176,7 @@
          (mx (##car sync)))
     (cond-expand
      (gerbil-smp
-      (let ()
-        (declare (not interrupts-enabled))
-        (##check-heap-limit)
-        (macro-mutex-lock-anonymously! mx #f)
+      (with-internal-mutex-uninterruptible! mx
         (let spin ()
           (when (##fx= (:- (__atomic-struct-ref c 3 1) :fixnum) 1)
             (__cpu-relax!)
@@ -205,14 +210,21 @@
       (void))
     (completion-reset! c)))
 
-;; Atomically transition 0 -> 4 (ABANDONED) so late posts become harmless no-ops.
+;; Atomically transition 0 -> 4 (ABANDONED) via SeqCst CAS so late posts become
+;; harmless no-ops AND any parked waiters are woken immediately via Dekker check.
 ;; Returns #t if abandoned before any poster claimed it; #f if a poster already won.
 (def (completion-try-abandon! (c : Completion))
   => :boolean
-  (fx= (:- (__atomic-struct-cas! c 3 0 4 3) :fixnum) 0))
+  (if (fx= (:- (__atomic-struct-cas! c 3 0 4 4) :fixnum) 0)
+    (begin
+      (when (fx> (:- (__atomic-struct-ref c 4 4) :fixnum) 0)
+        (%compl-signal-waiters! c))
+      #t)
+    #f))
 
 ;; Zero-allocation, non-throwing raw-flonum deadline wait for single-owner RPC (`actor-call`):
-;; skips `seconds->time`, `with-catch`, and `##continuation-capture` completely.
+;; skips `seconds->time` and `with-catch` on the fast spin path, and guards waiter
+;; registration with `unwind-protect` on the parking path so async interrupts never leak waiters.
 ;; Returns posted value directly, raises `c.exn` on ERRORED, or returns `timeout-tag` on timeout.
 (def (%completion-wait-deadline! (c : Completion) dl-fl timeout-tag)
   ;; Brief cross-core poll (16 relax iterations <100ns) catches fast local replies with 0 lock
@@ -230,49 +242,45 @@
         (let* ((sync (%compl-ensure-sync! c))
                (mx (##car sync))
                (cv (##cdr sync))
-               (tm (or dl-fl #t)))
-          (%compl-waiters-add! c 1)
-          (let lp ()
-            (let ((rc (:- (%compl-wait-park-step! c mx cv tm) :fixnum)))
-              (cond
-               ((fx= rc 0) (lp))
-               ((fx= rc 2)
-                (%compl-waiters-add! c -1)
-                c.val)
-               ((fx= rc 1)
-                (%compl-waiters-add! c -1)
-                timeout-tag)
-               ((fx= rc 5)
-                (%compl-waiters-add! c -1)
-                (%compl-spin-published c))
-               ((fx= rc 3)
-                (%compl-waiters-add! c -1)
-                (raise c.exn))
-               (else
-                (%compl-waiters-add! c -1)
-                (raise-context-error completion-wait! "Completion has been abandoned" c)))))))))))
+               (tm (or dl-fl #t))
+               (reg-box (vector #f)))
+          (unwind-protect
+            (begin
+              (%compl-waiter-register! c reg-box)
+              (let lp ()
+                (let ((rc (:- (%compl-wait-park-step! c mx cv tm) :fixnum)))
+                  (cond
+                   ((fx= rc 0) (lp))
+                   ((fx= rc 2) c.val)
+                   ((fx= rc 1) timeout-tag)
+                   ((fx= rc 5) (%compl-spin-published c))
+                   ((fx= rc 3) (raise c.exn))
+                   (else
+                    (raise-context-error completion-wait! "Completion has been abandoned" c))))))
+            (%compl-waiter-unregister! c reg-box))))))))
 
 (def (%completion-wait-slow! (c :- Completion) tm orig-timeout)
   ;; Ensure (mx . cv) is published BEFORE incrementing waiters (SeqCst) so any
   ;; poster observing waiters > 0 is guaranteed to see non-#f sync.
   (let* ((sync (%compl-ensure-sync! c))
          (mx (##car sync))
-         (cv (##cdr sync)))
-    (%compl-waiters-add! c 1)
-    (try
-      (let lp ()
-        (let ((rc (:- (%compl-wait-park-step! c mx cv tm) :fixnum)))
-          (cond
-           ((fx= rc 0) (lp))
-           ((fx= rc 2) c.val)
-           ((fx= rc 3) (raise c.exn))
-           ((fx= rc 5) (%compl-spin-published c))
-           ((fx= rc 1)
-            (raise-timeout completion-wait! "completion wait timeout" c orig-timeout))
-           (else
-            (raise-context-error completion-wait! "Completion has been abandoned" c)))))
-      (finally
-        (%compl-waiters-add! c -1)))))
+         (cv (##cdr sync))
+         (reg-box (vector #f)))
+    (unwind-protect
+      (begin
+        (%compl-waiter-register! c reg-box)
+        (let lp ()
+          (let ((rc (:- (%compl-wait-park-step! c mx cv tm) :fixnum)))
+            (cond
+             ((fx= rc 0) (lp))
+             ((fx= rc 2) c.val)
+             ((fx= rc 3) (raise c.exn))
+             ((fx= rc 5) (%compl-spin-published c))
+             ((fx= rc 1)
+              (raise-timeout completion-wait! "completion wait timeout" c orig-timeout))
+             (else
+              (raise-context-error completion-wait! "Completion has been abandoned" c))))))
+      (%compl-waiter-unregister! c reg-box))))
 
 (def* completion-wait!
   (((c : Completion))

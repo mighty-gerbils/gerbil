@@ -2,6 +2,8 @@
 ;;; © vyzo
 ;;; read-write lock test
 (import :std/test
+        :std/iter
+        :std/sync/atomic
         :std/sync/threads
         ./rwlock)
 (export rwlock-cooperative-test)
@@ -148,7 +150,92 @@
             (check observed => [1 #f 0])
             (check (rwlock-test-state rw) => [0 #f 0])
             (rwlock-test-progress! rw)))
-        '(#f #t)))))
+        '(#f #t)))
+
+    (test-case "Property: dynamic oversubscribed writer-abort wakeup forwarding & mutual exclusion"
+      ;; Dynamic sizing from active VM processors (`-:pN`), falling back to official
+      ;; `GERBIL_BUILD_CORES` on a single-VP VM, with a 4-core CI floor and 2x oversubscription.
+      (let* ((vm-cores (##current-vm-processor-count))
+             (build-cores (let ((s (getenv "GERBIL_BUILD_CORES" #f)))
+                            (let ((v (and s (string->number s))))
+                              (if (and (fixnum? v) (fx> v 0)) v 0))))
+             (pcount (max 4 (if (fx> vm-cores 1) vm-cores build-cores)))
+             (nwriters (fx* pcount 2))
+             (kill-n (fxquotient nwriters 2))
+             (surv-n (fx- nwriters kill-n)))
+        ;; 1. Multi-writer async-abort wakeup forwarding (Bug 1A regression)
+        (for (_ (in-range 6))
+          (using (rw (make-rwlock 'abort-fwd) :- RWLock)
+            (let ((w-done (make-atomic-fxbox 0))
+                  (r-done (make-atomic-fxbox 0)))
+              (rwlock-read-lock! rw)
+              (let ((writers
+                     (for/collect (_ (in-range nwriters))
+                       (spawn (lambda ()
+                                (with-catch (lambda (_) 'aborted)
+                                  (lambda ()
+                                    (with-write-lock rw
+                                      (lambda ()
+                                        (atomic-fxbox-fetch-add! w-done 1 (memory-order acquire-release))
+                                        'w-ok))))))))
+                    (readers
+                     (for/collect (_ (in-range pcount))
+                       (spawn (lambda ()
+                                (with-read-lock rw
+                                  (lambda ()
+                                    (atomic-fxbox-fetch-add! r-done 1 (memory-order acquire-release))
+                                    'r-ok)))))))
+                (thread-sleep! 0.005)
+                ;; Asynchronously abort half the queued writers right as read lock releases
+                (let lp ((k 0) (ws writers))
+                  (when (fx< k kill-n)
+                    (with-catch void (lambda () (##thread-intr! (car ws) #t (lambda () (raise 'aborted)))))
+                    (lp (fx+ k 1) (cdr ws))))
+                (rwlock-read-unlock! rw)
+                (let lp ((k 0) (ws writers))
+                  (when (fx< k kill-n)
+                    (with-catch void (lambda () (thread-join! (car ws) 10.0)))
+                    (lp (fx+ k 1) (cdr ws))))
+                (for-each (lambda (t) (check (thread-join! t 10.0 'hung) => 'w-ok))
+                          (list-tail writers kill-n))
+                (for-each (lambda (t) (check (thread-join! t 10.0 'hung) => 'r-ok))
+                          readers)
+                (check (fx>= (atomic-fxbox-ref w-done (memory-order acquire)) surv-n) => #t)
+                (check (atomic-fxbox-ref r-done (memory-order acquire)) => pcount)
+                (check (rwlock-test-state rw) => [0 #f 0])))))
+        ;; 2. Oversubscribed reader/writer mutual-exclusion fuzzing
+        (let* ((rw (make-rwlock 'prop-mutex))
+               (active-r (make-atomic-fxbox 0))
+               (active-w (make-atomic-fxbox 0))
+               (violations (make-atomic-fxbox 0))
+               (shared 0)
+               (expected-writes 0)
+               (nworkers (fx* pcount 2))
+               (workers
+                (for/collect (wid (in-range nworkers))
+                  (let ((id wid))
+                    (spawn
+                     (lambda ()
+                       (for (step (in-range 40))
+                         (if (fx= (fxmodulo (fx+ id step) 5) 0)
+                           (with-write-lock rw
+                             (lambda ()
+                               (let ((w (fx+ 1 (atomic-fxbox-fetch-add! active-w 1 (memory-order acquire-release))))
+                                     (r (atomic-fxbox-ref active-r (memory-order acquire))))
+                                 (when (or (fx> w 1) (fx> r 0))
+                                   (atomic-fxbox-fetch-add! violations 1 (memory-order relaxed)))
+                                 (set! shared (fx+ shared 1))
+                                 (atomic-fxbox-fetch-sub! active-w 1 (memory-order acquire-release)))))
+                           (with-read-lock rw
+                             (lambda ()
+                               (atomic-fxbox-fetch-add! active-r 1 (memory-order acquire-release))
+                               (when (fx> (atomic-fxbox-ref active-w (memory-order acquire)) 0)
+                                 (atomic-fxbox-fetch-add! violations 1 (memory-order relaxed)))
+                               (atomic-fxbox-fetch-sub! active-r 1 (memory-order acquire-release))))))))))))
+          (for-each (lambda (t) (thread-join! t 30.0)) workers)
+          (check (atomic-fxbox-ref violations (memory-order acquire)) => 0)
+          (check (rwlock-test-state rw) => [0 #f 0])
+          (check (fx> shared 0) => #t))))))
 
 (cond-expand
   ;; this test is quite flaky on CI (it is a race condition after all)

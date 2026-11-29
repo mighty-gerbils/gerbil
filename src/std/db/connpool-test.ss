@@ -309,7 +309,19 @@
                                (let ((c (connection-pool-get pool 10.0)))
                                  (connection-pool-put pool c)
                                  'ok))))))))
-          (thread-sleep! 0.005)
+          ;; Wait until all kill-n + surv-n waiters have actually registered on cp.cv
+          ;; (even under heavy host CPU load) before firing async aborts and returning held conns.
+          (let ((target (fx+ kill-n surv-n))
+                (dl (+ (##current-time-point) 5.0)))
+            (let wait-parked ()
+              (let ((w (using (p pool :- ConnectionPool)
+                         (mutex-lock! p.mx)
+                         (let ((n p.waiters))
+                           (mutex-unlock! p.mx)
+                           n))))
+                (when (and (fx< w target) (< (##current-time-point) dl))
+                  (thread-sleep! 0.002)
+                  (wait-parked)))))
           ;; Abort kill-n waiters asynchronously right as held connections are returned
           (let lp ((k 0) (ws waiters))
             (when (fx< k kill-n)
@@ -338,13 +350,14 @@
                           (completion-wait! release-gate 10.0)
                           (let ((c (Driver (TestConnection id 0))))
                             (mutex-lock! created-mx)
-                            (set! created (cons c created))
-                            (mutex-unlock! created-mx)
+                            (unwind-protect
+                              (set! created (cons c created))
+                              (mutex-unlock! created-mx))
                             c)))
                       cap))
                (half (fxquotient cap 2))
                (callers
-                (for/collect (_ (in-range cap))
+                (for/collect (idx (in-range cap))
                   (spawn (lambda ()
                            (with-catch (lambda (_) 'aborted)
                              (lambda ()
@@ -352,13 +365,20 @@
                                  (connection-pool-put pool c)
                                  'ok))))))))
           (completion-wait! all-entered 5.0)
-          ;; Asynchronously abort half the callers mid-connect
+          ;; Asynchronously abort half the callers while parked mid-connect on release-gate,
+          ;; and wait for aborted callers to unwind before releasing survivors so no victim
+          ;; can acquire after release and get interrupted between get and put.
           (let lp ((k 0) (cs callers))
             (when (fx< k half)
               (ignore-errors (##thread-intr! (car cs) #t (lambda () (raise 'aborted))))
               (lp (fx+ k 1) (cdr cs))))
+          (let lp ((k 0) (cs callers))
+            (when (fx< k half)
+              (ignore-errors (thread-join! (car cs) 5.0))
+              (lp (fx+ k 1) (cdr cs))))
           (completion-post! release-gate #t)
-          (for-each (lambda (t) (ignore-errors (thread-join! t 5.0))) callers)
+          (for-each (lambda (t) (check (thread-join! t 10.0 'hung) => 'ok))
+                    (list-tail callers half))
           ;; All cap slots must now be cleanly available!
           (let ((fresh (for/collect (_ (in-range cap))
                          (connection-pool-get pool 5.0))))

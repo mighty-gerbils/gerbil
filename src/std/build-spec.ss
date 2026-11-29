@@ -44,6 +44,7 @@
     "control/generator"
     "control/api"
     "control"
+    (gxc: "sync/mutex-guard" ,@(include-gambit-sharp))
     (gxc: "sync/rwlock" ,@(include-gambit-sharp))
     "sync/spinlock"
     "sync/threads"
