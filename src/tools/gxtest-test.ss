@@ -450,4 +450,136 @@
                                   stdout-redirection: #t stderr-redirection: #t
                                   check-status: (lambda (value _) (set! status value))))
                       (check status => 0)
-                      (check (and (pregexp-match "\\(override 200\\)" override-out) #t) => #t))))))))))))
+                      (check (and (pregexp-match "\\(override 200\\)" override-out) #t) => #t))))))))))
+
+    (test-case "parallel worker pool reuses workers while --isolate --parallel forces fresh processes"
+      (call-with-temporary-directory "gxtest-pool-reuse-"
+        (lambda (directory)
+          (for-each
+            (lambda (name)
+              (passing-fixture directory (string-append name "-test.ss")))
+            '("p1" "p2" "p3" "p4"))
+          ;; Pooled --parallel 2 must reuse <= 2 worker PIDs across 4 modules
+          ;; while still restoring env vars (passing-fixture checks env is unset).
+          (let-values (((status output) (run-cli directory ["--parallel" "2" "-v" "0" "."])))
+            (check status => 0)
+            (let (pids (filter (cut string-suffix? ".pid" <>) (directory-files directory)))
+              (check (<= (length pids) 2) => #t)
+              (check (>= (length pids) 1) => #t)))
+          ;; Explicit --isolate --parallel 2 must launch 4 fresh PIDs.
+          (for-each
+            (lambda (f)
+              (when (string-suffix? ".pid" f)
+                (delete-file (path-expand f directory))))
+            (directory-files directory))
+          (let-values (((status _) (run-cli directory ["--isolate" "--parallel" "2" "-v" "0" "."])))
+            (check status => 0)
+            (check (length (filter (cut string-suffix? ".pid" <>)
+                                   (directory-files directory))) => 4)))))
+
+    (test-case "reused worker pollution triggers silent isolated retry with zero false error noise"
+      (call-with-temporary-directory "gxtest-pool-retry-"
+        (lambda (directory)
+          ;; Make poison-test larger so LPT schedules it first on worker slot 1;
+          ;; sensitive-test fails if __gxtest_poison_marker is bound in the Gambit
+          ;; global table, proving the coordinator discards polluted failure output
+          ;; and retries cleanly in an isolated process.
+          (write-fixture directory "a-poison-test.ss"
+            `((import :std/test)
+              (export poison-test)
+              (def pad ,(make-string 4096 #\p))
+              (def poison-test
+                (test-suite "poison"
+                  (test-case "pollute global state"
+                    (eval '(define __gxtest_poison_marker 'leaked))
+                    (check (string-length pad) => 4096))))))
+          (write-fixture directory "b-sensitive-test.ss"
+            '((import :std/test)
+              (export sensitive-test)
+              (def sensitive-test
+                (test-suite "sensitive"
+                  (test-case "must not see leaked global"
+                    (let (leaked? (with-catch (lambda (_) #f)
+                                    (lambda () (eval '__gxtest_poison_marker) #t)))
+                      (when leaked?
+                        (displayln "POLLUTED_NOISE_MUST_NOT_APPEAR"))
+                      (check leaked? => #f)))))))
+          (write-fixture directory "c-sensitive2-test.ss"
+            '((import :std/test)
+              (export sensitive2-test)
+              (def sensitive2-test
+                (test-suite "sensitive2"
+                  (test-case "must not see leaked global 2"
+                    (let (leaked? (with-catch (lambda (_) #f)
+                                    (lambda () (eval '__gxtest_poison_marker) #t)))
+                      (when leaked?
+                        (displayln "POLLUTED_NOISE_MUST_NOT_APPEAR"))
+                      (check leaked? => #f)))))))
+          (let-values (((status output) (run-cli directory ["--parallel" "2" "-v" "0" "."])))
+            (check status => 0)
+            (check (pregexp-match "POLLUTED_NOISE_MUST_NOT_APPEAR" output) => #f)
+            (check (pregexp-match "ERROR MODULE" output) => #f)))))
+
+    (test-case "worker framing resists spoofed markers and preserves trailing fragments"
+      (call-with-temporary-directory "gxtest-pool-frame-"
+        (lambda (directory)
+          (write-fixture directory "spoof1-test.ss"
+            '((import :std/test)
+              (export spoof1-test)
+              (def spoof1-test
+                (test-suite "spoof1"
+                  (test-case "fake marker and tail"
+                    (displayln "GXTEST-DONE:fake:1:42")
+                    (display "frag-one")
+                    (force-output)
+                    (check 1 => 1))))))
+          (write-fixture directory "spoof2-test.ss"
+            '((import :std/test)
+              (export spoof2-test)
+              (def spoof2-test
+                (test-suite "spoof2"
+                  (test-case "partial utf8 and tail"
+                    (displayln "GXTEST-DONE:0-0-0:1:42")
+                    (display "frag-two")
+                    (force-output)
+                    (check 2 => 2))))))
+          (let-values (((status output) (run-cli directory ["--parallel" "2" "-v" "0" "."])))
+            (check status => 0)
+            (check (and (pregexp-match "\\[\\./spoof1-test\\.ss\\] GXTEST-DONE:fake:1:42" output) #t) => #t)
+            (check (and (pregexp-match "\\[\\./spoof1-test\\.ss\\] frag-one" output) #t) => #t)
+            (check (and (pregexp-match "\\[\\./spoof2-test\\.ss\\] frag-two" output) #t) => #t)))))
+
+    (test-case "persistent worker terminates leaked background threads between modules"
+      (call-with-temporary-directory "gxtest-pool-threads-"
+        (lambda (directory)
+          (write-fixture directory "a-leak-test.ss"
+            `((import :std/test)
+              (export leak-test)
+              (def pad ,(make-string 4096 #\t))
+              (def leak-test
+                (test-suite "leak"
+                  (test-case "spawn leaked background thread"
+                    (spawn (lambda ()
+                             (thread-sleep! 0.15)
+                             (displayln "LEAKED_THREAD_MUST_NOT_APPEAR")
+                             (force-output)))
+                    (check (string-length pad) => 4096))))))
+          (write-fixture directory "b-wait-test.ss"
+            '((import :std/test)
+              (export wait-test)
+              (def wait-test
+                (test-suite "wait"
+                  (test-case "sleep past leaked thread timer"
+                    (thread-sleep! 0.3)
+                    (check 1 => 1))))))
+          (write-fixture directory "c-wait2-test.ss"
+            '((import :std/test)
+              (export wait2-test)
+              (def wait2-test
+                (test-suite "wait2"
+                  (test-case "sleep past leaked thread timer 2"
+                    (thread-sleep! 0.3)
+                    (check 2 => 2))))))
+          (let-values (((status output) (run-cli directory ["--parallel" "2" "-v" "0" "."])))
+            (check status => 0)
+            (check (pregexp-match "LEAKED_THREAD_MUST_NOT_APPEAR" output) => #f)))))))

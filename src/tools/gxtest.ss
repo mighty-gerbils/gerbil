@@ -8,12 +8,15 @@
         :std/iter
         :std/hash/misc
         :std/io
+        :std/os/pid
         :std/os/process
         :std/sync/wg
         :std/text/pregexp
         :std/test/base
         ./env)
 (export main)
+
+(def +gxtest-worker-max-jobs+ 32)
 
 (def (features->list features)
   (map string->symbol (string-split features #\,)))
@@ -37,7 +40,9 @@
             help: "run isolated modules in a delegated Linux cgroup v2 directory")
     (option 'parallel "--parallel"
             value: parse-parallelism
-            help: "run up to N test module subprocesses concurrently (implies --isolate)")
+            help: "run up to N test worker subprocesses concurrently (combine with --isolate for a fresh process per module)")
+    (option 'worker-token "--worker-token"
+            help: "internal persistent worker token for parallel execution")
     ;; TODO this should be a multi-option for multiple feature when getopt supports it
     (option 'features "-D"
             value: features->list
@@ -52,10 +57,14 @@
     (let ((args (if (null? .args) ["."] .args))
           (verbosity (if .?quiet VERBOSITY-QUIET .verbosity)))
       (exit
-       (if (or .?isolate .?parallel .?cgroup)
+       (cond
+        (.?worker-token
+         (run-worker .worker-token .?run .features verbosity))
+        ((or .?isolate .?parallel .?cgroup)
          (run-isolated-tests args .?run .features verbosity .?global-env
-                             (or .?parallel 1) .?cgroup)
-         (run-tests args .?run .features verbosity))))))
+                             (or .?parallel 1) .?cgroup (and .?isolate #t)))
+        (else
+         (run-tests args .?run .features verbosity)))))))
 
 (def (parse-parallelism (value : :string))
   => :fixnum
@@ -80,9 +89,43 @@
                           (fx> sa sb))))
                     sized))))
 
+(def (u8vector-find-sub (hay : :u8vector) (needle : :u8vector))
+  (let ((hlen (u8vector-length hay))
+        (nlen (u8vector-length needle)))
+    (if (fx> nlen hlen)
+      #f
+      (let ((limit (fx- hlen nlen)))
+        (let outer ((i 0))
+          (cond
+           ((fx> i limit) #f)
+           ((let inner ((j 0))
+              (cond
+               ((fx= j nlen) #t)
+               ((fx= (u8vector-ref hay (fx+ i j)) (u8vector-ref needle j))
+                (inner (fx1+ j)))
+               (else #f)))
+            i)
+           (else (outer (fx1+ i)))))))))
+
+(defstruct gxtest-worker (child reader token seq jobs)
+  final: #t)
+
+(def (close-gxtest-worker! (w : gxtest-worker) (graceful? : :boolean))
+  (using (child w.child : Process)
+    (when graceful?
+      (with-catch void
+        (lambda ()
+          (let (in (child.stdin))
+            (when in
+              (using (writer in : Writer)
+                (writer.close))))))
+      (with-catch void (lambda () (child.wait))))
+    (with-catch void (lambda () (child.close)))))
+
 (def (run-isolated-tests (args : :list) (filter :? :string)
                         (features : :list) (verbosity : :fixnum)
-                        (global? : :boolean) (cores : :fixnum) (cgroup :? :string))
+                        (global? : :boolean) (cores : :fixnum) (cgroup :? :string)
+                        (isolate? : :boolean := #t))
   => :fixnum
   (def files (let (collected (collect-files args))
                (if (fx> cores 1) (order-parallel-files collected) collected)))
@@ -97,15 +140,27 @@
      ...])
   (def failures [])
   (def output-lock (make-mutex 'gxtest-output))
-  (def (relay-output (child : Process) (file : :string))
+  (def (emit-line! (file : :string) (bytes : :u8vector))
     (def prefix (string-append "[" file "] "))
-    (def (emit! (bytes : :u8vector))
-      (with-lock output-lock
-        (lambda ()
-          (display prefix)
-          (write-u8vector bytes (current-output-port))
-          (write-u8 10)
-          (force-output))))
+    (with-lock output-lock
+      (lambda ()
+        (display prefix)
+        (write-u8vector bytes (current-output-port))
+        (write-u8 10)
+        (force-output))))
+  (def (emit-lines! (file : :string) (lines : :list))
+    (unless (null? lines)
+      (let (prefix (string-append "[" file "] "))
+        (with-lock output-lock
+          (lambda ()
+            (for-each
+              (lambda (bytes)
+                (display prefix)
+                (write-u8vector bytes (current-output-port))
+                (write-u8 10))
+              lines)
+            (force-output))))))
+  (def (relay-output (child : Process) (file : :string))
     (with-buffered-reader (reader (child.stdout))
       ;; get-output-u8vector drains the bytes accumulated since the last line.
       (let (line (open-output-u8vector))
@@ -114,9 +169,9 @@
             (cond
              ((eof-object? byte)
               (let (tail (get-output-u8vector line))
-                (unless (fxzero? (u8vector-length tail)) (emit! tail))))
+                (unless (fxzero? (u8vector-length tail)) (emit-line! file tail))))
              ((eqv? byte 10)
-              (emit! (get-output-u8vector line))
+              (emit-line! file (get-output-u8vector line))
               (loop))
              (else
               (write-u8 byte line)
@@ -137,27 +192,172 @@
       (if (fx> cores 1)
         (cons "GERBIL_BUILD_CORES=1" env)
         env)))
-  (def wg (and (fx> cores 1) (pair? files) (make-wg (min cores (length files)))))
-  (for (file files)
-    (wg-add! wg
-      (lambda ()
-        (try
-         (using (child (start-process! program [options ... "--" file]
-                         environment: worker-env
-                         gxexec: #t cgroup: cgroup
-                         stdin-redirection: #f stderr-to-stdout: #t) : Process)
-           (unwind-protect!
-             (begin
-               (relay-output child file)
-               (using (result (child.wait) : ProcessExit)
-                 (cond
-                  (result.signal (failed! file (string-append "signal " (number->string result.signal))))
-                  ((not (eqv? result.code 0))
-                   (failed! file (string-append "exit status " (number->string result.code)))))))
-             (child.close)))
-         (catch (e)
-           (failed! file (exception->string e)))))))
-  (wg-wait! wg)
+  (def (run-single-isolated! (file : :string))
+    (try
+     (using (child (start-process! program [options ... "--" file]
+                     environment: worker-env
+                     gxexec: #t cgroup: cgroup
+                     stdin-redirection: #f stderr-to-stdout: #t) : Process)
+       (unwind-protect!
+         (begin
+           (relay-output child file)
+           (using (result (child.wait) : ProcessExit)
+             (cond
+              (result.signal (failed! file (string-append "signal " (number->string result.signal))))
+              ((not (eqv? result.code 0))
+               (failed! file (string-append "exit status " (number->string result.code)))))))
+         (child.close)))
+     (catch (e)
+       (failed! file (exception->string e)))))
+  (def use-pool? (and (fx> cores 1) (not isolate?) (not cgroup) (pair? files)))
+  (if (not use-pool?)
+    (let (wg (and (fx> cores 1) (pair? files) (make-wg (min cores (length files)))))
+      (for (file files)
+        (wg-add! wg (lambda () (run-single-isolated! file))))
+      (wg-wait! wg))
+    ;; Persistent worker pool for --parallel N (without --isolate/--cgroup):
+    ;; keeps up to N warm workers alive so expander/:std/test load once per
+    ;; worker instead of once per file. Reused workers buffer output per file
+    ;; and any failure/crash on a reused worker is discarded and retried in a
+    ;; fresh isolated subprocess, guaranteeing zero cross-test false failures.
+    (let ((queue-lock (make-mutex 'gxtest-queue))
+          (pending files)
+          (token-seq 0)
+          (slot-count (min cores (length files))))
+      (def (next-file!)
+        (with-lock queue-lock
+          (lambda ()
+            (if (null? pending)
+              #f
+              (let (f (car pending))
+                (set! pending (cdr pending))
+                f)))))
+      (def (next-token! (slot-id : :fixnum))
+        (with-lock queue-lock
+          (lambda ()
+            (set! token-seq (fx1+ token-seq))
+            (string-append (number->string (getpid)) "-"
+                           (number->string slot-id) "-"
+                           (number->string token-seq) "-"
+                           (number->string (##flonum->exact-int
+                                            (fl* (time->seconds (current-time)) 1000000.0)))))))
+      (def (spawn-worker (slot-id : :fixnum))
+        (let* ((tok (next-token! slot-id))
+               (child (: (start-process! program [options ... "--worker-token" tok]
+                           environment: worker-env
+                           gxexec: #t cgroup: #f
+                           stdin-redirection: #t stderr-to-stdout: #t)
+                         Process))
+               (reader (open-buffered-reader (using (c child : Process) (c.stdout)))))
+          (make-gxtest-worker child reader tok 0 0)))
+      (def (run-on-worker! (w : gxtest-worker) (file : :string) (buffer? : :boolean))
+        (let* ((seq (fx1+ w.seq))
+               (marker-prefix (u8vector-append #u8(0)
+                                (string->utf8
+                                 (string-append "GXTEST-DONE:" w.token ":" (number->string seq) ":"))))
+               (req (string->utf8 (string-append (object->string (list seq file)) "\n")))
+               (buffered []))
+          (set! w.seq seq)
+          (set! w.jobs (fx1+ w.jobs))
+          (def (record! (bytes : :u8vector))
+            (if buffer?
+              (set! buffered (cons bytes buffered))
+              (emit-line! file bytes)))
+          (using ((child w.child : Process)
+                  (reader w.reader : BufferedReader))
+            (using (in (child.stdin) : Writer)
+              (in.write req))
+            (let (line (open-output-u8vector))
+              (let loop ()
+                (let (byte (reader.read-u8))
+                  (cond
+                   ((eof-object? byte)
+                    (let (tail (get-output-u8vector line))
+                      (unless (fxzero? (u8vector-length tail)) (record! tail)))
+                    (using (result (child.wait) : ProcessExit)
+                      (cond
+                       (result.signal
+                        (values 'eof-signal result.signal (reverse! buffered)))
+                       ((eqv? result.code 0)
+                        (values 'eof-ok 0 (reverse! buffered)))
+                       (else
+                        (values 'eof-exit result.code (reverse! buffered))))))
+                   ((eqv? byte 10)
+                    (let* ((raw (get-output-u8vector line))
+                           (pos (u8vector-find-sub raw marker-prefix)))
+                      (if pos
+                        (begin
+                          (when (fx> pos 0)
+                            (record! (subu8vector raw 0 pos)))
+                          (let* ((code-start (fx+ pos (u8vector-length marker-prefix)))
+                                 (code-str (utf8->string (subu8vector raw code-start (u8vector-length raw))))
+                                 (code (or (string->number code-str) 42)))
+                            (values 'done code (reverse! buffered))))
+                        (begin
+                          (record! raw)
+                          (loop)))))
+                   (else
+                    (write-u8 byte line)
+                    (loop)))))))))
+      (def threads
+        (map
+          (lambda (slot-id)
+            (spawn
+              (lambda ()
+                (let (w #f)
+                  (unwind-protect
+                    (let loop ()
+                      (let (file (next-file!))
+                        (when file
+                          (when (and w (fx>= (gxtest-worker-jobs w) +gxtest-worker-max-jobs+))
+                            (close-gxtest-worker! w #t)
+                            (set! w #f))
+                          (unless w
+                            (set! w (with-catch (lambda (_) #f)
+                                      (lambda () (spawn-worker slot-id)))))
+                          (if (not w)
+                            (run-single-isolated! file)
+                            (let ((reused? (fx> (gxtest-worker-jobs w) 0)))
+                              (try
+                               (let-values (((kind val lines) (run-on-worker! w file reused?)))
+                                 (case kind
+                                   ((done)
+                                    (if (eqv? val 0)
+                                      (when reused? (emit-lines! file lines))
+                                      (begin
+                                        (close-gxtest-worker! w #t)
+                                        (set! w #f)
+                                        (if reused?
+                                          (run-single-isolated! file)
+                                          (failed! file (string-append "exit status " (number->string val)))))))
+                                   ((eof-ok)
+                                    (when reused? (emit-lines! file lines))
+                                    (close-gxtest-worker! w #f)
+                                    (set! w #f))
+                                   ((eof-signal)
+                                    (close-gxtest-worker! w #f)
+                                    (set! w #f)
+                                    (if reused?
+                                      (run-single-isolated! file)
+                                      (failed! file (string-append "signal " (number->string val)))))
+                                   (else
+                                    (close-gxtest-worker! w #f)
+                                    (set! w #f)
+                                    (if reused?
+                                      (run-single-isolated! file)
+                                      (failed! file (string-append "exit status " (number->string val)))))))
+                               (catch (e)
+                                 (close-gxtest-worker! w #f)
+                                 (set! w #f)
+                                 (if reused?
+                                   (run-single-isolated! file)
+                                   (failed! file (exception->string e)))))))
+                          (loop))))
+                    (when w
+                      (close-gxtest-worker! w #t)
+                      (set! w #f)))))))
+          (iota slot-count)))
+      (for-each thread-join! threads)))
   (if (null? failures)
     0
     (begin
@@ -168,6 +368,102 @@
         (reverse! failures))
       (force-output)
       42)))
+
+(def (snapshot-env)
+  (let (tbl (make-hash-table))
+    (for-each (lambda (entry) (hash-put! tbl (car entry) (cdr entry)))
+              (get-environment-variables))
+    tbl))
+
+(def (restore-env! saved)
+  (for-each
+    (lambda (entry)
+      (let ((k (car entry)) (v (cdr entry)))
+        (if (hash-key? saved k)
+          (let (orig (hash-ref saved k))
+            (unless (equal? orig v) (setenv k orig)))
+          (setenv k))))
+    (get-environment-variables))
+  (hash-for-each
+    (lambda (k v)
+      (unless (equal? (getenv k #f) v)
+        (setenv k v)))
+    saved))
+
+(def (kill-thread-group! tg)
+  (for-each kill-thread-group! (thread-group->thread-group-list tg))
+  (for-each (lambda (t)
+              (with-catch void (lambda () (thread-terminate! t))))
+            (thread-group->thread-list tg)))
+
+(def (run-worker (token : :string) (filter :? :string) (features : :list) (verbosity : :fixnum))
+  => :fixnum
+  (gerbil-load-expander!)
+  (when features
+    (let (root (core-context-root))
+      (for (feature features)
+        (core-bind-feature! feature #f 0 root))))
+  ;; Pre-warm :std/test once per persistent worker.
+  (with-catch void (lambda () (import-module ':std/test #f #t)))
+  (let* ((allow (if filter
+                  (let (rx (pregexp filter))
+                    (lambda (sym) (pregexp-match rx (if (symbol? sym) (symbol->string sym) sym))))
+                  (lambda (sym) #t)))
+         (orig-in (current-input-port))
+         (orig-out (current-output-port))
+         (orig-err (current-error-port)))
+    (def (display-test-result file result)
+      (if (test-result-ok? result)
+        (begin
+          (displayln 'OK)
+          (force-output))
+        (notice-error `(HARNESS (,file)) result)))
+    (let loop ()
+      (let (req (with-catch (lambda (_) #!eof) (lambda () (read orig-in))))
+        (if (eof-object? req)
+          0
+          (match req
+            ([seq file]
+             (let ((saved-dir (current-directory))
+                   (saved-lp (load-path))
+                   (saved-ctx (current-expander-context))
+                   (saved-env (snapshot-env))
+                   (tg (make-thread-group 'gxtest-job))
+                   (code 42))
+               (unwind-protect
+                 (try
+                  (let (job-thread
+                        (thread-start!
+                         (make-thread
+                          (lambda ()
+                            (let* ((mod (prepare-module file allow #t))
+                                   (harness (TestHarness (object->string [file])
+                                                         (TestConfig verbosity: verbosity capture-output?: #f)
+                                                         [mod]))
+                                   (result (test-run! harness)))
+                              (display-test-result file result)
+                              (if (test-result-ok? result) 0 42)))
+                          'gxtest-job tg)))
+                    (set! code (thread-join! job-thread)))
+                  (catch (e)
+                    (display-exception e orig-err)
+                    (set! code 42)))
+                 (begin
+                   (with-catch void (lambda () (kill-thread-group! tg)))
+                   (with-catch void (lambda () (current-directory saved-dir)))
+                   (with-catch void (lambda () (set-load-path! saved-lp)))
+                   (with-catch void (lambda () (current-expander-context saved-ctx)))
+                   (with-catch void (lambda () (restore-env! saved-env)))
+                   (with-catch void (lambda () (force-output orig-out)))
+                   (with-catch void (lambda () (force-output orig-err)))))
+               (write-char #\nul orig-out)
+               (display (string-append "GXTEST-DONE:" token ":"
+                                       (number->string seq) ":"
+                                       (number->string code) "\n")
+                        orig-out)
+               (force-output orig-out)
+               (loop)))
+            (else 0)))))))
 
 (def (run-tests args filter features verbosity)
   (gerbil-load-expander!)
@@ -234,10 +530,10 @@
           (TestConfig verbosity: verbosity capture-output?: #f)))
     (TestHarness desc config modules)))
 
-(def (prepare-module (file : :string) (accept? : :procedure))
+(def (prepare-module (file : :string) (accept? : :procedure) (reload? : :boolean := #f))
   => TestModule
   (try
-   (let* ((ctx     (import-module file #f #t))
+   (let* ((ctx     (import-module file reload? #t))
           (exports (module-context-export ctx)))
      (let loop ((rest exports) (init #f) (finish #f) (suites []))
        (match rest
