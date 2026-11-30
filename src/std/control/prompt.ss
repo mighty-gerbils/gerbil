@@ -20,7 +20,8 @@
    state-box     ; atomic-fxbox for one-shot continuations, or #f
    marks-box     ; box of captured marks list (cleared on one-shot consumption)
    stops-box     ; box of prompt-stops alist (cleared on one-shot consumption)
-   prefix-box)   ; box of captured mc prefix (cleared on one-shot consumption)
+   prefix-box    ; box of captured mc prefix (cleared on one-shot consumption)
+   thunk-box)    ; box of thunk-invoker proc (cleared on one-shot consumption)
   final: #t)
 
 (def %cont-meta-tables
@@ -39,35 +40,15 @@
         (loop (fx+ i 1))))
     v))
 
-(def %cont-thunk-tables
-  (let ((v (make-vector %ONE-SHOT-SHARDS #f)))
-    (let loop ((i 0))
-      (when (fx< i %ONE-SHOT-SHARDS)
-        (vector-set! v i (make-table test: eq? weak-keys: #t))
-        (loop (fx+ i 1))))
-    v))
-
-(def (%register-cont-thunk! proc thunk-invoker)
-  (let* ((slot (fxand (eq?-hash proc) (fx- %ONE-SHOT-SHARDS 1)))
-         (mtx (vector-ref %one-shot-mutexes slot))
-         (tbl (vector-ref %cont-thunk-tables slot)))
-    (do-with-lock mtx
-      (table-set! tbl proc thunk-invoker))
-    proc))
-
-(def (%lookup-cont-thunk proc)
-  (let* ((slot (fxand (eq?-hash proc) (fx- %ONE-SHOT-SHARDS 1)))
-         (mtx (vector-ref %one-shot-mutexes slot))
-         (tbl (vector-ref %cont-thunk-tables slot)))
-    (do-with-lock mtx
-      (table-ref tbl proc #f))))
-
+;; Raw mutex lock/unlock avoids re-entering `call-with-continuation-barrier`
+;; and `##with-exception-handler` on every registry lookup/insert.
 (def (%register-cont-meta! proc meta)
   (let* ((slot (fxand (eq?-hash proc) (fx- %ONE-SHOT-SHARDS 1)))
          (mtx (vector-ref %one-shot-mutexes slot))
          (tbl (vector-ref %cont-meta-tables slot)))
-    (do-with-lock mtx
-      (table-set! tbl proc meta))
+    (mutex-lock! mtx)
+    (table-set! tbl proc meta)
+    (mutex-unlock! mtx)
     proc))
 
 (def (%lookup-cont-meta proc)
@@ -75,8 +56,10 @@
     (let* ((slot (fxand (eq?-hash proc) (fx- %ONE-SHOT-SHARDS 1)))
            (mtx (vector-ref %one-shot-mutexes slot))
            (tbl (vector-ref %cont-meta-tables slot)))
-      (do-with-lock mtx
-        (table-ref tbl proc #f)))
+      (mutex-lock! mtx)
+      (let ((res (table-ref tbl proc #f)))
+        (mutex-unlock! mtx)
+        res))
     #f))
 
 (def (continuation? obj)
@@ -293,8 +276,7 @@
 ;;;----------------------------------------------------------------------------
 ;;; Composable & Non-Composable Delimited Continuations
 
-(def (call-with-composable-continuation (proc : :procedure)
-                                        (tag : ContinuationPromptTag := %default-prompt-tag))
+(def (%capture-composable-raw proc tag on-captured)
   (let ((st (%tc-current)))
     (let-values (((prefix pframe rest) (%mc-split-at-tag (&%TCState-mc st) tag)))
       (unless pframe
@@ -384,17 +366,23 @@
                               caller-handlers
                               (append captured-handlers caller-handlers)))
                           (##continuation-graft rsub-k thunk)))))))
-             (%register-cont-thunk! composable-k thunk-invoker)
-             (%register-cont-meta!
-              composable-k
-              (%ContMeta 'composable tag #f
-                         (box captured-marks)
-                         (box captured-stops)
-                         (box prefix)))
-             (proc composable-k))))))))
+             (proc (on-captured composable-k thunk-invoker captured-marks captured-stops prefix)))))))))
 
-(def (call-with-non-composable-continuation (proc : :procedure)
-                                            (tag : ContinuationPromptTag := %default-prompt-tag))
+(def (call-with-composable-continuation (proc : :procedure)
+                                        (tag : ContinuationPromptTag := %default-prompt-tag))
+  (%capture-composable-raw
+   proc
+   tag
+   (lambda (composable-k thunk-invoker captured-marks captured-stops prefix)
+     (%register-cont-meta!
+      composable-k
+      (%ContMeta 'composable tag #f
+                 (box captured-marks)
+                 (box captured-stops)
+                 (box prefix)
+                 (box thunk-invoker))))))
+
+(def (%capture-noncomp-raw proc tag on-captured)
   (let ((st (%tc-current)))
     (let-values (((prefix pframe rest) (%mc-split-at-tag (&%TCState-mc st) tag)))
       (unless pframe
@@ -472,26 +460,32 @@
                                (&%MCFrame-handlers cur-pframe)
                                (append captured-handlers (&%MCFrame-handlers cur-pframe))))
                            (##continuation-graft rsub-k thunk)))))))
-             (%register-cont-thunk! noncomp-k thunk-invoker)
-             (%register-cont-meta!
-              noncomp-k
-              (%ContMeta 'noncomp tag #f
-                         (box captured-marks)
-                         (box captured-stops)
-                         (box prefix)))
-             (proc noncomp-k))))))))
+             (proc (on-captured noncomp-k thunk-invoker captured-marks captured-stops prefix captured-barriers)))))))))
+
+(def (call-with-non-composable-continuation (proc : :procedure)
+                                            (tag : ContinuationPromptTag := %default-prompt-tag))
+  (%capture-noncomp-raw
+   proc
+   tag
+   (lambda (noncomp-k thunk-invoker captured-marks captured-stops prefix _barriers)
+     (%register-cont-meta!
+      noncomp-k
+      (%ContMeta 'noncomp tag #f
+                 (box captured-marks)
+                 (box captured-stops)
+                 (box prefix)
+                 (box thunk-invoker))))))
 
 ;;;----------------------------------------------------------------------------
 ;;; Atomic One-Shot Continuations (call/1cc, one-shot composable & non-composable)
 
-(def (%wrap-one-shot raw-k kind tag (pre-check #f) (raw-thunk-invoker #f))
+(def (%wrap-one-shot raw-k kind tag raw-thunk-invoker captured-marks captured-stops prefix (pre-check #f))
   (let* ((state-box (make-atomic-fxbox %CONT-ONE-SHOT-LIVE))
          (raw-box (box raw-k))
-         (thunk-box (box (or raw-thunk-invoker (%lookup-cont-thunk raw-k))))
-         (raw-meta (%lookup-cont-meta raw-k))
-         (marks-box (box (if raw-meta (unbox (&%ContMeta-marks-box raw-meta)) '())))
-         (stops-box (box (if raw-meta (unbox (&%ContMeta-stops-box raw-meta)) '())))
-         (prefix-box (box (if raw-meta (unbox (&%ContMeta-prefix-box raw-meta)) '())))
+         (thunk-box (box raw-thunk-invoker))
+         (marks-box (box captured-marks))
+         (stops-box (box captured-stops))
+         (prefix-box (box prefix))
          (clear-consumed!
           (lambda ()
             (set-box! raw-box #f)
@@ -565,30 +559,32 @@
                      ((unbox thunk-box) thunk))
                     (else
                      (%raise-consumed-continuation! 'call-in-continuation "one-shot continuation already consumed" guarded-k))))))))))
-      (when (unbox thunk-box)
-        (%register-cont-thunk! guarded-k guarded-thunk))
       (%register-cont-meta!
        guarded-k
-       (%ContMeta kind tag state-box marks-box stops-box prefix-box)))))
+       (%ContMeta kind tag state-box marks-box stops-box prefix-box (box guarded-thunk))))))
 
 (def (call-with-one-shot-non-composable-continuation (proc : :procedure)
                                                      (tag : ContinuationPromptTag := %default-prompt-tag))
-  (let ((captured-barriers (&%TCState-barriers (%tc-current))))
-    (call-with-non-composable-continuation
-     (lambda (raw-k)
-       (proc (%wrap-one-shot
-              raw-k
-              'noncomp
-              tag
-              (lambda ()
-                (let ((cst (%tc-current)))
-                  (when (%entering-barrier? captured-barriers (&%TCState-barriers cst))
-                    (raise-context-error call-with-one-shot-non-composable-continuation
-                                         "continuation invocation blocked by continuation barrier"))
-                  (unless (continuation-prompt-available? tag)
-                    (raise-context-error call-with-one-shot-non-composable-continuation
-                                         "target prompt not active" tag)))))))
-     tag)))
+  (%capture-noncomp-raw
+   proc
+   tag
+   (lambda (raw-k thunk-invoker captured-marks captured-stops prefix captured-barriers)
+     (%wrap-one-shot
+      raw-k
+      'noncomp
+      tag
+      thunk-invoker
+      captured-marks
+      captured-stops
+      prefix
+      (lambda ()
+        (let ((cst (%tc-current)))
+          (when (%entering-barrier? captured-barriers (&%TCState-barriers cst))
+            (raise-context-error call-with-one-shot-non-composable-continuation
+                                 "continuation invocation blocked by continuation barrier"))
+          (unless (continuation-prompt-available? tag)
+            (raise-context-error call-with-one-shot-non-composable-continuation
+                                 "target prompt not active" tag))))))))
 
 (def (call/1cc (proc : :procedure)
                (tag : ContinuationPromptTag := %default-prompt-tag))
@@ -610,25 +606,31 @@
                    (else (##apply ##continuation-return raw-k v1 v2 v3 more))))
                 'raw
                 #f
-                (lambda ()
-                  (when (%entering-barrier? captured-barriers (&%TCState-barriers (%tc-current)))
-                    (raise-context-error call/1cc
-                                         "continuation invocation blocked by continuation barrier")))
                 (lambda (thunk)
                   (when (%entering-barrier? captured-barriers (&%TCState-barriers (%tc-current)))
                     (raise-context-error call-in-continuation
                                          "continuation invocation blocked by continuation barrier"))
-                  (##continuation-graft raw-k thunk)))))))))
+                  (##continuation-graft raw-k thunk))
+                '()
+                '()
+                '()
+                (lambda ()
+                  (when (%entering-barrier? captured-barriers (&%TCState-barriers (%tc-current)))
+                    (raise-context-error call/1cc
+                                         "continuation invocation blocked by continuation barrier"))))))))))
 
 (def (call-with-one-shot-composable-continuation (proc : :procedure)
                                                  (tag : ContinuationPromptTag := %default-prompt-tag))
-  (call-with-composable-continuation
-   (lambda (raw-k) (proc (%wrap-one-shot raw-k 'composable tag)))
-   tag))
+  (%capture-composable-raw
+   proc
+   tag
+   (lambda (raw-k thunk-invoker captured-marks captured-stops prefix)
+     (%wrap-one-shot raw-k 'composable tag thunk-invoker captured-marks captured-stops prefix))))
 
 (def (call-in-continuation k (proc : :procedure) . args)
-  (let ((thunk (if (null? args) proc (lambda () (apply proc args))))
-        (invoker (and (procedure? k) (%lookup-cont-thunk k))))
+  (let* ((thunk (if (null? args) proc (lambda () (apply proc args))))
+         (m (%lookup-cont-meta k))
+         (invoker (and m (unbox (&%ContMeta-thunk-box m)))))
     (cond
      (invoker (invoker thunk))
      ((##continuation? k) (##continuation-graft k thunk))
