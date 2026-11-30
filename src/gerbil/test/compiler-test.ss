@@ -527,6 +527,56 @@
           (begin
             (gsc-worker-pool-shutdown!)
             (when (file-exists? tmp)
+              (delete-file-or-directory tmp #t))))))
+    (test-case "gsc-compile-dynamic-file standalone .oN versioning, meta-info, fallback, and temp cleanup"
+      (let* ((tmp (make-temporary-file-name "gsc-dyn-test"))
+             (gsc (or (getenv "GERBIL_GSC" #f) (path-expand "~~bin/gsc")))
+             (sharp (path-expand "~~lib/_gambit#.scm"))
+             (inc-e (string-append "(include \"" sharp "\")"))
+             (write-scm
+              (lambda (name text)
+                (let (p (path-expand (string-append name ".scm") tmp))
+                  (call-with-output-file p (lambda (port) (display text port)))
+                  p))))
+        (create-directory* tmp)
+        (unwind-protect
+          (begin
+            ;; 1. Compiling twice produces .o1 then .o2 without overwriting .o1,
+            ;;    honors ##meta-info cc-options, loads cleanly, and leaves no .tmp.c.
+            (let ((scm (write-scm "vermod"
+                         "(##meta-info cc-options \"-DGERBIL_DYN_META=1\")\n(c-declare \"#ifndef GERBIL_DYN_META\\n#error missing dyn meta\\n#endif\")\n(define __dyn_test_val 42)\n")))
+              (gsc-compile-dynamic-file gsc scm #f ["-e" inc-e scm])
+              (check (file-exists? (path-expand "vermod.o1" tmp)) => #t)
+              (check (file-exists? (path-expand "vermod.o2" tmp)) => #f)
+              (check (file-exists? (path-expand "vermod.o1.tmp.c" tmp)) => #f)
+              (gsc-compile-dynamic-file gsc scm #t ["-e" inc-e scm])
+              (check (file-exists? (path-expand "vermod.o1" tmp)) => #t)
+              (check (file-exists? (path-expand "vermod.o2" tmp)) => #t)
+              (check (file-exists? (path-expand "vermod.o2.tmp.c" tmp)) => #f)
+              (load (path-expand "vermod.o1" tmp))
+              (check (eval '__dyn_test_val) => 42))
+            ;; 2. Conditional ##meta-info and quoted -cc-options fall back cleanly.
+            (let ((scm-cond (write-scm "condmod"
+                              "(##meta-info cc-options (when unix \"-DGERBIL_DYN_COND=1\"))\n(c-declare \"#ifndef GERBIL_DYN_COND\\n#error missing cond\\n#endif\")\n(define __dyn_cond_val 7)\n"))
+                  (scm-quot (write-scm "quotmod"
+                              "(c-declare \"#ifndef GERBIL_DYN_QUOT\\n#error missing quot\\n#endif\")\n(define __dyn_quot_val 9)\n")))
+              (gsc-compile-dynamic-file gsc scm-cond #f ["-e" inc-e scm-cond])
+              (check (file-exists? (path-expand "condmod.o1" tmp)) => #t)
+              (check (file-exists? (path-expand "condmod.o1.tmp.c" tmp)) => #f)
+              (gsc-compile-dynamic-file gsc scm-quot #f ["-cc-options" "-DGERBIL_DYN_QUOT='1'" "-e" inc-e scm-quot])
+              (check (file-exists? (path-expand "quotmod.o1" tmp)) => #t)
+              (check (file-exists? (path-expand "quotmod.o1.tmp.c" tmp)) => #f))
+            ;; 3. Failing C compile must raise and still clean up .tmp.c (zero leak).
+            (let ((scm-bad (write-scm "badcc"
+                             "(c-declare \"#error intentional dyn cc fail\")\n(define x 1)\n")))
+              (check-exception
+               (gsc-compile-dynamic-file gsc scm-bad #f ["-e" inc-e scm-bad])
+               true)
+              (check (file-exists? (path-expand "badcc.o1" tmp)) => #f)
+              (check (file-exists? (path-expand "badcc.o1.tmp.c" tmp)) => #f)))
+          (begin
+            (gsc-worker-pool-shutdown!)
+            (when (file-exists? tmp)
               (delete-file-or-directory tmp #t))))))))
 
 (def compiler-builtins-test
