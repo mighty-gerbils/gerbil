@@ -93,4 +93,12 @@ jobs:
             trap 'sudo /sbin/route -n delete -host "$multicast_group" -interface lo0; rm -rf -- "$TMPDIR"' EXIT
           fi
           test -f "$GERBIL_CI_PREFIX/lib/libgerbil-std.o1"
+          if [[ "${{ matrix.shared-mode }}" == "--enable-shared" ]]; then
+            test -f "$GERBIL_CI_PREFIX/lib/libgerbil_.c"
+            if [[ "$RUNNER_OS" == macOS ]]; then
+              test -f "$GERBIL_CI_PREFIX/lib/libgerbil.dylib"
+            else
+              test -f "$GERBIL_CI_PREFIX/lib/libgerbil.so"
+            fi
+          fi
           gxtest -q src/gerbil/test/... src/std/... src/lang/... src/tools/...

@@ -369,15 +369,76 @@
                              c-path]))))))
       (wg-wait! wg))
 
-    (call-with-output-file libgerbil.ldd
-      (cut write
+    (let ((filtered-ldd
            (filter
             (cond-expand
               (darwin
                (lambda (arg) (not (string-prefix? (string-append "-L" (gerbil-libdir)) arg))))
               (else true))
-            libgerbil-ldd)
-           <>))))
+            libgerbil-ldd)))
+      (call-with-output-file libgerbil.ldd
+        (cut write filtered-ldd <>))
+      ;; Under --enable-shared, also build a shared libgerbil library and its
+      ;; Gambit incremental link file (libgerbil_.c) with -nopreload so AOT
+      ;; tools and gxc -exe binaries link cleanly against -lgerbil.
+      (when (enable-shared?)
+        (let* ((libdir (gerbil-libdir))
+               (install-libdir (path-expand "lib" (or (getenv "GERBIL_PREFIX" #f) build-home)))
+               (gambit-link-c (library-file-path "_gambit.c"))
+               (libgerbil_-c (library-file-path "libgerbil_.c"))
+               (libgerbil_-o (module-o-file libgerbil_-c))
+               (rsp-file (library-file-path "libgerbil.rsp"))
+               (shlib-name (cond-expand (darwin "libgerbil.dylib") (else "libgerbil.so")))
+               (tmp-out (library-file-path (string-append shlib-name ".tmp")))
+               (final-out (library-file-path shlib-name))
+               (gcc (or (getenv "GERBIL_GCC" #f)
+                        (getenv "CC" #f)
+                        default-gerbil-gcc))
+               (deduped-ldd (dedupe-ld-flags (cons "-lgambit" filtered-ldd))))
+          (displayln "... link " final-out)
+          (invoke-gsc ["-link" "-l" gambit-link-c
+                       "-o" libgerbil_-c
+                       "-nopreload"
+                       static-module-c-paths ...])
+          (invoke-gsc ["-obj" "-cc-options" "-fPIC" libgerbil_-c])
+          (call-with-output-file rsp-file
+            (lambda (port)
+              (for-each (lambda (o) (display o port) (newline port))
+                        (append static-module-o-paths [libgerbil_-o]))))
+          (invoke-process gcc
+                          [(cond-expand
+                             (darwin ["-dynamiclib"
+                                      "-install_name" "@rpath/libgerbil.dylib"
+                                      "-Wl,-S"
+                                      "-Wl,-rpath,@loader_path"
+                                      (string-append "-Wl,-rpath," install-libdir)])
+                             (linux ["-shared"
+                                     "-Wl,-soname,libgerbil.so"
+                                     "-Wl,--strip-debug"
+                                     "-Wl,-rpath=$ORIGIN"
+                                     (string-append "-Wl,-rpath=" install-libdir)])
+                             (else ["-shared"
+                                    (string-append "-Wl,-rpath=" install-libdir)])) ...
+                           "-L" libdir
+                           "-o" tmp-out
+                           (string-append "@" rsp-file)
+                           deduped-ldd ...])
+          (rename-file tmp-out final-out #t)
+          (when (file-exists? libgerbil_-o) (delete-file libgerbil_-o))
+          (when (file-exists? rsp-file) (delete-file rsp-file)))))))
+
+(def (dedupe-ld-flags flags)
+  (let lp ((rest flags) (seen (make-hash-table)) (acc []))
+    (match rest
+      ([flag . tail]
+       (if (and (> (string-length flag) 2)
+                (or (string-prefix? "-L" flag) (string-prefix? "-l" flag))
+                (hash-get seen flag))
+         (lp tail seen acc)
+         (begin
+           (hash-put! seen flag #t)
+           (lp tail seen (cons flag acc)))))
+      (else (reverse acc)))))
 
 (def (remove-duplicates lst)
   (let lp ((rest lst) (result []))

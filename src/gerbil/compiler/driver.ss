@@ -282,7 +282,7 @@ namespace: gxc
                (cons ctx deps))))
 
 (def (compile-executable-module/separate ctx opts)
-  (def (generate-stub builtin-modules)
+  (def (generate-stub builtin-modules (preload-modules []))
     (let (mod-main (find-runtime-symbol ctx 'main))
       (write `(define builtin-modules (quote ,builtin-modules)))
       (write `(define (gerbil-main)
@@ -293,6 +293,10 @@ namespace: gxc
                  (lambda ()
                    (with-catch void (lambda () (force-output (current-output-port))))
                    (with-catch void (lambda () (force-output (current-error-port))))))))
+      (for-each (lambda (mod)
+                  (write `(##load-module (quote ,mod)))
+                  (newline))
+                preload-modules)
       (write '(gerbil-main))
       (newline)))
 
@@ -379,7 +383,22 @@ namespace: gxc
            (gsc-static-opts  (gsc-static-include-options gerbil-staticdir))
            (output-ld-opts   (gcc-ld-options))
            (libgerbil-ld-opts (get-libgerbil-ld-opts gerbil-libdir))
-           (rpath (gerbil-rpath gerbil-libdir))
+           (install-libdir   (path-expand "lib" (or (getenv "GERBIL_PREFIX" #f) gerbil-home)))
+           (libgerbil_-c     (path-expand "libgerbil_.c" gerbil-libdir))
+           (libgerbil-shlib  (path-expand (cond-expand (darwin "libgerbil.dylib") (else "libgerbil.so"))
+                                          gerbil-libdir))
+           (shared-libgerbil?
+            (and (gerbil-enable-shared?)
+                 (not (member "-static" output-ld-opts))
+                 (file-exists? libgerbil_-c)
+                 (file-exists? libgerbil-shlib)))
+           (rpaths
+            (if (gerbil-enable-shared?)
+              (remove-duplicates
+               [(gerbil-rpath (cond-expand (darwin "@loader_path/../lib") (else "$ORIGIN/../lib")))
+                (gerbil-rpath install-libdir)
+                (gerbil-rpath gerbil-libdir)])
+              []))
            (builtin-modules
             (remove-duplicates (executable-builtin-modules ctx deps))))
 
@@ -415,8 +434,19 @@ namespace: gxc
               (unlock)))))
 
       (with-driver-mutex (create-directory* (path-directory output-bin)))
-      (with-output-to-scheme-file output-scm
-                                  (cut generate-stub builtin-modules))
+      (let* ((plan-refs (map (lambda (scm)
+                               (path-strip-directory (path-strip-extension scm)))
+                             (append src-deps-scm [src-bin-scm])))
+             (preload-modules
+              (if shared-libgerbil?
+                (map string->symbol
+                     (append (map (lambda (scm)
+                                    (path-strip-directory (path-strip-extension scm)))
+                                  libgerbil-scm)
+                             plan-refs))
+                [])))
+        (with-output-to-scheme-file output-scm
+                                    (cut generate-stub builtin-modules preload-modules)))
       (when (current-compile-invoke-gsc)
         ;; Emit non-prebuilt module C/object files into a private temp directory
         ;; so parallel executable builds do not race and installed static .scm
@@ -442,19 +472,26 @@ namespace: gxc
                         gsc-link-opts ... scm]))))
           (def (prepare-link)
             ;; Pass pre-generated .c files so gsc -link only reads link metadata
-            ;; and emits the executable stub.
-            (invoke (gerbil-gsc)
-                    ["-link" gsc-link-opts ... libgerbil-c ... plan-c ... output-scm]))
+            ;; and emits the executable stub. Under --enable-shared, link
+            ;; incrementally against libgerbil_.c so executables share libgerbil.
+            (if shared-libgerbil?
+              (invoke (gerbil-gsc)
+                      ["-link" "-l" libgerbil_-c gsc-link-opts ...
+                       "-nopreload" plan-c ... "-preload" output-scm])
+              (invoke (gerbil-gsc)
+                      ["-link" gsc-link-opts ... libgerbil-c ... plan-c ... output-scm])))
           (def (link-executable)
             (invoke (gerbil-gcc)
                     ["-w" "-o" output-bin
                      plan-o ...
                      output-o output_-o
-                     libgerbil-o ...
+                     (if shared-libgerbil? [] libgerbil-o) ...
                      output-ld-opts ...
-                     (if (gerbil-enable-shared?) [rpath] []) ...
-                     "-L" gerbil-libdir "-lgambit"
-                     libgerbil-ld-opts ...])
+                     rpaths ...
+                     "-L" gerbil-libdir
+                     (if shared-libgerbil? ["-lgerbil"] []) ...
+                     "-lgambit"
+                     (if shared-libgerbil? [] libgerbil-ld-opts) ...])
             (for-each delete-file [output-c output_-c output-o output_-o])
             (delete-directory* private))
           (if (current-compile-parallel)
