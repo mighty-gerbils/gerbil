@@ -12,6 +12,7 @@ namespace: gxc
         "optimize")
 (export compile-module compile-exe gsc-compile-object
         gsc-compile-to-c gsc-compile-dynamic-file gsc-worker-pool-shutdown!
+        extract-pure-loader-deps
         call-with-compilation-output read-compilation-output execute-compilation-output)
 
 (extern namespace: #f gerbil-path create-temporary-directory) ;; needed until bootstrap re-generated
@@ -1167,6 +1168,50 @@ namespace: gxc
   (ormap (lambda (prefix) (string-prefix? prefix rel))
          bundle-excluded-std-prefixes))
 
+;; Strictly recognize a pure Gerbil module loader .scm file consisting solely of
+;; (declare ...), nested (begin ...), and (load-module "<string>") forms.
+;; Returns the ordered list of dependency strings if pure, or #f otherwise.
+(def (extract-pure-loader-deps path)
+  (with-catch
+   (lambda (_) #f)
+   (lambda ()
+     (let (forms
+           (call-with-input-file path
+             (lambda (port)
+               (let lp ((acc []))
+                 (let (e (read port))
+                   (if (eof-object? e)
+                     (reverse acc)
+                     (lp (cons e acc))))))))
+       (if (null? forms)
+         #f
+         (let ((deps [])
+               (pure? #t))
+           (def (walk e)
+             (when pure?
+               (cond
+                ((not (pair? e))
+                 (set! pure? #f))
+                ((eq? (car e) 'declare)
+                 (void))
+                ((eq? (car e) 'begin)
+                 (let lp ((rest (cdr e)))
+                   (cond
+                    ((null? rest) (void))
+                    ((pair? rest)
+                     (walk (car rest))
+                     (lp (cdr rest)))
+                    (else (set! pure? #f)))))
+                ((and (eq? (car e) 'load-module)
+                      (pair? (cdr e))
+                      (null? (cddr e))
+                      (string? (cadr e)))
+                 (set! deps (cons (cadr e) deps)))
+                (else
+                 (set! pure? #f)))))
+           (for-each walk forms)
+           (and pure? (reverse deps))))))))
+
 (def +gambuild-obj-config-cache+ (make-hash-table))
 (def +gambuild-dyn-config-cache+ (make-hash-table))
 
@@ -1722,60 +1767,70 @@ namespace: gxc
              (stage-c (path-expand (string-append rel ".c") stage-dir))
              (stage-o (replace-extension-with-object stage-c))
              (stage-ldd (string-append (path-strip-extension stage-c) ".ldd"))
-             (skip-standalone? (and std-build?
-                                    (string-prefix? "std/" rel)
-                                    (not (bundle-excluded-std? rel))))
-             (out-o1 (string-append (path-strip-extension norm-input) ".o1"))
-             (stub-c (string-append (path-strip-extension stage-c) ".o1_.c"))
-             (stub-o (replace-extension-with-object stub-c))
-             (rpath-dir (path-expand "lib" (or (getenv "GERBIL_PREFIX" #f)
-                                               build-home
-                                               (gerbil-home))))
-             (gambit-libdir (path-expand "lib" (or build-home (gerbil-home)))))
-        (with-driver-mutex (create-directory* (path-directory stage-c)))
-        (let-values (((cc-opts ld-opts link-opts) (split-gsc-compile-args args)))
-          (let (dyn-cc-opts (cond-expand
-                              (visualc "-D___DYNAMIC")
-                              (else (if phi? "-D___DYNAMIC -fPIC -O0" "-D___DYNAMIC -fPIC"))))
-            (unwind-protect
-              (begin
-                (gsc-compile-to-c program
-                                  ["-c" "-o" stage-c
-                                   "-module-ref" (string-append mod-prefix rel)
-                                   link-opts ... norm-input]
-                                  environment)
-                (gsc-compile-object program stage-c
-                                    ["-cc-options" dyn-cc-opts cc-opts ...]
-                                    environment)
-                (if (pair? ld-opts)
-                  (call-with-output-file stage-ldd (cut write ld-opts <>))
-                  (when (file-exists? stage-ldd)
-                    (delete-file stage-ldd)))
-                (if skip-standalone?
-                  ;; Remove any stale standalone .o1 from an earlier build so
-                  ;; loader.ss hits libgerbil-std.o1 directly without SHA-256.
-                  (when (file-exists? out-o1)
-                    (delete-file out-o1))
+              (skip-standalone? (and std-build?
+                                     (string-prefix? "std/" rel)
+                                     (not (bundle-excluded-std? rel))))
+              (pure-loader? (and skip-standalone?
+                                 (extract-pure-loader-deps norm-input)
+                                 #t))
+              (out-o1 (string-append (path-strip-extension norm-input) ".o1"))
+              (stub-c (string-append (path-strip-extension stage-c) ".o1_.c"))
+              (stub-o (replace-extension-with-object stub-c))
+              (rpath-dir (path-expand "lib" (or (getenv "GERBIL_PREFIX" #f)
+                                                build-home
+                                                (gerbil-home))))
+              (gambit-libdir (path-expand "lib" (or build-home (gerbil-home)))))
+        (if pure-loader?
+          ;; Pure std/* module loaders are executed directly from the bundle
+          ;; manifest via (for-each load-module deps), skipping gsc/gcc and
+          ;; removing any stale compiled artifacts.
+          (for-each (lambda (p) (when (file-exists? p) (delete-file p)))
+                    [out-o1 stage-c stage-o stage-ldd])
+          (begin
+            (with-driver-mutex (create-directory* (path-directory stage-c)))
+            (let-values (((cc-opts ld-opts link-opts) (split-gsc-compile-args args)))
+              (let (dyn-cc-opts (cond-expand
+                                  (visualc "-D___DYNAMIC")
+                                  (else (if phi? "-D___DYNAMIC -fPIC -O0" "-D___DYNAMIC -fPIC"))))
+                (unwind-protect
                   (begin
-                    (invoke program
-                            ["-link" "-flat" "-o" stub-c
-                             "-linker-name" (path-strip-directory out-o1)
-                             stage-c]
-                            environment: environment)
-                    (gsc-compile-object program stub-c
-                                        ["-cc-options" dyn-cc-opts]
+                    (gsc-compile-to-c program
+                                      ["-c" "-o" stage-c
+                                       "-module-ref" (string-append mod-prefix rel)
+                                       link-opts ... norm-input]
+                                      environment)
+                    (gsc-compile-object program stage-c
+                                        ["-cc-options" dyn-cc-opts cc-opts ...]
                                         environment)
-                    (invoke (gerbil-gcc)
-                            [(cond-expand (darwin ["-bundle"]) (else ["-shared"])) ...
-                             (if (gerbil-enable-shared?)
-                               [(gerbil-rpath rpath-dir) "-L" gambit-libdir]
-                               (cond-expand (darwin ["-undefined" "dynamic_lookup"]) (else []))) ...
-                             "-o" out-o1
-                             stage-o stub-o
-                             ld-opts ...]
-                            environment: environment))))
-               (when (file-exists? stub-c) (delete-file stub-c))
-               (when (file-exists? stub-o) (delete-file stub-o))))))
+                    (if (pair? ld-opts)
+                      (call-with-output-file stage-ldd (cut write ld-opts <>))
+                      (when (file-exists? stage-ldd)
+                        (delete-file stage-ldd)))
+                    (if skip-standalone?
+                      ;; Remove any stale standalone .o1 from an earlier build so
+                      ;; loader.ss hits libgerbil-std.o1 directly without SHA-256.
+                      (when (file-exists? out-o1)
+                        (delete-file out-o1))
+                      (begin
+                        (invoke program
+                                ["-link" "-flat" "-o" stub-c
+                                 "-linker-name" (path-strip-directory out-o1)
+                                 stage-c]
+                                environment: environment)
+                        (gsc-compile-object program stub-c
+                                            ["-cc-options" dyn-cc-opts]
+                                            environment)
+                        (invoke (gerbil-gcc)
+                                [(cond-expand (darwin ["-bundle"]) (else ["-shared"])) ...
+                                 (if (gerbil-enable-shared?)
+                                   [(gerbil-rpath rpath-dir) "-L" gambit-libdir]
+                                   (cond-expand (darwin ["-undefined" "dynamic_lookup"]) (else []))) ...
+                                 "-o" out-o1
+                                 stage-o stub-o
+                                 ld-opts ...]
+                                environment: environment))))
+                  (when (file-exists? stub-c) (delete-file stub-c))
+                  (when (file-exists? stub-o) (delete-file stub-o))))))))
       (gsc-compile-standalone-dyn program input phi? args environment))))
 
 (def (gsc-compile-file path phi?)

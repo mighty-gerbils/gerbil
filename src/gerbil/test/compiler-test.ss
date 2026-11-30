@@ -578,6 +578,52 @@
             (gsc-worker-pool-shutdown!)
             (when (file-exists? tmp)
               (delete-file-or-directory tmp #t))))))
+    (test-case "extract-pure-loader-deps strict purity and order preservation"
+      (let* ((tmp (make-temporary-file-name "pure-loader-test"))
+             (write-scm
+              (lambda (name text)
+                (let (p (path-expand (string-append name ".scm") tmp))
+                  (call-with-output-file p (lambda (port) (display text port)))
+                  p))))
+        (create-directory* tmp)
+        (unwind-protect
+          (begin
+            ;; 1. Pure nested begin + declare + load-module preserves exact order.
+            (check (extract-pure-loader-deps
+                    (write-scm "pure1"
+                      "(declare (block) (standard-bindings))\n(begin (begin (load-module \"std/a\") (load-module \"std/b\")) (load-module \"std/c~0\"))\n"))
+                   => '("std/a" "std/b" "std/c~0"))
+            ;; 2. Empty begin with declare is pure with empty dep list.
+            (check (extract-pure-loader-deps
+                    (write-scm "pure-empty"
+                      "(declare (block))\n(begin)\n"))
+                   => '())
+            ;; 3. Impure forms MUST be rejected (#f): define, c-declare, non-string,
+            ;;    extra args, empty file, syntax error.
+            (check (extract-pure-loader-deps
+                    (write-scm "impure-def"
+                      "(declare (block))\n(begin (load-module \"std/a\") (define x 1))\n"))
+                   => #f)
+            (check (extract-pure-loader-deps
+                    (write-scm "impure-c"
+                      "(c-declare \"int x;\")\n(load-module \"std/a\")\n"))
+                   => #f)
+            (check (extract-pure-loader-deps
+                    (write-scm "impure-sym"
+                      "(load-module std/a)\n"))
+                   => #f)
+            (check (extract-pure-loader-deps
+                    (write-scm "impure-arity"
+                      "(load-module \"std/a\" \"extra\")\n"))
+                   => #f)
+            (check (extract-pure-loader-deps
+                    (write-scm "empty-file" ""))
+                   => #f)
+            (check (extract-pure-loader-deps
+                    (write-scm "bad-syntax" "(begin (load-module \"std/a\""))
+                   => #f))
+          (when (file-exists? tmp)
+            (delete-file-or-directory tmp #t)))))
     (test-case "eval-syntax* fast path binds runtime __compile-top and __compile-top-source cleanly"
       ;; Regression check: core.ss must resolve __compile-top, __compile-top-source,
       ;; and __eval-import in namespace #f (not undefined gx#...) so eval-syntax*

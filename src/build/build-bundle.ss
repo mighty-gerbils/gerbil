@@ -194,10 +194,10 @@
           current)))))
 
 ;; Collect all bundleable modules under root/subdir.
-;; Each entry is (rel . disk-o-or-#f) where rel is the module path without
-;; extension (e.g. "std/values~0") and disk-o-or-#f is the highest .oN on disk
-;; if a standalone image exists (or #f for bundle-only staged runtime objects).
-(def (collect-bundle-entries root stage-dir subdir)
+;; Each entry is #(rel disk-o-or-#f pure-deps-or-#f):
+;;   - compiled entry: #(rel disk-o-or-#f #f)
+;;   - pure manifest loader (bundle-only std/* with no disk .oN): #(rel #f (dep ...))
+(def (collect-bundle-entries root stage-dir subdir std-mode?)
   (let ((dir (path-expand subdir root))
         (prefix (path-expand "" (path-normalize root))))
     (def results [])
@@ -219,10 +219,17 @@
                      (disk-o (latest-compiled-object base-noext))
                      (stage-c (path-expand (string-append rel ".c") stage-dir))
                      (stage-o (path-expand (string-append rel ".o") stage-dir)))
-                (when (and (not (excluded-bundle-rel? rel))
-                           (or disk-o
-                               (and (file-exists? stage-c) (file-exists? stage-o))))
-                  (set! results (cons (cons rel disk-o) results))))))))))
+                (when (not (excluded-bundle-rel? rel))
+                  (let (pure-deps (and std-mode?
+                                       (not disk-o)
+                                       (string-prefix? "std/" rel)
+                                       (extract-pure-loader-deps norm)))
+                    (cond
+                     (pure-deps
+                      (set! results (cons (vector rel #f pure-deps) results)))
+                     ((or disk-o
+                          (and (file-exists? stage-c) (file-exists? stage-o)))
+                      (set! results (cons (vector rel disk-o #f) results)))))))))))))
     (walk dir)
     (reverse results)))
 
@@ -373,7 +380,9 @@ static int gerbil_bundle_file_matches(const char *path, const char *hex)
 END
 )
 
-;; rows: ((rel module-sym digest-or-#f) ...)
+;; rows:
+;;   compiled module: (rel module-sym digest-or-#f)
+;;   pure loader:     (rel #f (dep-modpath ...))
 (def (write-manifest-scm path rows)
   (call-with-output-file path
     (lambda (port)
@@ -394,10 +403,14 @@ END
                (and (table-ref entries modpath #f) #t))
              (lambda (modpath)
                (let ((row (table-ref entries modpath #f)))
-                 (and row (begin (##load-module (car row)) #t))))
+                 (and row
+                      (if (car row)
+                        (begin (##load-module (car row)) #t)
+                        (begin (for-each load-module (cadr row)) #t)))))
              (lambda (modpath disk-path)
                (let ((row (table-ref entries modpath #f)))
                  (and row
+                      (car row)
                       (cadr row)
                       (gerbil-bundle-file-matches? disk-path (cadr row))
                       (begin (##load-module (car row)) disk-path)))))))
@@ -496,19 +509,22 @@ END
              "-e" include-sharp]
             ["-e" include-sharp]))
          (entries (if std-mode?
-                    (append (collect-bundle-entries libdir stage-dir "gerbil")
-                            (collect-bundle-entries libdir stage-dir "std"))
-                    (collect-bundle-entries libdir stage-dir ".")))
+                    (append (collect-bundle-entries libdir stage-dir "gerbil" #t)
+                            (collect-bundle-entries libdir stage-dir "std" #t))
+                    (collect-bundle-entries libdir stage-dir "." #f)))
+         (compiled-entries (filter (lambda (e) (not (vector-ref e 2))) entries))
+         (pure-entries (filter (lambda (e) (vector-ref e 2)) entries))
          (cc-opts #f)
          (phi-cc-opts #f)
          (reused 0)
          (compiled 0)
          (to-compile []))
     (create-directory* stage-dir)
-    (displayln ">>> Building shared bundle " bundle-name " (" (length entries) " modules)")
+    (displayln ">>> Building shared bundle " bundle-name " (" (length entries) " modules: "
+               (length compiled-entries) " compiled, " (length pure-entries) " manifest loaders)")
     (for-each
       (lambda (entry)
-        (let* ((rel (car entry))
+        (let* ((rel (vector-ref entry 0))
                (scm (path-expand (string-append rel ".scm") libdir))
                (stage-c (path-expand (string-append rel ".c") stage-dir))
                (stage-o (path-expand (string-append rel ".o") stage-dir)))
@@ -525,7 +541,7 @@ END
               (let (sz (with-catch (lambda (_) 0)
                          (lambda () (file-info-size (file-info scm)))))
                 (set! to-compile (cons (vector sz rel scm stage-c (phi-rel? rel)) to-compile)))))))
-      entries)
+      compiled-entries)
     ;; Schedule largest .scm files first (LPT) so heavy core/expander modules
     ;; start immediately rather than forming a straggler tail.
     (for-each
@@ -548,18 +564,22 @@ END
     (unwind-protect
       (execute-pending-compile-jobs!)
       (gsc-worker-pool-shutdown!))
-    (displayln "... bundle objects ready (" reused " reused, " compiled " compiled)")
-    (let* ((rels (map car entries))
-           (disk-entries (filter cdr entries))
-           (disk-digests (file-digests (map cdr disk-entries)))
+    (displayln "... bundle objects ready (" reused " reused, " compiled " compiled, "
+               (length pure-entries) " manifest loaders)")
+    (let* ((rels (map (lambda (e) (vector-ref e 0)) compiled-entries))
+           (disk-entries (filter (lambda (e) (vector-ref e 1)) compiled-entries))
+           (disk-digests (file-digests (map (lambda (e) (vector-ref e 1)) disk-entries)))
            (digest-tbl (make-hash-table))
            (_ (for-each (lambda (entry digest)
-                          (hash-put! digest-tbl (car entry) digest))
+                          (hash-put! digest-tbl (vector-ref entry 0) digest))
                         disk-entries disk-digests))
            (rows (map (lambda (entry)
-                        (let ((rel (car entry)))
-                          [rel (string->symbol (string-append mod-prefix rel))
-                               (hash-get digest-tbl rel)]))
+                        (let ((rel (vector-ref entry 0))
+                              (pure-deps (vector-ref entry 2)))
+                          (if pure-deps
+                            [rel #f pure-deps]
+                            [rel (string->symbol (string-append mod-prefix rel))
+                                 (hash-get digest-tbl rel)])))
                       entries))
            (manifest-scm (path-expand "__bundle_manifest.scm" stage-dir))
            (manifest-c (path-expand "__bundle_manifest.c" stage-dir))
@@ -615,7 +635,8 @@ END
       (rename-file tmp-out final-out #t)
       (displayln "... built " final-out " (" (length entries) " modules, "
                  (length disk-entries) " disk-verified, "
-                 (- (length entries) (length disk-entries)) " bundle-only)"))))
+                 (- (length compiled-entries) (length disk-entries)) " bundle-only, "
+                 (length pure-entries) " manifest loaders)"))))
 
 (def (main . args)
   (match args
