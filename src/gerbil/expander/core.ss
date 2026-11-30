@@ -7,7 +7,7 @@ namespace: gx
 
 (export #t)
 (import "common" "stx")
-(extern __compile-top __compile-top-source __eval-import)
+(extern namespace: #f __compile-top __compile-top-source __eval-import)
 (declare (not safe))
 
 ;;; expander environment

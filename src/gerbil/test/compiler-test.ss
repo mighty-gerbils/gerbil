@@ -577,7 +577,34 @@
           (begin
             (gsc-worker-pool-shutdown!)
             (when (file-exists? tmp)
-              (delete-file-or-directory tmp #t))))))))
+              (delete-file-or-directory tmp #t))))))
+    (test-case "eval-syntax* fast path binds runtime __compile-top and __compile-top-source cleanly"
+      ;; Regression check: core.ss must resolve __compile-top, __compile-top-source,
+      ;; and __eval-import in namespace #f (not undefined gx#...) so eval-syntax*
+      ;; genuinely takes core-fast-eval! rather than falling through to ##eval.
+      ;; (%#module fast-eval-sentinel) is accepted by core-fast-eval-ignored? but
+      ;; rejected by __compile-top (syntax-local-e fails), making this strictly falsifiable.
+      ;; Including an already-loaded module context in (%#import ...) also exercises
+      ;; the direct __eval-import binding inside core-fast-eval!.
+      (let* ((loaded-mod (import-module ':gerbil/runtime/init))
+             (sentinel `(%#begin (%#module fast-eval-sentinel)
+                                 (%#import ,loaded-mod)))
+             (ran-compile? #f)
+             (real-top __compile-top)
+             (real-top-src __compile-top-source))
+        (parameterize ((current-expander-eval ##eval)
+                       (current-expander-compile real-top))
+          (check (gx#eval-syntax* sentinel) => #!void))
+        (parameterize ((current-expander-eval ##eval)
+                       (current-expander-compile real-top-src))
+          (check (gx#eval-syntax* sentinel) => #!void))
+        ;; Custom compiler must still be invoked (fast path must not hijack custom compilers).
+        (parameterize ((current-expander-eval ##eval)
+                       (current-expander-compile (lambda (s)
+                                                   (set! ran-compile? #t)
+                                                   '(quote #!void))))
+          (gx#eval-syntax* '(%#begin (%#declare (block))))
+          (check ran-compile? => #t))))))
 
 (def compiler-builtins-test
   (test-suite "compiler builtins support"
