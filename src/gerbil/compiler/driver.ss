@@ -854,19 +854,21 @@ namespace: gxc
 
   (def (generate-runtime-code ctx code rtm)
     (let* ((runtime-code? (and rtm #t))
-           (lifts (box []))
+           (lifts (make-compile-lift-state))
            (runtime-code
             (and runtime-code?
                  (parameterize ((current-expander-context ctx)
                                 (current-expander-phi 0)
                                 (current-compile-lift lifts)
-                                (current-compile-marks (make-hash-table-eq)))
+                                (current-compile-marks (make-hash-table-eq))
+                                (current-compile-identifiers (make-bound-identifier-table)))
                    (apply-generate-runtime code))))
+           (lift-defs (and runtime-code? (compile-lift-state-definitions lifts)))
            (runtime-code
             (and runtime-code?
-                 (if (null? (unbox lifts))
+                 (if (null? lift-defs)
                    runtime-code
-                   ['begin (reverse (unbox lifts)) ... runtime-code])))
+                   ['begin lift-defs ... runtime-code])))
            (runtime-code
             (and runtime-code?
                  ['begin `(define ,(context-timestamp ctx) ,(current-compile-timestamp))
@@ -965,12 +967,15 @@ namespace: gxc
     (values ssi-code (meta-state-end! state))))
 
 (def (generate-runtime-phi stx)
-  (let (lifts (box []))
+  (let (lifts (make-compile-lift-state))
     (parameterize ((current-compile-lift lifts)
-                   (current-compile-marks (make-hash-table-eq)))
-      (let (code (apply-generate-runtime-phi stx))
-        (if (null? (unbox lifts)) code
-            ['begin (reverse (unbox lifts)) ... code])))))
+                   (current-compile-marks (make-hash-table-eq))
+                   (current-compile-identifiers (make-bound-identifier-table)))
+      (let* ((code (apply-generate-runtime-phi stx))
+             (lift-defs (compile-lift-state-definitions lifts)))
+        (if (null? lift-defs)
+          code
+          ['begin lift-defs ... code])))))
 
 (def (lift-nested-modules ctx)
   (let (modules (box []))

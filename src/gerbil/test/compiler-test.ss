@@ -290,7 +290,24 @@
     (test-case "deep dots"
       (must-compile-and-execute "compiler-test-support/deep-dots.ss"))
     (test-case "interface mixins"
-      (must-compile-and-execute "compiler-test-support/interface-mixin.ss"))))
+      (must-compile-and-execute "compiler-test-support/interface-mixin.ss"))
+    (test-case "compact syntax-quote and mark vector tables"
+      (must-compile-and-execute "compiler-test-support/syntax-quote-table.ss"
+        []
+        (lambda (output-dir)
+          (let* ((phi1 (path-expand "test/syntax-quote-table~1.scm" output-dir))
+                 (code (call-with-input-file phi1 read-all))
+                 (stxq-calls (filter (lambda (f)
+                                       (and (pair? (cdr f))
+                                            (eq? (cadr f) 'gx#syntax-quote::t)))
+                                     (forms '##structure code)))
+                 (mark-calls (forms 'gx#core-deserialize-mark code))
+                 (vec-refs (forms '##vector-ref code)))
+            ;; All syntax-quote and mark lifts collapse into at most two compact
+            ;; table initializers instead of O(N) top-level definitions.
+            (check (<= (length stxq-calls) 2) => #t)
+            (check (<= (length mark-calls) 1) => #t)
+            (check (> (length vec-refs) 10) => #t)))))))
 
 (def compiler-builtins-test
   (test-suite "compiler builtins support"
