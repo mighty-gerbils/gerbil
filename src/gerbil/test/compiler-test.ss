@@ -7,7 +7,8 @@
         :gerbil/compiler
         :gerbil/expander
         :gerbil/runtime/syntax
-        :gerbil/runtime/init)
+        :gerbil/runtime/init
+        (phi: -1 (only-in :gerbil/core/contract make-dispatch-rule)))
 (export compiler-specializer-test
         compiler-safety-test
         compiler-typed-test
@@ -308,6 +309,73 @@
             (check (<= (length stxq-calls) 2) => #t)
             (check (<= (length mark-calls) 1) => #t)
             (check (> (length vec-refs) 10) => #t)))))
+    (test-case "compact constant syntax templates and shared defdispatch-rule"
+      (must-compile-and-execute "compiler-test-support/dispatch-template-adversarial.ss"
+        []
+        (lambda (output-dir)
+          (let* ((test-dir (path-expand "test" output-dir))
+                 (phi-files
+                  (filter (lambda (name)
+                            (and (string-prefix? "dispatch-template-adversarial~" name)
+                                 (string-suffix? ".scm" name)
+                                 (not (string=? name "dispatch-template-adversarial~0.scm"))))
+                          (directory-files test-dir)))
+                 (code (apply append
+                              (map (lambda (name)
+                                     (call-with-input-file (path-expand name test-dir) read-all))
+                                   phi-files)))
+                 (tmpl-calls (forms 'gx#core-build-syntax-template code))
+                 (sub-has?
+                  (lambda (s needle)
+                    (let ((slen (string-length s))
+                          (nlen (string-length needle)))
+                      (let lp ((i 0))
+                        (and (fx<= (fx+ i nlen) slen)
+                             (or (string=? (substring s i (fx+ i nlen)) needle)
+                                 (lp (fx1+ i))))))))
+                 (dispatch-calls
+                  (let loop ((x code) (acc 0))
+                    (cond
+                     ((pair? x)
+                      (loop (cdr x)
+                            (if (and (symbol? (car x))
+                                     (sub-has? (symbol->string (car x))
+                                               "make-dispatch-rule"))
+                              (fx1+ acc)
+                              (loop (car x) acc))))
+                     (else acc))))
+                 (splice-checks (forms 'gx#syntax-check-splice-targets code)))
+            ;; Constant templates compile to gx#core-build-syntax-template calls.
+            (check (> (length tmpl-calls) 0) => #t)
+            ;; Typed functions and struct definitions share make-dispatch-rule
+            ;; instead of emitting per-definition syntax-case / foldr dispatchers.
+            (check (>= dispatch-calls 4) => #t)
+            (check (length splice-checks) => 0))))
+      ;; Improper dotted calls to defdispatch-rule typed functions must fail compilation.
+      (must-not-compile "compiler-test-support/dispatch-improper-bad.ss")
+      ;; Concurrent cold-cache expansion of a shared make-dispatch-rule closure
+      ;; must publish an immutable spec cleanly across threads and reject bad shapes.
+      (let* ((rule (make-dispatch-rule
+                    (lambda () (##vector 'with-dispatch-arguments 'lift-proc '(x) '((+ x 1))))))
+             (threads
+              (map (lambda (i)
+                     (spawn (lambda ()
+                              (if (even? i)
+                                (syntax->datum (rule (list 'fn i)))
+                                (syntax->datum (rule 'fn))))))
+                   '(0 1 2 3 4 5 6 7)))
+             (results (map thread-join! threads)))
+        (check results
+               => '((with-dispatch-arguments ((x) (0)) (+ x 1))
+                    lift-proc
+                    (with-dispatch-arguments ((x) (2)) (+ x 1))
+                    lift-proc
+                    (with-dispatch-arguments ((x) (4)) (+ x 1))
+                    lift-proc
+                    (with-dispatch-arguments ((x) (6)) (+ x 1))
+                    lift-proc))
+        (check-exception (rule '(fn 1 . 2)) syntax-error?)
+        (check-exception (rule 42) syntax-error?)))
     (test-case "gsc-compile-object direct C equivalence, fallback, and env isolation"
       (let* ((tmp (make-temporary-file-name "gsc-obj-test"))
              (gsc (or (getenv "GERBIL_GSC" #f) (path-expand "~~bin/gsc")))
