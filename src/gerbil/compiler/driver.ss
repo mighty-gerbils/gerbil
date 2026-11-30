@@ -996,13 +996,17 @@ namespace: gxc
       ([opt . rest]
        (lp rest (cons opt opts)))
       (else
-       (if (current-compile-debug)
-         ["-debug-source" "-track-scheme" (reverse opts) ...]
-         (reverse opts))))))
+       (case (current-compile-debug)
+         ((loc)
+          ["-debug-location" "-track-scheme" (reverse opts) ...])
+         ((#f)
+          (reverse opts))
+         (else
+          ["-debug-source" "-track-scheme" (reverse opts) ...]))))))
 
 (def (gsc-cc-options (phi? #f) static: (static? #f))
   (if phi?
-    (if (current-compile-debug)
+    (if (and (current-compile-debug) (not (eq? (current-compile-debug) 'loc)))
       ["-cc-options" "-g"]
       [])
     (let lp ((rest (current-compile-gsc-options)) (opts []))
@@ -1018,7 +1022,7 @@ namespace: gxc
         ([_ . rest]
          (lp rest opts))
         (else
-         (if (current-compile-debug)
+         (if (and (current-compile-debug) (not (eq? (current-compile-debug) 'loc)))
            ["-cc-options" "-g" (reverse! opts) ...]
            (reverse! opts)))))))
 
