@@ -68,6 +68,7 @@
       (declare (not safe))
       (:- (vector-ref __level-vector (fx1+ level)) :string)))))
 
+(def __log-levels-mx   (make-mutex 'log-levels))
 (def __default-level   0)
 (def __user-sources    (hash))
 (def __user-subsystems (wanullq))
@@ -76,28 +77,30 @@
 ;; <level>*(,<system>:<level>)*
 (def (parse-log-level-string (str : :string))
   => :values
-  (match (string-split str #\,)
-    ([level . sources]
-     (values
-      (hash-ref __level-map level __default-level)
-      (map (lambda (spec)
-             (match (string-split spec #\:)
-               ([source level]
-                (cons source
-                      (hash-ref __level-map level __default-level)))))
-           sources)))))
+  (let ((cur-default (do-with-lock __log-levels-mx __default-level)))
+    (match (string-split str #\,)
+      ([level . sources]
+       (values
+        (hash-ref __level-map level cur-default)
+        (map (lambda (spec)
+               (match (string-split spec #\:)
+                 ([source level]
+                  (cons source
+                        (hash-ref __level-map level cur-default)))))
+             sources))))))
 
 (def (init-log-levels! (levels : :string))
   (let ((values default sources)
         (parse-log-level-string levels))
-    (set! __default-level (: default :fixnum))
-    (for ([src . level] sources)
-      (if (string-suffix? "/*" src)
-        (set! __user-subsystems
-          (wacons __user-subsystems
-                  (substring src 0 (fx1- (string-length src)))
-                  level))
-        (hash-put! __user-sources src level)))))
+    (do-with-lock __log-levels-mx
+      (set! __default-level (: default :fixnum))
+      (for ([src . level] sources)
+        (if (string-suffix? "/*" src)
+          (set! __user-subsystems
+            (wacons __user-subsystems
+                    (substring src 0 (fx1- (string-length src)))
+                    level))
+          (hash-put! __user-sources src level))))))
 
 (def __default-log-levels!
   (delay-atomic
@@ -114,12 +117,13 @@
 
 (def (default-log-level) => :fixnum
   (force __default-log-levels!)
-  __default-level)
+  (:- (do-with-lock __log-levels-mx __default-level) :fixnum))
 
 (def (user-log-level (source : :string)) => :fixnum
   (force __default-log-levels!)
-  (:- (cond
-       ((hash-get __user-sources source))
-       ((wagetf __user-subsystems (cut string-prefix? <> source)))
-       (else __default-level))
+  (:- (do-with-lock __log-levels-mx
+        (cond
+         ((hash-get __user-sources source))
+         ((wagetf __user-subsystems (cut string-prefix? <> source)))
+         (else __default-level)))
       :fixnum))

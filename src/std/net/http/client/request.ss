@@ -51,84 +51,104 @@
   (when (and follow? (member url history))
     (raise-io-error http-request "redirect loop" url: url history: history))
   ;; prepare the request
-  (using ((sock (__request-connect url ssl-ctx) : StreamSocket)
-          (writer (open-buffered-writer (sock.writer)) : BufferedWriter)
-          (reader (open-buffered-reader (sock.reader)) : BufferedReader))
-    (try
-     ;; write request
-     (write-request-line! writer url method)
-     (__request-write-headers! writer url user-headers body)
-     (write-newline! writer)
-     (__request-write-body! writer body)
-     (writer.flush)
-     ;; Consume interim 100 heads before selecting final response framing.
-     ;; A 101 response belongs to the WebSocket upgrade caller, not this loop.
-     (let* (((values status status-line headers)
-             (let read-head ()
-               => :values
-               (let* (((values status status-line)
-                       (read-status-line! reader (box max-status-line-length)))
-                      (headers (read-headers! reader (box max-headers-length))))
-                 (if (eqv? status 100)
-                   (read-head)
-                   (values status status-line headers)))))
-            (content-length
-             (aget "Content-Length" headers))
-            (reader
-             (if content-length
-               (reader.delimit (: (string->number content-length) :integer))
-               reader))
-            (transfer-encoding
-             (aget "Transfer-Encoding" headers))
-            (reader
-             (if (and (not content-length)
-                      transfer-encoding
-                      (string-contains transfer-encoding "chunked"))
-               (open-chunked-reader reader)
-               reader))
-            (content-encoding
-             (aget "Content-Encoding" headers))
-            (reader
-             (if content-encoding
-               (cond-expand
-                 (config-have-zlib
-                  (if (or (string-contains content-encoding "gzip")
-                          (string-contains content-encoding "deflate"))
-                    (open-inflate-reader reader)
-                    reader))
-                 (else reader))
-               reader))
-            ;; rewrap buffer
-            (reader (open-buffered-reader reader)))
-       (if (and follow? (memv status '(301 302 303 307)))
-         (let* (location (aget "Location" headers))
-           (unless location
-             (raise-io-error http-request "redirect without location"))
-           (unless (fxpositive? max-redirects)
-             (raise-io-error http-request "too many redirects"))
-           (http-request (URL-relative location url)
-                         method: method
-                         headers: user-headers
-                         body: body
-                         follow-redirects: #t
-                         redirect-history: (cons url history)
-                         max-redirects: (fx1- max-redirects)
-                         ssl-context: ssl-ctx))
-         (Request
-          url: url
-          method: method
-          history: history
-          status: status
-          status-line: status-line
-          headers: headers
-          sock: sock
-          reader: reader
-          writer: writer)))
-     (catch (e)
-       (ignore-errors (BufferedReader-close reader))
-       (ignore-errors (BufferedWriter-close writer))
-       (ignore-errors (sock.close))
-       (raise e)))))
+  (using (sock (__request-connect url ssl-ctx) : StreamSocket)
+    (let ((writer #f)
+          (reader #f)
+          (handed-off? #f))
+      (def (close-hop!)
+        (when reader
+          (let ((r reader))
+            (set! reader #f)
+            (ignore-errors (BufferedReader-close r))))
+        (when writer
+          (let ((w writer))
+            (set! writer #f)
+            (ignore-errors (BufferedWriter-close w))))
+        (ignore-errors (sock.close)))
+      (:- (unwind-protect
+            (begin
+              (set! writer (open-buffered-writer (sock.writer)))
+              (set! reader (open-buffered-reader (sock.reader)))
+              (using ((writer writer :- BufferedWriter)
+                      (reader reader :- BufferedReader))
+                ;; write request
+                (write-request-line! writer url method)
+                (__request-write-headers! writer url user-headers body)
+                (write-newline! writer)
+                (__request-write-body! writer body)
+                (writer.flush)
+                ;; Consume interim 100 heads before selecting final response framing.
+                ;; A 101 response belongs to the WebSocket upgrade caller, not this loop.
+                (let* (((values status status-line headers)
+                        (let read-head ()
+                          => :values
+                          (let* (((values status status-line)
+                                  (read-status-line! reader (box max-status-line-length)))
+                                 (headers (read-headers! reader (box max-headers-length))))
+                            (if (eqv? status 100)
+                              (read-head)
+                              (values status status-line headers)))))
+                       (content-length
+                        (aget "Content-Length" headers))
+                       (r
+                        (if content-length
+                          (reader.delimit (: (string->number content-length) :integer))
+                          reader))
+                       (transfer-encoding
+                        (aget "Transfer-Encoding" headers))
+                       (r
+                        (if (and (not content-length)
+                                 transfer-encoding
+                                 (string-contains transfer-encoding "chunked"))
+                          (open-chunked-reader r)
+                          r))
+                       (content-encoding
+                        (aget "Content-Encoding" headers))
+                       (r
+                        (if content-encoding
+                          (cond-expand
+                            (config-have-zlib
+                             (if (or (string-contains content-encoding "gzip")
+                                     (string-contains content-encoding "deflate"))
+                               (open-inflate-reader r)
+                               r))
+                            (else r))
+                          r))
+                       ;; rewrap buffer
+                       (wrapped-reader (open-buffered-reader r)))
+                  (set! reader wrapped-reader)
+                  (if (and follow? (memv status '(301 302 303 307)))
+                    (let* (location (aget "Location" headers))
+                      (unless location
+                        (raise-io-error http-request "redirect without location"))
+                      (unless (fxpositive? max-redirects)
+                        (raise-io-error http-request "too many redirects"))
+                      ;; Release this hop's buffers and socket before recursing.
+                      (close-hop!)
+                      (set! handed-off? #t)
+                      (http-request (URL-relative location url)
+                                    method: method
+                                    headers: user-headers
+                                    body: body
+                                    follow-redirects: #t
+                                    redirect-history: (cons url history)
+                                    max-redirects: (fx1- max-redirects)
+                                    ssl-context: ssl-ctx))
+                    (let ((req (Request
+                                url: url
+                                method: method
+                                history: history
+                                status: status
+                                status-line: status-line
+                                headers: headers
+                                sock: sock
+                                reader: wrapped-reader
+                                writer: writer)))
+                      (set! handed-off? #t)
+                      req)))))
+            (unless handed-off?
+              (close-hop!)))
+          Request))))
 
 (def (Request-close (req : Request))
   => :void
@@ -186,5 +206,5 @@
 (def (__request-write-body! (writer :- BufferedWriter)
                             (body   :- :u8vector))
   => :void
-  (when (fx> (u8vector-length body))
+  (when (fx> (u8vector-length body) 0)
     (writer.write body)))

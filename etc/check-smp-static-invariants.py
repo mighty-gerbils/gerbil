@@ -64,6 +64,7 @@ MUTEX_CONDVAR_WAIT = "___G__23__23_mutex_2d_signal_2d_and_2d_condvar_2d_wait_21_
 OWNED_MUTEX_ENFORCED_PREFIXES = (
     "std__",
     "gerbil__runtime__",
+    "gerbil__compiler__",
 )
 
 FORBIDDEN_IN_ANON_LOCK = {
@@ -447,6 +448,36 @@ def check_c_file(
                             f"(must snapshot io-condvar under read lock before `with-read-lock-released`)"
                         )
 
+        # Rule 3h: gerbil__compiler__base.c must NEVER call bare Gambit
+        # `mutex-lock!` or `mutex-unlock!` (all compile-executor pool ops must use
+        # owned `__runtime-mx-*` and `##mutex-signal-and-condvar-wait!`).
+        if path.name == "gerbil__compiler__base.c":
+            for bare_sym in ("___G_mutex_2d_lock_21_", "___G_mutex_2d_unlock_21_"):
+                if bare_sym in body:
+                    errors.append(
+                        f"{path.name}:{proc_name}: bare `{bare_sym}` in compile executor "
+                        f"(use owned `__runtime-mx-*` and `##mutex-signal-and-condvar-wait!`)"
+                    )
+
+        # Rule 3i: lock-scope exception handlers (`with-lock`, `with-read-lock`,
+        # `with-write-lock`, `with-read-lock-released`, `with-spinlock`) that bail
+        # via `##thread-end-with-uncaught-exception!` must NEVER wrap `(handler e)`
+        # in `with-catch` (prevents async `##thread-intr!` from being swallowed and
+        # bypassing outer `with-catch`/unlock scopes).
+        if path.name in (
+            "gerbil__runtime__thread.c",
+            "std__sync__rwlock.c",
+            "std__sync__spinlock.c",
+        ):
+            if "___G__23__23_thread_2d_end_2d_with_2d_uncaught_2d_exception_21_" in body:
+                for catch_sym in ("___G_____with_2d_catch", "___G_with_2d_catch"):
+                    if catch_sym in body:
+                        errors.append(
+                            f"{path.name}:{proc_name}: forbidden `{catch_sym}` alongside "
+                            f"`##thread-end-with-uncaught-exception!` in lock-scope unwind handler "
+                            f"(swallows async `##thread-intr!` during `(handler e)`)"
+                        )
+
     return errors
 
 
@@ -531,7 +562,9 @@ def main() -> int:
     target_files = [
         p
         for p in sorted(static_dir.glob("*.c"))
-        if p.name.startswith("std__") or p.name.startswith("gerbil__runtime__")
+        if p.name.startswith("std__")
+        or p.name.startswith("gerbil__runtime__")
+        or p.name.startswith("gerbil__compiler__")
     ]
     poll_map = build_poll_map(target_files)
 

@@ -4,6 +4,7 @@
 (import :std/test
         :std/source
         :std/io/tempfile
+        :std/sync/barrier
         :gerbil/compiler
         :gerbil/expander
         :gerbil/runtime/syntax
@@ -12,7 +13,8 @@
         compiler-safety-test
         compiler-typed-test
         compiler-syntax-test
-        compiler-builtins-test)
+        compiler-builtins-test
+        compiler-smp-executor-test)
 
 (def (must-compile-and-execute path (dependencies []) (inspect-source #f))
   (let ((output-dir (make-temporary-file-name "compiler.out"))
@@ -300,3 +302,79 @@
       ;; TODO: add plenty of bad cases at for lots of builtins --
       ;; at least for each general shape of builtin type, an example of bad use.
       (must-not-compile "compiler-test-support/with-output-bad.ss"))))
+
+(def compiler-smp-executor-test
+  (test-suite "compiler SMP executor pool invariants"
+    (test-case "DAG fanout, failure propagation, and worker async-abort drain"
+      (let* ((vm-cores (##current-vm-processor-count))
+             (build-cores (let ((s (getenv "GERBIL_BUILD_CORES" #f)))
+                            (let ((v (and s (string->number s))))
+                              (if (and (fixnum? v) (fx> v 0)) v 0))))
+             (cores (max 4 (if (fx> vm-cores 1) vm-cores build-cores)))
+             (njobs (fx* 2 cores)))
+        ;; A. Clean DAG: root completes before all 2*cores dependents
+        (let ((mx (make-mutex 'compiler-dag-test))
+              (root-done? #f)
+              (dep-ok 0))
+          (let ((root (gxc#add-compile-job!
+                       (lambda ()
+                         (thread-sleep! 0.01)
+                         (with-lock mx (lambda () (set! root-done? #t))))
+                       'smp-dag-root)))
+            (let lp ((i 0))
+              (when (fx< i njobs)
+                (gxc#add-compile-job!
+                 (lambda ()
+                   (with-lock mx
+                     (lambda ()
+                       (unless root-done?
+                         (error "dependent ran before root completed"))
+                       (set! dep-ok (fx+ dep-ok 1)))))
+                 `(smp-dag-dep ,i)
+                 [root])
+                (lp (fx+ i 1)))))
+          (gxc#execute-pending-compile-jobs!)
+          (check root-done? => #t)
+          (check dep-ok => njobs))
+        ;; B. Root failure propagates: dependents never execute body & close! raises root error
+        (let ((dep-ran (box 0))
+              (sentinel (gensym 'compile-root-fail)))
+          (let ((root (gxc#add-compile-job!
+                       (lambda () (raise sentinel))
+                       'smp-fail-root)))
+            (let lp ((i 0))
+              (when (fx< i njobs)
+                (gxc#add-compile-job!
+                 (lambda () (set-box! dep-ran (fx+ (unbox dep-ran) 1)))
+                 `(smp-fail-dep ,i)
+                 [root])
+                (lp (fx+ i 1)))))
+          (check-exception (gxc#execute-pending-compile-jobs!) (cut eq? <> sentinel))
+          (check (unbox dep-ran) => 0))
+        ;; C. Async abort on an active compile worker must NOT leak `active` or hang close!
+        (let ((started (make-barrier 2))
+              (victim-box (box #f))
+              (abort-tag (gensym 'compile-worker-abort))
+              (dep-ran (box 0)))
+          (let ((root (gxc#add-compile-job!
+                       (lambda ()
+                         (set-box! victim-box (current-thread))
+                         (barrier-post! started)
+                         (thread-sleep! 5.0))
+                       'smp-abort-root)))
+            (gxc#add-compile-job!
+             (lambda () (set-box! dep-ran 1))
+             'smp-abort-dep
+             [root])
+            (barrier-post! started)
+            (barrier-wait! started)
+            (let ((victim (unbox victim-box)))
+              (with-catch void
+                (lambda ()
+                  (##thread-intr! victim #t (lambda () (raise abort-tag))))))
+            (let ((t0 (##current-time-point)))
+              (check-exception (gxc#execute-pending-compile-jobs!)
+                               (lambda (e) (or (eq? e abort-tag)
+                                               (eq? e 'compile-worker-aborted))))
+              (check (< (- (##current-time-point) t0) 2.5) => #t))
+            (check (unbox dep-ran) => 0)))))))

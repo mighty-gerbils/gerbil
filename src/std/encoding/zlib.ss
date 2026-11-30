@@ -19,7 +19,8 @@
    (buffer  :- :u8vector)
    (lo      :- :fixnum)
    (hi      :- :fixnum)
-   (closed? :- :boolean))
+   (closed? :- :boolean)
+   (mx      :- :mutex))
   transparent: #f)
 
 (defstruct (zlib-writer zlib-stream)
@@ -54,6 +55,7 @@
   (let (buffer (buffer-cache.get buffer-size))
     (Writer
      (zlib-writer zstream buffer 0 (u8vector-length buffer) #f
+                  (make-mutex 'zlib-writer)
                   writer
                   (try-BufferedWriter writer)
                   flush))))
@@ -65,6 +67,7 @@
   (let (buffer (buffer-cache.get buffer-size))
     (Reader
      (zlib-reader zstream buffer 0 0 #f
+                  (make-mutex 'zlib-reader)
                   reader))))
 
 (def (open-deflate-writer (writer      : Writer)
@@ -73,12 +76,20 @@
                           compression: (compression : :fixnum := Z_DEFAULT_COMPRESSION)
                           flush:       (flush?      : :boolean := #f))
   => Writer
-  (let (zstream (check-pointer open-deflate-writer (make_z_stream)))
-    (if gzip?
-      (with-zlib-error (deflateInit_gz zstream compression) Z_OK)
-      (with-zlib-error (deflateInit zstream compression) Z_OK))
-    (__open-deflate zstream writer buffer-size
-                    (if flush? Z_SYNC_FLUSH Z_NO_FLUSH))))
+  (let ((zstream (check-pointer open-deflate-writer (make_z_stream)))
+        (ok? #f))
+    (:- (unwind-protect
+          (begin
+            (if gzip?
+              (with-zlib-error (deflateInit_gz zstream compression) Z_OK)
+              (with-zlib-error (deflateInit zstream compression) Z_OK))
+            (let ((res (__open-deflate zstream writer buffer-size
+                                       (if flush? Z_SYNC_FLUSH Z_NO_FLUSH))))
+              (set! ok? #t)
+              res))
+          (unless ok?
+            (foreign-release! zstream)))
+        Writer)))
 
 (def (open-deflate-gz-writer (writer      : Writer)
                              (buffer-size : :fixnum := default-buffer-size)
@@ -93,9 +104,17 @@
 (def (open-inflate-reader (reader : Reader)
                           (buffer-size : :fixnum := default-buffer-size))
   => Reader
-  (let (zstream (check-pointer open-inflate-reader (make_z_stream)))
-    (with-zlib-error (inflateInit zstream) Z_OK)
-    (__open-inflate zstream reader buffer-size)))
+  (let ((zstream (check-pointer open-inflate-reader (make_z_stream)))
+        (ok? #f))
+    (:- (unwind-protect
+          (begin
+            (with-zlib-error (inflateInit zstream) Z_OK)
+            (let ((res (__open-inflate zstream reader buffer-size)))
+              (set! ok? #t)
+              res))
+          (unless ok?
+            (foreign-release! zstream)))
+        Reader)))
 
 (def (compress (data : :u8vector)
                gzip:        (gzip? : :boolean := #f)
@@ -124,18 +143,18 @@
          (reader (open-inflate-reader input-buffer)))
       (read-all-from-reader reader)))
 
-(defsyntax-case do-close ()
-  ((_ self fini ...)
-   (with-identifiers ((self.closed? #'self #'self ".closed?")
-                      (self.zstream #'self #'self ".zstream")
-                      (self.buffer #'self #'self ".buffer"))
-     #'(unless self.closed?
-         (set! self.closed? #t)
-         fini ...
-         (foreign-release! self.zstream)
-         (set! self.zstream #f)
-         (buffer-cache.put! self.buffer)
-         (set! self.buffer #f)))))
+(def (zlib-release-locked! (self :- zlib-stream) end-proc)
+  (let ((zs self.zstream)
+        (buf self.buffer))
+    (set! self.zstream #f)
+    (set! self.buffer #f)
+    (unwind-protect
+      (when zs
+        (unwind-protect
+          (report-errors (with-zlib-error (end-proc zs) Z_OK))
+          (foreign-release! zs)))
+      (when buf
+        (buffer-cache.put! buf)))))
 
 (defsyntax-case check-closed!()
   ((_ where self)
@@ -148,95 +167,97 @@
                 (start  : :fixnum)
                 (end    : :fixnum)
                 (need   : :fixnum))
-  (check-closed! zlib-read self)
-  (: (let/cc return
-       (let loop ((start start :- :fixnum)
-                  (need  need  :- :fixnum)
-                  (count 0     :- :fixnum))
-         (unless (fx< start end)
-           (return count))
-         ;; fetch data if needed
-         (when (fx= self.lo self.hi)
-           (set! self.lo 0)
-           (set! self.hi 0)
-           (let (rd (self.reader.read self.buffer))
-             (if (fx= rd 0)
-               (if (fx> need 0)
-                 (raise-premature-end-of-input zlib-read)
-                 (return count))
-               (set! self.hi rd))))
-         ;; decode some
-         (let* ((want   (fx- end start))
-                (have   (fx- self.hi self.lo))
-                (icount (z_stream_total_in self.zstream))
-                (ocount (z_stream_total_out self.zstream))
-                (result (with-zlib-error
-                         (inflate self.zstream
-                                  output start want
-                                  self.buffer self.lo have
-                                  Z_SYNC_FLUSH)
-                         Z_OK Z_STREAM_END))
-                (read   (fx- (z_stream_total_in self.zstream) icount))
-                (wrote  (fx- (z_stream_total_out self.zstream) ocount))
-                (remain (z_stream_avail_in self.zstream)))
-           (set! self.lo (fx+ self.lo read))
-           (cond
-            ((fx= result Z_OK)
+  (: (do-with-lock self.mx
+       (check-closed! zlib-read self)
+       (let/cc return
+         (let loop ((start start :- :fixnum)
+                    (need  need  :- :fixnum)
+                    (count 0     :- :fixnum))
+           (unless (fx< start end)
+             (return count))
+           ;; fetch data if needed
+           (when (fx= self.lo self.hi)
+             (set! self.lo 0)
+             (set! self.hi 0)
+             (let (rd (self.reader.read self.buffer))
+               (if (fx= rd 0)
+                 (if (fx> need 0)
+                   (raise-premature-end-of-input zlib-read)
+                   (return count))
+                 (set! self.hi rd))))
+           ;; decode some
+           (let* ((want   (fx- end start))
+                  (have   (fx- self.hi self.lo))
+                  (icount (z_stream_total_in self.zstream))
+                  (ocount (z_stream_total_out self.zstream))
+                  (result (with-zlib-error
+                           (inflate self.zstream
+                                    output start want
+                                    self.buffer self.lo have
+                                    Z_SYNC_FLUSH)
+                           Z_OK Z_STREAM_END))
+                  (read   (fx- (z_stream_total_in self.zstream) icount))
+                  (wrote  (fx- (z_stream_total_out self.zstream) ocount))
+                  (remain (z_stream_avail_in self.zstream)))
+             (set! self.lo (fx+ self.lo read))
              (cond
-              ((fx= remain 0)
-               ;; all input was used
-               (fx+ count wrote))
+              ((fx= result Z_OK)
+               (cond
+                ((fx= remain 0)
+                 ;; all input was used
+                 (fx+ count wrote))
+                (else
+                 (loop (fx+ start wrote)
+                       (fx- need wrote)
+                       (fx+ count wrote)))))
+              ((fx= result Z_STREAM_END)
+               (let ((need  (fx- need wrote))
+                     (count (fx+ count wrote)))
+                 (if (fx> need 0)
+                   (raise-premature-end-of-input zlib-read)
+                   count)))
               (else
-               (loop (fx+ start wrote)
-                     (fx- need wrote)
-                     (fx+ count wrote)))))
-            ((fx= result Z_STREAM_END)
-             (let ((need  (fx- need wrote))
-                   (count (fx+ count wrote)))
-               (if (fx> need 0)
-                 (raise-premature-end-of-input zlib-read)
-                 count)))
-            (else
-             (BUG "unexpected inflate result" result))))))
+               (BUG "unexpected inflate result" result)))))))
      :fixnum))
 
 (def (zlib-write (self  : zlib-writer)
                  (input : :u8vector)
                  (start : :fixnum)
                  (end   : :fixnum))
-  (check-closed! zlib-write self)
-  (: (let/cc return
-       (let loop ((start start :- :fixnum)
-                  (count 0     :- :fixnum))
-         (unless (fx< start end)
-           (return count))
+  (: (do-with-lock self.mx
+       (check-closed! zlib-write self)
+       (let/cc return
+         (let loop ((start start :- :fixnum)
+                    (count 0     :- :fixnum))
+           (unless (fx< start end)
+             (return count))
 
-         ;; encode some
-         (let* ((want   (fx- end start))
-                (icount (z_stream_total_in self.zstream))
-                (ocount (z_stream_total_out self.zstream))
-                (result (with-zlib-error
-                         (deflate self.zstream
-                           self.buffer 0 self.hi
-                           input start want
-                           self.flush)
-                         Z_OK))
-                (read   (fx- (z_stream_total_in self.zstream) icount))
-                (wrote  (fx- (z_stream_total_out self.zstream) ocount))
-                (remain (z_stream_avail_out self.zstream)))
-           (cond
-            ((fx= result Z_OK)
-             (when (fx> wrote 0)
-               (self.writer.write self.buffer 0 wrote))
+           ;; encode some
+           (let* ((want   (fx- end start))
+                  (icount (z_stream_total_in self.zstream))
+                  (ocount (z_stream_total_out self.zstream))
+                  (result (with-zlib-error
+                           (deflate self.zstream
+                             self.buffer 0 self.hi
+                             input start want
+                             self.flush)
+                           Z_OK))
+                  (read   (fx- (z_stream_total_in self.zstream) icount))
+                  (wrote  (fx- (z_stream_total_out self.zstream) ocount))
+                  (remain (z_stream_avail_out self.zstream)))
              (cond
-              ((fx= remain 0)
-               ;; all output was used
-               (loop (fx+ start read)
-                     (fx+ count read)))
+              ((fx= result Z_OK)
+               (when (fx> wrote 0)
+                 (self.writer.write self.buffer 0 wrote))
+               (cond
+                ((fx= remain 0)
+                 ;; all output was used
+                 (loop (fx+ start read)
+                       (fx+ count read)))
+                (else
+                 (fx+ count read))))
               (else
-               (fx+ count read))))
-            (else
-             (BUG "unexpected deflate result" result))))))
+               (BUG "unexpected deflate result" result)))))))
      :fixnum))
 
 (def (zlib-write-finish (self : zlib-writer))
@@ -260,21 +281,27 @@
    (zlib-reader
     (close
      (lambda (self)
-       (do-close self
-                 (ignore-errors (self.reader.close))
-                 (report-errors
-                  (with-zlib-error (inflateEnd self.zstream)
-                                   Z_OK))))))
+       ;; Close underlying reader first (idempotent) to unblock any parked read
+       ;; before acquiring self.mx to release zstream and buffer-cache once.
+       (ignore-errors (self.reader.close))
+       (do-with-lock self.mx
+         (unless self.closed?
+           (set! self.closed? #t)
+           (zlib-release-locked! self inflateEnd))))))
    (zlib-writer
     (close
      (lambda (self)
-       (unless self.closed?
-         (zlib-write-finish self))
-       (do-close self
-                 (ignore-errors (self.writer.close))
-                 (report-errors
-                  (with-zlib-error (deflateEnd self.zstream)
-                                   Z_OK)))))))
+       (let ((claimed? #f))
+         (unwind-protect
+           (do-with-lock self.mx
+             (unless self.closed?
+               (set! self.closed? #t)
+               (set! claimed? #t)
+               (unwind-protect
+                 (zlib-write-finish self)
+                 (zlib-release-locked! self deflateEnd))))
+           (when claimed?
+             (ignore-errors (self.writer.close)))))))))
   (Reader
    (zlib-reader
     (read __zlib-read)))
@@ -285,12 +312,12 @@
    (zlib-writer
     (detach!
      (lambda (self)
-       (unless self.closed?
-         (zlib-write-finish self))
-       (do-close self
-                 (report-errors
-                  (with-zlib-error (deflateEnd self.zstream)
-                                   Z_OK))))))))
+       (do-with-lock self.mx
+         (unless self.closed?
+           (set! self.closed? #t)
+           (unwind-protect
+             (zlib-write-finish self)
+             (zlib-release-locked! self deflateEnd)))))))))
 
 (C-ffi-macrology)
 (C-include "<stdlib.h>"

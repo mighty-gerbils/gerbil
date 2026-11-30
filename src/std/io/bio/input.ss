@@ -280,12 +280,12 @@
 (defrules __bio-close-input ()
   ((_ input-buffer __close)
    (using (bio input-buffer :- basic-input-buffer)
-     (unless bio.closed?
-       (set! bio.closed? #t)
-       (when bio.cached?
-         (buffer-cache.put! bio.buf))
-       (set! bio.buf #f)
-       (__close bio))))
+     (when (%bio-try-claim-close! bio)
+       (let ((buf (%bio-take-slot1! bio)))
+         (unwind-protect
+           (when (and buf bio.cached?)
+             (buffer-cache.put! buf))
+           (__close bio))))))
   ((_ input-buffer)
    (__bio-close-input input-buffer __bio-input-buffer-close)))
 

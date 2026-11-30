@@ -110,19 +110,23 @@
 
 (defreader-ext (read-f32 reader)
   => :flonum
-  (let* ((buf (buffer-cache.get 4))
-         (_   (reader.read buf 0 4 4))
-         (flo (__bytes->float32 buf)))
-    (buffer-cache.put! buf)
-    flo))
+  (let ((buf (buffer-cache.get 4)))
+    (:- (unwind-protect
+          (begin
+            (reader.read buf 0 4 4)
+            (__bytes->float32 buf))
+          (buffer-cache.put! buf))
+        :flonum)))
 
 (defreader-ext (read-f64 reader)
   => :flonum
-  (let* ((buf (buffer-cache.get 8))
-         (_   (reader.read buf 0 8 8))
-         (flo (__bytes->float64 buf)))
-    (buffer-cache.put! buf)
-    flo))
+  (let ((buf (buffer-cache.get 8)))
+    (:- (unwind-protect
+          (begin
+            (reader.read buf 0 8 8)
+            (__bytes->float64 buf))
+          (buffer-cache.put! buf))
+        :flonum)))
 
 (def (bio-read-varuint (bio : basic-input-buffer) (max-bits : :fixnum))
   => :integer

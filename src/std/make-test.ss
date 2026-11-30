@@ -76,9 +76,55 @@
      directory))
   (void))
 
+(def (test-parallel-make-error-unwind (cores : :fixnum))
+  => :void
+  (call-with-temporary-directory
+   "gerbil-make-err-"
+   (lambda (directory)
+     (def srcdir (path-expand "src" directory))
+     (def libdir (path-expand "lib" directory))
+     (def prefix (path-strip-directory directory))
+     (def saved-load-path (load-path))
+     (def modules '("leaf" "broken" "sibling-a" "sibling-b"))
+     (def (write-source name text)
+       (call-with-output-file (path-expand name srcdir)
+         (lambda (port) (display text port))))
+     (try
+      (create-directory srcdir)
+      (write-source "gerbil.pkg" (object->string `((package: ,(string->symbol prefix)))))
+      (write-source "broken.ss" "(export broken)\n(def (broken) (unbound-symbol-for-make-error-test))\n")
+      (write-source "leaf.ss" "(import ./broken)\n(export leaf)\n(def leaf broken)\n")
+      (write-source "sibling-a.ss" "(export a)\n(def a 1)\n")
+      (write-source "sibling-b.ss" "(export b)\n(def b 2)\n")
+      (let ((t0 (##current-time-point)))
+        (check-exception
+         (with-output-to-string
+           (lambda ()
+             (make modules srcdir: srcdir libdir: libdir
+                   bindir: (path-expand "bin" directory)
+                   parallelize: cores optimize: #f separate-compiler: #f)))
+         true)
+        ;; Must unwind and join all workers/coordinators promptly without deadlocking
+        (check (< (- (##current-time-point) t0) 10.0) => #t))
+      (finally
+       (set-load-path! saved-load-path)))))
+  (void))
+
 (def make-test
   (test-suite "test :std/make"
     (test-case "incremental chain with one worker"
       (test-incremental-make 1))
     (test-case "incremental chain with parallel workers"
-      (test-incremental-make 4))))
+      (let* ((vm-cores (##current-vm-processor-count))
+             (build-cores (let ((s (getenv "GERBIL_BUILD_CORES" #f)))
+                            (let ((v (and s (string->number s))))
+                              (if (and (fixnum? v) (fx> v 0)) v 0))))
+             (cores (max 4 (if (fx> vm-cores 1) vm-cores build-cores))))
+        (test-incremental-make cores)))
+    (test-case "parallel build failure unwinds workers and coordinators without deadlock"
+      (let* ((vm-cores (##current-vm-processor-count))
+             (build-cores (let ((s (getenv "GERBIL_BUILD_CORES" #f)))
+                            (let ((v (and s (string->number s))))
+                              (if (and (fixnum? v) (fx> v 0)) v 0))))
+             (cores (max 4 (if (fx> vm-cores 1) vm-cores build-cores))))
+        (test-parallel-make-error-unwind cores)))))

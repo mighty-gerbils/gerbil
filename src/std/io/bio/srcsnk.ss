@@ -88,12 +88,12 @@
   => :void
   (unless src.closed?
     (when (fx< src.rlo src.rhi)
-      (raise-io-error source-detach! "cannot detach source; buffer contains residual data") (fx- src.rlo src.rhi))
-    (set! src.closed? #t)
-    (when src.cached?
-      (buffer-cache.put! src.buf))
-    (set! src.buf #f)
-    (set! src.reader #f)))
+      (raise-io-error source-detach! "cannot detach source; buffer contains residual data" (fx- src.rlo src.rhi)))
+    (when (%bio-try-claim-close! src)
+      (let ((buf (%bio-take-slot1! src)))
+        (set! src.reader #f)
+        (when (and buf src.cached?)
+          (buffer-cache.put! buf))))))
 
 (def (sink-write (snk   : sink-output-buffer)
                  (input : :u8vector)
@@ -134,14 +134,16 @@
 
 (def (sink-detach! (snk : sink-output-buffer))
   => :void
-  (unless snk.closed?
-    (unwind-protect
-     (__sink-flush snk)
-     (set! snk.closed? #t)
-     (when snk.cached?
-       (buffer-cache.put! snk.buf))
-     (set! snk.buf #f)
-     (set! snk.writer #f))))
+  (when (%bio-try-claim-close! snk)
+    (let ((buf (%bio-take-slot1! snk))
+          (whi snk.whi))
+      (unwind-protect
+        (when (and buf (fx> whi 0))
+          (__sink-drain! snk buf whi))
+        (begin
+          (set! snk.writer #f)
+          (when (and buf snk.cached?)
+            (buffer-cache.put! buf)))))))
 
 (implement
   (Closer

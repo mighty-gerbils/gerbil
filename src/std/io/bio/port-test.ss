@@ -4,7 +4,10 @@
 (import :std/test
         :std/error
         :std/iter
+        :std/sync/barrier
         ../interface
+        ./buffer
+        ./cache
         ./api)
 (export binary-input-port-test
         binary-output-port-test)
@@ -269,4 +272,56 @@
              (brd   (open-buffered-reader port))
              (buf   (make-string (string-length input))))
         (check (BufferedReader-read-string-utf8 brd buf) => (string-length input))
-        (check buf => input)))))
+        (check buf => input)))
+
+    (test-case "SMP concurrent BIO close/detach storm (zero buffer-cache double-put)"
+      (let* ((vm-cores (##current-vm-processor-count))
+             (build-cores (let ((s (getenv "GERBIL_BUILD_CORES" #f)))
+                            (let ((v (and s (string->number s))))
+                              (if (and (fixnum? v) (fx> v 0)) v 0))))
+             (cores (max 4 (if (fx> vm-cores 1) vm-cores build-cores)))
+             (nworkers (fx* 2 cores)))
+        (let loop ((round 0))
+          (when (fx< round 12)
+            (let* ((brd (open-buffered-reader (open-input-string "hello smp bio world")))
+                   (bwr (open-buffered-writer (open-output-string)))
+                   (pbr (open-buffered-reader (open-input-u8vector #u8(1 2 3 4 5 6 7 8))))
+                   (_ (BufferedReader-put-back pbr 42))
+                   (bar (make-barrier (fx+ nworkers 1)))
+                   (workers
+                    (let mk ((i 0) (acc []))
+                      (if (fx< i nworkers)
+                        (mk (fx+ i 1)
+                            (cons
+                             (spawn/name `(smp-bio-close ,round ,i)
+                               (lambda ()
+                                 (barrier-post! bar)
+                                 (barrier-wait! bar)
+                                 (if (fx= (fxmodulo i 2) 0)
+                                   (begin
+                                     (ignore-errors (Closer-close brd))
+                                     (ignore-errors (Closer-close bwr))
+                                     (ignore-errors (Closer-close pbr)))
+                                   (begin
+                                     (ignore-errors (buffer-detach! brd))
+                                     (ignore-errors (buffer-detach! bwr))
+                                     (ignore-errors (buffer-detach! pbr))))
+                                 'ok))
+                             acc))
+                        acc))))
+              (barrier-post! bar)
+              (barrier-wait! bar)
+              (for-each (lambda (th) (check (thread-join! th 5.0) => 'ok)) workers))
+            (loop (fx+ round 1))))
+        ;; Verify global buffer-cache contains zero duplicate u8vector references
+        (let ((seen (make-hash-table-eq))
+              (bufs []))
+          (unwind-protect
+            (let lp ((i 0))
+              (when (fx< i 48)
+                (let ((b (buffer-cache.get default-buffer-size)))
+                  (check (hash-key? seen b) => #f)
+                  (hash-put! seen b #t)
+                  (set! bufs (cons b bufs))
+                  (lp (fx+ i 1)))))
+            (for-each (lambda (b) (buffer-cache.put! b)) bufs)))))))

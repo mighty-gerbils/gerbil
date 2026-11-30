@@ -144,11 +144,8 @@ namespace: #f
      (lambda (e)
        (declare (not interrupts-enabled))
        (__runtime-mx-unlock-if-held! mx self state)
-       (with-catch void
-         (lambda ()
-           (declare (interrupts-enabled))
-           (handler e)))
-       ;; if the handler returns here the state is inconsistent -- we need to bail
+       (handler e)
+       ;; if a non-abortive handler returns here the state is inconsistent -- we need to bail
        (##thread-end-with-uncaught-exception! e))
      (lambda ()
        (__runtime-mx-lock-into! mx self state)

@@ -5,8 +5,13 @@
 (cond-expand
   (config-have-zlib
    (import :std/test
+           :std/error
            :std/iter
+           :std/io
+           :std/io/bio/buffer
+           :std/io/bio/cache
            :std/io/util
+           :std/sync/barrier
            ./zlib)
    (export zlib-test)
 
@@ -22,4 +27,88 @@
                         (for/fold (r []) (i (in-range 10000))
                           (cons data r)))))
            (check (uncompress (compress data)) => data)
-           (check (uncompress (compress-gz data)) => data)))))))
+           (check (uncompress (compress-gz data)) => data)))
+       (test-case "SMP concurrent zlib read/write/close/detach storm (zero double-put/UAF)"
+         (let* ((vm-cores (##current-vm-processor-count))
+                (build-cores (let ((s (getenv "GERBIL_BUILD_CORES" #f)))
+                               (let ((v (and s (string->number s))))
+                                 (if (and (fixnum? v) (fx> v 0)) v 0))))
+                (cores (max 4 (if (fx> vm-cores 1) vm-cores build-cores)))
+                (nworkers (fx* 2 cores))
+                (sample (string->utf8 "gerbil-smp-zlib-concurrent-stress-payload"))
+                (compressed (compress sample)))
+           ;; A. Concurrent inflate read vs close
+           (let loop ((round 0))
+             (when (fx< round 8)
+               (let* ((in (open-buffered-reader compressed))
+                      (zr (open-inflate-reader in))
+                      (bar (make-barrier (fx+ nworkers 1)))
+                      (workers
+                       (let mk ((i 0) (acc []))
+                         (if (fx< i nworkers)
+                           (mk (fx+ i 1)
+                               (cons
+                                (spawn/name `(smp-zlib-rd ,round ,i)
+                                  (lambda ()
+                                    (barrier-post! bar)
+                                    (barrier-wait! bar)
+                                    (with-catch
+                                     (lambda (e)
+                                       (unless (or (io-closed-error? e) (io-error? e))
+                                         (raise e)))
+                                     (lambda ()
+                                       (if (fx= (fxmodulo i 2) 0)
+                                         (Reader-read zr (make-u8vector 64))
+                                         (Closer-close zr))))
+                                    'ok))
+                                acc))
+                           acc))))
+                 (barrier-post! bar)
+                 (barrier-wait! bar)
+                 (for-each (lambda (th) (check (thread-join! th 5.0) => 'ok)) workers)
+                 (Closer-close zr))
+               (loop (fx+ round 1))))
+           ;; B. Concurrent deflate write vs close/detach
+           (let loop ((round 0))
+             (when (fx< round 8)
+               (let* ((out (open-buffered-writer #f))
+                      (zw (open-deflate-writer out))
+                      (bar (make-barrier (fx+ nworkers 1)))
+                      (workers
+                       (let mk ((i 0) (acc []))
+                         (if (fx< i nworkers)
+                           (mk (fx+ i 1)
+                               (cons
+                                (spawn/name `(smp-zlib-wr ,round ,i)
+                                  (lambda ()
+                                    (barrier-post! bar)
+                                    (barrier-wait! bar)
+                                    (with-catch
+                                     (lambda (e)
+                                       (unless (or (io-closed-error? e) (io-error? e))
+                                         (raise e)))
+                                     (lambda ()
+                                       (case (fxmodulo i 3)
+                                         ((0) (Writer-write zw sample))
+                                         ((1) (Closer-close zw))
+                                         (else (buffer-detach! zw)))))
+                                    'ok))
+                                acc))
+                           acc))))
+                 (barrier-post! bar)
+                 (barrier-wait! bar)
+                 (for-each (lambda (th) (check (thread-join! th 5.0) => 'ok)) workers)
+                 (Closer-close zw))
+               (loop (fx+ round 1))))
+           ;; C. Verify global buffer-cache has zero aliased/double-put u8vectors
+           (let ((seen (make-hash-table-eq))
+                 (bufs []))
+             (unwind-protect
+               (let lp ((i 0))
+                 (when (fx< i 32)
+                   (let ((b (buffer-cache.get default-buffer-size)))
+                     (check (hash-key? seen b) => #f)
+                     (hash-put! seen b #t)
+                     (set! bufs (cons b bufs))
+                     (lp (fx+ i 1)))))
+               (for-each (lambda (b) (buffer-cache.put! b)) bufs)))))))))

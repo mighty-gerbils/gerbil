@@ -1276,4 +1276,50 @@
         (thread-join! attacker 10.0)
         (for-each (lambda (v) (join-victim-or-abort! v 'loader-storm-abort)) victims)
         (check (list? (list-modules)) => #t)
-        (check (module-load-order "gerbil/runtime/util") => 0)))))
+        (check (module-load-order "gerbil/runtime/util") => 0)))
+
+    (test-case "with-lock unwind propagates async abort without swallowing into uncaught exception"
+      (let* ((cores (smp-core-count))
+             (nworkers (fx* 2 cores))
+             (mx (make-mutex 'with-lock-unwind-test))
+             (abort-tag (gensym 'wl-abort))
+             (inner-tag (gensym 'wl-inner))
+             (stop (make-atomic-fxbox 0))
+             (victims
+              (let mk ((i 0) (acc []))
+                (if (< i nworkers)
+                  (mk (+ i 1)
+                      (cons
+                       (spawn-storm-victim `(wl-unwind-v ,i) abort-tag
+                         (lambda ()
+                           (let lp ((k 0))
+                             (when (< k 150)
+                               (with-catch
+                                (lambda (e)
+                                  (unless (or (eq? e inner-tag) (eq? e abort-tag))
+                                    (raise e)))
+                                (lambda ()
+                                  (with-lock mx
+                                    (lambda ()
+                                      (raise inner-tag)))))
+                               (lp (+ k 1))))
+                           'ok))
+                       acc))
+                  acc)))
+             (attacker
+              (spawn/name 'wl-unwind-attacker
+                (lambda ()
+                  (let lp ((r 0))
+                    (when (and (= (atomic-fxbox-ref stop (memory-order acquire)) 0)
+                               (< r 120))
+                      (async-abort! (list-ref victims (modulo r nworkers)) abort-tag)
+                      (thread-sleep! 0.0001)
+                      (lp (+ r 1))))))))
+        (for-each (lambda (v)
+                    (let ((res (join-victim-or-abort! v abort-tag)))
+                      (check (or (eq? res 'ok) (eq? res 'aborted)) => #t)))
+                  victims)
+        (atomic-fxbox-set! stop 1 (memory-order release))
+        (thread-join! attacker 10.0)
+        ;; Mutex must remain cleanly lockable after the abort-during-unwind storm
+        (check (with-lock mx (lambda () 'healthy)) => 'healthy)))))

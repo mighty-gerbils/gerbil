@@ -37,11 +37,13 @@
            (new-size   (fx+ size (max input-size size)))
            (new-buf    (buffer-cache.get new-size)))
       (subu8vector-move! input start end new-buf 0)
-      (when mem.cached?
-        (buffer-cache.put! mem.buf))
-      (set! mem.buf new-buf)
-      (set! mem.whi input-size)
-      (set! mem.cached? #t)
+      (let ((old mem.buf)
+            (was-cached? mem.cached?))
+        (set! mem.buf new-buf)
+        (set! mem.whi input-size)
+        (set! mem.cached? #t)
+        (when was-cached?
+          (buffer-cache.put! old)))
       input-size)))
 
 (def (mem-read (mem    : memory-input-buffer)

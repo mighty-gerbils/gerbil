@@ -11,7 +11,8 @@
 
 (defstruct Cipher
   ((type :- :foreign)  ; EVP_CIPHER?
-   (ctx  :- :foreign)) ; EVP_CIPHER_CTX?
+   (ctx  :- :foreign)  ; EVP_CIPHER_CTX?
+   (mx   :- :mutex))
   constructor: :init!
   transparent: #f)
 
@@ -19,7 +20,8 @@
   (lambda (self (type :~ EVP_CIPHER? :- :foreign))
     (let (ctx (check-pointer Cipher:::init! (EVP_CIPHER_CTX_create)))
       (set! self.type type)
-      (set! self.ctx ctx))))
+      (set! self.ctx ctx)
+      (set! self.mx (make-mutex 'cipher)))))
 
 (def (cipher-name cipher)
   => :string
@@ -67,11 +69,12 @@
 
 (def (cipher-copy (cipher : Cipher))
   => Cipher
-  (let* ((ctx (cipher-context cipher))
-         (copy (make-instance (object-class cipher))))
-    (with-libcrypto-error cipher-copy
-      (EVP_CIPHER_CTX_copy (Cipher-ctx copy) ctx))
-    copy))
+  (do-with-lock (Cipher-mx cipher) :- Cipher
+    (let* ((ctx (cipher-context cipher))
+           (copy (make-instance (object-class cipher))))
+      (with-libcrypto-error cipher-copy
+        (EVP_CIPHER_CTX_copy (Cipher-ctx copy) ctx))
+      copy)))
 
 (def (cipher-context (cipher : Cipher))
   => :foreign
@@ -94,29 +97,32 @@
 (defrule (cipher-init! cipher key iv EVP-init)
   (begin
     (check-cipher-key+iv-length! cipher key iv)
-    (with-libcrypto-error cipher-init!
-      (EVP-init (cipher-context cipher) (Cipher-type cipher) key iv))))
+    (do-with-lock (Cipher-mx cipher)
+      (with-libcrypto-error cipher-init!
+        (EVP-init (cipher-context cipher) (Cipher-type cipher) key iv)))))
 
 (defrule (cipher-update! cipher
                          out out-start
                          in in-start in-end
                          EVP-update)
-  (: (with-libcrypto-error cipher-update!
-       (EVP-update (cipher-context cipher)
-                   out out-start
-                   in in-start in-end)
-       (? (not negative?)))
+  (: (do-with-lock (Cipher-mx cipher)
+       (with-libcrypto-error cipher-update!
+         (EVP-update (cipher-context cipher)
+                     out out-start
+                     in in-start in-end)
+         (? (not negative?))))
      :fixnum))
 
 (defrule (cipher-final! cipher out out-start EVP-final)
-  (: (let* ((ctx (cipher-context cipher))
-            (result
-             (with-libcrypto-error cipher-final!
-               (EVP-final ctx out out-start)
-               (? (not negative?)))))
-       (set! (Cipher-ctx cipher) #f)
-       (foreign-release! ctx)
-       result)
+  (: (do-with-lock (Cipher-mx cipher)
+       (let ((ctx (cipher-context cipher)))
+         (unwind-protect
+           (with-libcrypto-error cipher-final!
+             (EVP-final ctx out out-start)
+             (? (not negative?)))
+           (begin
+             (set! (Cipher-ctx cipher) #f)
+             (foreign-release! ctx)))))
      :fixnum))
 
 (def (encrypt-init! (cipher   : Cipher)
@@ -221,20 +227,23 @@
     (let ((input-buffer  (buffer-cache.get default-buffer-size))
           (output-buffer (buffer-cache.get default-buffer-size))
           (buffer-end    (fx- default-buffer-size (fx* 2 (cipher-block-size cipher)))))
-      (let loop ((count 0 :- :fixnum))
-        => :fixnum
-        (let (rd (Reader-read reader input-buffer 0 buffer-end))
-          (if (fx= rd 0)
-            (let (wr (cipher-final! cipher output-buffer 0))
-              (Writer-write writer output-buffer 0 wr)
+      (:- (unwind-protect
+            (let loop ((count 0 :- :fixnum))
+              => :fixnum
+              (let (rd (Reader-read reader input-buffer 0 buffer-end))
+                (if (fx= rd 0)
+                  (let (wr (cipher-final! cipher output-buffer 0))
+                    (Writer-write writer output-buffer 0 wr)
+                    (fx+ count wr))
+                  (let (wr (cipher-update! cipher
+                                           output-buffer 0
+                                           input-buffer 0 rd))
+                    (Writer-write writer output-buffer 0 wr)
+                    (loop (fx+ count wr))))))
+            (unwind-protect
               (buffer-cache.put! input-buffer)
-              (buffer-cache.put! output-buffer)
-              (fx+ count wr))
-            (let (wr (cipher-update! cipher
-                                     output-buffer 0
-                                     input-buffer 0 rd))
-              (Writer-write writer output-buffer 0 wr)
-              (loop (fx+ count wr)))))))))
+              (buffer-cache.put! output-buffer)))
+          :fixnum))))
 
 (def (io-encrypt! (reader : Reader)
                   (writer : Writer)
@@ -284,7 +293,8 @@
                  (let* ((type (evp-cipher))
                         (ctx (check-pointer Cipher:::init! (EVP_CIPHER_CTX_create))))
                    (set! (Cipher-type self) type)
-                   (set! (Cipher-ctx self) ctx))))))))))
+                   (set! (Cipher-ctx self) ctx)
+                   (set! (Cipher-mx self) (make-mutex 'cipher)))))))))))
 
 (defrules defcipher* ()
   ((_ name len (mode ...))

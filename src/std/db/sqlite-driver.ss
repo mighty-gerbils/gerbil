@@ -20,19 +20,26 @@ END-C
 (C-declare #<<END-C
 static int ffi_sqlite3_open (sqlite3** db, const char *path, int flags)
 {
+ *db = NULL;
  int r = sqlite3_open_v2 (path, db, flags, NULL);
  if (r != SQLITE_OK) {
-  sqlite3_close_v2 (*db);
+  if (*db) {
+   sqlite3_close_v2 (*db);
+   *db = NULL;
+  }
  }
  return r;
 }
 
 static int ffi_sqlite3_prepare (sqlite3_stmt** stmt, sqlite3* db, const char *sql, int prepFlags)
 {
+ *stmt = NULL;
  int r = sqlite3_prepare_v3 (db, sql, strlen (sql), prepFlags, stmt, NULL);
  if (r != SQLITE_OK) {
-  sqlite3_finalize (*stmt);
-  *stmt = NULL;
+  if (*stmt) {
+   sqlite3_finalize (*stmt);
+   *stmt = NULL;
+  }
  }
  return r;
 }
@@ -87,11 +94,11 @@ END-C
   (pointer sqlite3_stmt* (sqlite3_stmt**) "ffi_free"))
 
 (def-C-lambda make_sqlite3_ptr_ptr () sqlite3**
-  "___return ((sqlite3**)malloc (sizeof (sqlite3*)));")
+  "___return ((sqlite3**)calloc (1, sizeof (sqlite3*)));")
 (def-C-lambda sqlite3_ptr (sqlite3**) sqlite3*
   "___return (*___arg1);")
 (def-C-lambda make_sqlite3_stmt_ptr_ptr () sqlite3_stmt**
-  "___return ((sqlite3_stmt**)malloc (sizeof (sqlite3_stmt*)));")
+  "___return ((sqlite3_stmt**)calloc (1, sizeof (sqlite3_stmt*)));")
 (def-C-lambda sqlite3_stmt_ptr (sqlite3_stmt**) sqlite3_stmt*
   "___return (*___arg1);")
 (def-C-lambda sqlite3_errstr (int) UTF-8-string

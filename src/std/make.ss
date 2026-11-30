@@ -423,10 +423,8 @@ TODO:
                              (hash->list file-counts)))
         (unless (null? dups)
           (error "Duplicate files in buildspec" dups))))
-    ;; mutex for imports
+    ;; mutex serializing module imports, source-identities cache, and load-path reads/mutations
     (def import-mx (make-mutex 'import))
-    ;; mute for dependency timestamps (mauling of load-path)
-    (def dependency-mx (make-mutex 'dependency))
     ;; table of module id -> completion, indicating completion of a build
     (def completions (make-hash-table-eq))
     ;; the build coordinator barrier
@@ -488,7 +486,7 @@ TODO:
       (ormap newer? (module-context-import mod)))
 
     (def (dependency-timestamp id)
-      (with-lock dependency-mx
+      (with-lock import-mx
                  (lambda ()
                    ;; drop the srcdir from the load path and then get the library timestamp
                    (let (current-load-path (load-path))
@@ -505,27 +503,39 @@ TODO:
     (def (build-worker)
       (with-barrier-error build-barrier
         (for (spec workch)
-          (build spec settings static-runtime-objects?)
-          (completion-post! (hash-ref completions (module-id spec)) 'done))))
+          (let ((id (module-id spec)))
+            (with-catch
+             (lambda (e)
+               (completion-try-error! (hash-ref completions id) e)
+               (raise e))
+             (lambda ()
+               (build spec settings static-runtime-objects?)
+               (completion-post! (hash-ref completions id) 'done)))))))
 
     ;; the build coordinator
     (def (build-coordinator spec)
-      (with-barrier-error build-barrier
-        (let* ((file (spec-file spec settings))
-               (mod (import/mx file))
-               (id (expander-context-id mod)))
-          (when (hash-key? source-identities file)
-            (unless (eq? (module-id spec) id)
-              (error "module identity changed between native read and expansion" file)))
-          ;; A fresh child must wait for its custom language before use.
-          (alet (prelude (core-context-prelude mod))
-            (consider prelude id))
-          (for (in (module-context-import mod))
-            (consider in id))
-          (if (or (build? spec) (build-dependent? spec mod))
-            (channel-put workch spec)
-            (completion-post! (hash-ref completions (module-id spec)) 'done))
-          (barrier-post! build-barrier))))
+      (let ((id (module-id spec)))
+        (with-barrier-error build-barrier
+          (with-catch
+           (lambda (e)
+             (completion-try-error! (hash-ref completions id) e)
+             (raise e))
+           (lambda ()
+             (let* ((file (spec-file spec settings))
+                    (mod (import/mx file))
+                    (expanded-id (expander-context-id mod)))
+               (when (with-lock import-mx (lambda () (hash-key? source-identities file)))
+                 (unless (eq? id expanded-id)
+                   (error "module identity changed between native read and expansion" file)))
+               ;; A fresh child must wait for its custom language before use.
+               (alet (prelude (core-context-prelude mod))
+                 (consider prelude expanded-id))
+               (for (in (module-context-import mod))
+                 (consider in expanded-id))
+               (if (or (build? spec) (build-dependent? spec mod))
+                 (channel-put workch spec)
+                 (completion-post! (hash-ref completions id) 'done))
+               (barrier-post! build-barrier)))))))
 
     (def (consider in self)
       (cond
@@ -561,12 +571,36 @@ TODO:
             (dependency-build-order buildspec module-id (cut spec-file <> settings)))
            (workers
             (map (lambda (i) (spawn/name `(worker ,i) build-worker))
-                 (iota build-worker-count))))
-      (for (spec ordered-specs)
-        (spawn/name `(build ,(spec-file spec settings)) build-coordinator spec))
-      (barrier-wait! build-barrier)
-      (channel-close workch)
-      (for-each thread-join! workers))))
+                 (iota build-worker-count)))
+           (coordinators
+            (map (lambda (spec)
+                   (spawn/name `(build ,(spec-file spec settings)) build-coordinator spec))
+                 ordered-specs))
+           (worker-has-err? #f)
+           (worker-err #f))
+      (unwind-protect
+        (begin
+          (barrier-wait! build-barrier)
+          (channel-close workch)
+          (for-each
+           (lambda (w)
+             (with-catch
+              (lambda (e)
+                (unless worker-has-err?
+                  (set! worker-has-err? #t)
+                  (set! worker-err (if (uncaught-exception? e) (uncaught-exception-reason e) e))))
+              (cut thread-join! w)))
+           workers)
+          (when worker-has-err?
+            (raise worker-err)))
+        (begin
+          (with-catch void (lambda () (channel-close workch)))
+          (hash-for-each
+           (lambda (_ c)
+             (completion-try-error! c 'build-aborted))
+           completions)
+          (for-each (lambda (w) (with-catch void (lambda () (thread-join! w)))) workers)
+          (for-each (lambda (c) (with-catch void (lambda () (thread-join! c)))) coordinators))))))
 
 ;; Dependencies may have been rebuilt since an earlier freshness check, including
 ;; in this invocation. Always observe the current file and library timestamps.

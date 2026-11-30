@@ -3,8 +3,10 @@
 ;;; :std/crypto/digest unit-tests
 
 (import :std/test
+        :std/error
         :std/iter
         :std/encoding/hex
+        :std/sync/barrier
         ./digest)
 (export digest-test)
 
@@ -59,4 +61,51 @@
         ("abc" "508c5e8c327c14e2e1a72ba34eeb452f37458b209ed63a294d999b4c86675982"))
        (blake2b512 ;; from https://tools.ietf.org/html/rfc7693
         ("abc" "ba80a53f981c4d0d6a2797b69f12f6e94c212f14685ac4b74b12bb6fdbffa2d17d87c5392aab792dc252d5de4533cc9518d38aa8dbf1925ab92386edd4009923"))
-       ))))
+       ))
+    (test-case "SMP concurrent digest update/copy/final storm (zero double-release/UAF)"
+      (let* ((vm-cores (##current-vm-processor-count))
+             (build-cores (let ((s (getenv "GERBIL_BUILD_CORES" #f)))
+                            (let ((v (and s (string->number s))))
+                              (if (and (fixnum? v) (fx> v 0)) v 0))))
+             (cores (max 4 (if (fx> vm-cores 1) vm-cores build-cores)))
+             (nworkers (fx* 2 cores))
+             (payload (string->utf8 "gerbil-smp-digest-stress-payload")))
+        (let loop ((round 0))
+          (when (fx< round 8)
+            (let* ((d (Digest::sha256))
+                   (bar (make-barrier (fx+ nworkers 1)))
+                   (final-wins (box 0))
+                   (mx (make-mutex 'digest-test))
+                   (workers
+                    (let mk ((i 0) (acc []))
+                      (if (fx< i nworkers)
+                        (mk (fx+ i 1)
+                            (cons
+                             (spawn/name `(smp-digest-w ,round ,i)
+                               (lambda ()
+                                 (barrier-post! bar)
+                                 (barrier-wait! bar)
+                                 (with-catch
+                                  (lambda (e)
+                                    (unless (ContractViolation? e)
+                                      (raise e)))
+                                  (lambda ()
+                                    (case (fxmodulo i 3)
+                                      ((0) (digest-update! d payload))
+                                      ((1)
+                                       (let ((cp (digest-copy d)))
+                                         (digest-final! cp)))
+                                      (else
+                                       (digest-final! d)
+                                       (with-lock mx
+                                         (lambda ()
+                                           (set-box! final-wins (fx+ (unbox final-wins) 1))))))))
+                                 'ok))
+                             acc))
+                        acc))))
+              (barrier-post! bar)
+              (barrier-wait! bar)
+              (for-each (lambda (th) (check (thread-join! th 5.0) => 'ok)) workers)
+              (check (unbox final-wins) => 1)
+              (check-exception (digest-final! d) ContractViolation?))
+            (loop (fx+ round 1))))))))

@@ -11,16 +11,24 @@
 
 (defstruct Digest
   ((type :- :foreign)  ; EVP_MD?
-   (ctx  :- :foreign)) ; EVP_MD_CTX?
+   (ctx  :- :foreign)  ; EVP_MD_CTX?
+   (mx   :- :mutex))
   constructor: :init!
   transparent: #f)
 
 (defmethod {:init! Digest}
   (lambda (self (type :~ EVP_MD? :- :foreign))
-    (let (ctx (check-pointer Digest:::init! (EVP_MD_CTX_new)))
-      (with-libcrypto-error Digest:::init! (EVP_DigestInit ctx type))
-      (set! self.type type)
-      (set! self.ctx ctx))))
+    (let ((ctx (check-pointer Digest:::init! (EVP_MD_CTX_new)))
+          (ok? #f))
+      (unwind-protect
+        (begin
+          (with-libcrypto-error Digest:::init! (EVP_DigestInit ctx type))
+          (set! self.type type)
+          (set! self.ctx ctx)
+          (set! self.mx (make-mutex 'digest))
+          (set! ok? #t))
+        (unless ok?
+          (foreign-release! ctx))))))
 
 (def (digest-size digest)
   => :fixnum
@@ -53,11 +61,12 @@
 
 (def (digest-copy (digest : Digest))
   => Digest
-  (let* ((ctx (digest-context digest))
-         (copy (make-instance (object-class digest))))
-    (with-libcrypto-error digest-copy
-      (EVP_MD_CTX_copy (Digest-ctx copy) ctx))
-    copy))
+  (do-with-lock digest.mx :- Digest
+    (let* ((ctx (digest-context digest))
+           (copy (make-instance (object-class digest))))
+      (with-libcrypto-error digest-copy
+        (EVP_MD_CTX_copy (Digest-ctx copy) ctx))
+      copy)))
 
 (def (digest-update! (digest : Digest)
                      (bytes  : :u8vector)
@@ -66,44 +75,50 @@
                      (end    :~ (in-range-inclusive? start (u8vector-length bytes))
                              :- :fixnum := (u8vector-length bytes)))
   => :void
-  (with-libcrypto-error digest-update!
-    (EVP_DigestUpdate (digest-context digest) bytes start end)))
+  (do-with-lock digest.mx
+    (with-libcrypto-error digest-update!
+      (EVP_DigestUpdate (digest-context digest) bytes start end))))
 
 (def (digest-final! (digest : Digest)
                     (bytes  :? :u8vector := #f))
   => :u8vector
-  (let* ((ctx (digest-context digest))
-         (size (EVP_MD_CTX_size ctx))
-         (bytes
-          (if bytes
-            (begin
-              (unless (fx= (u8vector-length bytes) size)
-                (raise-contract-violation digest-final! "invalid u8vector size" bytes size))
-              bytes)
-            (make-u8vector size))))
-    (with-libcrypto-error digest-final!
-      (EVP_DigestFinal ctx bytes))
-    (set! digest.ctx #f)
-    (foreign-release! ctx)
-    bytes))
+  (do-with-lock digest.mx :- :u8vector
+    (let* ((ctx (digest-context digest))
+           (size (EVP_MD_CTX_size ctx))
+           (bytes
+            (if bytes
+              (begin
+                (unless (fx= (u8vector-length bytes) size)
+                  (raise-contract-violation digest-final! "invalid u8vector size" bytes size))
+                bytes)
+              (make-u8vector size))))
+      (unwind-protect
+        (begin
+          (with-libcrypto-error digest-final!
+            (EVP_DigestFinal ctx bytes))
+          bytes)
+        (begin
+          (set! digest.ctx #f)
+          (foreign-release! ctx))))))
 
 (def (digest-update-from-reader! (digest : Digest)
                                  (reader : Reader))
   => :integer
   (declare (mostly-fixnum))
-  (let* ((ctx (digest-context digest))
-         (buffer (buffer-cache.get default-buffer-size)))
-    (let loop ((count 0 :- :integer))
-      => :integer
-      (let (rd (reader.read buffer))
-        (if (fx= rd 0)
-          (begin
-            (buffer-cache.put! buffer)
-            count)
-          (begin
-            (with-libcrypto-error digest-update-from-reader!
-              (EVP_DigestUpdate (digest-context digest) buffer 0 rd))
-            (loop (+ count rd))))))))
+  (do-with-lock digest.mx
+    (digest-context digest))
+  (let ((buffer (buffer-cache.get default-buffer-size)))
+    (:- (unwind-protect
+          (let loop ((count 0 :- :integer))
+            => :integer
+            (let (rd (reader.read buffer))
+              (if (fx= rd 0)
+                count
+                (begin
+                  (digest-update! digest buffer 0 rd)
+                  (loop (+ count rd))))))
+          (buffer-cache.put! buffer))
+        :integer)))
 
 (def (digest-from-reader! (digest : Digest)
                           (reader : Reader))
@@ -126,10 +141,17 @@
            (lambda (self)
              (let (type (evp-digest))
                (if type
-                 (let (ctx (check-pointer Digest:::init! (EVP_MD_CTX_new)))
-                   (with-libcrypto-error Digest:::init! (EVP_DigestInit ctx type))
-                   (set! (Digest-type self) type)
-                   (set! (Digest-ctx self) ctx))
+                 (let ((ctx (check-pointer Digest:::init! (EVP_MD_CTX_new)))
+                       (ok? #f))
+                   (unwind-protect
+                     (begin
+                       (with-libcrypto-error Digest:::init! (EVP_DigestInit ctx type))
+                       (set! (Digest-type self) type)
+                       (set! (Digest-ctx self) ctx)
+                       (set! (Digest-mx self) (make-mutex 'digest))
+                       (set! ok? #t))
+                     (unless ok?
+                       (foreign-release! ctx))))
                  (raise-contract-violation Digest:::init! "digest is not available in this configuration" 'name)))))
          (def (name (bytes : :u8vector))
            => :u8vector

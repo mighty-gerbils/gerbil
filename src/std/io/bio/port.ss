@@ -69,22 +69,23 @@
 (def (restore-bytes-to-port! (port :- :port) (buf :- :u8vector) (lo :- :fixnum) (hi :- :fixnum))
   => :void
   (using (port port : :byte-port)
-    (let* ((count    (fx- hi lo))
-           (existing (fx- port.rhi port.rlo)))
-      (cond
-       ((fx>= port.rlo count)
-        (let (new-rlo (fx- port.rlo count))
-          (subu8vector-move! buf lo hi port.rbuf new-rlo)
-          (set! port.rlo new-rlo)))
-       (else
-        (let* ((new-size (fx+ count existing))
-               (new-buf  (make-u8vector new-size)))
-          (subu8vector-move! buf lo hi new-buf 0)
-          (when (fx> existing 0)
-            (subu8vector-move! port.rbuf port.rlo port.rhi new-buf count))
-          (set! port.rbuf new-buf)
-          (set! port.rlo 0)
-          (set! port.rhi new-size)))))))
+    (do-with-lock port.mutex
+      (let* ((count    (fx- hi lo))
+             (existing (fx- port.rhi port.rlo)))
+        (cond
+         ((fx>= port.rlo count)
+          (let (new-rlo (fx- port.rlo count))
+            (subu8vector-move! buf lo hi port.rbuf new-rlo)
+            (set! port.rlo new-rlo)))
+         (else
+          (let* ((new-size (fx+ count existing))
+                 (new-buf  (make-u8vector new-size)))
+            (subu8vector-move! buf lo hi new-buf 0)
+            (when (fx> existing 0)
+              (subu8vector-move! port.rbuf port.rlo port.rhi new-buf count))
+            (set! port.rbuf new-buf)
+            (set! port.rlo 0)
+            (set! port.rhi new-size))))))))
 
 ;;; ---------------------------------------------------------------------------
 ;;; port-input-buffer: wraps a binary or textual port with a putback buffer
@@ -146,7 +147,9 @@
     (let* ((u8    (u8vector-ref pio.putback pio.rlo))
            (rlo+1 (fx+ pio.rlo 1)))
       (if (fx= rlo+1 pio.rhi)
-        (begin (buffer-cache.put! pio.putback) (set! pio.putback #f))
+        (let ((pb (%bio-take-putback! pio)))
+          (when pb
+            (buffer-cache.put! pb)))
         (set! pio.rlo rlo+1))
       u8)
     (read-u8 pio.port)))
@@ -173,8 +176,9 @@
           (set! pio.rlo (fx+ pio.rlo remaining)))))
       (when (fx> remaining 0)
         (let (buf (buffer-cache.get remaining))
-          (read-subu8vector buf 0 remaining pio.port)
-          (buffer-cache.put! buf))))))
+          (unwind-protect
+            (read-subu8vector buf 0 remaining pio.port)
+            (buffer-cache.put! buf)))))))
 
 (def (port-put-back (pio : port-input-buffer) (previous-input :~ (previous-input? fixnum?)))
   => :void
@@ -233,30 +237,33 @@
 ;; Close the port-input-buffer AND the underlying port.
 (def (port-close-input (pio : port-input-buffer))
   => :void
-  (unless pio.closed?
-    (set! pio.closed? #t)
-    (when pio.putback
-      (buffer-cache.put! pio.putback)
-      (set! pio.putback #f))
-    (let (exn #f)
-      (with-catch (lambda (e) (set! exn e)) (cut close-input-port pio.port))
-      (set! pio.port #f)
+  (when (%bio-try-claim-close! pio)
+    (let ((putback (%bio-take-putback! pio))
+          (port (%bio-take-slot1! pio))
+          (exn #f))
+      (unwind-protect
+        (when putback
+          (buffer-cache.put! putback))
+        (when port
+          (with-catch (lambda (e) (set! exn e)) (cut close-input-port port))))
       (when exn (raise exn)))))
 
 ;; Release the port-input-buffer without closing the underlying port.
 ;; Any unconsumed putback bytes are restored to the port's internal read buffer.
 (def (port-input-buffer-detach! (pio : port-input-buffer))
   => :void
-  (unless pio.closed?
-    (when (and pio.putback (fx< pio.rlo pio.rhi))
-      (if (binary-port? pio.port)
-        (restore-bytes-to-port! pio.port pio.putback pio.rlo pio.rhi)
-        (restore-chars-to-port! pio.port pio.putback pio.rlo pio.rhi)))
-    (when pio.putback
-      (buffer-cache.put! pio.putback)
-      (set! pio.putback #f))
-    (set! pio.closed? #t)
-    (set! pio.port #f)))
+  (when (%bio-try-claim-close! pio)
+    (let ((putback (%bio-take-putback! pio))
+          (port (%bio-take-slot1! pio))
+          (rlo pio.rlo)
+          (rhi pio.rhi))
+      (unwind-protect
+        (when (and putback port (fx< rlo rhi))
+          (if (binary-port? port)
+            (restore-bytes-to-port! port putback rlo rhi)
+            (restore-chars-to-port! port putback rlo rhi)))
+        (when putback
+          (buffer-cache.put! putback))))))
 
 ;;; ---------------------------------------------------------------------------
 ;;; string-port-input-buffer: lazily fills byte buffer from a textual port
@@ -396,15 +403,18 @@
 ;; continues to deliver the same content.
 (def (string-port-input-buffer-detach! (spib : string-port-input-buffer))
   => :void
-  (unless spib.closed?
-    (when (fx< spib.rlo spib.rhi)
-      (restore-chars-to-port! spib.port spib.buf spib.rlo spib.rhi))
-    (set! spib.closed? #t)
-    (when spib.cached?
-      (buffer-cache.put! spib.buf))
-    (set! spib.buf #f)
-    (set! spib.port #f)
-    (set! spib.cbuf #f)))
+  (when (%bio-try-claim-close! spib)
+    (let ((buf (%bio-take-slot1! spib))
+          (port spib.port)
+          (rlo spib.rlo)
+          (rhi spib.rhi))
+      (set! spib.port #f)
+      (set! spib.cbuf #f)
+      (unwind-protect
+        (when (and buf port (fx< rlo rhi))
+          (restore-chars-to-port! port buf rlo rhi))
+        (when (and buf spib.cached?)
+          (buffer-cache.put! buf))))))
 
 ;;; ---------------------------------------------------------------------------
 ;;; port-output-buffer: wraps an output port
@@ -432,23 +442,23 @@
 
 (def (port-close-output (pio : port-output-buffer))
   => :void
-  (unless pio.closed?
-    (set! pio.closed? #t)
-    (let ((flush-exn #f) (close-exn #f))
-      (with-catch (lambda (e) (set! flush-exn e)) (cut force-output pio.port))
-      (with-catch (lambda (e) (set! close-exn e)) (cut close-output-port pio.port))
-      (set! pio.port #f)
+  (when (%bio-try-claim-close! pio)
+    (let ((port (%bio-take-slot1! pio))
+          (flush-exn #f)
+          (close-exn #f))
+      (when port
+        (with-catch (lambda (e) (set! flush-exn e)) (cut force-output port))
+        (with-catch (lambda (e) (set! close-exn e)) (cut close-output-port port)))
       (cond
        ((or close-exn flush-exn) => raise)))))
 
 ;; Flush buffered output and release without closing the underlying port.
 (def (port-detach! (pio : port-output-buffer))
   => :void
-  (unless pio.closed?
-    (unwind-protect
-      (__port-flush pio)
-      (set! pio.closed? #t)
-      (set! pio.port #f))))
+  (when (%bio-try-claim-close! pio)
+    (let ((port (%bio-take-slot1! pio)))
+      (when port
+        (force-output port)))))
 
 ;;; ---------------------------------------------------------------------------
 ;;; string-port-output-buffer: drains UTF-8 byte buffer into a textual port
@@ -546,14 +556,16 @@
 ;; Flush buffered output and release without closing the underlying port.
 (def (string-port-output-buffer-detach! (spob : string-port-output-buffer))
   => :void
-  (unless spob.closed?
-    (unwind-protect
-      (string-port-flush spob)
-      (set! spob.closed? #t)
-      (when spob.cached?
-        (buffer-cache.put! spob.buf))
-      (set! spob.buf #f)
-      (set! spob.port #f))))
+  (when (%bio-try-claim-close! spob)
+    (let ((buf (%bio-take-slot1! spob))
+          (whi spob.whi))
+      (unwind-protect
+        (when (and buf (fx> whi 0))
+          (__string-port-drain! spob buf whi))
+        (begin
+          (set! spob.port #f)
+          (when (and buf spob.cached?)
+            (buffer-cache.put! buf)))))))
 
 ;;; ---------------------------------------------------------------------------
 ;;; Interface implementations

@@ -140,23 +140,20 @@ namespace: gxc
     (with-output-to-file [path: path . scheme-file-settings] fun)
     (record-compilation-file! path)))
 
-(def +gerbil-gsc+ #f)
+(def +gerbil-gsc+
+  (delay-atomic (getenv "GERBIL_GSC" default-gerbil-gsc)))
 (def (gerbil-gsc)
-  (unless +gerbil-gsc+
-    (set! +gerbil-gsc+ (getenv "GERBIL_GSC" default-gerbil-gsc)))
-  +gerbil-gsc+)
+  (force +gerbil-gsc+))
 
-(def +gerbil-gcc+ #f)
+(def +gerbil-gcc+
+  (delay-atomic (getenv "GERBIL_GCC" default-gerbil-gcc)))
 (def (gerbil-gcc)
-  (unless +gerbil-gcc+
-    (set! +gerbil-gcc+ (getenv "GERBIL_GCC" default-gerbil-gcc)))
-  +gerbil-gcc+)
+  (force +gerbil-gcc+))
 
-(def +gerbil-ar+ #f)
+(def +gerbil-ar+
+  (delay-atomic (getenv "GERBIL_AR" default-gerbil-ar)))
 (def (gerbil-ar)
-  (unless +gerbil-ar+
-    (set! +gerbil-ar+ (getenv "GERBIL_AR" default-gerbil-ar)))
-  +gerbil-ar+)
+  (force +gerbil-ar+))
 
 (def (gerbil-rpath gerbil-libdir)
   (string-append

@@ -101,15 +101,21 @@
 
 (defwriter-ext (write-f32 writer (float  : :flonum))
   (let (buf (buffer-cache.get 4))
-    (__float32-bytes! buf float)
-    (begin0 (writer.write buf)
-      (buffer-cache.put! buf))))
+    (:- (unwind-protect
+          (begin
+            (__float32-bytes! buf float)
+            (writer.write buf))
+          (buffer-cache.put! buf))
+        :fixnum)))
 
 (defwriter-ext (write-f64 writer (float  : :flonum))
   (let (buf (buffer-cache.get 8))
-    (__float64-bytes! buf float)
-    (begin0 (writer.write buf)
-      (buffer-cache.put! buf))))
+    (:- (unwind-protect
+          (begin
+            (__float64-bytes! buf float)
+            (writer.write buf))
+          (buffer-cache.put! buf))
+        :fixnum)))
 
 (def (bio-write-varuint (bio : basic-output-buffer) (uint : :integer) (max-bits : :fixnum))
   => :fixnum

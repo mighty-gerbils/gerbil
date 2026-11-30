@@ -148,14 +148,17 @@
       (raise-io-closed get-memory-output-u8vector "no buffer"))
     (if done?
       ;; Take ownership of the buffer directly rather than copying + caching.
-      ;; TODO: play nicer with the buffer cache. Make a copy
-      (let ((buf mem.buf) (whi mem.whi))
-        (set! mem.buf #f)
-        (set! mem.closed? #t)
-        (set! mem.cached? #f)
-        (when (fx< whi (u8vector-length buf))
-          (u8vector-shrink! buf whi))
-        buf)
+      ;; Claim close atomically so concurrent mem-close-output cannot double-put.
+      (if (%bio-try-claim-close! mem)
+        (let ((buf (%bio-take-slot1! mem))
+              (whi mem.whi))
+          (set! mem.cached? #f)
+          (unless buf
+            (raise-io-closed get-memory-output-u8vector "no buffer"))
+          (when (fx< whi (u8vector-length buf))
+            (u8vector-shrink! buf whi))
+          (:- buf :u8vector))
+        (raise-io-closed get-memory-output-u8vector "no buffer"))
       (subu8vector mem.buf 0 mem.whi))))
 
 (def (get-memory-output-string-utf8 (inst : interface-instance) (done? #t))

@@ -283,6 +283,131 @@ namespace: gxc
                        props)))
           (else runtime-props))))
 
+(cond-expand
+ (gerbil-smp
+  (extern namespace: #f
+    macro-lock-mutex!
+    macro-unlock-mutex!
+    macro-btq-owner
+    macro-mutex-state-not-abandoned
+    macro-lock-thread!
+    macro-unlock-thread!
+    macro-btq-link!
+    macro-mutex-lock!
+    macro-mutex-unlock!
+    ##mutex-signal-and-condvar-wait!
+    ##condvar-signal-no-reschedule!)
+
+  (def %ce-abandoned-mutex-exc-type
+    (##structure-type
+     (##continuation-capture
+      (lambda (k)
+        (##with-exception-handler
+         (lambda (e) (##continuation-return k e))
+         (lambda () (##thread-abandoned-mutex-action!)))))))
+
+  (def (%ce-abandoned-mutex-exc? e)
+    (declare (not safe) (not interrupts-enabled))
+    (and (##structure? e)
+         (##eq? (##structure-type e) %ce-abandoned-mutex-exc-type)))
+
+  (def (%ce-mx-owned-by? mx self)
+    (declare (not safe) (not interrupts-enabled))
+    (macro-lock-mutex! mx)
+    (let ((owned? (##eq? (macro-btq-owner mx) self)))
+      (macro-unlock-mutex! mx)
+      owned?))
+
+  (def (%ce-mx-trylock-into! mx self state)
+    (declare (not safe) (not interrupts-enabled))
+    (##check-heap-limit)
+    (macro-lock-mutex! mx)
+    (if (##eq? (macro-btq-owner mx) (macro-mutex-state-not-abandoned))
+      (begin
+        (macro-lock-thread! self)
+        (macro-btq-link! mx self)
+        (macro-unlock-thread! self)
+        (macro-unlock-mutex! mx)
+        (##vector-set! state 0 2)
+        #t)
+      (begin
+        (macro-unlock-mutex! mx)
+        #f)))
+
+  (def (%ce-mx-lock-slow! mx self state)
+    (declare (not safe) (not interrupts-enabled))
+    (unless (%ce-mx-owned-by? mx self)
+      (##vector-set! state 0 1))
+    (macro-mutex-lock! mx #f self)
+    (##vector-set! state 0 2)
+    #t)
+
+  (def (%ce-mx-lock-into! mx self state)
+    (declare (not safe) (not interrupts-enabled))
+    (unless (%ce-mx-trylock-into! mx self state)
+      (%ce-mx-lock-slow! mx self state)))
+
+  (def (%ce-mx-unlock-if-held! mx self state)
+    (declare (not safe) (not interrupts-enabled))
+    (let ((st (##vector-ref state 0)))
+      (when (or (##fx= st 2) (##fx= st 1))
+        (##vector-set! state 0 3)
+        (when (%ce-mx-owned-by? mx self)
+          (macro-mutex-unlock! mx))
+        #!void)))
+
+  (def (%ce-mx-call-uninterruptible! mx thunk)
+    (declare (not interrupts-enabled))
+    (let ((self (##current-thread))
+          (state (##vector 0))
+          (has-err? #f)
+          (err-val #f))
+      (unless (%ce-mx-trylock-into! mx self state)
+        (let acquire ()
+          (##continuation-capture
+           (lambda (cont)
+             (##with-exception-handler
+              (lambda (e)
+                (declare (not interrupts-enabled))
+                (unless (or has-err? (%ce-abandoned-mutex-exc? e))
+                  (set! has-err? #t)
+                  (set! err-val e))
+                (##continuation-return cont #f))
+              (lambda ()
+                (declare (not interrupts-enabled))
+                (unless (%ce-mx-owned-by? mx self)
+                  (macro-mutex-lock! mx #f self))
+                (##vector-set! state 0 2)
+                #t))))
+          (unless (##fx= (##vector-ref state 0) 2)
+            (if (%ce-mx-owned-by? mx self)
+              (##vector-set! state 0 2)
+              (acquire)))))
+      (let* ((eh (##current-exception-handler))
+             (res
+              (##with-exception-handler
+               (lambda (e)
+                 (declare (not interrupts-enabled))
+                 (%ce-mx-unlock-if-held! mx self state)
+                 (eh e))
+               (lambda ()
+                 (let ((r (thunk)))
+                   (%ce-mx-unlock-if-held! mx self state)
+                   r)))))
+        (when has-err?
+          (raise err-val))
+        res))))
+ (else
+  (def (%ce-mx-lock-into! mx self state)
+    (mutex-lock! mx)
+    (##vector-set! state 0 2))
+  (def (%ce-mx-unlock-if-held! mx self state)
+    (when (##fx= (##vector-ref state 0) 2)
+      (##vector-set! state 0 3)
+      (mutex-unlock! mx)))
+  (def (%ce-mx-call-uninterruptible! mx thunk)
+    (with-lock mx thunk))))
+
 ;; Parallel build support. Fixed workers start while the frontend produces work,
 ;; as in the installed Darwin streaming executor. Dependencies are completion
 ;; records, not Scheme threads waiting for a bounded native-worker permit.
@@ -307,6 +432,11 @@ namespace: gxc
   (def active 0)
   (def first-error? #f)
   (def first-error #f)
+
+  (def (broadcast!)
+    (cond-expand
+     (gerbil-smp (##condvar-signal-no-reschedule! cv #t))
+     (else (condition-variable-broadcast! cv))))
 
   (def (submit! thunk name dependencies paths key)
     (unless (and (list? dependencies) (andmap compile-output-result? dependencies))
@@ -339,8 +469,8 @@ namespace: gxc
                        (ormap compile-output-result-failed? dependencies))
                  (for-each (lambda (entry) (set! (compile-output-result-callbacks (car entry)) (cdr entry))) callbacks)
                  (set! outputs index)
-                 (set! back queue)
-                 (condition-variable-broadcast! cv)))))
+                 (set! back queue)))))
+         (broadcast!)
          result))))
 
   (def (output-job path key)
@@ -349,66 +479,151 @@ namespace: gxc
         (alet (entry (hash-get outputs path))
           (and (equal? (cdr entry) key) (car entry))))))
 
-  (def (next-job)
-    (mutex-lock! mx)
-    (let wait ()
-      (cond
-       ((pair? front)
-        (let (job (car front))
-          (set! front (cdr front))
-          (set! active (fx1+ active))
-          (mutex-unlock! mx)
-          job))
-       ((pair? back) (set! front (reverse! back)) (set! back []) (wait))
-       ((and producer-closed? (fxzero? active)) (mutex-unlock! mx) #f)
-       (else (mutex-unlock! mx cv) (mutex-lock! mx) (wait)))))
+  ;; Async-interrupt-safe dequeue recording the claimed job into `job-box`
+  ;; atomically alongside `active += 1` so the caller's `unwind-protect` never
+  ;; leaks `active` or abandons `mx`.
+  (def (next-job-into! job-box)
+    (let loop ()
+      (let* ((self (##current-thread))
+             (state (##vector 0))
+             (eh (##current-exception-handler))
+             (res
+              (##with-exception-handler
+               (lambda (e)
+                 (declare (not interrupts-enabled))
+                 (%ce-mx-unlock-if-held! mx self state)
+                 (eh e))
+               (lambda ()
+                 (%ce-mx-lock-into! mx self state)
+                 (let wait ()
+                   (cond
+                    ((pair? front)
+                     (let ()
+                       (declare (not interrupts-enabled))
+                       (let* ((job (car front))
+                              (pre-failed? (compile-job-record-failed? job)))
+                         (set! front (cdr front))
+                         (set! active (fx1+ active))
+                         (##vector-set! job-box 0 job)
+                         (%ce-mx-unlock-if-held! mx self state)
+                         (cons job pre-failed?))))
+                    ((pair? back)
+                     (set! front (reverse! back))
+                     (set! back [])
+                     (wait))
+                    ((and producer-closed? (fxzero? active))
+                     (%ce-mx-unlock-if-held! mx self state)
+                     #f)
+                    (else
+                     (cond-expand
+                      (gerbil-smp
+                       (let ()
+                         (declare (not interrupts-enabled))
+                         (##vector-set! state 0 3)
+                         (##mutex-signal-and-condvar-wait! mx cv #t)))
+                      (else
+                       (let ()
+                         (declare (not interrupts-enabled))
+                         (##vector-set! state 0 3)
+                         (mutex-unlock! mx cv))))
+                     'retry)))))))
+        (if (eq? res 'retry)
+          (loop)
+          res))))
 
-  (def (complete! job success? value)
-    (with-lock mx
-      (lambda ()
-        (let* ((result (compile-job-record-result job))
-               (callbacks (compile-output-result-callbacks result))
-               ;; Allocate queue cells before changing completion or counters.
-               (ready (filter (lambda (dependent) (fx= (compile-job-record-remaining dependent) 1)) callbacks))
-               (queue (append ready back)))
-          (when (and (not success?) (not first-error?))
-            (set! first-error? #t)
-            (set! first-error value))
-          (set! (compile-output-result-completed? result) #t)
-          (set! (compile-output-result-failed? result) (not success?))
-          (for-each
-           (lambda (dependent)
-             (unless success? (set! (compile-job-record-failed? dependent) #t))
-             (set! (compile-job-record-remaining dependent) (fx1- (compile-job-record-remaining dependent))))
-           callbacks)
-          (set! (compile-output-result-callbacks result) [])
-          (set! back queue))
-        (set! active (fx1- active))
-        (condition-variable-broadcast! cv))))
+  ;; Uninterruptible exactly-once job completion keyed on `done-box`.
+  (def (complete-once! job done-box success? value)
+    (let ((did-complete?
+           (%ce-mx-call-uninterruptible!
+            mx
+            (lambda ()
+              (if (##vector-ref done-box 0)
+                #f
+                (begin
+                  (##vector-set! done-box 0 #t)
+                  (let* ((result (compile-job-record-result job))
+                         (callbacks (compile-output-result-callbacks result))
+                         ;; Allocate queue cells before changing completion or counters.
+                         (ready (filter (lambda (dependent) (fx= (compile-job-record-remaining dependent) 1)) callbacks))
+                         (queue (append ready back)))
+                    (when (and (not success?) (not first-error?))
+                      (set! first-error? #t)
+                      (set! first-error value))
+                    (set! (compile-output-result-completed? result) #t)
+                    (set! (compile-output-result-failed? result) (not success?))
+                    (for-each
+                     (lambda (dependent)
+                       (unless success? (set! (compile-job-record-failed? dependent) #t))
+                       (set! (compile-job-record-remaining dependent) (fx1- (compile-job-record-remaining dependent))))
+                     callbacks)
+                    (set! (compile-output-result-callbacks result) [])
+                    (set! back queue))
+                  (set! active (fx1- active))
+                  #t))))))
+      (when did-complete?
+        (broadcast!))))
 
   (def (worker)
     (let loop ()
-      (alet (job (next-job))
-        (with-catch
-         (lambda (error) (complete! job #f error))
-         (lambda ()
-           (if (compile-job-record-failed? job)
-             (complete! job #f #f)
-             (begin
-               (with-verbose-mutex (displayln "... execute compile job " (compile-job-record-name job)))
-               ((compile-job-record-body job))
-               (complete! job #t #f)))))
-        (loop))))
+      (let ((job-box (##vector #f))
+            (done-box (##vector #f))
+            (has-err-box (##vector #f))
+            (err-box (##vector #f)))
+        (let ((continue?
+               (unwind-protect
+                 (let ((entry (next-job-into! job-box)))
+                   (if entry
+                     (let ((job (car entry))
+                           (pre-failed? (cdr entry)))
+                       (with-catch
+                        (lambda (err)
+                          (##vector-set! has-err-box 0 #t)
+                          (##vector-set! err-box 0 err))
+                        (lambda ()
+                          (unless pre-failed?
+                            (with-verbose-mutex (displayln "... execute compile job " (compile-job-record-name job)))
+                            ((compile-job-record-body job)))))
+                       (complete-once! job done-box
+                                       (and (not pre-failed?) (not (##vector-ref has-err-box 0)))
+                                       (##vector-ref err-box 0))
+                       #t)
+                     #f))
+                 (let ((job (##vector-ref job-box 0)))
+                   (when job
+                     (complete-once! job done-box #f
+                                     (if (##vector-ref has-err-box 0)
+                                       (##vector-ref err-box 0)
+                                       'compile-worker-aborted)))))))
+          (when continue?
+            (loop))))))
 
   (def workers
     (map (lambda (index) (make-thread worker `(compile-worker ,index)))
-         (iota (max 1 __available-cores))))
+         (iota (max 1 (available-build-cores)))))
   (for-each thread-start! workers)
 
   (def (close!)
-    (with-lock mx (lambda () (set! producer-closed? #t) (condition-variable-broadcast! cv)))
-    (for-each join! workers)
-    (when first-error? (raise first-error)))
+    (%ce-mx-call-uninterruptible!
+     mx
+     (lambda ()
+       (set! producer-closed? #t)))
+    (broadcast!)
+    (let ((join-has-err? #f)
+          (join-err #f))
+      (for-each
+       (lambda (w)
+         (with-catch
+          (lambda (e)
+            (unless join-has-err?
+              (set! join-has-err? #t)
+              (set! join-err e)))
+          (cut join! w)))
+       workers)
+      (let-values (((err? err)
+                    (with-lock mx (lambda () (values first-error? first-error)))))
+        (cond
+         (err? (raise err))
+         (join-has-err? (raise join-err))))))
   (make-compile-executor submit! close! output-job))
 
 (def (current-or-open-compile-executor)
