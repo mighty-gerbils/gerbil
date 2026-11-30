@@ -37,21 +37,21 @@
          (build-prefix (getenv "GERBIL_BUILD_PREFIX" (gerbil-home)))
          (libdir (path-expand "lib" build-prefix))
          (bindir (path-expand "bin" build-prefix)))
-    (for-each
-      (lambda (tool)
-        (displayln ">>> Building AOT tool " tool)
-        (let (staging
-              (create-temporary-directory
-               [path: (path-expand ".aot-tool" bindir) permissions: #o700]))
-          (unwind-protect
-            (begin
-              (make (list (aot-tool tool))
-                srcdir: srcdir
-                libdir: libdir
-                bindir: staging
-                force: #t
-                debug: #f)
+    (displayln ">>> Building AOT tools " (string-join aot-tools " "))
+    (let (staging
+          (create-temporary-directory
+           [path: (path-expand ".aot-tool" bindir) permissions: #o700]))
+      (unwind-protect
+        (begin
+          (make (map aot-tool aot-tools)
+            srcdir: srcdir
+            libdir: libdir
+            bindir: staging
+            force: #f
+            debug: #f)
+          (for-each
+            (lambda (tool)
               (rename-file (path-expand tool staging)
                            (path-expand tool bindir) #t))
-            (delete-file-or-directory staging #t))))
-      aot-tools)))
+            aot-tools))
+        (delete-file-or-directory staging #t)))))

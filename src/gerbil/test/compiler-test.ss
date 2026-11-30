@@ -679,7 +679,79 @@
                                                    (set! ran-compile? #t)
                                                    '(quote #!void))))
           (gx#eval-syntax* '(%#begin (%#declare (block))))
-          (check ran-compile? => #t))))))
+          (check ran-compile? => #t))))
+    (test-case "parallel compile-exe cleanup and multi-file gxc -exe macro barrier"
+      (let* ((tmp (make-temporary-file-name "parallel-exe-test"))
+             (libdir (path-expand "lib" tmp))
+             (srcdir (path-expand "src" tmp))
+             (gxc-bin (path-expand "~~bin/gxc"))
+             (saved-lp (load-path)))
+        (create-directory* libdir)
+        (create-directory* srcdir)
+        (add-load-path! libdir)
+        (unwind-protect
+          (begin
+            ;; 1. Multi-file CLI `gxc -O -exe` must enforce the per-file barrier
+            ;;    so muse.ss sees mdef.ss's compiled syntax module, remain quiet
+            ;;    without -V, and build a working executable.
+            (let ((mdef (path-expand "mdef.ss" srcdir))
+                  (muse (path-expand "muse.ss" srcdir))
+                  (goodbin (path-expand "good-bin" tmp))
+                  (badbin (path-expand "bad-link-bin" tmp)))
+              (call-with-output-file mdef
+                (lambda (p)
+                  (display "package: trackb-test\n(export #t)\n(defrule (double-val x) (+ x x))\n(def (base-val) 21)\n" p)))
+              (call-with-output-file muse
+                (lambda (p)
+                  (display "package: trackb-test\n(import :trackb-test/mdef)\n(export main)\n(def (main . _) (displayln (double-val (base-val))))\n" p)))
+              (when (file-exists? gxc-bin)
+                (let* ((base-env (map (lambda (e) (string-append (car e) "=" (cdr e)))
+                                      (filter (lambda (e) (not (string=? (car e) "GERBIL_LOADPATH")))
+                                              (get-environment-variables))))
+                       (env (cons (string-append "GERBIL_LOADPATH=" libdir) base-env))
+                       (proc (open-process [path: gxc-bin
+                                            arguments: ["-O" "-exe" "-o" goodbin "-d" libdir mdef muse]
+                                            environment: env
+                                            stdout-redirection: #t
+                                            stderr-redirection: #t]))
+                       (gxc-out (read-line proc #f))
+                       (st (process-status proc)))
+                  (close-port proc)
+                  (check st => 0)
+                  (check gxc-out => "")
+                  (check (file-exists? goodbin) => #t)
+                  (let* ((run (open-process [path: goodbin
+                                             stdout-redirection: #t
+                                             stderr-redirection: #t]))
+                         (out (read-line run))
+                         (rst (process-status run)))
+                    (close-port run)
+                    (check rst => 0)
+                    (check out => "42"))))
+              ;; 2. Failing parallel compile-exe must clean up its private .objects
+              ;;    temp directory cleanly (zero leaked temp dirs or stderr noise).
+              (let ((diag (call-with-output-string
+                            (lambda (errp)
+                              (parameterize ((current-output-port (open-output-string))
+                                             (current-error-port errp)
+                                             (current-expander-context (make-top-context)))
+                                (check-exception
+                                 (begin
+                                   (compile-module muse [output-dir: libdir invoke-gsc: #f optimize: #t])
+                                   (compile-exe muse [output-dir: libdir
+                                                      output-file: badbin
+                                                      invoke-gsc: #t
+                                                      parallel: #t
+                                                      gsc-options: ["-ld-options" "-lnonexistent_gerbil_trackb_lib"]])
+                                   (execute-pending-compile-jobs!))
+                                 true))))))
+                (check (> (string-length diag) 0) => #t)
+                (check (file-exists? badbin) => #f)
+                (check (file-exists? (string-append badbin "__exe.scm.objects")) => #f))))
+          (begin
+            (set-load-path! saved-lp)
+            (when (file-exists? tmp)
+              (delete-file-or-directory tmp #t))))))))
 
 (def compiler-builtins-test
   (test-suite "compiler builtins support"

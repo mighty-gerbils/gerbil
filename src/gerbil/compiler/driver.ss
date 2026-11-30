@@ -498,21 +498,25 @@ namespace: gxc
               (invoke (gerbil-gsc)
                       ["-link" gsc-link-opts ... libgerbil-c ... plan-c ... output-scm])))
           (def (link-executable)
-            (invoke (gerbil-gcc)
-                    ["-w" "-o" output-bin
-                     plan-o ...
-                     output-o output_-o
-                     (if shared-libgerbil? [] libgerbil-o) ...
-                     output-ld-opts ...
-                     rpaths ...
-                     "-L" gerbil-libdir
-                     (if shared-libgerbil? ["-lgerbil"] []) ...
-                     "-lgambit"
-                     (if shared-libgerbil? [] libgerbil-ld-opts) ...])
-            (for-each delete-file [output-c output_-c output-o output_-o])
-            (delete-directory* private))
+            (unwind-protect
+              (begin
+                (invoke (gerbil-gcc)
+                        ["-w" "-o" output-bin
+                         plan-o ...
+                         output-o output_-o
+                         (if shared-libgerbil? [] libgerbil-o) ...
+                         output-ld-opts ...
+                         rpaths ...
+                         "-L" gerbil-libdir
+                         (if shared-libgerbil? ["-lgerbil"] []) ...
+                         "-lgambit"
+                         (if shared-libgerbil? [] libgerbil-ld-opts) ...])
+                (for-each delete-file [output-c output_-c output-o output_-o]))
+              (when (file-exists? private)
+                (delete-directory* private))))
           (if (current-compile-parallel)
-            (let* ((entries
+            (let* ((_ (register-exe-temp-dir! private))
+                   (entries
                     (map (lambda (entry)
                            (let* ((c (cadr entry))
                                   (generation
@@ -659,22 +663,37 @@ namespace: gxc
       (with-output-to-scheme-file output-scm
         (cut generate-stub [runtime ... deps ... bin-scm]))
       (when (current-compile-invoke-gsc)
-        (let (compile-it
-              (lambda ()
-                (invoke (gerbil-gsc)
-                        ["-link" "-o" output-c_ gsc-link-opts ... output-scm])
-                (invoke (gerbil-gsc)
-                        ["-obj" gsc-cc-opts ... gsc-static-opts ...
-                         output-c output-c_])
-                (invoke (gerbil-gcc)
-                        ["-w" "-o" output-bin
-                         output-o output-o_ output-ld-opts ...
-                         (if (gerbil-enable-shared?) [rpath] []) ...
-                         "-L" gerbil-libdir "-lgambit"
-                         default-ld-options ...])))
+        (let ((obj-opts [gsc-cc-opts ... gsc-static-opts ...]))
+          (def (prepare-link)
+            (invoke (gerbil-gsc)
+                    ["-link" "-o" output-c_ gsc-link-opts ... output-scm]))
+          (def (compile-obj c-path)
+            (gsc-compile-object (gerbil-gsc) c-path obj-opts))
+          (def (link-executable)
+            (invoke (gerbil-gcc)
+                    ["-w" "-o" output-bin
+                     output-o output-o_ output-ld-opts ...
+                     (if (gerbil-enable-shared?) [rpath] []) ...
+                     "-L" gerbil-libdir "-lgambit"
+                     default-ld-options ...]))
           (if (current-compile-parallel)
-            (add-compile-job! compile-it)
-            (compile-it))))))
+            (let* ((preparation
+                    (add-compile-job! prepare-link
+                                      `(prepare-executable-link ,output-bin)))
+                   (objects
+                    (map (lambda (c)
+                           (add-compile-job! (cut compile-obj c)
+                                             `(compile-executable-object ,c)
+                                             [preparation]))
+                         [output-c output-c_])))
+              (add-compile-job! link-executable
+                                `(link-executable ,output-bin)
+                                objects))
+            (begin
+              (prepare-link)
+              (compile-obj output-c)
+              (compile-obj output-c_)
+              (link-executable)))))))
 
   (let* ((output-bin (compile-exe-output-file ctx opts))
          (output-scm (string-append output-bin "__exe.scm")))
@@ -1350,6 +1369,24 @@ namespace: gxc
 (def +gsc-worker-pool-mx+ (make-mutex 'compiler/gsc-worker-pool))
 (def +gsc-worker-pool+ (make-hash-table))
 (def +gsc-worker-max-jobs+ 64)
+(def +pending-exe-temp-dirs+ [])
+
+(def (register-exe-temp-dir! dir)
+  (with-driver-mutex
+   (set! +pending-exe-temp-dirs+ (cons dir +pending-exe-temp-dirs+))))
+
+(def (cleanup-exe-temp-dirs!)
+  (let (temp-dirs
+        (with-driver-mutex
+         (let (ds +pending-exe-temp-dirs+)
+           (set! +pending-exe-temp-dirs+ [])
+           ds)))
+    (for-each (lambda (dir)
+                (when (file-exists? dir)
+                  (delete-directory* dir)))
+              temp-dirs)))
+
+(register-compile-executor-cleanup! cleanup-exe-temp-dirs!)
 
 ;; Persistent gsc -i loop: compiles Scheme files via compile-file-to-target
 ;; without re-spawning gsc and re-parsing _gambit#.scm on every module.
