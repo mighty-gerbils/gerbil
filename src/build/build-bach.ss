@@ -169,19 +169,33 @@
           [(string-append (cond-expand (darwin "-Wl,-rpath,") (else "-Wl,-rpath="))
 		                  gambit-libdir)]
           [])))
-  (displayln "... link " output-bin)
-  (invoke (gerbil-gsc)
-          ["-link" "-o" bach-link-c
-           "-track-scheme"
-           gsc-gx-macros ...
-           builtin-modules-scm ...
-           bach-main-scm])
-  (for-each (lambda (path-c)
-              (add-compile-job!
-               (lambda () (invoke (gerbil-gsc) ["-obj" "-cc-options" compiler-debug-option path-c]))
-               `(compile ,path-c)))
-            [builtin-modules-c ... bach-main-c bach-link-c])
-  (execute-pending-compile-jobs!)
+  (let ((debug? (getenv "GERBIL_BUILD_DEBUG" #f)))
+    (displayln "... compile " output-bin " modules")
+    (for-each (lambda (path-scm)
+                (add-compile-job!
+                 (lambda ()
+                   (invoke (gerbil-gsc)
+                           ["-c" "-track-scheme"
+                            gsc-gx-macros ...
+                            path-scm]))
+                 `(compile-c ,path-scm)))
+              [builtin-modules-scm ... bach-main-scm])
+    (execute-pending-compile-jobs!)
+    (displayln "... link " output-bin)
+    (invoke (gerbil-gsc)
+            ["-link" "-o" bach-link-c
+             builtin-modules-c ...
+             bach-main-c])
+    (for-each (lambda (path-c)
+                (add-compile-job!
+                 (lambda ()
+                   (invoke (gerbil-gsc)
+                           ["-obj"
+                            (if debug? ["-cc-options" compiler-debug-option] []) ...
+                            path-c]))
+                 `(compile ,path-c)))
+              [builtin-modules-c ... bach-main-c bach-link-c])
+    (execute-pending-compile-jobs!))
   (displayln "... build " output-bin)
   (invoke (gerbil-gcc)
           [(link-output-options output-bin) ...

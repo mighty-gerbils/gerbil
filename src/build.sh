@@ -174,7 +174,25 @@ finalize_stage1 () {
   (cd "${target_bin}" && ln -sf gerbil gxc)
 }
 
+enable_gcc_fast_macro_flags() {
+  case " ${CORCXXFLAGS_GAMBUILD:-} " in
+    *" -ftrack-macro-expansion=0 "*) return 0 ;;
+  esac
+  local gambuild="${GERBIL_BUILD_PREFIX}/bin/gambuild-C"
+  if [ -x "$gambuild" ]; then
+    # GCC otherwise retains expansion history for Gambit's C macros, spiking RSS.
+    if native_cc="$("$gambuild" C_COMPILER)" &&
+       [ -n "$native_cc" ] &&
+       (set -f; $native_cc -Werror -ftrack-macro-expansion=0 -x c -fsyntax-only /dev/null) >/dev/null 2>&1 &&
+       native_flags="$("$gambuild" CORCXXFLAGS_GAMBUILD)"; then
+      CORCXXFLAGS_GAMBUILD="-ftrack-macro-expansion=0 $native_flags"
+      export CORCXXFLAGS_GAMBUILD
+    fi
+  fi
+}
+
 build_stage0 () {
+  enable_gcc_fast_macro_flags
   local target_bin="${GERBIL_STAGE0}/bin"
   local target_lib="${GERBIL_STAGE0}/lib"
 
@@ -198,6 +216,7 @@ build_stage0 () {
 }
 
 build_stage1 () {
+  enable_gcc_fast_macro_flags
   ## constants
   local target_bin="${GERBIL_BUILD_PREFIX}/bin"
   local target_lib="${GERBIL_BUILD_PREFIX}/lib"
@@ -234,6 +253,7 @@ build_stage1 () {
 }
 
 build_stage1_bach () {
+  enable_gcc_fast_macro_flags
   ## constants
   local target_bin="${GERBIL_BUILD_PREFIX}/bin"
   local target_lib="${GERBIL_BUILD_PREFIX}/lib"
@@ -278,15 +298,7 @@ build_stdlib () {
   (
     cd std
     if [ "${GERBIL_BUILD_TARGET:-C}" = C ]; then
-      gambuild="$GERBIL_BUILD_PREFIX/bin/gambuild-C"
-      # GCC otherwise retains expansion history for Gambit's C macros, spiking RSS.
-      if native_cc="$("$gambuild" C_COMPILER)" &&
-         [ -n "$native_cc" ] &&
-         (set -f; $native_cc -Werror -ftrack-macro-expansion=0 -x c -fsyntax-only /dev/null) >/dev/null 2>&1 &&
-         native_flags="$("$gambuild" CORCXXFLAGS_GAMBUILD)"; then
-        CORCXXFLAGS_GAMBUILD="-ftrack-macro-expansion=0 $native_flags"
-        export CORCXXFLAGS_GAMBUILD
-      fi
+      enable_gcc_fast_macro_flags
       # Exit the expander frontend before starting native gsc/C compilation.
       plan_dir="$(mktemp -d "${TMPDIR:-/tmp}/gerbil-stdlib.XXXXXXXX")" || exit 1
       trap 'rm -rf -- "$plan_dir"' EXIT
@@ -305,16 +317,19 @@ debug_stdlib () {
 
 build_libgerbil () {
   feedback_low "Building libgerbil"
+  enable_gcc_fast_macro_flags
   gxi ./build/build-libgerbil.ss || die
 }
 
 build_lang () {
   feedback_low "Building languages"
+  enable_gcc_fast_macro_flags
   (cd lang && gxi ./build.ss) || die
 }
 
 build_tools () {
   feedback_low "Building gerbil tools"
+  enable_gcc_fast_macro_flags
   (cd tools && gxi ./build.ss) || die
   ${CC:-cc} -std=c11 -O2 -Wall -Wextra tools/gxexec.c -o "${GERBIL_BUILD_PREFIX}/bin/gxexec.tmp" || die
   mv -f "${GERBIL_BUILD_PREFIX}/bin/gxexec.tmp" "${GERBIL_BUILD_PREFIX}/bin/gxexec" || die
