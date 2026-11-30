@@ -10,7 +10,7 @@ namespace: gxc
         "base"
         "compile"
         "optimize")
-(export compile-module compile-exe
+(export compile-module compile-exe gsc-compile-object
         call-with-compilation-output read-compilation-output execute-compilation-output)
 
 (extern namespace: #f gerbil-path create-temporary-directory) ;; needed until bootstrap re-generated
@@ -426,11 +426,9 @@ namespace: gxc
                         (not scm-path)
                         (file-newer? scm-path o-path))
                 (let (gsc-cc-opts (gsc-cc-options static: #f))
-                  (invoke (gerbil-gsc)
-                          ["-obj"
-                           gsc-cc-opts ...
-                           gsc-static-opts ...
-                           c-path])))
+                  (gsc-compile-object (gerbil-gsc)
+                                      c-path
+                                      [gsc-cc-opts ... gsc-static-opts ...])))
               (unlock)))))
 
       (with-driver-mutex (create-directory* (path-directory output-bin)))
@@ -1151,13 +1149,157 @@ namespace: gxc
   (ormap (lambda (prefix) (string-prefix? prefix rel))
          bundle-excluded-std-prefixes))
 
+(def +gambuild-obj-config-cache+ (make-hash-table))
+
+(def (env-list-ref env name)
+  (and (list? env)
+       (let (prefix (string-append name "="))
+         (let loop ((rest env))
+           (match rest
+             ([entry . tail]
+              (if (string-prefix? prefix entry)
+                (substring entry (string-length prefix) (string-length entry))
+                (loop tail)))
+             (else #f))))))
+
+(def (simple-shell-flags? str)
+  (let (len (string-length str))
+    (let loop ((i 0))
+      (if (fx< i len)
+        (let (c (string-ref str i))
+          (if (or (eqv? c #\") (eqv? c #\') (eqv? c #\$) (eqv? c #\`) (eqv? c #\\))
+            #f
+            (loop (fx1+ i))))
+        #t))))
+
+(def (split-simple-flags str)
+  (and (string? str)
+       (simple-shell-flags? str)
+       (let* ((normalized
+               (string-map (lambda (c)
+                             (if (or (eqv? c #\tab) (eqv? c #\newline) (eqv? c #\return))
+                               #\space
+                               c))
+                           str))
+              (parts (filter not-string-empty? (string-split normalized #\space))))
+         parts)))
+
+(def (query-gambuild-var gambuild var environment)
+  (with-catch
+   (lambda (_) #f)
+   (lambda ()
+     (let* ((proc (open-process [path: gambuild arguments: [var]
+                                       (if environment [environment: environment] []) ...
+                                       stdout-redirection: #t
+                                       stderr-redirection: #f]))
+            (out (read-line proc #f))
+            (status (process-status proc)))
+       (close-port proc)
+       (and (zero? status) (string? out) out)))))
+
+(def (gambuild-obj-config program environment)
+  (cond-expand
+    (visualc #f)
+    (else
+     (let* ((prog-dir (path-directory (path-expand program)))
+            (gambuild (path-expand "gambuild-C" prog-dir))
+            (corcxx (if environment
+                      (env-list-ref environment "CORCXXFLAGS_GAMBUILD")
+                      (getenv "CORCXXFLAGS_GAMBUILD" #f)))
+            (cache-key (cons gambuild corcxx)))
+       (with-driver-mutex
+        (cond
+         ((hash-key? +gambuild-obj-config-cache+ cache-key)
+          (hash-ref +gambuild-obj-config-cache+ cache-key))
+         (else
+          (let* ((prefix-dir (path-directory (path-strip-trailing-directory-separator prog-dir)))
+                 (incdir (path-expand "include" prefix-dir))
+                 (cfg
+                  (and (file-exists? gambuild)
+                       (file-exists? (path-expand "gambit.h" incdir))
+                       (let* ((cc-raw (query-gambuild-var gambuild "C_COMPILER" environment))
+                              (cc-parts (split-simple-flags cc-raw))
+                              (opt-parts (split-simple-flags (query-gambuild-var gambuild "FLAGS_OPT" environment)))
+                              (obj-parts (split-simple-flags (query-gambuild-var gambuild "FLAGS_OBJ" environment)))
+                              (def-parts (split-simple-flags (query-gambuild-var gambuild "DEFS_OBJ" environment))))
+                         (and cc-parts (= (length cc-parts) 1)
+                              opt-parts obj-parts def-parts
+                              [(car cc-parts)
+                               (append opt-parts obj-parts def-parts
+                                       [(string-append "-I" incdir)])])))))
+            (hash-put! +gambuild-obj-config-cache+ cache-key cfg)
+            cfg))))))))
+
+;; Scan only the #ifdef ___LINKER_INFO header block at the top of a gsc-generated
+;; .c file for gambuild meta-info directives. Returns a list of plain flags, or
+;; #f to fall back to gsc -obj when pkg-config or conditional cc-options exist.
+(def (extract-c-meta-cc-options c-path)
+  (with-catch
+   (lambda (_) #f)
+   (lambda ()
+     (call-with-input-file c-path
+       (lambda (port)
+         (let (first (read-line port))
+           (if (not (equal? first "#ifdef ___LINKER_INFO"))
+             []
+             (let ((cc-prefix " #|*/\"*/\"cc-options|#")
+                   (pkg-prefix " #|*/\"*/\"pkg-config"))
+               (let loop ((acc []))
+                 (let (line (read-line port))
+                   (cond
+                    ((or (eof-object? line) (equal? line "#else"))
+                     (reverse acc))
+                    ((string-prefix? pkg-prefix line)
+                     #f)
+                    ((string-prefix? cc-prefix line)
+                     (let* ((rest (substring line (string-length cc-prefix) (string-length line)))
+                            (val (and (> (string-length rest) 0)
+                                      (eqv? (string-ref rest 0) #\")
+                                      (call-with-input-string rest read)))
+                            (flags (and (string? val) (split-simple-flags val))))
+                       (if flags
+                         (loop (append (reverse flags) acc))
+                         #f)))
+                    (else (loop acc)))))))))))))
+
+(def (flatten-gsc-cc-options cc-opts)
+  (let loop ((rest cc-opts) (acc []))
+    (match rest
+      ([] (reverse acc))
+      (["-cc-options" val . tail]
+       (let (flags (split-simple-flags val))
+         (if flags
+           (loop tail (append (reverse flags) acc))
+           #f)))
+      (else #f))))
+
+;; Compile a gsc-generated .c file to .o directly via the C compiler recorded in
+;; gambuild-C, avoiding per-file gsc + /bin/sh gambuild-C + grep/sed forks.
+;; Transparently falls back to `gsc -obj` for complex meta-info or quoted flags.
+(def (gsc-compile-object program c-path cc-opts (environment #f))
+  (let* ((cfg (gambuild-obj-config program environment))
+         (extra-flags (and cfg (flatten-gsc-cc-options cc-opts)))
+         (meta-flags (and extra-flags (extract-c-meta-cc-options c-path))))
+    (if (and cfg extra-flags meta-flags)
+      (let ((cc (car cfg))
+            (base-flags (cadr cfg))
+            (o-path (replace-extension-with-object c-path)))
+        (invoke cc
+                [base-flags ... "-c" "-o" o-path
+                 extra-flags ... meta-flags ... c-path]
+                environment: environment))
+      (invoke program
+              ["-obj" cc-opts ... c-path]
+              environment: environment))))
+
 ;; Compile each dynamic library .scm once into a relocatable -D___DYNAMIC -fPIC
 ;; object under .bundle-obj so build-bundle.ss (for Gerbil's stdlib) and
 ;; std/make (for third-party packages) can link a single multi-module shared
 ;; bundle without compiling C sources a second time.
-;; For Gerbil's own std/* runtime phases (phi? #f), skip linking redundant
-;; standalone .o1 images; loader.ss resolves them directly from libgerbil-std.o1
-;; with zero disk SHA-256 reads while still honoring any disk override.
+;; For Gerbil's own std/* modules (loaders, ~0 runtime, and ~1+ expander phases),
+;; skip linking redundant standalone .o1 images; loader.ss resolves them directly
+;; from libgerbil-std.o1 with zero disk SHA-256 reads while still honoring any
+;; manual disk .o1 override.
 (def (gsc-compile-dynamic-file program input phi? args (environment #f))
   (let* ((build-home (getenv "GERBIL_BUILD_PREFIX" #f))
          (pkg-libdir (current-compile-bundle-libdir))
@@ -1191,7 +1333,6 @@ namespace: gxc
              (stage-o (replace-extension-with-object stage-c))
              (stage-ldd (string-append (path-strip-extension stage-c) ".ldd"))
              (skip-standalone? (and std-build?
-                                    (not phi?)
                                     (string-prefix? "std/" rel)
                                     (not (bundle-excluded-std? rel))))
              (out-o1 (string-append (path-strip-extension norm-input) ".o1"))
@@ -1205,7 +1346,7 @@ namespace: gxc
         (let-values (((cc-opts ld-opts link-opts) (split-gsc-compile-args args)))
           (let (dyn-cc-opts (cond-expand
                               (visualc "-D___DYNAMIC")
-                              (else "-D___DYNAMIC -fPIC")))
+                              (else (if phi? "-D___DYNAMIC -fPIC -O0" "-D___DYNAMIC -fPIC"))))
             (unwind-protect
               (begin
                 (invoke program
@@ -1213,9 +1354,9 @@ namespace: gxc
                          "-module-ref" (string-append mod-prefix rel)
                          link-opts ... norm-input]
                         environment: environment)
-                (invoke program
-                        ["-obj" "-cc-options" dyn-cc-opts cc-opts ... stage-c]
-                        environment: environment)
+                (gsc-compile-object program stage-c
+                                    ["-cc-options" dyn-cc-opts cc-opts ...]
+                                    environment)
                 (if (pair? ld-opts)
                   (call-with-output-file stage-ldd (cut write ld-opts <>))
                   (when (file-exists? stage-ldd)
@@ -1231,9 +1372,9 @@ namespace: gxc
                              "-linker-name" (path-strip-directory out-o1)
                              stage-c]
                             environment: environment)
-                    (invoke program
-                            ["-obj" "-cc-options" dyn-cc-opts stub-c]
-                            environment: environment)
+                    (gsc-compile-object program stub-c
+                                        ["-cc-options" dyn-cc-opts]
+                                        environment)
                     (invoke (gerbil-gcc)
                             [(cond-expand (darwin ["-bundle"]) (else ["-shared"])) ...
                              (if (gerbil-enable-shared?)

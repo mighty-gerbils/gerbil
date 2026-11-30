@@ -4,6 +4,7 @@
 ;;; libgerbil build script
 
 (import :gerbil/expander
+        (only-in :gerbil/compiler gsc-compile-object)
         :std/build-config
         :std/make
         :std/iter
@@ -364,9 +365,9 @@
             (wg-add! wg
               (lambda ()
                 (displayln "... compile " c-path)
-                (invoke-gsc ["-obj"
-                             "-cc-options" cc-options
-                             c-path]))))))
+                (gsc-compile-object (getenv "GERBIL_GSC" default-gerbil-gsc)
+                                    c-path
+                                    ["-cc-options" cc-options]))))))
       (wg-wait! wg))
 
     (let ((filtered-ldd
@@ -400,7 +401,9 @@
                        "-o" libgerbil_-c
                        "-nopreload"
                        static-module-c-paths ...])
-          (invoke-gsc ["-obj" "-cc-options" "-fPIC" libgerbil_-c])
+          (gsc-compile-object (getenv "GERBIL_GSC" default-gerbil-gsc)
+                              libgerbil_-c
+                              ["-cc-options" "-fPIC"])
           (call-with-output-file rsp-file
             (lambda (port)
               (for-each (lambda (o) (display o port) (newline port))

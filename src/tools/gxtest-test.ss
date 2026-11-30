@@ -354,7 +354,11 @@
                                 stdout-redirection: #t stderr-redirection: #t
                                 check-status: (lambda (value _) (set! status value)))))
                   (check status => 0)
-                  (check (and (pregexp-match "ready \\{\"ok\":true\\}" output) #t) => #t))
+                  (check (and (pregexp-match "ready \\{\"ok\":true\\}" output) #t) => #t)
+                  ;; Verify all std/* phases load directly from libgerbil-std.o1
+                  ;; without needing redundant standalone .o1 images on disk.
+                  (check (file-exists? (path-expand "~~lib/std/encoding/json~0.o1")) => #f)
+                  (check (file-exists? (path-expand "~~lib/std/encoding/json.o1")) => #f))
                 ;; Verify third-party packages built with std/make emit and load
                 ;; their own libgerbil-bundle.o1 alongside libgerbil-std.o1.
                 (let* ((pkg-src (path-expand "pkg-src" directory))
@@ -380,6 +384,7 @@
                                   " srcdir: " (object->string pkg-src)
                                   " libdir: " (object->string pkg-lib)
                                   " bindir: " (object->string pkg-bin)
+                                  " parallelize: 4"
                                   " force: #t)")]
                                 directory: pkg-src
                                 coprocess: read-all-as-string
@@ -407,4 +412,42 @@
                                   stdout-redirection: #t stderr-redirection: #t
                                   check-status: (lambda (value _) (set! status value)))))
                     (check status => 0)
-                    (check (and (pregexp-match "\\(42 ready [2-9] \\{\"v\":42\\}\\)" out) #t) => #t)))))))))))
+                    (check (and (pregexp-match "\\(42 ready [2-9] \\{\"v\":42\\}\\)" out) #t) => #t)
+                    ;; Concurrent multi-thread load-module stress test across
+                    ;; libgerbil-bundle.o1 and libgerbil-std.o1 simultaneously.
+                    (let (conc-out
+                          (invoke gxi
+                                  ["-e"
+                                   "(let ((ts (map (lambda (i) (spawn (lambda () (load-module \"bundle-pkg/b\") (load-module \"std/encoding/json\") (load-module \"std/db/sqlite\") i))) (iota 8)))) (for-each thread-join! ts) (displayln (list 'concurrent-ok (length ts) __shared-bundle-state)))"]
+                                  directory: directory
+                                  environment: env
+                                  coprocess: read-all-as-string
+                                  stdout-redirection: #t stderr-redirection: #t
+                                  check-status: (lambda (value _) (set! status value))))
+                      (check status => 0)
+                      (check (and (pregexp-match "\\(concurrent-ok 8 ready\\)" conc-out) #t) => #t))
+                    ;; Disk override precedence: recompiling a.ss to a newer .o1
+                    ;; without rebuilding libgerbil-bundle.o1 must serve the new
+                    ;; disk image (200) instead of stale bundled code (42).
+                    (write-fixture pkg-src "a.ss"
+                      '((export pkg-a)
+                        (def (pkg-a) 100)))
+                    (let (gxc (path-expand "~~bin/gxc"))
+                      (invoke gxc ["-d" pkg-lib (path-expand "a.ss" pkg-src)]
+                              directory: pkg-src
+                              environment: env
+                              coprocess: read-all-as-string
+                              stdout-redirection: #t stderr-redirection: #t
+                              check-status: (lambda (value _) (set! status value)))
+                      (check status => 0))
+                    (let (override-out
+                          (invoke gxi
+                                  ["-e" "(import :bundle-pkg/b)"
+                                   "-e" "(displayln (list 'override (pkg-b)))"]
+                                  directory: directory
+                                  environment: env
+                                  coprocess: read-all-as-string
+                                  stdout-redirection: #t stderr-redirection: #t
+                                  check-status: (lambda (value _) (set! status value))))
+                      (check status => 0)
+                      (check (and (pregexp-match "\\(override 200\\)" override-out) #t) => #t))))))))))))

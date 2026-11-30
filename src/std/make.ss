@@ -284,8 +284,9 @@ TODO:
         obj))))
 
 ;; Ensure every emitted Scheme phase for a C-target module has an up-to-date
-;; compiled .oN image so retries after an interrupted gsc build do not succeed
-;; with missing native phase products.
+;; compiled .oN image (or staged .bundle-obj/.o object for Gerbil's own std/*)
+;; so retries after an interrupted gsc build do not succeed with missing native
+;; phase products.
 (def (gxc-native-outputs-ready? mod settings)
   (if (eq? (settings-target settings) 'C)
     (let* ((ssi (library-path mod ".ssi" settings))
@@ -293,24 +294,28 @@ TODO:
            (stem (path-strip-directory (path-strip-extension ssi)))
            (loader-base (path-expand stem dir))
            (loader-scm (string-append loader-base ".scm"))
-           (loader-obj (latest-compiled-object loader-base))
            (static-scm (static-path mod settings))
            (runtime-base (path-expand (string-append stem "~0") dir))
            (runtime-scm (string-append runtime-base ".scm"))
-           (runtime-obj (latest-compiled-object runtime-base))
            (build-home (getenv "GERBIL_BUILD_PREFIX" #f))
+           (build-lib (and build-home
+                           (path-expand "" (path-normalize (path-expand "lib" build-home)))))
+           (norm-dir (and build-lib (file-exists? dir) (path-normalize dir)))
            (std-stage-obj
-            (and build-home
-                 (let* ((build-lib (path-expand "" (path-normalize (path-expand "lib" build-home))))
-                        (norm-base (and (file-exists? dir)
-                                        (path-expand (string-append stem "~0") (path-normalize dir)))))
-                   (and norm-base
-                        (string-prefix? (string-append build-lib "std/") norm-base)
-                        (let* ((rel (substring norm-base (string-length build-lib) (string-length norm-base)))
-                               (obj (path-expand (string-append rel ".o")
-                                                 (path-expand ".bundle-obj" build-home))))
-                          (and (file-exists? obj) obj))))))
-           (effective-runtime-obj (or runtime-obj std-stage-obj))
+            (lambda (base-name)
+              (and norm-dir
+                   (let (norm-base (path-expand base-name norm-dir))
+                     (and (string-prefix? (string-append build-lib "std/") norm-base)
+                          (let* ((rel (substring norm-base
+                                                 (string-length build-lib)
+                                                 (string-length norm-base)))
+                                 (obj (path-expand (string-append rel ".o")
+                                                   (path-expand ".bundle-obj" build-home))))
+                            (and (file-exists? obj) obj)))))))
+           (loader-obj (or (latest-compiled-object loader-base)
+                           (std-stage-obj stem)))
+           (effective-runtime-obj (or (latest-compiled-object runtime-base)
+                                      (std-stage-obj (string-append stem "~0"))))
            (phase-prefix (string-append stem "~")))
       (and (file-exists? dir)
            loader-obj
@@ -326,9 +331,9 @@ TODO:
               (if (and (string-prefix? phase-prefix name)
                        (string-suffix? ".scm" name))
                 (let* ((scm (path-expand name dir))
+                       (base (path-strip-extension name))
                        (obj (or (latest-compiled-object (path-strip-extension scm))
-                                (and (equal? name (string-append stem "~0.scm"))
-                                     std-stage-obj))))
+                                (std-stage-obj base))))
                   (and obj (not (file-newer? scm obj))))
                 #t))
             (directory-files dir))))
@@ -688,14 +693,14 @@ TODO:
                                   "-target" "C"
                                   gsc-gx-macros ...
                                   manifest-scm])
-              (bundle-invoke gsc ["-obj" "-cc-options" dyn-cc-opts manifest-c])
+              (gsc-compile-object gsc manifest-c ["-cc-options" dyn-cc-opts])
               (parameterize ((current-directory stage-dir))
                 (bundle-invoke gsc ["-link" "-flat"
                                     "-o" (string-append bundle-name "_.c")
                                     "-linker-name" bundle-name
                                     rel-cs ...])
-                (bundle-invoke gsc ["-obj" "-cc-options" dyn-cc-opts
-                                    (string-append bundle-name "_.c")])
+                (gsc-compile-object gsc (string-append bundle-name "_.c")
+                                    ["-cc-options" dyn-cc-opts])
                 (call-with-output-file rsp-file
                   (lambda (port)
                     (for-each (lambda (o) (display o port) (newline port)) rel-os)))

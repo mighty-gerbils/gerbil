@@ -463,7 +463,7 @@ END
                               "-target" "C"
                               gsc-gx-macros ...
                               scm])
-                 (invoke gsc ["-obj" "-cc-options" cc-opts stage-c]))
+                 (gsc-compile-object gsc stage-c ["-cc-options" cc-opts]))
                `(bundle-compile ,rel))))))
       entries)
     (execute-pending-compile-jobs!)
@@ -507,15 +507,15 @@ END
                    "-target" "C"
                    gsc-gx-macros ...
                    manifest-scm])
-      (invoke gsc ["-obj" "-cc-options" bundle-dynamic-cc-options manifest-c])
+      (gsc-compile-object gsc manifest-c ["-cc-options" bundle-dynamic-cc-options])
       (displayln "... link " final-out)
       (parameterize ((current-directory stage-dir))
         (invoke gsc ["-link" "-flat"
                      "-o" (string-append bundle-name "_.c")
                      "-linker-name" bundle-name
                      rel-cs ...])
-        (invoke gsc ["-obj" "-cc-options" bundle-dynamic-cc-options
-                     (string-append bundle-name "_.c")])
+        (gsc-compile-object gsc (string-append bundle-name "_.c")
+                            ["-cc-options" bundle-dynamic-cc-options])
         (call-with-output-file rsp-file
           (lambda (port)
             (for-each (lambda (o) (display o port) (newline port)) rel-os)))

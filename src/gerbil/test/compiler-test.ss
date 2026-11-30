@@ -307,7 +307,69 @@
             ;; table initializers instead of O(N) top-level definitions.
             (check (<= (length stxq-calls) 2) => #t)
             (check (<= (length mark-calls) 1) => #t)
-            (check (> (length vec-refs) 10) => #t)))))))
+            (check (> (length vec-refs) 10) => #t)))))
+    (test-case "gsc-compile-object direct C equivalence, fallback, and env isolation"
+      (let* ((tmp (make-temporary-file-name "gsc-obj-test"))
+             (gsc (or (getenv "GERBIL_GSC" #f) (path-expand "~~bin/gsc")))
+             (base-env (map (lambda (e) (string-append (car e) "=" (cdr e)))
+                            (filter (lambda (e) (not (string=? (car e) "CORCXXFLAGS_GAMBUILD")))
+                                    (get-environment-variables))))
+             (compile-c
+              (lambda (name forms)
+                (let ((scm (path-expand (string-append name ".scm") tmp))
+                      (c   (path-expand (string-append name ".c") tmp)))
+                  (call-with-output-file scm
+                    (lambda (p) (for-each (lambda (f) (write f p) (newline p)) forms)))
+                  (let* ((proc (open-process [path: gsc arguments: ["-c" "-o" c scm]
+                                                    stdout-redirection: #f stderr-redirection: #f]))
+                         (st (process-status proc)))
+                    (close-port proc)
+                    (check st => 0))
+                  c))))
+        (create-directory* tmp)
+        (unwind-protect
+          (begin
+            ;; 1. Plain meta-info cc-options extracted on direct C fast path.
+            (let ((c-plain (compile-c "meta-plain"
+                             '((##meta-info cc-options "-DGERBIL_META_PLAIN=1")
+                               (c-declare "#ifndef GERBIL_META_PLAIN\n#error missing meta plain\n#endif")
+                               (define x 1)))))
+              (gsc-compile-object gsc c-plain ["-cc-options" "-fPIC"])
+              (check (file-exists? (path-expand "meta-plain.o" tmp)) => #t))
+            ;; 2. Conditional meta-info cc-options falls back transparently to gsc -obj.
+            (let ((c-cond (compile-c "meta-cond"
+                            '((##meta-info cc-options (when unix "-DGERBIL_META_COND=1"))
+                              (c-declare "#ifndef GERBIL_META_COND\n#error missing meta cond\n#endif")
+                              (define x 2)))))
+              (gsc-compile-object gsc c-cond ["-cc-options" "-fPIC"])
+              (check (file-exists? (path-expand "meta-cond.o" tmp)) => #t))
+            ;; 3. Shell-quoted caller -cc-options falls back transparently to gsc -obj.
+            (let ((c-quoted (compile-c "caller-quoted"
+                              '((c-declare "#ifndef GERBIL_QUOTED_OK\n#error missing quoted\n#endif")
+                                (define x 3)))))
+              (gsc-compile-object gsc c-quoted ["-cc-options" "-DGERBIL_QUOTED_OK='1'"])
+              (check (file-exists? (path-expand "caller-quoted.o" tmp)) => #t))
+            ;; 4. Concurrent multi-thread compile with alternating CORCXXFLAGS_GAMBUILD
+            ;;    must keep cached configs strictly isolated per environment.
+            (let* ((c-a1 (compile-c "env-a1" '((c-declare "#if !defined(GERBIL_ENV_A) || defined(GERBIL_ENV_B)\n#error env A leaked\n#endif") (define a1 1))))
+                   (c-b1 (compile-c "env-b1" '((c-declare "#if !defined(GERBIL_ENV_B) || defined(GERBIL_ENV_A)\n#error env B leaked\n#endif") (define b1 2))))
+                   (c-a2 (compile-c "env-a2" '((c-declare "#if !defined(GERBIL_ENV_A) || defined(GERBIL_ENV_B)\n#error env A2 leaked\n#endif") (define a2 3))))
+                   (c-b2 (compile-c "env-b2" '((c-declare "#if !defined(GERBIL_ENV_B) || defined(GERBIL_ENV_A)\n#error env B2 leaked\n#endif") (define b2 4))))
+                   (env-a (cons "CORCXXFLAGS_GAMBUILD=-DGERBIL_ENV_A=1" base-env))
+                   (env-b (cons "CORCXXFLAGS_GAMBUILD=-DGERBIL_ENV_B=1" base-env))
+                   (threads
+                    (map (lambda (pair)
+                           (spawn (lambda ()
+                                    (gsc-compile-object gsc (car pair) [] (cdr pair)))))
+                         (list (cons c-a1 env-a) (cons c-b1 env-b)
+                               (cons c-a2 env-a) (cons c-b2 env-b)))))
+              (for-each thread-join! threads)
+              (check (file-exists? (path-expand "env-a1.o" tmp)) => #t)
+              (check (file-exists? (path-expand "env-b1.o" tmp)) => #t)
+              (check (file-exists? (path-expand "env-a2.o" tmp)) => #t)
+              (check (file-exists? (path-expand "env-b2.o" tmp)) => #t)))
+          (when (file-exists? tmp)
+            (delete-file-or-directory tmp #t)))))))
 
 (def compiler-builtins-test
   (test-suite "compiler builtins support"
