@@ -127,12 +127,23 @@
         (set! failures (cons (cons file detail) failures))
         (displayln "ERROR MODULE " file " " detail)
         (force-output))))
+  ;; Prevent N x N CPU oversubscription when outer --parallel N spawns child
+  ;; workers whose tests invoke gxc/std/make (matching gxtags parallel workers).
+  (def worker-env
+    (let (env (for/fold (acc []) (entry (get-environment-variables))
+                (if (and (fx> cores 1) (string=? (car entry) "GERBIL_BUILD_CORES"))
+                  acc
+                  (cons (string-append (car entry) "=" (cdr entry)) acc))))
+      (if (fx> cores 1)
+        (cons "GERBIL_BUILD_CORES=1" env)
+        env)))
   (def wg (and (fx> cores 1) (pair? files) (make-wg (min cores (length files)))))
   (for (file files)
     (wg-add! wg
       (lambda ()
         (try
          (using (child (start-process! program [options ... "--" file]
+                         environment: worker-env
                          gxexec: #t cgroup: cgroup
                          stdin-redirection: #f stderr-to-stdout: #t) : Process)
            (unwind-protect!
