@@ -64,11 +64,28 @@
       cores
       (raise-bad-argument gxtest "positive integer for --parallel" value))))
 
+(def (order-parallel-files (files : :list))
+  => :list
+  ;; Start larger (typically slower) test files first (LPT scheduling) to avoid
+  ;; tail stragglers while keeping deterministic alphabetical tie-breaking.
+  (let (sized (map (lambda (file)
+                     (cons file (with-catch (lambda (_) 0)
+                                  (lambda () (file-info-size (file-info file))))))
+                   files))
+    (map car
+         (list-sort (lambda (a b)
+                      (let ((sa (cdr a)) (sb (cdr b)))
+                        (if (fx= sa sb)
+                          (string<? (car a) (car b))
+                          (fx> sa sb))))
+                    sized))))
+
 (def (run-isolated-tests (args : :list) (filter :? :string)
                         (features : :list) (verbosity : :fixnum)
                         (global? : :boolean) (cores : :fixnum) (cgroup :? :string))
   => :fixnum
-  (def files (collect-files args))
+  (def files (let (collected (collect-files args))
+               (if (fx> cores 1) (order-parallel-files collected) collected)))
   (def program (path-expand "~~bin/gxtest"))
   (def options
     [program "-v" (number->string verbosity)
