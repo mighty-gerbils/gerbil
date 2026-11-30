@@ -836,4 +836,171 @@
                    (lambda () (set! cap-after-obs (perform-cap cap 7))))))))
            => 'cap-boom)
           (check cap-after-obs => 21)
-          (check cap-outer-obs => 'revoked))))))
+          (check cap-outer-obs => 'revoked)))
+
+    (test-case "SRFI-226 & one-shot continuation API parity, marks slicing, and delimited parameterization"
+      ;; 1. Opaque identity for prompt tags and mark keys
+      (def t1 (make-continuation-prompt-tag 'same))
+      (def t2 (make-continuation-prompt-tag 'same))
+      (check (equal? t1 t2) => #f)
+      (check (equal? t1 t1) => #t)
+      (def k1 (make-continuation-mark-key 'same))
+      (def k2 (make-continuation-mark-key 'same))
+      (check (continuation-mark-key? k1) => #t)
+      (check (continuation-mark-key? 'same) => #f)
+      (check (equal? k1 k2) => #f)
+      (check (equal? k1 k1) => #t)
+
+      ;; 2. #f default prompt handler, reset-at/shift-at, unwind-protect
+      (check
+       (call-with-continuation-prompt
+        (lambda () (abort-current-continuation t1 (lambda () 'default-handled)))
+        t1
+        #f)
+       => 'default-handled)
+      (check
+       (reset-at t1 (+ 10 (shift-at t1 k (* 2 (k (k 5))))))
+       => 50)
+      (let ((cleaned #f))
+        (check (unwind-protect (+ 20 22) (set! cleaned #t)) => 42)
+        (check cleaned => #t)
+        (set! cleaned #f)
+        (check-exception
+         (reset-at t1
+           (unwind-protect
+            (call-with-composable-continuation (lambda (k) (k 1)) t1)
+            (set! cleaned #t)))
+         ContextError?)
+        (check cleaned => #t))
+
+      ;; 3. Predicates, one-shot states, ConsumedContinuationError, call-in/return-to
+      (let ((comp-k #f)
+            (os-comp #f)
+            (os-noncomp #f))
+        (call-with-continuation-prompt
+         (lambda ()
+           (with-continuation-mark k1 'captured-mark
+             (begin
+               (call-with-composable-continuation (lambda (k) (set! comp-k k) 0) t1)
+               (+ 1 (call-with-one-shot-composable-continuation (lambda (k) (set! os-comp k) 0) t1)))))
+         t1)
+        (call-with-continuation-prompt
+         (lambda ()
+           (call-with-one-shot-non-composable-continuation
+            (lambda (k) (set! os-noncomp k) 'init)
+            t1))
+         t1)
+        (check (continuation? comp-k) => #t)
+        (check (non-composable-continuation? comp-k) => #f)
+        (check (continuation? os-comp) => #t)
+        (check (one-shot-composable-continuation? os-comp) => #t)
+        (check (one-shot-non-composable-continuation? os-comp) => #f)
+        (check (one-shot-continuation-state os-comp) => 'live)
+        (check (one-shot-continuation-promoted? os-comp) => #f)
+        (check (one-shot-continuation-state 42) => #f)
+        (check (continuation? os-noncomp) => #t)
+        (check (non-composable-continuation? os-noncomp) => #t)
+        (check (one-shot-non-composable-continuation? os-noncomp) => #t)
+        (check (continuation-prompt-available? t1 os-noncomp) => #t)
+        (check (continuation-prompt-available? t2 os-noncomp) => #f)
+        ;; Captured mark inspection before and after consumption
+        (check (continuation-mark-set-first (continuation-marks os-comp t1) k1 #f) => 'captured-mark)
+        ;; call-in-continuation with extra arguments and return-to
+        (check (call-in-continuation comp-k + 10 20 12) => 43)
+        (check (call-in os-comp (lambda (a b) (+ a b)) 10 31) => 42)
+        (check (one-shot-continuation-state os-comp) => 'consumed)
+        (check (continuation-mark-set-first (continuation-marks os-comp t1) k1 'empty) => 'empty)
+        ;; ConsumedContinuationError is both consumed-continuation-error? and ContextError?
+        (let ((caught #f))
+          (with-catch
+           (lambda (e) (set! caught e))
+           (lambda () (os-comp 1)))
+          (check (consumed-continuation-error? caught) => #t)
+          (check (ContextError? caught) => #t)
+          (check (string? (consumed-continuation-error-message caught)) => #t)
+          (check (eq? (consumed-continuation-error-continuation caught) os-comp) => #t))
+        ;; return-to on non-composable one-shot under active prompt
+        (check
+         (call-with-continuation-prompt
+          (lambda () (return-to os-noncomp 'returned-ok))
+          t1)
+         => 'returned-ok)
+        (check (one-shot-continuation-state os-noncomp) => 'consumed)
+        (check (continuation-prompt-available? t1 os-noncomp) => #f))
+
+      ;; 4. with-continuation-marks, nested prompt-tag slicing, and iterator
+      (let ((outer-t (make-continuation-prompt-tag 'outer-m))
+            (inner-t (make-continuation-prompt-tag 'inner-m)))
+        (call-with-continuation-prompt
+         (lambda ()
+           (with-continuation-marks ((k1 'outer-1) (k2 'outer-2))
+             (call-with-continuation-prompt
+              (lambda ()
+                (with-continuation-marks ((k1 'inner-1) (k2 'inner-2))
+                  (let* ((ms (current-continuation-marks outer-t))
+                         (all-k1 (continuation-mark-set->list ms k1 outer-t))
+                         (sliced-k1 (continuation-mark-set->list ms k1 inner-t))
+                         (iter (continuation-mark-set->iterator ms (list k1 k2) '- outer-t)))
+                    (let-values (((v1 it1) (iter)))
+                      (let-values (((v2 it2) (it1)))
+                        (let-values (((v3 _) (it2)))
+                          (check all-k1 => '(inner-1 outer-1))
+                          (check sliced-k1 => '(inner-1))
+                          (check v1 => '#(inner-1 inner-2))
+                          (check v2 => '#(outer-1 outer-2))
+                          (check v3 => #f)))))))
+              inner-t)))
+         outer-t))
+
+      ;; 5. Delimited parameterization isolation (composable, non-composable, one-shot, and effects)
+      (let ((p-outer (make-parameter 'init-outer))
+            (p-inner (make-parameter 'init-inner))
+            (pt (make-continuation-prompt-tag 'param-pt))
+            (k-comp #f)
+            (k-nc #f)
+            (k-os #f))
+        (parameterize ((p-outer 'cap-outer))
+          (call-with-continuation-prompt
+           (lambda ()
+             (parameterize ((p-inner 'cap-inner))
+               (let ((x (call-with-composable-continuation
+                         (lambda (k) (set! k-comp k) 'cap)
+                         pt)))
+                 (list x (p-outer) (p-inner)))))
+           pt)
+          (call-with-continuation-prompt
+           (lambda ()
+             (parameterize ((p-inner 'cap-inner))
+               (let ((x (call-with-non-composable-continuation
+                         (lambda (k) (set! k-nc k) 'cap)
+                         pt)))
+                 (list x (p-outer) (p-inner)))))
+           pt)
+          (call-with-continuation-prompt
+           (lambda ()
+             (parameterize ((p-inner 'cap-inner))
+               (let ((x (call-with-one-shot-composable-continuation
+                         (lambda (k) (set! k-os k) 'cap)
+                         pt)))
+                 (list x (p-outer) (p-inner)))))
+           pt))
+        (check
+         (parameterize ((p-outer 'invoke-outer))
+           (list (k-comp 'a)
+                 (k-os 'b)
+                 (call-with-continuation-prompt (lambda () (k-nc 'c)) pt)))
+         => '((a invoke-outer cap-inner)
+              (b invoke-outer cap-inner)
+              (c invoke-outer cap-inner)))
+        ;; Algebraic effect resume observes outer parameterize at resume site
+        (let ((e-param (make-effect 'e-param))
+              (saved-ek #f))
+          (parameterize ((p-outer 'cap-eff-outer))
+            (with-handler (((e-param k) (set! saved-ek k) 'susp))
+              (parameterize ((p-inner 'cap-eff-inner))
+                (let ((v (perform e-param)))
+                  (list v (p-outer) (p-inner))))))
+          (check
+           (parameterize ((p-outer 'resume-eff-outer))
+             (resume saved-ek 'ok))
+           => '(ok resume-eff-outer cap-eff-inner))))))))

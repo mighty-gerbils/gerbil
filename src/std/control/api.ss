@@ -20,29 +20,52 @@
   call-with-continuation-barrier
 
   ;; SRFI-226 Composable, Non-Composable & Atomic One-Shot Continuations
+  continuation?
+  non-composable-continuation?
   call-with-composable-continuation
   call-with-non-composable-continuation
   call/1cc
   call-with-one-shot-composable-continuation
+  call-with-one-shot-non-composable-continuation
   call-in-continuation
+  call-in
+  return-to
   one-shot-continuation?
+  one-shot-composable-continuation?
+  one-shot-non-composable-continuation?
+  one-shot-continuation-state
   one-shot-continuation-consumed?
+  one-shot-continuation-promoted?
   promote-one-shot-continuation!
+  ConsumedContinuationError
+  ConsumedContinuationError?
+  make-consumed-continuation-error
+  consumed-continuation-error?
+  consumed-continuation-error-message
+  consumed-continuation-error-continuation
 
   ;; SRFI-226 Continuation Marks
+  make-continuation-mark-key
+  continuation-mark-key?
   with-continuation-mark
+  with-continuation-marks
   call-with-continuation-mark
+  call-with-continuation-marks
   current-continuation-marks
   continuation-marks
   continuation-mark-set?
   continuation-mark-set->list
   continuation-mark-set->list*
   continuation-mark-set-first
+  continuation-mark-set->iterator
   call-with-immediate-continuation-mark
 
   ;; Delimited Control Sugar
+  unwind-protect
   reset
   shift
+  reset-at
+  shift-at
 
   ;; Direct-Style Algebraic Effect Handlers (Koka tail fast path + OCaml-5 suspend + Lexa capabilities)
   make-effect

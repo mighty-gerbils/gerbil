@@ -15,9 +15,9 @@
 (def %ABSENT (list 'srfi-226-absent))
 
 ;;;----------------------------------------------------------------------------
-;;; Prompt Tags
+;;; Prompt Tags, Mark Keys & Consumed Continuation Errors
 
-(defstruct ContinuationPromptTag (name) final: #t)
+(defstruct ContinuationPromptTag (name) final: #t equal: #f)
 
 (def (make-continuation-prompt-tag (name : :t := 'prompt))
   => ContinuationPromptTag
@@ -30,6 +30,34 @@
 (def (default-continuation-prompt-tag)
   => ContinuationPromptTag
   %default-prompt-tag)
+
+(defstruct ContinuationMarkKey (name) final: #t equal: #f)
+
+(def (make-continuation-mark-key (name : :t := 'mark-key))
+  => ContinuationMarkKey
+  (ContinuationMarkKey name))
+
+(defalias continuation-mark-key? ContinuationMarkKey?)
+
+(deferror-class (ConsumedContinuationError ContextError) () consumed-continuation-error?)
+
+(def (make-consumed-continuation-error (message : :string) (cont : :t := #f))
+  (ConsumedContinuationError message
+                             where: 'consumed-continuation
+                             irritants: (if cont (list cont) '())))
+
+(def (consumed-continuation-error-message (e : ConsumedContinuationError))
+  (Error-message e))
+
+(def (consumed-continuation-error-continuation (e : ConsumedContinuationError))
+  (let ((irr (Error-irritants e)))
+    (and (pair? irr) (##car irr))))
+
+(defrule (%raise-consumed-continuation! where msg cont)
+  (abort!
+   (raise (ConsumedContinuationError msg
+                                     where: where
+                                     irritants: (if cont (list cont) '())))))
 
 ;;;----------------------------------------------------------------------------
 ;;; Metacontinuation Frames & Native Per-Thread Control State
@@ -181,8 +209,186 @@
 ;;;----------------------------------------------------------------------------
 ;;; Continuation Mark Sets
 
-(defstruct ContinuationMarkSet (frames) final: #t)
+(defstruct ContinuationMarkSet (frames prompts) final: #t)
 (defalias continuation-mark-set? ContinuationMarkSet?)
+
+(def (%make-mark-set frames (prompts '()))
+  (ContinuationMarkSet frames prompts))
+
+;; Record intermediate prompt boundaries `(tag . stop-tail)` within `prefix`
+;; so `continuation-mark-set->list*` / `first` / `iterator` can truncate a
+;; mark set at any nested prompt tag without rescanning the live stack.
+(def (%mc-extract-prompt-stops mc-prefix stop-marks)
+  (let loop ((fs mc-prefix) (acc '()))
+    (if (null? fs)
+      (reverse acc)
+      (let ((f (##car fs)))
+        (if (eq? (&%MCFrame-kind f) 'prompt)
+          (let ((pm (&%MCFrame-marks f)))
+            (loop (##cdr fs)
+                  (cons (cons (&%MCFrame-tag f)
+                              (if (eq? pm stop-marks) '() pm))
+                        acc)))
+          (loop (##cdr fs) acc))))))
+
+;; Compute the relative prefix of `frames` up to the earliest prompt boundary
+;; matching `tag` in `prompts` (an alist of `(prompt-tag . tail-in-frames)`).
+(def (%mark-set-slice-frames mark-set tag)
+  (let ((frames (&ContinuationMarkSet-frames mark-set))
+        (prompts (&ContinuationMarkSet-prompts mark-set)))
+    (if (null? prompts)
+      frames
+      (let loop ((ps prompts))
+        (cond
+         ((null? ps) frames)
+         ((eq? (##caar ps) tag)
+          (let ((stop (##cdar ps)))
+            (if (null? stop)
+              frames
+              (%list-prefix-until frames stop))))
+         (else (loop (##cdr ps))))))))
+
+;;;----------------------------------------------------------------------------
+;;; Delimited Dynamic Environment Relativization & Rebasing
+
+(def (%mc-denv-relativize cap-denv prompt-denv)
+  (if (or (not cap-denv) (not prompt-denv) (eq? cap-denv prompt-denv))
+    #f
+    (let* ((cap-local (##vector-ref cap-denv 0))
+           (prompt-local (##vector-ref prompt-denv 0))
+           (cap-in (##vector-ref cap-denv 5))
+           (prompt-in (##vector-ref prompt-denv 5))
+           (cap-out (##vector-ref cap-denv 6))
+           (prompt-out (##vector-ref prompt-denv 6)))
+      (if (and (eq? cap-local prompt-local)
+               (eq? cap-in prompt-in)
+               (eq? cap-out prompt-out))
+        #f
+        (let ((local-delta
+               (if (eq? cap-local prompt-local)
+                 '()
+                 (let loop ((xs (##env-flatten cap-local '())) (acc '()))
+                   (if (null? xs)
+                     acc
+                     (let* ((pv (##car xs))
+                            (p-entry (##env-lookup prompt-local (##car pv))))
+                       (loop (##cdr xs)
+                             (if (eq? pv p-entry) acc (cons pv acc))))))))
+              (in-delta (if (eq? cap-in prompt-in) %ABSENT cap-in))
+              (out-delta (if (eq? cap-out prompt-out) %ABSENT cap-out)))
+          (if (and (null? local-delta)
+                   (eq? in-delta %ABSENT)
+                   (eq? out-delta %ABSENT))
+            #f
+            (##vector local-delta in-delta out-delta #f)))))))
+
+(def (%mc-relativize-prefix-denv prefix prompt-denv)
+  (if (or (null? prefix) (not prompt-denv))
+    #f
+    (let loop ((fs prefix) (acc '()) (any? #f))
+      (if (null? fs)
+        (if any? (reverse acc) #f)
+        (let* ((f (##car fs))
+               (ek (&%MCFrame-escape-k f))
+               (d (if (and ek (##continuation? ek))
+                    (%mc-denv-relativize (##continuation-denv ek) prompt-denv)
+                    #f)))
+          (loop (##cdr fs) (cons d acc) (or any? (if d #t #f))))))))
+
+(def (%mc-pack-denv-delta sub-delta prefix-deltas)
+  (cond
+   ((not prefix-deltas) sub-delta)
+   (sub-delta
+    (##vector (##vector-ref sub-delta 0)
+              (##vector-ref sub-delta 1)
+              (##vector-ref sub-delta 2)
+              prefix-deltas))
+   (else
+    (##vector '() %ABSENT %ABSENT prefix-deltas))))
+
+(def (%mc-rebase-cont-denv sub-k denv-delta base-denv)
+  (if (or (not base-denv) (not (##continuation? sub-k)))
+    sub-k
+    (let* ((sub-denv (##continuation-denv sub-k))
+           (base-local (##vector-ref base-denv 0))
+           (base-in (##vector-ref base-denv 5))
+           (base-out (##vector-ref base-denv 6))
+           (local-delta (if denv-delta (##vector-ref denv-delta 0) '()))
+           (in-delta (if denv-delta (##vector-ref denv-delta 1) %ABSENT))
+           (out-delta (if denv-delta (##vector-ref denv-delta 2) %ABSENT)))
+      (if (and (null? local-delta)
+               (eq? in-delta %ABSENT)
+               (eq? out-delta %ABSENT)
+               (eq? (##vector-ref sub-denv 0) base-local)
+               (eq? (##vector-ref sub-denv 5) base-in)
+               (eq? (##vector-ref sub-denv 6) base-out))
+        sub-k
+        (let* ((new-local
+                (let loop ((ds local-delta) (env base-local))
+                  (if (null? ds)
+                    env
+                    (loop (##cdr ds) (##env-insert env (##car ds))))))
+               (new-in (if (eq? in-delta %ABSENT) base-in in-delta))
+               (new-out (if (eq? out-delta %ABSENT) base-out out-delta))
+               (new-denv
+                (##vector new-local
+                          (##vector-ref sub-denv 1)
+                          (##vector-ref base-denv 2)
+                          (##vector-ref base-denv 3)
+                          (##vector-ref sub-denv 4)
+                          new-in
+                          new-out
+                          (##vector-ref base-denv 7))))
+          (##make-continuation (##continuation-frame sub-k) new-denv))))))
+
+(def (%mc-clone-and-rebase-prefix prefix denv-delta base-denv)
+  (if (or (null? prefix) (not base-denv))
+    prefix
+    (let ((pdeltas (and denv-delta (##vector-ref denv-delta 3))))
+      (let loop ((fs prefix) (ds pdeltas) (acc '()) (changed? #f))
+        (if (null? fs)
+          (if changed? (reverse acc) prefix)
+          (let* ((f (##car fs))
+                 (d (if (pair? ds) (##car ds) #f))
+                 (ek (&%MCFrame-escape-k f))
+                 (rek (if (and ek (##continuation? ek))
+                        (%mc-rebase-cont-denv ek d base-denv)
+                        ek)))
+            (if (eq? rek ek)
+              (loop (##cdr fs) (if (pair? ds) (##cdr ds) #f) (cons f acc) changed?)
+              (loop (##cdr fs)
+                    (if (pair? ds) (##cdr ds) #f)
+                    (cons (%MCFrame (&%MCFrame-kind f)
+                                    (&%MCFrame-tag f)
+                                    (&%MCFrame-handler f)
+                                    rek
+                                    (&%MCFrame-marks f)
+                                    (&%MCFrame-barriers f)
+                                    (&%MCFrame-handlers f))
+                          acc)
+                    #t))))))))
+
+(def (%mc-rebase-cont-denv-from-pframe sub-k pframe base-denv)
+  (if (or (not pframe) (not base-denv) (not (##continuation? sub-k)))
+    sub-k
+    (let* ((pek (&%MCFrame-escape-k pframe))
+           (pdenv (and pek (##continuation? pek) (##continuation-denv pek))))
+      (if (not pdenv)
+        sub-k
+        (let ((delta (%mc-denv-relativize (##continuation-denv sub-k) pdenv)))
+          (%mc-rebase-cont-denv sub-k delta base-denv))))))
+
+(def (%mc-clone-and-rebase-prefix-from-pframe prefix pframe base-denv)
+  (if (or (null? prefix) (not pframe) (not base-denv))
+    prefix
+    (let* ((pek (&%MCFrame-escape-k pframe))
+           (pdenv (and pek (##continuation? pek) (##continuation-denv pek))))
+      (if (not pdenv)
+        prefix
+        (let ((pdeltas (%mc-relativize-prefix-denv prefix pdenv)))
+          (%mc-clone-and-rebase-prefix prefix
+                                       (%mc-pack-denv-delta #f pdeltas)
+                                       base-denv))))))
 
 ;;;----------------------------------------------------------------------------
 ;;; Internal Metacontinuation & Exception-Guard Helpers
