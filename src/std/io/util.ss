@@ -26,8 +26,10 @@
       (do-copy reader writer buffer-or-size))
      ((nonnegative-fixnum? buffer-or-size)
       (let (buffer (buffer-cache.get buffer-or-size))
-        (begin0 (do-copy reader writer buffer)
-          (buffer-cache.put! buffer))))
+        (:- (unwind-protect
+              (do-copy reader writer buffer)
+              (buffer-cache.put! buffer))
+            :integer)))
      (else
       (raise-bad-argument io-copy! "u8vector or nonnegative fixnum" buffer-or-size)))))
 
@@ -44,31 +46,40 @@
 (def (read-all-from-reader (reader : Reader)
                            (buffer-size small-buffer-size : :fixnum))
   => :u8vector
-  (let loop ((current (buffer-cache.get buffer-size) :- :u8vector)
-             (start   0  :- :fixnum)
-             (buffers [] :- :list))
-    => :u8vector
-    (if (fx< start (u8vector-length current))
-      (let (rd (reader.read current start))
-        (if (fx= rd 0)
-          (let (buffers (reverse! buffers))
-            (begin0
-                (if (fx> start 0)
-                  (begin
-                    (u8vector-shrink! current start)
-                    (if (null? buffers)
-                      current
-                      (append-u8vectors buffers [current])))
-                  (begin
-                    (buffer-cache.put! current)
-                    (append-u8vectors buffers)))
-              (for-each buffer-cache.put! buffers)))
-          (loop current
-                (fx+ start rd)
-                buffers)))
-      (loop (buffer-cache.get buffer-size)
-            0
-            (cons current buffers)))))
+  (let ((current (buffer-cache.get buffer-size))
+        (buffers []))
+    (:- (unwind-protect
+          (let loop ((start 0 :- :fixnum))
+            (let ((cur (:- current :u8vector)))
+              (if (fx< start (u8vector-length cur))
+                (let (rd (reader.read cur start))
+                  (if (fx= rd 0)
+                    (let ((bufs (reverse! buffers)))
+                      (if (fx> start 0)
+                        (begin
+                          ;; Shrink transfers ownership out of buffer-cache so
+                          ;; a shrunk u8vector is never returned to the cache.
+                          (set! current #f)
+                          (u8vector-shrink! cur start)
+                          (if (null? bufs)
+                            cur
+                            (append-u8vectors bufs [cur])))
+                        (append-u8vectors bufs)))
+                    (loop (fx+ start rd))))
+                (begin
+                  (set! buffers (cons cur buffers))
+                  (set! current #f)
+                  (set! current (buffer-cache.get buffer-size))
+                  (loop 0)))))
+          (begin
+            (when current
+              (let ((c current))
+                (set! current #f)
+                (buffer-cache.put! c)))
+            (let ((bs buffers))
+              (set! buffers [])
+              (for-each buffer-cache.put! bs))))
+        :u8vector)))
 
 (def (append-u8vectors . lsts)
   (let* ((size
@@ -131,13 +142,25 @@
     (let (writer (open-output-port-buffered-writer o))
       (unwind-protect (f writer) (buffer-detach! writer))))
    ((or (eq? o 'string) (not o))
-    (let (writer (open-buffered-writer #f))
-      (f writer)
-      (get-memory-output-string-utf8 writer)))
+    (let ((writer (open-buffered-writer #f))
+          (done? #f))
+      (unwind-protect
+        (begin
+          (f writer)
+          (set! done? #t)
+          (get-memory-output-string-utf8 writer))
+        (unless done?
+          (ignore-errors (BufferedWriter-close writer))))))
    ((eq? o 'u8vector)
-    (let (writer (open-buffered-writer #f))
-      (f writer)
-      (get-memory-output-u8vector writer)))
+    (let ((writer (open-buffered-writer #f))
+          (done? #f))
+      (unwind-protect
+        (begin
+          (f writer)
+          (set! done? #t)
+          (get-memory-output-u8vector writer))
+        (unless done?
+          (ignore-errors (BufferedWriter-close writer))))))
    ((or (eq? o 'stdout) (eq? o #t))
     (call-with-buffered-writer (current-output-port) f))
    ((or (string? o) (list? o))

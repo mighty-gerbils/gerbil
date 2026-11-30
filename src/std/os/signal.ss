@@ -150,7 +150,7 @@
   "___return (___TRAP_ERRNO(sigprocmask(___arg1, ___arg2, ___arg3)));")
 
 (def-C-lambda ffi-make-sigset () sigset_t*
-  "___return ((sigset_t*)malloc(sizeof(sigset_t)));")
+  "___return ((sigset_t*)calloc(1, sizeof(sigset_t)));")
 
 (def-C-lambda ffi-sigemptyset (sigset_t*) int
   "___return (___TRAP_ERRNO(sigemptyset(___arg1)));")

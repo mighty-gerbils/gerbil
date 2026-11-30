@@ -2,7 +2,8 @@
 ;;; © gerbil-mcp contributors
 ;;; Network debug REPL — remote introspection over TCP.
 
-(import :std/error
+(import :gerbil/runtime/util
+        :std/error
         :std/log
         :std/sync/threads)
 (export start-repl-server!
@@ -19,7 +20,8 @@
 
 (defstruct repl-server-state
   ((mutex   : :mutex)
-   (clients : :list))
+   (clients : :list)
+   (closed? : :boolean))
   final: #t)
 
 (defstruct repl-state
@@ -40,7 +42,7 @@
                                reuse-address: #t]))
     (try
      (let* ((tgroup (make-detached-thread-group 'repl-server))
-            (state (make-repl-server-state (make-mutex 'repl-server) []))
+            (state (make-repl-server-state (make-mutex 'repl-server) [] #f))
             (server (make-thread (cut repl-server sock passwd state)
                                  'repl-server tgroup)))
        (thread-group-specific-set! tgroup state)
@@ -123,9 +125,14 @@
     (try
      (let (state (make-repl-client-state client thread tgroup))
        (thread-group-specific-set! tgroup state)
-       (repl-server-state-add-client! server-state tgroup)
-       (thread-start! thread)
-       thread)
+       (if (repl-server-state-add-client! server-state tgroup)
+         (begin
+           (thread-start! thread)
+           thread)
+         (begin
+           (ignore-errors (close-port client))
+           (thread-group-kill! tgroup)
+           #f)))
      (catch (e)
        (repl-server-state-remove-client! server-state tgroup)
        (ignore-errors (close-port client))
@@ -164,9 +171,9 @@
      (log.error "REPL client error"
                 exception: (exception->string e)))
    (finally
+    (repl-server-state-remove-client! server-state tgroup)
     (ignore-errors (close-port client))
-    (thread-group-kill! tgroup)
-    (repl-server-state-remove-client! server-state tgroup))))
+    (thread-group-kill! tgroup))))
 
 (def (repl-client-reader (state : repl-state)
                          (in : :port)
@@ -176,7 +183,7 @@
     (let (c (read-char in))
       (if (eof-object? c)
         (begin
-          (set! state.eof #t)
+          (__atomic-struct-set! state 4 #t 2)
           (ignore-errors (close-output-port out)))
         (case telnet-state
           ((input)
@@ -213,10 +220,10 @@
   (try
    (loop 'input)
    (catch (e)
-     (unless state.eof
+     (unless (__atomic-struct-ref state 4 1)
        (log.debug "REPL reader error"
                   exception: (exception->string e)))
-     (set! state.eof #t)
+     (__atomic-struct-set! state 4 #t 2)
      (ignore-errors (close-output-port out)))))
 
 (def (make-repl-client-state (client : :port)
@@ -239,7 +246,11 @@
                                     (tgroup : :thread-group))
   (with-lock state.mutex
     (lambda ()
-      (set! state.clients (cons tgroup state.clients)))))
+      (if state.closed?
+        #f
+        (begin
+          (set! state.clients (cons tgroup state.clients))
+          #t)))))
 
 (def (repl-server-state-remove-client! (state : repl-server-state)
                                        (tgroup : :thread-group))
@@ -254,6 +265,7 @@
 (def (repl-server-state-take-clients! (state : repl-server-state))
   (with-lock state.mutex
     (lambda ()
+      (set! state.closed? #t)
       (let (clients state.clients)
         (set! state.clients [])
         clients))))
@@ -267,7 +279,7 @@
      ((repl-client-state)
       => (lambda (state)
            (using (state : repl-state)
-             (if state.eof
+             (if (__atomic-struct-ref state 4 1)
                (##repl-context-return repl-context (void))
                (begin
                  (##repl-channel-newline)

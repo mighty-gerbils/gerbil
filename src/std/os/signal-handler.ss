@@ -340,8 +340,13 @@ END-C
               (default-handlers (make-vector SIGMAX no-signal-handler))
               (kq (kqueue))
               (mx (make-mutex 'signal-handler)))
-         (struct-instance-init! self handlers default-handlers kq mx)
-         (spawn/name 'signal-handler signal-handler-wait self))))
+         (with-catch
+          (lambda (e)
+            (ignore-errors (kqueue-close kq))
+            (raise e))
+          (lambda ()
+            (struct-instance-init! self handlers default-handlers kq mx)
+            (spawn/name 'signal-handler signal-handler-wait self))))))
 
    (def (signal-handler-wait (sh : signal-handler))
      => :void

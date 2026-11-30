@@ -478,6 +478,21 @@ def check_c_file(
                             f"(swallows async `##thread-intr!` during `(handler e)`)"
                         )
 
+        # Rule 3j: gerbil__runtime__loader.c and gerbil__runtime__init.c must NEVER
+        # call bare Gambit `mutex-unlock!` or `condition-variable-broadcast!` under
+        # SMP (all single-flight loader/eval-import waits and wakes must use
+        # `##mutex-signal-and-condvar-wait!` and `##condvar-signal-no-reschedule!`).
+        if path.name in ("gerbil__runtime__loader.c", "gerbil__runtime__init.c"):
+            for bare_sym in (
+                "___G_mutex_2d_unlock_21_",
+                "___G_condition_2d_variable_2d_broadcast_21_",
+            ):
+                if bare_sym in body:
+                    errors.append(
+                        f"{path.name}:{proc_name}: bare `{bare_sym}` in runtime loader/init "
+                        f"(use `##mutex-signal-and-condvar-wait!` / `##condvar-signal-no-reschedule!`)"
+                    )
+
     return errors
 
 

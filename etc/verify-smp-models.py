@@ -17,11 +17,12 @@ CI floor (`ci4`):
      - Synthetic Unlocked Socket Wait-IO (`device-wait-input!` in `std__io__socket__basic.c`) rejected.
      - Synthetic Bare Compile Executor Mutex (`mutex-lock!` in `gerbil__compiler__base.c`) rejected.
      - Synthetic Lock-Scope Handler `with-catch` (`__with-catch` + `##thread-end-with-uncaught-exception!` in `gerbil__runtime__thread.c`) rejected.
+     - Synthetic Bare Runtime Loader Wait/Broadcast (`mutex-unlock!` / `condition-variable-broadcast!` in `gerbil__runtime__loader.c`) rejected.
 
   2. Layer 2a (4-core CI floor -- `ci4`):
-     Instantiates all 14 `const`-parameterized Quint models at the 4-core minimum,
+     Instantiates all 16 `const`-parameterized Quint models at the 4-core minimum,
      exhaustively proves positive `safe` + weakFair `progress` in TLC, and falsifies
-     all 50 fault-injected negative controls:
+     all 58 fault-injected negative controls:
        - `nursery_tgroup_teardown.qnt`    (4 scopes, 4 negative controls)
        - `connpool_parallel_connect.qnt`  (6 workers, cap=2, 4 negative controls)
        - `channel_dekker_wakeup.qnt`      (2P+2C, cap=2, 3 negative controls)
@@ -36,13 +37,15 @@ CI floor (`ci4`):
        - `httpd_lifecycle_abort.qnt`      (3C+2S, 4 negative controls)
        - `compile_executor_pool.qnt`      (3W+3J, 4 negative controls)
        - `ffi_handle_lifetime.qnt`        (3U+2C, 4 negative controls)
+       - `statement_cache_pool.qnt`       (3W+2C, 4 negative controls)
+       - `repl_server_lifecycle.qnt`      (3C+2S, 4 negative controls)
 
   3. Layer 2b (Host-scaled exhaustive TLC -- `host`, whenever `cores > 4`):
-     Instantiates all 14 `const`-parameterized Quint models at host concurrency
+     Instantiates all 16 `const`-parameterized Quint models at host concurrency
      (bounded cleanly at polynomial TLC ceilings so 32+ core servers stay fast).
 
   4. Layer 2c (2x oversubscribed deep simulation -- `quint run`):
-     Instantiates all 14 `const`-parameterized models at `2 * cores` concurrency
+     Instantiates all 16 `const`-parameterized models at `2 * cores` concurrency
      (4-core CI -> 8, 12-core -> 24, 32-core -> 64) and runs deep randomized traces.
 """
 
@@ -92,6 +95,10 @@ class ModelParams:
     comp_jobs: int
     ffi_users: int
     ffi_closers: int
+    stmt_workers: int
+    stmt_closers: int
+    repl_clients: int
+    repl_stoppers: int
 
 
 def detect_cores(cli_cores: int | None) -> int:
@@ -130,6 +137,10 @@ def params_for_ci4() -> ModelParams:
         comp_jobs=3,
         ffi_users=3,           # 3 concurrent FFI users + 2 concurrent closers / GC will
         ffi_closers=2,
+        stmt_workers=3,        # 3 concurrent StatementCache borrowers + 2 closers
+        stmt_closers=2,
+        repl_clients=3,        # 3 concurrent REPL/SOCKS clients + 2 stoppers
+        repl_stoppers=2,
     )
 
 
@@ -158,6 +169,10 @@ def params_for_host_tlc(cores: int) -> ModelParams:
     ce_j = max(3, min(5, cores // 2))
     ff_u = max(3, min(cores, 8))
     ff_c = max(2, min(4, cores // 3))
+    sc_w = max(3, min(cores, 8))
+    sc_c = max(2, min(4, cores // 3))
+    rp_c = max(3, min(cores, 8))
+    rp_s = max(2, min(4, cores // 3))
     return ModelParams(
         label=f"host({cores}c)",
         nursery_peers=nursery_scopes - 1,
@@ -184,6 +199,10 @@ def params_for_host_tlc(cores: int) -> ModelParams:
         comp_jobs=ce_j,
         ffi_users=ff_u,
         ffi_closers=ff_c,
+        stmt_workers=sc_w,
+        stmt_closers=sc_c,
+        repl_clients=rp_c,
+        repl_stoppers=rp_s,
     )
 
 
@@ -215,6 +234,10 @@ def params_for_oversub_sim(cores: int) -> ModelParams:
         comp_jobs=oversub,
         ffi_users=oversub,
         ffi_closers=cores,
+        stmt_workers=oversub,
+        stmt_closers=cores,
+        repl_clients=oversub,
+        repl_stoppers=cores,
     )
 
 
@@ -601,6 +624,31 @@ def self_test_static_c_gate() -> bool:
             print(p.stdout, p.stderr, flush=True)
         ok &= hit
 
+    # 10. Synthetic bare condition-variable-broadcast! in runtime loader rejected (Rule 3j)
+    with tempfile.TemporaryDirectory() as tmp:
+        static_dir = Path(tmp) / "static"
+        static_dir.mkdir()
+        (static_dir / "gerbil__runtime__loader.c").write_text(
+            "#define ___PH_PROC ___H_load_2d_module\n"
+            "___BEGIN_P_COD\n"
+            "   ___JUMPGLONOTSAFE(___SET_NARGS(1),___G_condition_2d_variable_2d_broadcast_21_)\n"
+            "___END_P_COD\n",
+            encoding="utf-8",
+        )
+        p = subprocess.run(
+            [sys.executable, str(STATIC_CHECK), "--build-lib", tmp],
+            capture_output=True,
+            text=True,
+        )
+        hit = p.returncode != 0 and "bare `___G_condition_2d_variable_2d_broadcast_21_` in runtime loader/init" in p.stdout
+        print(
+            f"[{'NEG-CAUGHT' if hit else 'NEG-MISSED'}] static-C gate: synthetic bare condvar broadcast in runtime loader",
+            flush=True,
+        )
+        if not hit:
+            print(p.stdout, p.stderr, flush=True)
+        ok &= hit
+
     return ok
 
 
@@ -697,6 +745,18 @@ def verify_tlc_profile(
         {"N_USERS": params.ffi_users, "N_CLOSERS": params.ffi_closers},
         suffix,
     )
+    stmt_qnt = instantiate_model(
+        tmp_dir,
+        "statement_cache_pool",
+        {"N_WORKERS": params.stmt_workers, "N_CLOSERS": params.stmt_closers},
+        suffix,
+    )
+    repl_qnt = instantiate_model(
+        tmp_dir,
+        "repl_server_lifecycle",
+        {"N_CLIENTS": params.repl_clients, "N_STOPPERS": params.repl_stoppers},
+        suffix,
+    )
 
     n_tag = f"nursery[{params.label},scopes={params.nursery_peers + 1}]"
     c_tag = f"connpool[{params.label},w={params.connpool_workers},cap={params.connpool_cap}]"
@@ -712,6 +772,8 @@ def verify_tlc_profile(
     ht_tag = f"httpd_lifecycle[{params.label},{params.httpd_conns}C+{params.httpd_stoppers}S]"
     ce_tag = f"compile_executor[{params.label},{params.comp_workers}W+{params.comp_jobs}J]"
     ff_tag = f"ffi_handle[{params.label},{params.ffi_users}U+{params.ffi_closers}C]"
+    sc_tag = f"statement_cache[{params.label},{params.stmt_workers}W+{params.stmt_closers}C]"
+    rp_tag = f"repl_lifecycle[{params.label},{params.repl_clients}C+{params.repl_stoppers}S]"
 
     # 1. Nursery / tgroup teardown
     ok &= run_tlc(nursery_qnt, n_tag, "initFixed", "safe", temporal="progress")
@@ -862,6 +924,28 @@ def verify_tlc_profile(
         ):
             ok &= run_tlc(ffi_qnt, ff_tag, neg_init, "safe", expect_fail=True)
 
+    # 15. StatementCache exclusive borrow, displaced/post-close cleanup & double-close safety
+    ok &= run_tlc(stmt_qnt, sc_tag, "initFixed", "safe", temporal="progress")
+    if run_negatives:
+        for neg_init in (
+            "initBug_UnlockedDoubleBorrow",
+            "initBug_LeakDisplacedStmt",
+            "initBug_PutAfterCloseLeaks",
+            "initBug_DoubleCloseStmt",
+        ):
+            ok &= run_tlc(stmt_qnt, sc_tag, neg_init, "safe", expect_fail=True)
+
+    # 16. REPL/SOCKS/Process admission-vs-shutdown, cleanup ordering & atomic socket claim safety
+    ok &= run_tlc(repl_qnt, rp_tag, "initFixed", "safe", temporal="progress")
+    if run_negatives:
+        for neg_init in (
+            "initBug_LateAdmitAfterStop",
+            "initBug_KillBeforeRemoveLeaksEntry",
+            "initBug_UnjoinedHelperOrphan",
+            "initBug_DoubleCloseNullDeref",
+        ):
+            ok &= run_tlc(repl_qnt, rp_tag, neg_init, "safe", expect_fail=True)
+
     return ok
 
 
@@ -882,6 +966,8 @@ def verify_oversub_sim(tmp_dir: Path, params: ModelParams) -> bool:
         ("httpd_lifecycle_abort", {"N_CONNS": params.httpd_conns, "N_STOPPERS": params.httpd_stoppers}, f"httpd_lifecycle[{params.label},{params.httpd_conns}C+{params.httpd_stoppers}S]", (params.httpd_conns + params.httpd_stoppers) * 10),
         ("compile_executor_pool", {"N_WORKERS": params.comp_workers, "N_JOBS": params.comp_jobs}, f"compile_executor[{params.label},{params.comp_workers}W+{params.comp_jobs}J]", (params.comp_workers + params.comp_jobs) * 12),
         ("ffi_handle_lifetime", {"N_USERS": params.ffi_users, "N_CLOSERS": params.ffi_closers}, f"ffi_handle[{params.label},{params.ffi_users}U+{params.ffi_closers}C]", (params.ffi_users + params.ffi_closers) * 10),
+        ("statement_cache_pool", {"N_WORKERS": params.stmt_workers, "N_CLOSERS": params.stmt_closers}, f"statement_cache[{params.label},{params.stmt_workers}W+{params.stmt_closers}C]", (params.stmt_workers + params.stmt_closers) * 10),
+        ("repl_server_lifecycle", {"N_CLIENTS": params.repl_clients, "N_STOPPERS": params.repl_stoppers}, f"repl_lifecycle[{params.label},{params.repl_clients}C+{params.repl_stoppers}S]", (params.repl_clients + params.repl_stoppers) * 10),
     ]
     for base, consts, label, steps in specs:
         inst = instantiate_model(tmp_dir, base, consts, "sim")
@@ -936,7 +1022,7 @@ def main() -> int:
         ok &= verify_oversub_sim(tmp_dir, sim)
 
     if ok:
-        print(f"ALL_14_PARAMETERIZED_SMP_FORMAL_MODELS_AND_59_CONTROLS_PASSED (cores={cores})", flush=True)
+        print(f"ALL_16_PARAMETERIZED_SMP_FORMAL_MODELS_AND_68_CONTROLS_PASSED (cores={cores})", flush=True)
         return 0
     return 1
 

@@ -8,9 +8,28 @@ namespace: #f
 (export #t)
 (import "gambit" "util" "hash" "thread")
 
+(cond-expand
+ (gerbil-smp
+  (extern namespace: #f
+    ##mutex-signal-and-condvar-wait!
+    ##condvar-signal-no-reschedule!))
+ (else (void)))
+
+(def (__loader-broadcast-cv! cv)
+  (cond-expand
+   (gerbil-smp (##condvar-signal-no-reschedule! cv #t))
+   (else (condition-variable-broadcast! cv))))
+
+(def (__loader-wait-cv! mx cv)
+  (declare (not interrupts-enabled))
+  (cond-expand
+   (gerbil-smp (##mutex-signal-and-condvar-wait! mx cv #t))
+   (else (mutex-unlock! mx cv))))
+
 (def __modules (make-hash-table))
 (def __load-mx (make-mutex 'loader))
 (def __load-cv (make-condition-variable 'loader))
+(def __load-path-mx (make-mutex 'load-path))
 (def __load-path [])
 (def __load-order (make-hash-table))
 (def __load-order-next 1)
@@ -22,18 +41,21 @@ namespace: #f
  (else (void)))
 
 (def (load-path) => :list
-  __load-path)
+  (:- (with-lock __load-path-mx (lambda () __load-path)) :list))
 
 (def (add-load-path! . paths)
   (unless (andmap string? paths)
     (error "bad load path; expected list of paths" paths))
-  (for-each (lambda (p) (set! __load-path (cons p __load-path)))
-            (reverse! paths)))
+  (with-lock __load-path-mx
+    (lambda ()
+      (set! __load-path (append paths __load-path)))))
 
 (def (set-load-path! (paths : :list))
   (unless (andmap string? paths)
     (error "bad load path; expected list of paths" paths))
-  (set! __load-path paths))
+  (with-lock __load-path-mx
+    (lambda ()
+      (set! __load-path paths))))
 
 (def (load-module (modpath : :string))
   (let loop ()
@@ -54,7 +76,7 @@ namespace: #f
                        (##vector-set! claimed 0 #f)
                        (when (eq? (hash-get __modules modpath) 'loading)
                          (hash-put! __modules modpath (list 'error exn))
-                         (condition-variable-broadcast! __load-cv))))))
+                         (__loader-broadcast-cv! __load-cv))))))
                 (eh exn))
               (lambda ()
                 (let ((decision
@@ -79,7 +101,7 @@ namespace: #f
                                      (let ()
                                        (declare (not interrupts-enabled))
                                        (##vector-set! state 0 3)
-                                       (mutex-unlock! __load-mx __load-cv))
+                                       (__loader-wait-cv! __load-mx __load-cv))
                                      '(retry))
                                     ((and (pair? st) (eq? (car st) 'error))
                                      (__runtime-mx-unlock-if-held! __load-mx self state)
@@ -113,7 +135,7 @@ namespace: #f
                            (hash-put! __load-order modpath __load-order-next)
                            (set! __load-order-next (1+ __load-order-next)))
                          (##vector-set! claimed 0 #f)
-                         (condition-variable-broadcast! __load-cv)))
+                         (__loader-broadcast-cv! __load-cv)))
                       (cons 'done loaded-path))
                     decision))))))
         (case (car res)
@@ -146,7 +168,7 @@ namespace: #f
                        (let ()
                          (declare (not interrupts-enabled))
                          (##vector-set! state 0 3)
-                         (mutex-unlock! __load-mx __load-cv))
+                         (__loader-wait-cv! __load-mx __load-cv))
                        '(still-loading))
                       ((string? st)
                        (let (latest-path (__find-library-module modpath))

@@ -1,7 +1,8 @@
 ;;; -*- Gerbil -*-
 ;;; © vyzo
 ;;; SOCKS v4/4a/5 client functionality
-(import :std/error
+(import :gerbil/runtime/util
+        :std/error
         :std/io
         :std/io/bio/buffer
         :std/io/socket/types
@@ -190,22 +191,26 @@
 
 (defmethod {close socks-server-socket}
   (lambda (self)
-    (when self.sock
-      (self.sock.close)
-      (set! self.sock #f)))
+    (let ((sock (__atomic-struct-set! self 1 #f 3)))
+      (when sock
+        (StreamSocket-close sock)))
+    #!void)
   interface: Closer)
 
 (defsyntax (defserver-dispatch-method stx)
   (syntax-case stx ()
     ((_ (method arg ...) Interface)
      (with-syntax ((self (syntax-local-introduce 'self))
-                   (self.sock.method
+                   (iface-method
                     (syntax-local-introduce
-                     (make-symbol "self.sock." (stx-e #'method)))))
+                     (make-symbol (symbol->string (stx-e #'Interface)) "-" (symbol->string (stx-e #'method))))))
        #'(defmethod {method socks-server-socket}
            (lambda (self arg ...)
-             (self.sock.method arg ...))
-           interface: Socket)))))
+             (let ((sock (__atomic-struct-ref self 1 1)))
+               (unless sock
+                 (raise-io-closed method "proxy server socket closed"))
+               (iface-method sock arg ...)))
+           interface: Interface)))))
 
 (defserver-dispatch-method (domain) Socket)
 (defserver-dispatch-method (address) Socket)
@@ -222,14 +227,19 @@
 (defrule (defserver-accept-method server-type receive-e)
   (defmethod {accept server-type}
     (lambda (self)
-      (if self.sock
-        (let (peer-address (receive-e self.sock))
-          (using (bsock (&interface-instance-object self.sock) : basic-socket)
-            (set! bsock.remote peer-address))
-          (let (sock self.sock)
-            (set! self.sock #f)
-            sock))
-        (raise-context-error accept "proxy client has already accepted a connection")))
+      (let ((sock (__atomic-struct-set! self 1 #f 3)))
+        (if sock
+          (:- (with-catch
+               (lambda (e)
+                 (ignore-errors (StreamSocket-close sock))
+                 (raise e))
+               (lambda ()
+                 (let (peer-address (receive-e sock))
+                   (using (bsock (&interface-instance-object sock) : basic-socket)
+                     (set! bsock.remote peer-address))
+                   sock)))
+              StreamSocket)
+          (raise-context-error accept "proxy client has already accepted a connection"))))
     interface: ServerSocket))
 
 (defserver-accept-method socks4-server-socket socks4-recv-reply)

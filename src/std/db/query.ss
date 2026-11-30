@@ -1,7 +1,8 @@
 ;;; -*- Gerbil -*-
 ;;; © vyzo
 ;;; DB query iteration
-(import :std/error
+(import :gerbil/runtime/util
+        :std/error
         :std/interface
         :std/io/interface
         :std/iter
@@ -18,12 +19,13 @@
 (implement Iterator query-iterator
   (next!
    (lambda (self)
-     (if self.query
-       (let (result (self.query.fetch!))
-         (if (eof-object? result)
-           (begin
-             (self.query.close)
-             (set! self.query #f)
-             #!eof)
-           (self.query.row)))
-       #!eof))))
+     (let ((q (__atomic-struct-ref self 1 1)))
+       (if q
+         (let (result (Query-fetch! q))
+           (if (eof-object? result)
+             (let ((claimed (__atomic-struct-set! self 1 #f 3)))
+               (when claimed
+                 (Query-close claimed))
+               #!eof)
+             (Query-row q)))
+         #!eof)))))

@@ -1,7 +1,8 @@
 ;;; -*- Gerbil -*-
 ;;; © vyzo
 ;;; address resolution
-(import :std/interface
+(import :gerbil/runtime/util
+        :std/interface
         :std/error
         :std/list/random
         :std/string/stringer
@@ -36,24 +37,27 @@
   (DNSAddress
    (resolve
     (lambda (self)
-      (if (pair? self.resolved)
-        (:- (list-random-ref self.resolved) EndpointAddress)
-        (let* ((info
-                (try
-                  (host-info self.host)
-                  (catch (os-exception? e)
-                    (raise-resolver-error DNSAddress::resolve "Host lookup failed"
-                      (os-exception-arguments e) host: self.host))))
-               (ips
-                (map u8vector->ip-address
-                     (host-info-addresses info)))
-               (resolved
-                (map (cut InetAddress <> self.port)
-                     ips)))
-          (when (null? resolved)
-            (raise-resolver-error DNSAddress::resolve "no inet addresses" host: self.host))
-          (set! self.resolved resolved)
-          (:- (list-random-ref resolved) EndpointAddress)))))))
+      ;; DNSAddress slot 4 = resolved (Address: 1=domain, DNSAddress: 2=host, 3=port, 4=resolved).
+      ;; Acquire-load / release-store so concurrent resolve calls sharing a DNSAddress never observe torn state.
+      (let ((cached (__atomic-struct-ref self 4 1)))
+        (if (pair? cached)
+          (:- (list-random-ref cached) EndpointAddress)
+          (let* ((info
+                  (try
+                    (host-info self.host)
+                    (catch (os-exception? e)
+                      (raise-resolver-error DNSAddress::resolve "Host lookup failed"
+                        (os-exception-arguments e) host: self.host))))
+                 (ips
+                  (map u8vector->ip-address
+                       (host-info-addresses info)))
+                 (resolved
+                  (map (cut InetAddress <> self.port)
+                       ips)))
+            (when (null? resolved)
+              (raise-resolver-error DNSAddress::resolve "no inet addresses" host: self.host))
+            (__atomic-struct-set! self 4 resolved 2)
+            (:- (list-random-ref resolved) EndpointAddress))))))))
 
 (implement HostAddressResolver
   (InetAddress

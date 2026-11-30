@@ -7,6 +7,7 @@
         :std/log
         :std/net/address
         :std/net/address/types
+        :std/sync/threads
         :std/time/timeout)
 (export start-socks-server! stop-socks-server!
         (struct-out SocksServer))
@@ -30,8 +31,15 @@
 
 (def (stop-socks-server! (server : SocksServer))
   => :void
-  (ignore-errors (server.sock.close))
-  (thread-join! server.thread))
+  (let ((tgroup (thread-thread-group server.thread)))
+    (ignore-errors (server.sock.close))
+    (when (eq? (with-catch (lambda (_) 'timeout)
+                 (cut thread-join! server.thread 2.0 'timeout))
+               'timeout)
+      (ignore-errors (thread-terminate! server.thread))
+      (ignore-errors (thread-join! server.thread)))
+    (ignore-errors (thread-group-kill! tgroup)))
+  #!void)
 
 (def (socks-server (sock : ServerSocket) allow-bind?)
   (def (loop)
@@ -51,21 +59,33 @@
        (again)))))
 
 (def (socks-request-handler (sock : StreamSocket) allow-bind?)
-  (using ((reader (open-buffered-reader (sock.reader) 384) : BufferedReader)
-          (writer (open-buffered-writer (sock.writer) 384) : BufferedWriter))
-    (let (vn (reader.read-u8!))
+  (let ((reader #f)
+        (writer #f)
+        (handed-off? #f))
+    (unwind-protect
       (try
-       (case vn
-         ((4) (socks4-request-handler sock reader writer allow-bind?))
-         ((5) (socks5-request-handler sock reader writer allow-bind?))
-         (else
-          (log.debug "SOCKS request for unknown protocol version"
-                     peer: (sock.peer-address)
-                     version: vn)))
+       (set! reader (open-buffered-reader (sock.reader) 384))
+       (set! writer (open-buffered-writer (sock.writer) 384))
+       (let ((rd (:- reader BufferedReader))
+             (wr (:- writer BufferedWriter)))
+         (let (vn (BufferedReader-read-u8! rd))
+           (case vn
+             ((4)
+              (socks4-request-handler sock rd wr allow-bind?)
+              (set! handed-off? #t))
+             ((5)
+              (socks5-request-handler sock rd wr allow-bind?)
+              (set! handed-off? #t))
+             (else
+              (log.debug "SOCKS request for unknown protocol version"
+                         peer: (sock.peer-address)
+                         version: vn)))))
        (catch (e)
-         (ignore-errors (buffer-detach! reader))
-         (ignore-errors (buffer-detach! writer))
-         (ignore-errors (sock.close)))))))
+         (void)))
+      (unless handed-off?
+        (when reader (ignore-errors (buffer-detach! reader)))
+        (when writer (ignore-errors (buffer-detach! writer)))
+        (ignore-errors (sock.close))))))
 
 (def (socks4-request-handler (sock   : StreamSocket)
                              (reader : BufferedReader)
@@ -132,18 +152,28 @@
                 (when (sensitive-host? (InetAddress-net resolved))
                   (raise-io-error socks4-connect "attempt to connect to local host"))
                 (using (proxy-sock (tcp-connect resolved default-connect-timeout) : StreamSocket)
-                  (let* ((peer-address (proxy-sock.peer-address))
-                         (host (IPAddress-bytes (InetAddress-net peer-address)))
-                         (port (InetAddress-port peer-address)))
-                    (accept! host port))
-                  (socks-proxy-pump sock proxy-sock reader writer)))
+                  (with-catch
+                   (lambda (e)
+                     (ignore-errors (proxy-sock.close))
+                     (raise e))
+                   (lambda ()
+                     (let* ((peer-address (proxy-sock.peer-address))
+                            (host (IPAddress-bytes (InetAddress-net peer-address)))
+                            (port (InetAddress-port peer-address)))
+                       (accept! host port))
+                     (socks-proxy-pump sock proxy-sock reader writer)))))
               (lp (cons next bytes) (fx+ rd 1)))))))
      ((sensitive-host? host)
       (raise-io-error socks4-connect "attempt to connect to local host"))
      (else
-      (let (proxy-sock (tcp-connect (InetAddress (IP4Address host) port) default-connect-timeout))
-        (accept! host port)
-        (socks-proxy-pump sock proxy-sock reader writer))))))
+      (using (proxy-sock (tcp-connect (InetAddress (IP4Address host) port) default-connect-timeout) : StreamSocket)
+        (with-catch
+         (lambda (e)
+           (ignore-errors (proxy-sock.close))
+           (raise e))
+         (lambda ()
+           (accept! host port)
+           (socks-proxy-pump sock proxy-sock reader writer))))))))
 
 (def (socks-proxy-pump (in      : StreamSocket)
                        (out     : StreamSocket)
@@ -193,19 +223,24 @@
       (raise-io-error socks4-bind "bad host binding" host))
      (else
       (using (srv-sock (tcp-listen (InetAddress inaddr-any4 0) backlog: 1) : ServerSocket)
-        (let* ((binding-address (srv-sock.address))
-               (host (IPAddress-bytes (InetAddress-net binding-address)))
-               (port (InetAddress-port  binding-address)))
-          (accept! host port)
-          (try
-           (using (proxy-sock (srv-sock.accept) : StreamSocket)
-             (let* ((binding-address (proxy-sock.peer-address))
-                    (host (IPAddress-bytes (InetAddress-net binding-address)))
-                    (port (InetAddress-port binding-address)))
-               (accept! host port)
-               (socks-proxy-pump sock proxy-sock reader writer)))
-           (finally
-            (srv-sock.close)))))))))
+        (unwind-protect
+          (begin
+            (let* ((binding-address (srv-sock.address))
+                   (host (IPAddress-bytes (InetAddress-net binding-address)))
+                   (port (InetAddress-port  binding-address)))
+              (accept! host port))
+            (using (proxy-sock (srv-sock.accept) : StreamSocket)
+              (with-catch
+               (lambda (e)
+                 (ignore-errors (proxy-sock.close))
+                 (raise e))
+               (lambda ()
+                 (let* ((binding-address (proxy-sock.peer-address))
+                        (host (IPAddress-bytes (InetAddress-net binding-address)))
+                        (port (InetAddress-port binding-address)))
+                   (accept! host port)
+                   (socks-proxy-pump sock proxy-sock reader writer))))))
+          (ignore-errors (srv-sock.close))))))))
 
 (def (socks5-request-handler (sock   : StreamSocket)
                              (reader : BufferedReader)
@@ -287,8 +322,13 @@
                    (raise-io-error socks5-connect "attempt to connect to local host")))
               (port (reader.read-u16))
               (proxy-sock (tcp-connect (InetAddress (IP4Address host) port) default-connect-timeout)))
-         (accept! host port)
-         (socks-proxy-pump sock proxy-sock reader writer)))
+         (with-catch
+          (lambda (e)
+            (ignore-errors (StreamSocket-close proxy-sock))
+            (raise e))
+          (lambda ()
+            (accept! host port)
+            (socks-proxy-pump sock proxy-sock reader writer)))))
       ((3)                              ; DOMAINNAME
        (let* ((len (reader.read-u8!))
               (host (make-u8vector len))
@@ -299,11 +339,16 @@
          (when (sensitive-host? (InetAddress-net resolved))
            (raise-io-error socks4-connect "attempt to connect to local host"))
          (using (proxy-sock (tcp-connect resolved default-connect-timeout) :- StreamSocket)
-           (let* ((peer-address (proxy-sock.peer-address))
-                  (host (IPAddress-bytes (InetAddress-net peer-address)))
-                  (port (InetAddress-port peer-address)))
-             (accept! host port)
-             (socks-proxy-pump sock proxy-sock reader writer)))))
+           (with-catch
+            (lambda (e)
+              (ignore-errors (proxy-sock.close))
+              (raise e))
+            (lambda ()
+              (let* ((peer-address (proxy-sock.peer-address))
+                     (host (IPAddress-bytes (InetAddress-net peer-address)))
+                     (port (InetAddress-port peer-address)))
+                (accept! host port)
+                (socks-proxy-pump sock proxy-sock reader writer)))))))
       ((4)                              ; IPv6
        (let* ((host (make-u8vector 16))
               (_ (reader.read host 0 16 16))
@@ -311,8 +356,13 @@
                    (raise-io-error socks5-connect "attempt to connect to local host")))
               (port (reader.read-u16))
               (proxy-sock (tcp-connect (InetAddress (IP6Address host) port) default-connect-timeout)))
-         (accept! host port)
-         (socks-proxy-pump sock proxy-sock reader writer)))
+         (with-catch
+          (lambda (e)
+            (ignore-errors (StreamSocket-close proxy-sock))
+            (raise e))
+          (lambda ()
+            (accept! host port)
+            (socks-proxy-pump sock proxy-sock reader writer)))))
       (else
        (raise-io-error socks4-connect "unknwon address type" atyp)))))
 
@@ -332,19 +382,24 @@
   (def (listen! host)
     (using (srv-sock (tcp-listen (InetAddress host 0) backlog: 1)
                      : ServerSocket)
-      (let* ((binding-address (srv-sock.address))
-             (host (IPAddress-bytes (InetAddress-net binding-address)))
-             (port (InetAddress-port binding-address)))
-        (accept! host port))
-      (try
-       (using (proxy-sock (srv-sock.accept) : StreamSocket)
-         (let* ((binding-address (srv-sock.address))
-                (host (IPAddress-bytes (InetAddress-net binding-address)))
-                (port (InetAddress-port binding-address)))
-           (accept! host port))
-         (socks-proxy-pump sock proxy-sock reader writer))
-       (finally
-        (srv-sock.close)))))
+      (unwind-protect
+        (begin
+          (let* ((binding-address (srv-sock.address))
+                 (host (IPAddress-bytes (InetAddress-net binding-address)))
+                 (port (InetAddress-port binding-address)))
+            (accept! host port))
+          (using (proxy-sock (srv-sock.accept) : StreamSocket)
+            (with-catch
+             (lambda (e)
+               (ignore-errors (proxy-sock.close))
+               (raise e))
+             (lambda ()
+               (let* ((binding-address (srv-sock.address))
+                      (host (IPAddress-bytes (InetAddress-net binding-address)))
+                      (port (InetAddress-port binding-address)))
+                 (accept! host port))
+               (socks-proxy-pump sock proxy-sock reader writer)))))
+        (ignore-errors (srv-sock.close)))))
 
   (def (check! host port expected-host)
     (unless (equal? host expected-host)

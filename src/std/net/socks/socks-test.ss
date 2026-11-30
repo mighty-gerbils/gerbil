@@ -2,10 +2,13 @@
 ;;; © vyzo
 ;;; SOCKS test
 (import :std/test
+        :std/error
         :std/io
+        :std/io/bio/cache
         :std/log
         :std/net/address
         :std/net/http/client
+        :std/sync/barrier
         ./api)
 (export socks-test test-setup! test-cleanup!)
 
@@ -37,7 +40,78 @@
       (parameterize ((http-connect (socks-connect server-address)))
         (let (req (http-get "https://www.google.com"))
           (check (Request-status req) => 200)
-          (Request-close req))))))
+          (Request-close req))))
+
+    (test-case "SMP concurrent invalid/abrupt SOCKS clients and atomic server-socket close"
+      (let* ((vm-cores (##current-vm-processor-count))
+             (build-cores (let ((s (getenv "GERBIL_BUILD_CORES" #f)))
+                            (let ((v (and s (string->number s))))
+                              (if (and (fixnum? v) (fx> v 0)) v 0))))
+             (cores (max 4 (if (fx> vm-cores 1) vm-cores build-cores)))
+             (nworkers (fx* 2 cores))
+             (srv (start-socks-server! (InetAddress inaddr-any4 0) allow-bind: #t))
+             (addr (ServerSocket-address (SocksServer-sock srv))))
+        (unwind-protect
+          (let* ((bar (make-barrier (fx+ nworkers 1)))
+                 (workers
+                  (let mk ((i 0) (acc []))
+                    (if (fx< i nworkers)
+                      (mk (fx+ i 1)
+                          (cons
+                           (spawn/name `(smp-socks-cli ,i)
+                             (lambda ()
+                               (barrier-post! bar)
+                               (barrier-wait! bar)
+                               (ignore-errors
+                                (let ((c (tcp-connect addr)))
+                                  (unwind-protect
+                                    (case (fxmodulo i 3)
+                                      ;; Unknown SOCKS version (must close & detach without leaking)
+                                      ((0) (StreamSocket-send c #u8(99 0 0)))
+                                      ;; Abrupt EOF before version byte
+                                      ((1) (void))
+                                      ;; Truncated SOCKS5 handshake
+                                      (else (StreamSocket-send c #u8(5 1))))
+                                    (ignore-errors (StreamSocket-close c)))))
+                               'ok))
+                           acc))
+                      acc))))
+            (barrier-post! bar)
+            (barrier-wait! bar)
+            (for-each (lambda (th) (check (thread-join! th 5.0) => 'ok)) workers)
+            ;; Concurrent close on a SOCKS5 bound ServerSocket
+            (let* ((socks (socks-proxy addr 'SOCKS5))
+                   (bound (SOCKS-bind socks))
+                   (cbar (make-barrier (fx+ nworkers 1)))
+                   (closers
+                    (let mk ((i 0) (acc []))
+                      (if (fx< i nworkers)
+                        (mk (fx+ i 1)
+                            (cons
+                             (spawn/name `(smp-socks-close ,i)
+                               (lambda ()
+                                 (barrier-post! cbar)
+                                 (barrier-wait! cbar)
+                                 (ignore-errors (ServerSocket-close bound))
+                                 'ok))
+                             acc))
+                        acc))))
+              (barrier-post! cbar)
+              (barrier-wait! cbar)
+              (for-each (lambda (th) (check (thread-join! th 5.0) => 'ok)) closers)))
+          (stop-socks-server! srv))
+        ;; Verify global buffer-cache has zero aliased buffers after SOCKS storm
+        (let ((seen (make-hash-table-eq))
+              (bufs []))
+          (unwind-protect
+            (let lp ((i 0))
+              (when (fx< i 32)
+                (let ((b (buffer-cache.get default-buffer-size)))
+                  (check (hash-key? seen b) => #f)
+                  (hash-put! seen b #t)
+                  (set! bufs (cons b bufs))
+                  (lp (fx+ i 1)))))
+            (for-each (lambda (b) (buffer-cache.put! b)) bufs)))))))
 
 (def (test-connect proto)
   (def request

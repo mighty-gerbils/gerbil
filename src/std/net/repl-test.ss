@@ -3,6 +3,7 @@
 ;;; Network debug REPL tests — loopback protocol and lifecycle coverage.
 
 (import :std/error
+        :std/sync/barrier
         :std/test
         ./repl)
 (export repl-test)
@@ -115,4 +116,47 @@
              (stop-repl-server! server)
              (check (connection-closed? client) => #t)))
          (finally
-          (stop-repl-server! server)))))))
+          (stop-repl-server! server)))))
+
+    (test-case "SMP concurrent client connect/eval vs stop-repl-server! storm"
+      (let* ((vm-cores (##current-vm-processor-count))
+             (build-cores (let ((s (getenv "GERBIL_BUILD_CORES" #f)))
+                            (let ((v (and s (string->number s))))
+                              (if (and (fixnum? v) (fx> v 0)) v 0))))
+             (cores (max 4 (if (fx> vm-cores 1) vm-cores build-cores)))
+             (nclients (fx* 2 cores)))
+        (let loop ((round 0))
+          (when (fx< round 4)
+            (let ((server (start-repl-server! address: test-server-address)))
+              (unwind-protect
+                (let* ((bar (make-barrier (fx+ nclients 2)))
+                       (clients
+                        (let mk ((i 0) (acc []))
+                          (if (fx< i nclients)
+                            (mk (fx+ i 1)
+                                (cons
+                                 (spawn/name `(smp-repl-cli ,round ,i)
+                                   (lambda ()
+                                     (barrier-post! bar)
+                                     (barrier-wait! bar)
+                                     (ignore-errors
+                                      (call-with-repl-client server
+                                        (lambda (client)
+                                          (repl-eval client "(+ 1 2)"))))
+                                     'ok))
+                                 acc))
+                            acc)))
+                       (stopper
+                        (spawn/name `(smp-repl-stop ,round)
+                          (lambda ()
+                            (barrier-post! bar)
+                            (barrier-wait! bar)
+                            (thread-sleep! 0.01)
+                            (stop-repl-server! server)
+                            'ok))))
+                  (barrier-post! bar)
+                  (barrier-wait! bar)
+                  (check (thread-join! stopper 10.0) => 'ok)
+                  (for-each (lambda (th) (check (thread-join! th 10.0) => 'ok)) clients))
+                (ignore-errors (stop-repl-server! server))))
+            (loop (fx+ round 1))))))))

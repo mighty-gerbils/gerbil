@@ -122,15 +122,34 @@
    environment: environment
    coprocess:
    (lambda (process)
-     (spawn/name
-      ['writing-to command]
-      (lambda ()
-        (try
-         (writer process)
-         (force-output process)
-         (finally
-          (close-output-port process)))))
-     (try
-      (reader process)
-      (finally
-       (close-port process))))))
+     (let* ((writer-failed? #f)
+            (writer-err #f)
+            (reader-ok? #f)
+            (wt (spawn/name
+                 ['writing-to command]
+                 (lambda ()
+                   (with-catch
+                    (lambda (e)
+                      (set! writer-failed? #t)
+                      (set! writer-err e))
+                    (lambda ()
+                      (unwind-protect
+                        (begin
+                          (writer process)
+                          (force-output process))
+                        (ignore-errors (close-output-port process)))))))))
+       (unwind-protect
+         (let ((res (reader process)))
+           (set! reader-ok? #t)
+           res)
+         (begin
+           (ignore-errors (close-input-port process))
+           (when (eq? (with-catch (lambda (_) 'timeout)
+                        (cut thread-join! wt (if reader-ok? 5.0 0.5) 'timeout))
+                      'timeout)
+             (ignore-errors (close-output-port process))
+             (ignore-errors (thread-terminate! wt))
+             (ignore-errors (thread-join! wt)))
+           (ignore-errors (close-port process))
+           (when (and reader-ok? writer-failed?)
+             (raise writer-err))))))))

@@ -338,19 +338,19 @@
 
 ;;; action implementation -- script api
 (def +root-dir+
-  (delay (gerbil-path)))
+  (delay-atomic (gerbil-path)))
 (def +pkg-root-dir+
-  (delay (path-expand "pkg" (force +root-dir+))))
+  (delay-atomic (path-expand "pkg" (force +root-dir+))))
 (def +pkg-lib-dir+
-  (delay (path-expand "lib" (force +root-dir+))))
+  (delay-atomic (path-expand "lib" (force +root-dir+))))
 (def +pkg-lib-static-dir+
-  (delay (path-expand "static" (force +pkg-lib-dir+))))
+  (delay-atomic (path-expand "static" (force +pkg-lib-dir+))))
 (def +pkg-bin-dir+
-  (delay (path-expand "bin" (force +root-dir+))))
+  (delay-atomic (path-expand "bin" (force +root-dir+))))
 
 (def pkg-root-dir
   (let (once
-        (delay
+        (delay-atomic
           (begin
             (create-directory* (force +root-dir+))
             (create-directory* (force +pkg-root-dir+))

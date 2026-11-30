@@ -1,51 +1,80 @@
 ;;; -*- Gerbil -*-
 ;;; © vyzo
 ;;; DB statement cache
-(import :std/iter
+(import :std/error
+        :std/iter
         ./interface)
 (export #t)
 
 (defstruct StatementCache
-  ((db    : DB)
-   (table : HashTable))
+  ((db      : DB)
+   (table   : HashTable)
+   (mx      : :mutex)
+   (closed? : :boolean))
   constructor: :init!
   final: #t)
 
 (defmethod {:init! StatementCache}
   (lambda (self (db : DB))
     (set! self.db db)
-    (set! self.table (make-hash-table-string))))
+    (set! self.table (make-hash-table-string))
+    (set! self.mx (make-mutex 'statement-cache))
+    (set! self.closed? #f)))
 
 ;; Borrow an idle statement without resetting it. A cache miss prepares a new
 ;; statement; every borrowed statement must be returned with statement-cache-put.
-;; The caller serializes access to the cache and its database connection.
+;; Thread-safe across concurrent SMP borrowers: each cached statement is lent to
+;; at most one caller at a time.
 (def (statement-cache-get (self : StatementCache)
                           (sql  : :string))
   => Statement
-  (cond
-   ((self.table.ref sql #f)
-    => (lambda ((stmt :- Statement))
-         => Statement
-         (self.table.delete! sql)
-         stmt))
-    (else
-     (self.db.prepare sql))))
+  (let ((cached
+         (do-with-lock self.mx
+           (when self.closed?
+             (raise-io-closed statement-cache-get "statement cache has been closed"))
+           (let ((stmt (self.table.ref sql #f)))
+             (when stmt
+               (self.table.delete! sql))
+             stmt))))
+    (if cached
+      (:- cached Statement)
+      (self.db.prepare sql))))
 
 ;; Return a borrowed statement after resetting execution and clearing bindings.
-;; Keep one idle statement per SQL string, closing any displaced cached statement.
+;; Keep one idle statement per SQL string, closing any displaced cached statement
+;; (or the returned statement if the cache has been closed).
 (def (statement-cache-put (self : StatementCache)
                           (sql  : :string)
                           (stmt : Statement))
   => :void
-  (stmt.reset!)
-  (stmt.clear!)
-  (cond
-   ((self.table.ref sql #f) => Statement-close))
-  (self.table.set! sql stmt))
+  (let ((to-close #f))
+    (with-catch
+     (lambda (e)
+       (ignore-errors (stmt.close))
+       (raise e))
+     (lambda ()
+       (stmt.reset!)
+       (stmt.clear!)
+       (do-with-lock self.mx
+         (if self.closed?
+           (set! to-close stmt)
+           (begin
+             (set! to-close (self.table.ref sql #f))
+             (self.table.set! sql stmt))))))
+    (when to-close
+      (ignore-errors (Statement-close to-close))))
+  #!void)
 
-;; Close cached statements. All borrowed statements must have been returned first.
+;; Close all cached statements atomically and mark the cache closed so future
+;; puts close returned statements instead of leaking them.
 (def (statement-cache-close (self : StatementCache))
   => :void
-  (for (stmt (hash-values self.table) :- Statement)
-    (stmt.close))
-  (self.table.clear!))
+  (let ((stmts
+         (do-with-lock self.mx
+           (set! self.closed? #t)
+           (let ((vals (hash-values self.table)))
+             (self.table.clear!)
+             vals))))
+    (for (stmt stmts :- Statement)
+      (ignore-errors (stmt.close))))
+  #!void)

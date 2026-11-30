@@ -5,6 +5,7 @@
   :std/error
   :std/interface
   :std/io
+  :std/io/tempfile
   :std/log
   :std/list/walist
   :std/net/address
@@ -1478,5 +1479,86 @@
                     (begin
                       (channel-try-put gate #t)
                       (when cli (ignore-errors (Socket-close cli)))
-                      (when server (ignore-errors (Server-stop! server)))))))))))
+                      (when server (ignore-errors (Server-stop! server)))))))
+              ;; C. Concurrent caching-file-handler reads vs >32KB growth invalidation & unlink TOCTOU
+              (call-with-temporary-file-name "httpd-cache-file"
+                (lambda (fpath)
+                  (let-values (((log records) (new-test-log-sink "/net/httpd/server-test/smp-file-cache")))
+                    (let ((server #f)
+                          (small-body (make-string 128 #\a))
+                          (big-body (make-string 40000 #\b)))
+                      (call-with-output-file fpath (lambda (p) (display small-body p)))
+                      (unwind-protect
+                        (begin
+                          (set! server
+                            (new-http-server
+                             (ServerConfig
+                              mux: (new-static-mux
+                                    path: "/f"
+                                    (new-caching-file-handler fpath))
+                              log: log
+                              listen: [smp-listen])))
+                          (Server-start! server)
+                          (let* ((bar (make-barrier (+ nworkers 1)))
+                                 (workers
+                                  (let mk ((i 0) (acc []))
+                                    (if (< i nworkers)
+                                      (mk (+ i 1)
+                                          (cons
+                                           (spawn/name `(smp-httpd-file ,i)
+                                             (lambda ()
+                                               (barrier-post! bar)
+                                               (barrier-wait! bar)
+                                               (if (= i 0)
+                                                 ;; Mutate file size across cache threshold & unlink/recreate
+                                                 (let lp ((k 0))
+                                                   (when (< k 6)
+                                                     (call-with-output-file fpath
+                                                       (lambda (p)
+                                                         (display (if (even? k) big-body small-body) p)))
+                                                     (thread-sleep! 0.005)
+                                                     (when (= k 3)
+                                                       (ignore-errors (delete-file fpath))
+                                                       (thread-sleep! 0.005))
+                                                     (lp (+ k 1))))
+                                                 (let lp ((k 0))
+                                                   (when (< k 4)
+                                                     (let ((c (tcp-connect smp-addr (IOTimeout 2))))
+                                                       (unwind-protect
+                                                         (let ((w (StreamSocket-writer c))
+                                                               (r (StreamSocket-reader c))
+                                                               (buf (make-u8vector 256)))
+                                                           (Writer-write w (string->utf8 "GET /f HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n"))
+                                                           (let* ((n (Reader-read r buf))
+                                                                  (s (utf8->string (subu8vector buf 0 n))))
+                                                             (unless (and (>= (string-length s) 12)
+                                                                          (or (string=? (substring s 0 12) "HTTP/1.1 200")
+                                                                              (string=? (substring s 0 12) "HTTP/1.1 404")))
+                                                               (error "unexpected HTTP status during caching-file-handler storm" s))))
+                                                         (ignore-errors (Socket-close c))))
+                                                     (lp (+ k 1)))))
+                                               'ok))
+                                           acc))
+                                      acc))))
+                            (barrier-post! bar)
+                            (barrier-wait! bar)
+                            (for-each (lambda (th) (check (thread-join! th 15.0) => 'ok)) workers))
+                          ;; Deterministic missing-file 404 check (catches Status->RequestHandler CastError)
+                          (ignore-errors (delete-file fpath))
+                          (let ((c (tcp-connect smp-addr (IOTimeout 2))))
+                            (unwind-protect
+                              (let ((w (StreamSocket-writer c))
+                                    (r (StreamSocket-reader c))
+                                    (buf (make-u8vector 256)))
+                                (Writer-write w (string->utf8 "GET /f HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n"))
+                                (let* ((n (Reader-read r buf))
+                                       (s (utf8->string (subu8vector buf 0 n))))
+                                  (check (and (>= (string-length s) 12)
+                                              (string=? (substring s 0 12) "HTTP/1.1 404")) => #t)))
+                              (ignore-errors (Socket-close c))))
+                          (Server-stop! server)
+                          (check (Server-active-connections server) => 0))
+                        (begin
+                          (when server (ignore-errors (Server-stop! server)))
+                          (ignore-errors (delete-file fpath))))))))))))
        (else (error "invalid GERBIL_HTTP_SERVER_TEST_ONLY" selector))))))

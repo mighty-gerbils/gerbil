@@ -6,6 +6,7 @@
   :std/misc/ports
   :std/misc/process
   :std/source
+  :std/sync/barrier
   :std/test
   "./ports-test.ss")
 
@@ -56,4 +57,48 @@
     (test-case "filter-with-process"
       (check (filter-with-process ["sh" "-c" "echo BEGIN ; cat ; echo END"]
                              (lambda (proc) (display "ab\ncd\nef\n" proc))
-                             read-all-as-lines) => ["BEGIN" "ab" "cd" "ef" "END"]))))
+                             read-all-as-lines) => ["BEGIN" "ab" "cd" "ef" "END"]))
+    (test-case "SMP concurrent filter-with-process and early-reader-abort teardown"
+      (let* ((vm-cores (##current-vm-processor-count))
+             (build-cores (let ((s (getenv "GERBIL_BUILD_CORES" #f)))
+                            (let ((v (and s (string->number s))))
+                              (if (and (fixnum? v) (fx> v 0)) v 0))))
+             (cores (max 4 (if (fx> vm-cores 1) vm-cores build-cores)))
+             (nworkers (min 16 (fx* 2 cores)))
+             (bar (make-barrier (fx+ nworkers 1)))
+             (workers
+              (let mk ((i 0) (acc []))
+                (if (fx< i nworkers)
+                  (mk (fx+ i 1)
+                      (cons
+                       (spawn/name `(smp-filter-proc ,i)
+                         (lambda ()
+                           (barrier-post! bar)
+                           (barrier-wait! bar)
+                           (if (fx= (fxmodulo i 3) 0)
+                             ;; Reader aborts early while writer is still producing
+                             (let ((tag (gensym 'reader-abort)))
+                               (check-exception
+                                (filter-with-process ["cat"]
+                                  (lambda (proc)
+                                    (let lp ((k 0))
+                                      (when (fx< k 200)
+                                        (display "line\n" proc)
+                                        (lp (fx+ k 1)))))
+                                  (lambda (proc)
+                                    (read-line proc)
+                                    (raise tag)))
+                                (cut eq? <> tag)))
+                             (let ((expected (string-append "w-" (number->string i))))
+                               (check (filter-with-process ["cat"]
+                                        (lambda (proc)
+                                          (display expected proc)
+                                          (newline proc))
+                                        read-all-as-lines)
+                                      => [expected])))
+                           'ok))
+                       acc))
+                  acc))))
+        (barrier-post! bar)
+        (barrier-wait! bar)
+        (for-each (lambda (th) (check (thread-join! th 20.0) => 'ok)) workers)))))

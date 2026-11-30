@@ -1322,4 +1322,37 @@
         (atomic-fxbox-set! stop 1 (memory-order release))
         (thread-join! attacker 10.0)
         ;; Mutex must remain cleanly lockable after the abort-during-unwind storm
-        (check (with-lock mx (lambda () 'healthy)) => 'healthy)))))
+        (check (with-lock mx (lambda () 'healthy)) => 'healthy)))
+
+    (test-case "concurrent load-path mutation and load-module lookup under SMP"
+      (let* ((cores (smp-core-count))
+             (nworkers (fx* 2 cores))
+             (saved (load-path))
+             (bar (make-barrier (+ nworkers 1))))
+        (unwind-protect
+          (let ((workers
+                 (let mk ((i 0) (acc []))
+                   (if (< i nworkers)
+                     (mk (+ i 1)
+                         (cons
+                          (spawn/name `(smp-load-path ,i)
+                            (lambda ()
+                              (barrier-post! bar)
+                              (barrier-wait! bar)
+                              (let lp ((k 0))
+                                (when (< k 40)
+                                  (case (modulo (+ i k) 3)
+                                    ((0) (add-load-path! (string-append "/tmp/gerbil-smp-lp-" (number->string i))))
+                                    ((1) (let ((lp-now (load-path)))
+                                           (check (list? lp-now) => #t)
+                                           (check (andmap string? lp-now) => #t)))
+                                    (else (set-load-path! saved)))
+                                  (lp (+ k 1))))
+                              'ok))
+                          acc))
+                     acc))))
+            (barrier-post! bar)
+            (barrier-wait! bar)
+            (for-each (lambda (th) (check (thread-join! th 10.0) => 'ok)) workers))
+          (set-load-path! saved))
+        (check (load-path) => saved)))))

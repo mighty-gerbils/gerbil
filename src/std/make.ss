@@ -91,7 +91,7 @@ TODO:
       separate-compiler: (separate-compiler (cond-expand (darwin 'auto) (else #f)))
       initialize-gambit-sharp: (initialize-gambit-sharp #f))
 
-    (def gerbil-path_ (delay (gerbil-path)))
+    (def gerbil-path_ (delay-atomic (gerbil-path)))
     (def srcdir (or srcdir_ (error "srcdir must be specified")))
     (def libdir (or libdir_ (path-expand "lib" (force gerbil-path_))))
     (def bindir (or bindir_ (path-expand "bin" (force gerbil-path_))))
