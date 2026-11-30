@@ -302,6 +302,13 @@ namespace: gxc
 (defstruct compile-job-record (body name handle remaining failed?))
 (def __compile-executor #f)
 (def __compile-executor-mx (make-mutex 'compile-executor-lifecycle))
+(def __compile-executor-cleanups [])
+
+(def (register-compile-executor-cleanup! thunk)
+  (with-lock __compile-executor-mx
+    (lambda ()
+      (set! __compile-executor-cleanups
+            (cons thunk __compile-executor-cleanups)))))
 
 (def (open-compile-executor)
   (def mx (make-mutex 'compile-worker-pool))
@@ -441,10 +448,13 @@ namespace: gxc
     (when executor
       (unwind-protect
         ((compile-executor-close executor))
-        (with-lock __compile-executor-mx
-          (lambda ()
-            (when (eq? __compile-executor executor)
-              (set! __compile-executor #f))))))))
+        (let (cleanups
+              (with-lock __compile-executor-mx
+                (lambda ()
+                  (when (eq? __compile-executor executor)
+                    (set! __compile-executor #f))
+                  __compile-executor-cleanups)))
+          (for-each (lambda (fn) (with-catch void fn)) cleanups))))))
 
 (def (make-compile-job thunk name)
   ;; Capture compiler parameters at submission time so pooled workers observe

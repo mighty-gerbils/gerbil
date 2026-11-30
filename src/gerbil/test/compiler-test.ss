@@ -437,7 +437,97 @@
               (check (file-exists? (path-expand "env-a2.o" tmp)) => #t)
               (check (file-exists? (path-expand "env-b2.o" tmp)) => #t)))
           (when (file-exists? tmp)
-            (delete-file-or-directory tmp #t)))))))
+            (delete-file-or-directory tmp #t)))))
+    (test-case "gsc-compile-to-c persistent worker isolation, error recovery, fallback, and concurrency"
+      (let* ((tmp (make-temporary-file-name "gsc-pool-test"))
+             (gsc (or (getenv "GERBIL_GSC" #f) (path-expand "~~bin/gsc")))
+             (sharp (path-expand "~~lib/_gambit#.scm"))
+             (inc-e (string-append "(include \"" sharp "\")"))
+             (write-scm
+              (lambda (name text)
+                (let (p (path-expand (string-append name ".scm") tmp))
+                  (call-with-output-file p (lambda (port) (display text port)))
+                  p))))
+        (create-directory* tmp)
+        (unwind-protect
+          (begin
+            ;; 1. Poison file mutating cond-expand features, namespace, macros,
+            ;;    c-declare, c-define-type, meta-info, and declare must not leak
+            ;;    into the next file compiled by the same persistent worker.
+            (let* ((poison (write-scm "poison"
+                            "(##namespace (\"poison#\"))\n(##include \"~~lib/gambit#.scm\")\n(define-macro (evil x) `(+ ,x 999))\n(define-cond-expand-feature pool-evil-feature)\n(c-declare \"#define POOL_EVIL_MACRO 1\\ntypedef struct { int x; } pool_evil_t;\")\n(c-define-type pool-evil-ptr (pointer \"pool_evil_t\"))\n(##meta-info cc-options \"-DPOOL_EVIL_CC=1\")\n(declare (not safe) (fixnum) (inlining-limit 0))\n(define (p x) (evil x))\n"))
+                   (victim (write-scm "victim"
+                            "(declare (block) (standard-bindings) (extended-bindings))\n(c-declare \"#ifdef POOL_EVIL_MACRO\\n#error leaked\\n#endif\")\n(define (v x) (cond-expand (pool-evil-feature (quote POOL_POLLUTED)) (else (if (##fixnum? x) (##fx+ x 1) (quote pool-clean)))))\n"))
+                   (poison-c (path-expand "poison.c" tmp))
+                   (victim-c (path-expand "victim.c" tmp)))
+              (gsc-compile-to-c gsc ["-c" "-o" poison-c "-module-ref" "poison" "-e" inc-e poison])
+              (gsc-compile-to-c gsc ["-c" "-o" victim-c "-module-ref" "victim" "-e" inc-e victim])
+              (check (file-exists? victim-c) => #t)
+              (let (text (call-with-input-file victim-c (cut read-line <> #f)))
+                (check (and (string? text)
+                            (let lp ((i 0))
+                              (and (fx<= (fx+ i 13) (string-length text))
+                                   (or (string=? (substring text i (fx+ i 13)) "POOL_POLLUTED")
+                                       (lp (fx1+ i))))))
+                       => #f))
+              (gsc-compile-object gsc victim-c ["-cc-options" "-fPIC"])
+              (check (file-exists? (path-expand "victim.o" tmp)) => #t))
+            ;; 2. Silent #f compiler error must raise, not report ok, and must not
+            ;;    break subsequent valid compilations.
+            (let* ((bad (write-scm "bad" "(define (g x) (c-lambda (no-such-pool-c-type) int \"bad\"))\n"))
+                   (bad-c (path-expand "bad.c" tmp))
+                   (after (write-scm "after" "(define (ok-after x) (+ x 1))\n"))
+                   (after-c (path-expand "after.c" tmp)))
+              (check-exception
+               (gsc-compile-to-c gsc ["-c" "-o" bad-c "-module-ref" "bad" "-e" inc-e bad])
+               true)
+              (check (file-exists? bad-c) => #f)
+              (gsc-compile-to-c gsc ["-c" "-o" after-c "-module-ref" "after" "-e" inc-e after])
+              (check (file-exists? after-c) => #t))
+            ;; 3. Unsupported -prelude flag falls back transparently to cold gsc.
+            (let* ((pre (write-scm "pre" "(define (use-pre) pre-sentinel)\n"))
+                   (pre-c (path-expand "pre.c" tmp)))
+              (gsc-compile-to-c gsc ["-c" "-o" pre-c "-prelude" "(define pre-sentinel 77)" pre])
+              (check (file-exists? pre-c) => #t)
+              (let (text (call-with-input-file pre-c (cut read-line <> #f)))
+                (check (and (string? text)
+                            (let lp ((i 0))
+                              (and (fx<= (fx+ i 12) (string-length text))
+                                   (or (string=? (substring text i (fx+ i 12)) "pre-sentinel")
+                                       (lp (fx1+ i))))))
+                       => #t)))
+            ;; 4. Concurrent threads with distinct -e feature keys must stay strictly isolated.
+            (let* ((make-key-case
+                    (lambda (tag feat-present feat-absent)
+                      (let* ((scm (write-scm tag
+                                    (string-append
+                                     "(cond-expand (" feat-present " (define ok 1)) (else (c-declare \"#error missing-feat\")))\n"
+                                     "(cond-expand (" feat-absent " (c-declare \"#error leaked-feat\")) (else (define clean 2)))\n")))
+                             (out (path-expand (string-append tag ".c") tmp)))
+                        (list scm out tag (string-append "(define-cond-expand-feature|" feat-present "|)")))))
+                   (cases
+                    (list (make-key-case "ka1" "pool-key-a" "pool-key-b")
+                          (make-key-case "kb1" "pool-key-b" "pool-key-a")
+                          (make-key-case "ka2" "pool-key-a" "pool-key-b")
+                          (make-key-case "kb2" "pool-key-b" "pool-key-a")
+                          (make-key-case "ka3" "pool-key-a" "pool-key-b")
+                          (make-key-case "kb3" "pool-key-b" "pool-key-a")))
+                   (threads
+                    (map (lambda (c)
+                           (spawn (lambda ()
+                                    (match c
+                                      ([scm out tag feat-e]
+                                       (gsc-compile-to-c gsc ["-c" "-o" out "-module-ref" tag "-e" inc-e "-e" feat-e scm])
+                                       (gsc-compile-object gsc out ["-cc-options" "-fPIC"]))))))
+                         cases)))
+              (for-each thread-join! threads)
+              (for-each (lambda (c)
+                          (check (file-exists? (path-expand (string-append (caddr c) ".o") tmp)) => #t))
+                        cases)))
+          (begin
+            (gsc-worker-pool-shutdown!)
+            (when (file-exists? tmp)
+              (delete-file-or-directory tmp #t))))))))
 
 (def compiler-builtins-test
   (test-suite "compiler builtins support"

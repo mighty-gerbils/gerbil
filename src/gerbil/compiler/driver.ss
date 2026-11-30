@@ -11,6 +11,7 @@ namespace: gxc
         "compile"
         "optimize")
 (export compile-module compile-exe gsc-compile-object
+        gsc-compile-to-c gsc-worker-pool-shutdown!
         call-with-compilation-output read-compilation-output execute-compilation-output)
 
 (extern namespace: #f gerbil-path create-temporary-directory) ;; needed until bootstrap re-generated
@@ -115,21 +116,38 @@ namespace: gxc
   (match (read-compilation-output path)
     (['compilation-output _ ['gsc . jobs]]
      ;; Claim this manifest once so a failed run is not replayed silently.
-     (let (claim (string-append path ".native"))
+     (let* ((claim (string-append path ".native"))
+            ;; Schedule largest .scm inputs first under parallel builds (LPT)
+            ;; so heavy modules start immediately instead of forming a tail.
+            (ordered-jobs
+             (if parallel?
+               (map car
+                    (list-sort
+                     (lambda (a b) (> (cdr a) (cdr b)))
+                     (map (lambda (job)
+                            (let ((input (caddr job)))
+                              (cons job
+                                    (with-catch (lambda (_) 0)
+                                      (lambda () (file-info-size (file-info input)))))))
+                          jobs)))
+               jobs)))
        (create-directory claim)
-       (for-each
-        (lambda (job)
-          (match job
-            ([program cwd input phi? args environment]
-             (let (run (lambda ()
-                         (parameterize ((current-directory cwd))
-                           (gsc-compile-dynamic-file program input phi? args environment))))
-               (if parallel?
-                 (add-compile-job! run `(compile-file ,input))
-                 (run))))))
-        jobs)
-       (when parallel?
-         (execute-pending-compile-jobs!))
+       (unwind-protect
+         (begin
+           (for-each
+            (lambda (job)
+              (match job
+                ([program cwd input phi? args environment]
+                 (let (run (lambda ()
+                             (parameterize ((current-directory cwd))
+                               (gsc-compile-dynamic-file program input phi? args environment))))
+                   (if parallel?
+                     (add-compile-job! run `(compile-file ,input))
+                     (run))))))
+            ordered-jobs)
+           (when parallel?
+             (execute-pending-compile-jobs!)))
+         (gsc-worker-pool-shutdown!))
        (call-with-output-file (path-expand "complete" claim)
          (lambda (port)
            (write ['native-compilation-complete (length jobs)] port)
@@ -465,9 +483,9 @@ namespace: gxc
           (def (generate-c entry)
             (match entry
               ([scm c _ ref]
-               (invoke (gerbil-gsc)
-                       ["-c" "-o" c "-module-ref" ref "-linker-name" ref
-                        gsc-link-opts ... scm]))))
+               (gsc-compile-to-c (gerbil-gsc)
+                                 ["-c" "-o" c "-module-ref" ref "-linker-name" ref
+                                  gsc-link-opts ... scm]))))
           (def (prepare-link)
             ;; Pass pre-generated .c files so gsc -link only reads link metadata
             ;; and emits the executable stub. Under --enable-shared, link
@@ -1273,6 +1291,207 @@ namespace: gxc
            #f)))
       (else #f))))
 
+(defstruct gsc-worker (proc key seq jobs))
+
+(def +gsc-worker-pool-mx+ (make-mutex 'compiler/gsc-worker-pool))
+(def +gsc-worker-pool+ (make-hash-table))
+(def +gsc-worker-max-jobs+ 64)
+
+;; Persistent gsc -i loop: compiles Scheme files via compile-file-to-target
+;; without re-spawning gsc and re-parsing _gambit#.scm on every module.
+;; Saves/restores ##cond-expand-features, ##interaction-cte, current-directory,
+;; and current-readtable via dynamic-wind around every compilation, redirects
+;; stdout to stderr so warnings never corrupt the framed reply channel, and
+;; checks (string? res) so internal c#cf errors never report ok.
+(def +gsc-worker-loop-expr+
+  (string-append
+   "(let ((proto-in (current-input-port))"
+   "      (proto-out (current-output-port))"
+   "      (base-rt (##readtable-copy (current-readtable))))"
+   "  (let loop ()"
+   "    (let ((req (read proto-in)))"
+   "      (if (not (eof-object? req))"
+   "        (let* ((seq (car req))"
+   "               (cwd (cadr req))"
+   "               (scm (caddr req))"
+   "               (out (cadddr req))"
+   "               (opts (car (cddddr req)))"
+   "               (saved-features (##cond-expand-features))"
+   "               (saved-cte ##interaction-cte)"
+   "               (saved-dir (current-directory))"
+   "               (saved-rt (current-readtable))"
+   "               (status"
+   "                (dynamic-wind"
+   "                  (lambda () #f)"
+   "                  (lambda ()"
+   "                    (with-exception-catcher"
+   "                      (lambda (e) (quote err))"
+   "                      (lambda ()"
+   "                        (current-directory cwd)"
+   "                        (current-readtable (##readtable-copy base-rt))"
+   "                        (parameterize ((current-output-port (current-error-port)))"
+   "                          (let ((res (compile-file-to-target scm output: out options: opts)))"
+   "                            (if (and (string? res) (file-exists? out))"
+   "                              (quote ok)"
+   "                              (quote err)))))))"
+   "                  (lambda ()"
+   "                    (##cond-expand-features saved-features)"
+   "                    (set! ##interaction-cte saved-cte)"
+   "                    (current-directory saved-dir)"
+   "                    (current-readtable saved-rt)))))"
+   "          (write (list (quote gerbil-gsc-reply) seq status) proto-out)"
+   "          (newline proto-out)"
+   "          (force-output proto-out)"
+   "          (loop))))))"))
+
+(def (gsc-worker-close! w)
+  (let (proc (gsc-worker-proc w))
+    (with-catch void (lambda () (close-output-port proc)))
+    (with-catch void (lambda () (process-status proc)))
+    (with-catch void (lambda () (close-port proc)))))
+
+(def (gsc-worker-pool-shutdown!)
+  (let (all-workers
+        (with-lock +gsc-worker-pool-mx+
+          (lambda ()
+            (let (ws [])
+              (hash-for-each (lambda (_ bucket) (set! ws (append bucket ws)))
+                             +gsc-worker-pool+)
+              (hash-clear! +gsc-worker-pool+)
+              ws))))
+    (for-each gsc-worker-close! all-workers)))
+
+(def (gsc-worker-checkout key program init-e-args environment)
+  (let (idle
+        (with-lock +gsc-worker-pool-mx+
+          (lambda ()
+            (let (bucket (hash-ref +gsc-worker-pool+ key []))
+              (if (pair? bucket)
+                (begin
+                  (hash-put! +gsc-worker-pool+ key (cdr bucket))
+                  (car bucket))
+                #f)))))
+    (or idle
+        (let (proc (open-process
+                    [path: program
+                     arguments: (append '("-i") init-e-args ["-e" +gsc-worker-loop-expr+])
+                     (if environment [environment: environment] []) ...
+                     stdin-redirection: #t
+                     stdout-redirection: #t
+                     stderr-redirection: #f]))
+          (make-gsc-worker proc key 0 0)))))
+
+(def (gsc-worker-return! w)
+  (if (fx>= (gsc-worker-jobs w) +gsc-worker-max-jobs+)
+    (gsc-worker-close! w)
+    (with-lock +gsc-worker-pool-mx+
+      (lambda ()
+        (let (key (gsc-worker-key w))
+          (hash-put! +gsc-worker-pool+ key
+                     (cons w (hash-ref +gsc-worker-pool+ key []))))))))
+
+(def (safe-gsc-init-expr? expr)
+  (and (string? expr)
+       (or (string-prefix? "(include " expr)
+           (string-prefix? "(define-cond-expand-feature" expr))))
+
+;; Strictly parse `gsc -c` CLI arguments into persistent-worker parameters.
+;; Returns (scm-abs out-abs init-e-args opts) on exact match, or #f to fall
+;; back transparently to a cold `gsc` subprocess.
+(def (parse-gsc-compile-to-c-args args)
+  (let loop ((rest args) (has-c? #f) (out #f) (init-e []) (opts []) (input #f))
+    (match rest
+      ([]
+       (if (and has-c? input)
+         (let* ((scm-abs (path-expand input))
+                (out-abs (if out
+                           (path-expand out)
+                           (replace-extension-with-c scm-abs))))
+           (if (or (string-suffix? "/" out-abs)
+                   (and (file-exists? out-abs)
+                        (eq? (file-type out-abs) 'directory)))
+             #f
+             (list scm-abs out-abs (reverse init-e) (reverse opts))))
+         #f))
+      (["-c" . tail]
+       (loop tail #t out init-e opts input))
+      (["-o" val . tail]
+       (if out #f (loop tail has-c? val init-e opts input)))
+      (["-target" "C" . tail]
+       (loop tail has-c? out init-e opts input))
+      (["-module-ref" val . tail]
+       (loop tail has-c? out init-e (cons (list 'module-ref (string->symbol val)) opts) input))
+      (["-linker-name" val . tail]
+       (loop tail has-c? out init-e (cons (list 'linker-name val) opts) input))
+      (["-debug" . tail]
+       (loop tail has-c? out init-e (cons 'debug opts) input))
+      (["-debug-location" . tail]
+       (loop tail has-c? out init-e (cons 'debug-location opts) input))
+      (["-debug-source" . tail]
+       (loop tail has-c? out init-e (cons 'debug-source opts) input))
+      (["-debug-environments" . tail]
+       (loop tail has-c? out init-e (cons 'debug-environments opts) input))
+      (["-track-scheme" . tail]
+       (loop tail has-c? out init-e (cons 'track-scheme opts) input))
+      (["-warnings" . tail]
+       (loop tail has-c? out init-e (cons 'warnings opts) input))
+      (["-verbose" . tail]
+       (loop tail has-c? out init-e (cons 'verbose opts) input))
+      (["-report" . tail]
+       (loop tail has-c? out init-e (cons 'report opts) input))
+      (["-e" expr . tail]
+       (if (safe-gsc-init-expr? expr)
+         (loop tail has-c? out (cons* expr "-e" init-e) opts input)
+         #f))
+      ([arg . tail]
+       (if (or (string-prefix? "-" arg) input)
+         #f
+         (loop tail has-c? out init-e opts arg))))))
+
+;; Compile a Scheme source file to C using a pooled persistent `gsc -i` worker
+;; when eligible, transparently falling back to cold `gsc` on unsupported flags,
+;; worker failure, or compiler errors (preserving exact native diagnostics).
+(def (gsc-compile-to-c program args (environment #f))
+  (let (parsed (parse-gsc-compile-to-c-args args))
+    (if (not parsed)
+      (invoke program args environment: environment)
+      (match parsed
+        ([scm-abs out-abs init-e-args opts]
+         (let* ((prog-abs (path-expand program))
+                (key (list prog-abs init-e-args environment))
+                (w (with-catch (lambda (_) #f)
+                     (lambda () (gsc-worker-checkout key program init-e-args environment)))))
+           (if (not w)
+             (invoke program args environment: environment)
+             (let* ((seq (fx1+ (gsc-worker-seq w)))
+                    (proc (gsc-worker-proc w))
+                    (ok?
+                     (with-catch
+                      (lambda (_) #f)
+                      (lambda ()
+                        (set! (gsc-worker-seq w) seq)
+                        (set! (gsc-worker-jobs w) (fx1+ (gsc-worker-jobs w)))
+                        (write (list seq (current-directory) scm-abs out-abs opts) proc)
+                        (newline proc)
+                        (force-output proc)
+                        (let (reply (read proc))
+                          (and (pair? reply)
+                               (eq? (car reply) 'gerbil-gsc-reply)
+                               (pair? (cdr reply))
+                               (eqv? (cadr reply) seq)
+                               (pair? (cddr reply))
+                               (eq? (caddr reply) 'ok)))))))
+               (if ok?
+                 (gsc-worker-return! w)
+                 (begin
+                   (gsc-worker-close! w)
+                   (when (file-exists? out-abs)
+                     (with-catch void (lambda () (delete-file out-abs))))
+                   (invoke program args environment: environment)))))))))))
+
+(register-compile-executor-cleanup! gsc-worker-pool-shutdown!)
+(##add-exit-job! gsc-worker-pool-shutdown!)
+
 ;; Compile a gsc-generated .c file to .o directly via the C compiler recorded in
 ;; gambuild-C, avoiding per-file gsc + /bin/sh gambuild-C + grep/sed forks.
 ;; Transparently falls back to `gsc -obj` for complex meta-info or quoted flags.
@@ -1349,11 +1568,11 @@ namespace: gxc
                               (else (if phi? "-D___DYNAMIC -fPIC -O0" "-D___DYNAMIC -fPIC"))))
             (unwind-protect
               (begin
-                (invoke program
-                        ["-c" "-o" stage-c
-                         "-module-ref" (string-append mod-prefix rel)
-                         link-opts ... norm-input]
-                        environment: environment)
+                (gsc-compile-to-c program
+                                  ["-c" "-o" stage-c
+                                   "-module-ref" (string-append mod-prefix rel)
+                                   link-opts ... norm-input]
+                                  environment)
                 (gsc-compile-object program stage-c
                                     ["-cc-options" dyn-cc-opts cc-opts ...]
                                     environment)
