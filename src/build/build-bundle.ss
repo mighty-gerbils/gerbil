@@ -386,9 +386,23 @@ END
     (visualc "-D___DYNAMIC")
     (else "-D___DYNAMIC -fPIC")))
 
-(def (bundle-cc-options libdir)
+(def (phi-rel? rel)
+  (let* ((len (string-length rel))
+         (tilde (let lp ((i (fx1- len)))
+                  (cond
+                   ((fx< i 0) #f)
+                   ((eqv? (string-ref rel i) #\~) i)
+                   (else (lp (fx1- i)))))))
+    (and tilde
+         (fx< (fx1+ tilde) len)
+         (let (n (string->number (substring rel (fx1+ tilde) len)))
+           (and (fixnum? n) (fx> n 0))))))
+
+(def (bundle-cc-options libdir (phi? #f))
   (join-nonempty
-   [bundle-dynamic-cc-options
+   [(if phi?
+      (cond-expand (visualc "-D___DYNAMIC") (else "-D___DYNAMIC -fPIC -O0"))
+      bundle-dynamic-cc-options)
     (string-append "-I" (path-expand "static" libdir))
     (pkg-config-cflags "libssl")
     (pkg-config-cflags "libcrypto")
@@ -437,8 +451,10 @@ END
                             (collect-bundle-entries libdir stage-dir "std"))
                     (collect-bundle-entries libdir stage-dir ".")))
          (cc-opts #f)
+         (phi-cc-opts #f)
          (reused 0)
-         (compiled 0))
+         (compiled 0)
+         (to-compile []))
     (create-directory* stage-dir)
     (displayln ">>> Building shared bundle " bundle-name " (" (length entries) " modules)")
     (for-each
@@ -453,20 +469,36 @@ END
             (set! reused (+ reused 1))
             (begin
               (unless cc-opts
-                (set! cc-opts (bundle-cc-options libdir)))
+                (set! cc-opts (bundle-cc-options libdir #f))
+                (set! phi-cc-opts (bundle-cc-options libdir #t)))
               (set! compiled (+ compiled 1))
               (create-directory* (path-directory stage-c))
-              (add-compile-job!
-               (lambda ()
-                 (invoke gsc ["-c" "-o" stage-c
-                              "-module-ref" (string-append mod-prefix rel)
-                              "-target" "C"
-                              gsc-gx-macros ...
-                              scm])
-                 (gsc-compile-object gsc stage-c ["-cc-options" cc-opts]))
-               `(bundle-compile ,rel))))))
+              (let (sz (with-catch (lambda (_) 0)
+                         (lambda () (file-info-size (file-info scm)))))
+                (set! to-compile (cons (vector sz rel scm stage-c (phi-rel? rel)) to-compile)))))))
       entries)
-    (execute-pending-compile-jobs!)
+    ;; Schedule largest .scm files first (LPT) so heavy core/expander modules
+    ;; start immediately rather than forming a straggler tail.
+    (for-each
+      (lambda (item)
+        (let ((rel (vector-ref item 1))
+              (scm (vector-ref item 2))
+              (stage-c (vector-ref item 3))
+              (phi? (vector-ref item 4)))
+          (add-compile-job!
+           (lambda ()
+             (gsc-compile-to-c gsc
+                               ["-c" "-o" stage-c
+                                "-module-ref" (string-append mod-prefix rel)
+                                "-target" "C"
+                                gsc-gx-macros ...
+                                scm])
+             (gsc-compile-object gsc stage-c ["-cc-options" (if phi? phi-cc-opts cc-opts)]))
+           `(bundle-compile ,rel))))
+      (list-sort (lambda (a b) (> (vector-ref a 0) (vector-ref b 0))) to-compile))
+    (unwind-protect
+      (execute-pending-compile-jobs!)
+      (gsc-worker-pool-shutdown!))
     (displayln "... bundle objects ready (" reused " reused, " compiled " compiled)")
     (let* ((rels (map car entries))
            (disk-entries (filter cdr entries))

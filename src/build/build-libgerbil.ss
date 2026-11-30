@@ -4,7 +4,7 @@
 ;;; libgerbil build script
 
 (import :gerbil/expander
-        (only-in :gerbil/compiler gsc-compile-object)
+        (only-in :gerbil/compiler gsc-compile-object gsc-compile-to-c gsc-worker-pool-shutdown!)
         :std/build-config
         :std/make
         :std/iter
@@ -331,44 +331,54 @@
           '("-e" "(define-cond-expand-feature|gerbil-separate-compilation|)"))
          (libgerbil-ldd (filter (? (not string-empty?)) (string-split ld-options #\space)))
          (libgerbil.ldd (library-file-path "libgerbil.ldd")))
-    ;; compile each .scm to .c separately as we need them to link in the compiler
-    ;; this also allows us to parallelize the build. Reuse static .c/.o already
-    ;; built by stage1 (build-bach.ss) when up to date.
-    (let ((wg (make-wg/build-cores))
-          (debug? (getenv "GERBIL_BUILD_DEBUG" #f)))
-      (for (scm-path static-module-scm-paths)
-        (let ((c-path (module-c-file scm-path))
-              (o-path (module-o-file (module-c-file scm-path))))
-          (unless (and (not debug?)
-                       (file-exists? c-path)
-                       (file-exists? o-path)
-                       (not (file-newer? scm-path c-path))
-                       (not (file-newer? c-path o-path)))
-            (wg-add! wg
-              (lambda ()
-                (displayln "... compile " scm-path)
-                (invoke-gsc ["-c"
-                             gsc-debug-opts ...
-                             gsc-gx-macros ...
-                             gsc-gx-features ...
-                             scm-path]))))))
-      (wg-wait! wg))
-
-    ;; build them
-    (let ((wg (make-wg/build-cores))
-          (debug? (getenv "GERBIL_BUILD_DEBUG" #f)))
-      (for (c-path static-module-c-paths)
-        (let (o-path (module-o-file c-path))
-          (unless (and (not debug?)
-                       (file-exists? o-path)
-                       (not (file-newer? c-path o-path)))
-            (wg-add! wg
-              (lambda ()
-                (displayln "... compile " c-path)
-                (gsc-compile-object (getenv "GERBIL_GSC" default-gerbil-gsc)
-                                    c-path
-                                    ["-cc-options" cc-options]))))))
-      (wg-wait! wg))
+    ;; Pipeline each module's Scheme->C (via persistent gsc worker pool) directly
+    ;; into C->object compilation, ordered largest-.scm-first (LPT) to avoid
+    ;; cross-phase barriers and tail stragglers. static-module-{c,o}-paths remain
+    ;; in exact topological order for gsc -link and libgerbil.rsp.
+    (let* ((wg (make-wg/build-cores))
+           (debug? (getenv "GERBIL_BUILD_DEBUG" #f))
+           (gsc (getenv "GERBIL_GSC" default-gerbil-gsc))
+           (work
+            (list-sort
+             (lambda (a b) (> (car a) (car b)))
+             (filter-map
+              (lambda (scm-path)
+                (let* ((c-path (module-c-file scm-path))
+                       (o-path (module-o-file c-path))
+                       (need-c? (or debug?
+                                    (not (file-exists? c-path))
+                                    (file-newer? scm-path c-path)))
+                       (need-o? (or need-c?
+                                    debug?
+                                    (not (file-exists? o-path))
+                                    (file-newer? c-path o-path))))
+                  (and (or need-c? need-o?)
+                       (let (sz (with-catch (lambda (_) 0)
+                                  (lambda () (file-info-size (file-info scm-path)))))
+                         (list sz scm-path c-path need-c? need-o?)))))
+              static-module-scm-paths))))
+      (unwind-protect
+        (begin
+          (for (item work)
+            (match item
+              ([_ scm-path c-path need-c? need-o?]
+               (wg-add! wg
+                 (lambda ()
+                   (when need-c?
+                     (displayln "... compile " scm-path)
+                     (gsc-compile-to-c gsc
+                                       ["-c"
+                                        gsc-debug-opts ...
+                                        gsc-gx-macros ...
+                                        gsc-gx-features ...
+                                        scm-path]))
+                   (when need-o?
+                     (displayln "... compile " c-path)
+                     (gsc-compile-object gsc
+                                         c-path
+                                         ["-cc-options" cc-options])))))))
+          (wg-wait! wg))
+        (gsc-worker-pool-shutdown!)))
 
     (let ((filtered-ldd
            (filter
