@@ -12,11 +12,12 @@ CI floor (`ci4`):
        holding an anonymous mutex (`not-owned`) rejected.
      - Synthetic Forbidden Anonymous Mutex across all `std__*.c` (including `std/actor`) rejected.
      - Synthetic Missing SpinLock STW-GC Safepoint (`%spin-lock-slow!` omitting `%spin-safepoint!`) rejected.
+     - Synthetic Missing Runtime Inline-Lock STW-GC Safepoint (`__inline-lock-slow!` omitting `__inline-safepoint!`) rejected.
 
   2. Layer 2a (4-core CI floor -- `ci4`):
-     Instantiates all 8 `const`-parameterized Quint models at the 4-core minimum,
+     Instantiates all 10 `const`-parameterized Quint models at the 4-core minimum,
      exhaustively proves positive `safe` + weakFair `progress` in TLC, and falsifies
-     all 28 fault-injected negative controls:
+     all 34 fault-injected negative controls:
        - `nursery_tgroup_teardown.qnt`    (4 scopes, 4 negative controls)
        - `connpool_parallel_connect.qnt`  (6 workers, cap=2, 4 negative controls)
        - `channel_dekker_wakeup.qnt`      (2P+2C, cap=2, 3 negative controls)
@@ -25,13 +26,15 @@ CI floor (`ci4`):
        - `semaphore_dekker_relay.qnt`     (4W, permits=2, 3 negative controls)
        - `actor_mailbox_owned.qnt`        (4 senders + 1 receiver, 3 negative controls)
        - `spinlock_stwgc_abort.qnt`       (4 workers + STW-GC, 3 negative controls)
+       - `runtime_with_lock_abort.qnt`    (4 workers, 3 negative controls)
+       - `runtime_loader_once.qnt`        (4 loaders, 3 negative controls)
 
   3. Layer 2b (Host-scaled exhaustive TLC -- `host`, whenever `cores > 4`):
-     Instantiates all 8 `const`-parameterized Quint models at host concurrency
+     Instantiates all 10 `const`-parameterized Quint models at host concurrency
      (bounded cleanly at polynomial TLC ceilings so 32+ core servers stay fast).
 
   4. Layer 2c (2x oversubscribed deep simulation -- `quint run`):
-     Instantiates all 8 `const`-parameterized models at `2 * cores` concurrency
+     Instantiates all 10 `const`-parameterized models at `2 * cores` concurrency
      (4-core CI -> 8, 12-core -> 24, 32-core -> 64) and runs deep randomized traces.
 """
 
@@ -71,6 +74,8 @@ class ModelParams:
     sem_permits: int
     mailbox_senders: int
     spinlock_workers: int
+    withlock_workers: int
+    loader_workers: int
 
 
 def detect_cores(cli_cores: int | None) -> int:
@@ -99,6 +104,8 @@ def params_for_ci4() -> ModelParams:
         sem_permits=2,
         mailbox_senders=4,     # 4 senders + 1 owned-mx receiver
         spinlock_workers=4,    # 4 workers competing under STW-GC + async abort
+        withlock_workers=4,    # 4 workers competing on runtime with-lock under async abort
+        loader_workers=4,      # 4 concurrent module loaders racing on single-flight state
     )
 
 
@@ -117,6 +124,8 @@ def params_for_host_tlc(cores: int) -> ModelParams:
     s_p = max(2, min(4, s_w // 3))
     mb_s = max(4, min(cores, 12))
     sp_w = max(4, min(cores, 10))
+    wl_w = max(4, min(cores, 10))
+    ld_w = max(4, min(cores, 12))
     return ModelParams(
         label=f"host({cores}c)",
         nursery_peers=nursery_scopes - 1,
@@ -133,6 +142,8 @@ def params_for_host_tlc(cores: int) -> ModelParams:
         sem_permits=s_p,
         mailbox_senders=mb_s,
         spinlock_workers=sp_w,
+        withlock_workers=wl_w,
+        loader_workers=ld_w,
     )
 
 
@@ -154,6 +165,8 @@ def params_for_oversub_sim(cores: int) -> ModelParams:
         sem_permits=max(2, cores // 2),
         mailbox_senders=oversub,
         spinlock_workers=oversub,
+        withlock_workers=oversub,
+        loader_workers=oversub,
     )
 
 
@@ -412,6 +425,33 @@ def self_test_static_c_gate() -> bool:
             print(p.stdout, p.stderr, flush=True)
         ok &= hit
 
+    # 5. Synthetic Missing Runtime Inline-Lock STW-GC Safepoint in gerbil__runtime__util.c
+    with tempfile.TemporaryDirectory() as tmp:
+        static_dir = Path(tmp) / "static"
+        static_dir.mkdir()
+        (static_dir / "gerbil__runtime__util.c").write_text(
+            "#define ___PH_PROC ___H_____inline_2d_lock_2d_slow_21_\n"
+            "___BEGIN_P_COD\n"
+            "___DEF_GLBL(___L_____inline_2d_lock_2d_slow_21_)\n"
+            "   ___JUMPGLONOTSAFE(___SET_NARGS(0),1,___G__23__23_thread_2d_yield_21_)\n"
+            "___END_P_COD\n",
+            encoding="utf-8",
+        )
+        p = subprocess.run(
+            [sys.executable, str(STATIC_CHECK), "--build-lib", tmp],
+            capture_output=True,
+            text=True,
+            timeout=30,
+        )
+        hit = p.returncode != 0 and "STW-GC AB-BA deadlock risk" in p.stdout
+        print(
+            f"[{'NEG-CAUGHT' if hit else 'NEG-MISSED'}] static-c-gate synthetic runtime inline-lock missing STW-GC safepoint (rc={p.returncode})",
+            flush=True,
+        )
+        if not hit:
+            print(p.stdout, p.stderr, flush=True)
+        ok &= hit
+
     return ok
 
 
@@ -472,6 +512,18 @@ def verify_tlc_profile(
         {"N_WORKERS": params.spinlock_workers},
         suffix,
     )
+    withlock_qnt = instantiate_model(
+        tmp_dir,
+        "runtime_with_lock_abort",
+        {"N_WORKERS": params.withlock_workers},
+        suffix,
+    )
+    loader_qnt = instantiate_model(
+        tmp_dir,
+        "runtime_loader_once",
+        {"N_LOADERS": params.loader_workers},
+        suffix,
+    )
 
     n_tag = f"nursery[{params.label},scopes={params.nursery_peers + 1}]"
     c_tag = f"connpool[{params.label},w={params.connpool_workers},cap={params.connpool_cap}]"
@@ -481,6 +533,8 @@ def verify_tlc_profile(
     sm_tag = f"semaphore[{params.label},w={params.sem_workers},p={params.sem_permits}]"
     mb_tag = f"actor_mailbox[{params.label},s={params.mailbox_senders}+1R]"
     sp_tag = f"spinlock[{params.label},w={params.spinlock_workers}+GC]"
+    wl_tag = f"runtime_with_lock[{params.label},w={params.withlock_workers}]"
+    ld_tag = f"runtime_loader[{params.label},l={params.loader_workers}]"
 
     # 1. Nursery / tgroup teardown
     ok &= run_tlc(nursery_qnt, n_tag, "initFixed", "safe", temporal="progress")
@@ -567,6 +621,26 @@ def verify_tlc_profile(
         ):
             ok &= run_tlc(spinlock_qnt, sp_tag, neg_init, "safe", expect_fail=True)
 
+    # 9. Runtime with-lock / with-dynamic-lock owned-mutex handoff & post-unlock abort safety
+    ok &= run_tlc(withlock_qnt, wl_tag, "initFixed", "safe", temporal="progress")
+    if run_negatives:
+        for neg_init in (
+            "initBug_LockBeforeHandlerLeak",
+            "initBug_PostUnlockDoubleUnlockStealsPeer",
+            "initBug_HandoffAbortMissesOwnedMx",
+        ):
+            ok &= run_tlc(withlock_qnt, wl_tag, neg_init, "safe", expect_fail=True)
+
+    # 10. Runtime single-flight module loader / __eval-import abort & broadcast safety
+    ok &= run_tlc(loader_qnt, ld_tag, "initFixed", "safe", temporal="progress")
+    if run_negatives:
+        for neg_init in (
+            "initBug_AbortBeforeCatchStrandsLoading",
+            "initBug_SkipBroadcastOnError",
+            "initBug_BareMutexLeakOnFindError",
+        ):
+            ok &= run_tlc(loader_qnt, ld_tag, neg_init, "safe", expect_fail=True)
+
     return ok
 
 
@@ -581,6 +655,8 @@ def verify_oversub_sim(tmp_dir: Path, params: ModelParams) -> bool:
         ("semaphore_dekker_relay", {"N_WORKERS": params.sem_workers, "MAX_PERMITS": params.sem_permits}, f"semaphore[{params.label},w={params.sem_workers},p={params.sem_permits}]", params.sem_workers * 10),
         ("actor_mailbox_owned", {"N_SENDERS": params.mailbox_senders}, f"actor_mailbox[{params.label},s={params.mailbox_senders}+1R]", (params.mailbox_senders + 1) * 10),
         ("spinlock_stwgc_abort", {"N_WORKERS": params.spinlock_workers}, f"spinlock[{params.label},w={params.spinlock_workers}+GC]", params.spinlock_workers * 10),
+        ("runtime_with_lock_abort", {"N_WORKERS": params.withlock_workers}, f"runtime_with_lock[{params.label},w={params.withlock_workers}]", params.withlock_workers * 10),
+        ("runtime_loader_once", {"N_LOADERS": params.loader_workers}, f"runtime_loader[{params.label},l={params.loader_workers}]", params.loader_workers * 10),
     ]
     for base, consts, label, steps in specs:
         inst = instantiate_model(tmp_dir, base, consts, "sim")
@@ -635,7 +711,7 @@ def main() -> int:
         ok &= verify_oversub_sim(tmp_dir, sim)
 
     if ok:
-        print(f"ALL_8_PARAMETERIZED_SMP_FORMAL_MODELS_AND_32_CONTROLS_PASSED (cores={cores})", flush=True)
+        print(f"ALL_10_PARAMETERIZED_SMP_FORMAL_MODELS_AND_39_CONTROLS_PASSED (cores={cores})", flush=True)
         return 0
     return 1
 

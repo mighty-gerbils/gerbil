@@ -408,7 +408,7 @@
           (check (->> echo-peer ['ping 42] proto:/test timeout: 10) => ['pong 42])
           (thread-join! echo-srv 10))
         ;; Hard-terminating a receiver under heavy send contention must NEVER deadlock senders
-        ;; (owned mb.mutex becomes `abandoned`, and Gambit `##thread-send-with-mb` self-heals it).
+        ;; (owned mb.mutex becomes `abandoned`, and owned `thread-send-fast!` self-heals it).
         (let* ((doomed
                 (spawn/name 'mb-doomed-recv
                   (lambda ()

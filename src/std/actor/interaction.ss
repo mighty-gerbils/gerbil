@@ -432,9 +432,12 @@
     macro-thread-mailbox
     macro-mailbox-mutex
     macro-mailbox-condvar
+    macro-mailbox-fifo
+    macro-fifo-link-tail-cell!
+    macro-condvar-name
     macro-condvar-name-set!
     macro-mutex-unlock!
-    ##thread-send-with-mb
+    ##condvar-signal-no-reschedule!
     ##mutex-signal-and-condvar-wait!
     ##absrel-timeout->timeout)
 
@@ -456,19 +459,36 @@
            (mb (macro-thread-mailbox self)))
       (or mb (##thread-mailbox-get! self))))
 
+  ;; Owned-mutex actor send matching Gambit's `##thread-send-with-mb` strict DRF
+  ;; wakeup protocol, while avoiding Gambit's anonymous `macro-mutex-lock-anonymously!`
+  ;; hazard: if the target receiver was hard-terminated (`thread-terminate!`) while
+  ;; owning `mb.mutex`, Gambit marks `mb.mutex` abandoned; `##thread-send-with-mb`
+  ;; acquires anonymously and raises `abandoned-mutex-exception` without unlocking
+  ;; `mb.mutex`, permanently deadlocking peer senders. Using
+  ;; `with-internal-mutex-uninterruptible!` transparently absorbs the abandoned
+  ;; state, links the cell, signals `cv`, and unlocks `mb.mutex` cleanly.
   (def (thread-send-fast! thread obj)
-    (let ((mb (macro-thread-mailbox thread)))
-      (if mb
-        (begin
-          (__atomic-fence! 1)
-          (##thread-send-with-mb thread mb obj))
-        (thread-send thread obj))))
+    (declare (not interrupts-enabled))
+    (let* ((mb (mailbox-get-fast! thread))
+           (mutex (macro-mailbox-mutex mb))
+           (cv (macro-mailbox-condvar mb))
+           (cell (##cons obj '())))
+      (##check-heap-limit)
+      (with-internal-mutex-uninterruptible! mutex
+        (macro-fifo-link-tail-cell! (macro-mailbox-fifo mb) cell)
+        (let ((need-signal? (macro-condvar-name cv)))
+          (when need-signal?
+            (macro-condvar-name-set! cv #f))
+          (macro-mutex-unlock! mutex)
+          (when need-signal?
+            (##condvar-signal-no-reschedule! cv #f))))
+      (##void)))
 
-  ;; All mailbox-mutex operations use owned mutex guards (`:std/sync/mutex-guard`)
-  ;; instead of `macro-mutex-lock-anonymously!`. This eliminates the Gambit SMP
-  ;; contended anonymous-mutex handoff deadlock under async `##thread-intr!`
-  ;; while remaining 100% compatible with Gambit's `##thread-send-with-mb`
-  ;; (whose anonymous acquire also transparently self-heals abandoned state).
+  ;; All mailbox-mutex operations (both sender `thread-send-fast!` and receiver
+  ;; `mailbox-*`) use owned mutex guards (`:std/sync/mutex-guard`) instead of
+  ;; `macro-mutex-lock-anonymously!`, eliminating both contended handoff leaks
+  ;; under async `##thread-intr!` and post-`thread-terminate!` abandoned-mutex
+  ;; deadlocks.
   (def (mailbox-rewind-fast!)
     (declare (not interrupts-enabled))
     (let* ((mb (mailbox-get-self-fast!))

@@ -221,56 +221,101 @@ namespace: #f
 ;; Eliminates the 2-slot non-atomic SMP window where a contender could observe
 ;; owner=#f and pass #f to macro-thread-end-condvar.
 (def (__inline-lock-owner-dead? mx owner)
+  (declare (not interrupts-enabled))
   ;; Re-check mx[0] via atomic RMW strictly AFTER observing owner's termination
   ;; (macro-thread-end-condvar == #f). A dead thread can never re-acquire mx, so
   ;; observing mx[0] != owner rules out the SMP TOCTOU race where owner unlocked
   ;; cleanly and exited before the contender ran this slow-path check.
-  (and (thread? owner)
-       (not (macro-thread-end-condvar owner))
-       (eq? (__atomic-slot-cas! mx 0 owner owner 3) owner)))
+  (and (macro-thread? owner)
+       (##not (macro-thread-end-condvar owner))
+       (##eq? (__atomic-slot-cas! mx 0 owner owner 3) owner)))
 
 (defrules __make-inline-lock ()
   ((_) (vector #f)))
 
+;; Interruptible STW-GC safepoint executed strictly when NOT holding any inline lock.
+;; Non-leaf call to ##thread-yield! ensures Gambit emits a real ___POLL checkpoint so
+;; a spinning VP joins STW-GC even when the local run queue is empty and the lock
+;; holder is allocating inside __do-inline-lock! (eliminates AB-BA STW-GC deadlock).
+(def (__inline-safepoint!)
+  (declare (interrupts-enabled))
+  (##thread-yield!))
+
+;; Zero-___POLL uncontended fast-path acquire recording ownership into `held-box`.
+(def (__inline-trylock-into! mx held-box)
+  (declare (not safe) (not interrupts-enabled))
+  (if (and (##not (__atomic-slot-load mx 0 1))
+           (##not (__atomic-slot-cas! mx 0 #f (##current-thread) 1)))
+    (begin
+      (##vector-set! held-box 0 #t)
+      #t)
+    #f))
+
+;; Zero-___POLL bounded TTAS spin burst; returns #t with `held-box[0] = #t` on
+;; acquisition, or #f when the burst expires so caller hits `__inline-safepoint!`.
+(def (__inline-burst-into! mx held-box max-spin)
+  (declare (not safe) (not interrupts-enabled))
+  (let ((self (##current-thread)))
+    (let again ((spin 0))
+      (let ((cur (__atomic-slot-load mx 0 1)))
+        (cond
+         ((##not cur)
+          (let ((owner (__atomic-slot-cas! mx 0 #f self 1)))
+            (if (##not owner)
+              (begin
+                (##vector-set! held-box 0 #t)
+                #t)
+              (if (##fx< spin max-spin)
+                (begin
+                  (__cpu-relax!)
+                  (again (##fx+ spin 1)))
+                (begin
+                  (when (or (##eq? owner self)
+                            (__inline-lock-owner-dead? mx owner))
+                    (##thread-deadlock-action!))
+                  #f)))))
+         ((##fx< spin max-spin)
+          (__cpu-relax!)
+          (cond-expand
+            ((not gerbil-smp)
+             (##thread-yield!)))
+          (again (##fx+ spin 1)))
+         ((or (##eq? cur self)
+              (__inline-lock-owner-dead? mx cur))
+          (##thread-deadlock-action!)
+          #f)
+         (else #f))))))
+
+;; Contended slow path: alternates non-interruptible bursts with unlocked
+;; `__inline-safepoint!` polls; the acquired return path is 100% ___POLL-free.
+(def (__inline-lock-slow! mx held-box max-spin)
+  (declare (not safe) (not interrupts-enabled))
+  (let loop ()
+    (if (__inline-burst-into! mx held-box max-spin)
+      #!void
+      (begin
+        (__inline-safepoint!)
+        (loop)))))
+
+;; Zero-___POLL idempotent release keyed on `held-box`.
+(def (__inline-unlock-if-held! mx held-box)
+  (declare (not safe) (not interrupts-enabled))
+  (when (##vector-ref held-box 0)
+    (##vector-set! held-box 0 #f)
+    (__atomic-slot-cas! mx 0 (##current-thread) #f 2)
+    #!void))
+
+(def (__inline-lock-direct! mx max-spin)
+  (declare (not safe) (not interrupts-enabled))
+  (let ((held-box (##vector #f)))
+    (unless (__inline-trylock-into! mx held-box)
+      (__inline-lock-slow! mx held-box max-spin))))
+
 (defrules __lock-inline! ()
   ((_ mx max-spin)
-   (let ()
-     (declare (not interrupts-enabled))
-     (let ((self (##current-thread)))
-       (let again ((spin 0))
-         (let ((cur (__atomic-slot-load mx 0 1)))
-           (cond
-            ((not cur)
-             (let ((owner (__atomic-slot-cas! mx 0 #f self 1)))
-               (when owner
-                 (if (##fx< spin max-spin)
-                   (begin
-                     (__cpu-relax!)
-                     (again (##fx+ spin 1)))
-                   (begin
-                     (cond
-                      ((eq? owner self)
-                       (##thread-deadlock-action!))
-                      ((__inline-lock-owner-dead? mx owner)
-                       (##thread-deadlock-action!))
-                      (else
-                       (##thread-yield!)
-                       (again 0))))))))
-            ((##fx< spin max-spin)
-             (__cpu-relax!)
-             (cond-expand
-               ((not gerbil-smp)
-                (##thread-yield!)))
-             (again (##fx+ spin 1)))
-            ((eq? cur self)
-             (##thread-deadlock-action!))
-            ((__inline-lock-owner-dead? mx cur)
-             (##thread-deadlock-action!))
-            (else
-             (##thread-yield!)
-             (again 0))))))))
+   (__inline-lock-direct! mx max-spin))
   ((_ mx)
-   (__lock-inline! mx 10)))
+   (__inline-lock-direct! mx 10)))
 
 (defrules __unlock-inline! ()
   ((_ mx)
@@ -278,17 +323,198 @@ namespace: #f
      (declare (not interrupts-enabled))
      (__atomic-slot-cas! mx 0 (##current-thread) #f 2))))
 
+;; Handler-first atomic-scoped inline lock: prevents both STW-GC AB-BA deadlock
+;; and async ##thread-intr! lock leaks or post-unlock double-unlocks.
 (defrule (__do-inline-lock! lock expr)
-  (let ((__lock lock))
-    (__lock-inline! __lock)
-    (let ((__eh (##current-exception-handler)))
+  (let ((__lock lock)
+        (__held (##vector #f))
+        (__eh (##current-exception-handler)))
+    (##with-exception-handler
+     (lambda (__exn)
+       (declare (not interrupts-enabled))
+       (__inline-unlock-if-held! __lock __held)
+       (__eh __exn))
+     (lambda ()
+       (unless (__inline-trylock-into! __lock __held)
+         (__inline-lock-slow! __lock __held 10))
+       (let ((__res expr))
+         (__inline-unlock-if-held! __lock __held)
+         __res)))))
+
+;;; Async-interrupt-safe runtime owned-mutex helpers
+;; Shared by runtime `with-lock`, `with-dynamic-lock`, `make-atomic-promise`,
+;; `locked-hash-table`, `load-module`, and `__eval-import`.
+;;
+;; State encoding in 1-slot vector `state`:
+;;   0 = idle (not yet acquiring)
+;;   1 = acquiring (self did NOT own mx before entry; unwind checks exact ownership
+;;       so an async interrupt during contended handoff releases mx without leaking)
+;;   2 = held (this scope acquired mx; release once on normal exit or unwind)
+;;   3 = released (this scope already released mx; never unlock again)
+(cond-expand
+ (gerbil-smp
+  (def __runtime-abandoned-mutex-exc-type
+    (##structure-type
+     (##continuation-capture
+      (lambda (k)
+        (##with-exception-handler
+         (lambda (e) (##continuation-return k e))
+         (lambda () (##thread-abandoned-mutex-action!)))))))
+
+  (def (__runtime-abandoned-mutex-exc? e)
+    (declare (not safe) (not interrupts-enabled))
+    (and (##structure? e)
+         (##eq? (##structure-type e) __runtime-abandoned-mutex-exc-type)))
+
+  ;; Exact lock-synchronized ownership check (0 ___POLL, safe on weak-memory ARM64).
+  (def (__runtime-mx-owned-by? mx self)
+    (declare (not safe) (not interrupts-enabled))
+    (macro-lock-mutex! mx)
+    (let ((owned? (##eq? (macro-btq-owner mx) self)))
+      (macro-unlock-mutex! mx)
+      owned?))
+
+  ;; Non-blocking inline owned trylock into `state` (0 ___POLL, zero allocation).
+  (def (__runtime-mx-trylock-into! mx self state)
+    (declare (not safe) (not interrupts-enabled))
+    (##check-heap-limit)
+    (macro-lock-mutex! mx)
+    (if (##eq? (macro-btq-owner mx) (macro-mutex-state-not-abandoned))
+      (begin
+        (macro-lock-thread! self)
+        (macro-btq-link! mx self)
+        (macro-unlock-thread! self)
+        (macro-unlock-mutex! mx)
+        (##vector-set! state 0 2)
+        #t)
+      (begin
+        (macro-unlock-mutex! mx)
+        #f)))
+
+  ;; Contended owned acquire into `state` (0 ___POLL before/after macro-mutex-lock!).
+  (def (__runtime-mx-lock-slow! mx self state)
+    (declare (not safe) (not interrupts-enabled))
+    (unless (__runtime-mx-owned-by? mx self)
+      (##vector-set! state 0 1))
+    (macro-mutex-lock! mx #f self)
+    (##vector-set! state 0 2)
+    #t)
+
+  (def (__runtime-mx-lock-into! mx self state)
+    (declare (not safe) (not interrupts-enabled))
+    (unless (__runtime-mx-trylock-into! mx self state)
+      (__runtime-mx-lock-slow! mx self state)))
+
+  ;; Idempotent, ownership-verified release (0 ___POLL).
+  ;; Prevents post-unlock double-unlock from stealing a peer thread's mutex and
+  ;; releases handoff-acquired mutexes when interrupted in state 1.
+  (def (__runtime-mx-unlock-if-held! mx self state)
+    (declare (not safe) (not interrupts-enabled))
+    (let ((st (##vector-ref state 0)))
+      (when (or (##fx= st 2) (##fx= st 1))
+        (##vector-set! state 0 3)
+        (when (__runtime-mx-owned-by? mx self)
+          (macro-mutex-unlock! mx))
+        #!void)))
+
+  ;; Acquire `mx` while deferring async interrupts during acquisition so critical
+  ;; state transitions (e.g. loader single-flight finalize/error publication)
+  ;; cannot be cancelled before publishing state and broadcasting waiters.
+  (def (__runtime-mx-call-uninterruptible! mx thunk)
+    (declare (not interrupts-enabled))
+    (let ((self (##current-thread))
+          (state (##vector 0))
+          (has-err? #f)
+          (err-val #f))
+      (unless (__runtime-mx-trylock-into! mx self state)
+        (let acquire ()
+          (##continuation-capture
+           (lambda (cont)
+             (##with-exception-handler
+              (lambda (e)
+                (declare (not interrupts-enabled))
+                (unless (or has-err? (__runtime-abandoned-mutex-exc? e))
+                  (set! has-err? #t)
+                  (set! err-val e))
+                (##continuation-return cont #f))
+              (lambda ()
+                (declare (not interrupts-enabled))
+                (unless (__runtime-mx-owned-by? mx self)
+                  (macro-mutex-lock! mx #f self))
+                (##vector-set! state 0 2)
+                #t))))
+          (unless (##fx= (##vector-ref state 0) 2)
+            (if (__runtime-mx-owned-by? mx self)
+              (##vector-set! state 0 2)
+              (acquire)))))
+      (let* ((eh (##current-exception-handler))
+             (res
+              (##with-exception-handler
+               (lambda (e)
+                 (declare (not interrupts-enabled))
+                 (__runtime-mx-unlock-if-held! mx self state)
+                 (eh e))
+               (lambda ()
+                 (let ((r (thunk)))
+                   (__runtime-mx-unlock-if-held! mx self state)
+                   r)))))
+        (when has-err?
+          (raise err-val))
+        res))))
+ (else
+  (def (__runtime-mx-owned-by? mx self)
+    (eq? (mutex-state mx) self))
+  (def (__runtime-mx-trylock-into! mx self state)
+    #f)
+  (def (__runtime-mx-lock-into! mx self state)
+    (unless (eq? (mutex-state mx) self)
+      (##vector-set! state 0 1))
+    (mutex-lock! mx)
+    (##vector-set! state 0 2)
+    #t)
+  (def (__runtime-mx-unlock-if-held! mx self state)
+    (let ((st (##vector-ref state 0)))
+      (when (or (##fx= st 2) (##fx= st 1))
+        (##vector-set! state 0 3)
+        (when (eq? (mutex-state mx) self)
+          (mutex-unlock! mx))
+        #!void)))
+  (def (__runtime-mx-call-uninterruptible! mx thunk)
+    (let ((self (##current-thread))
+          (state (##vector 0))
+          (eh (##current-exception-handler)))
       (##with-exception-handler
-       (lambda (__exn)
-         (__unlock-inline! __lock)
-         (__eh __exn))
+       (lambda (e)
+         (__runtime-mx-unlock-if-held! mx self state)
+         (eh e))
        (lambda ()
-         (begin0 expr
-           (__unlock-inline! __lock)))))))
+         (__runtime-mx-lock-into! mx self state)
+         (let ((r (thunk)))
+           (__runtime-mx-unlock-if-held! mx self state)
+           r)))))))
+
+;; Dynamic-wind mutex guard preserving continuation escape/re-entry while closing
+;; the contended-handoff and pre-frame-push leak windows in `before`.
+(def (__with-dynamic-mutex-lock mx proc)
+  (let ((self (##current-thread))
+        (state (##vector 0)))
+    (dynamic-wind
+      (lambda ()
+        (declare (not interrupts-enabled))
+        (let ((eh (##current-exception-handler)))
+          (##vector-set! state 0 0)
+          (##with-exception-handler
+           (lambda (e)
+             (declare (not interrupts-enabled))
+             (__runtime-mx-unlock-if-held! mx self state)
+             (eh e))
+           (lambda ()
+             (declare (not interrupts-enabled))
+             (__runtime-mx-lock-into! mx self state)))))
+      proc
+      (lambda ()
+        (declare (not interrupts-enabled))
+        (__runtime-mx-unlock-if-held! mx self state)))))
 
 ;;;
 

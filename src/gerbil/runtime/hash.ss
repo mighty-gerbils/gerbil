@@ -258,6 +258,23 @@ namespace: #f
   is-HashTable?)
 
 ;; locked hash table methods
+;; Fast-path mutex-backed lockers through __with-dynamic-mutex-lock so async
+;; interrupts during contended handoff or before dynamic-wind frame install
+;; never leak the mutex; keep generic Locker dispatch non-interruptible across
+;; acquire/release boundaries.
+(def (__with-locker-dynamic l begin-lock end-lock thunk)
+  (let ((obj (&interface-instance-object l)))
+    (if (mutex? obj)
+      (__with-dynamic-mutex-lock obj thunk)
+      (dynamic-wind
+          (lambda ()
+            (declare (not interrupts-enabled))
+            (begin-lock l))
+          thunk
+          (lambda ()
+            (declare (not interrupts-enabled))
+            (end-lock l))))))
+
 (defrules deflocked-hash-method ()
   ((_ (method arg ...) begin-lock hash-method end-lock continue)
    (defmethod {method locked-hash-table}
@@ -265,10 +282,9 @@ namespace: #f
        (let ((h (&locked-hash-table-table self))
              (l (&locked-hash-table-lock self)))
          (continue
-          (dynamic-wind
-              (cut begin-lock l)
-              (cut hash-method h arg ...)
-              (cut end-lock l)))))
+          (__with-locker-dynamic
+           l begin-lock end-lock
+           (cut hash-method h arg ...)))))
      interface: HashTable))
   ((recur (method arg ...) begin-lock hash-method end-lock)
    (recur (method arg ...) begin-lock hash-method end-lock identity)))

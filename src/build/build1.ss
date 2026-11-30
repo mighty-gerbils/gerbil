@@ -67,6 +67,12 @@
 (def gerbil-libdir
   (path-expand "lib" (getenv "GERBIL_BUILD_PREFIX")))
 
+(def gsc-gx-macros
+  (if (gerbil-runtime-smp?)
+    ["-e" "(define-cond-expand-feature|enable-smp|)"
+     "-e" "(include \"~~lib/_gambit#.scm\")"]
+    ["-e" "(include \"~~lib/_gambit#.scm\")"]))
+
 (def (compile1 modf)
   (displayln "... compile " modf)
   (compile-module modf [output-dir: gerbil-libdir invoke-gsc: #t
@@ -74,7 +80,7 @@
                         optimize: (not (getenv "GERBIL_BUILD_NOOPT" #f))
                         generate-ssxi: #t
                         parallel: #t
-                        gsc-options: ["-e" "(include \"~~lib/_gambit#.scm\")"]]))
+                        gsc-options: gsc-gx-macros]))
 
 (def (compile-group group . options)
   (for-each (lambda (x) (apply compile1 x options)) group))

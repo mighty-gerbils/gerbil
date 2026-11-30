@@ -55,6 +55,7 @@ MUTEX_LOCK_OOL_SET = {
     "___G__23__23_mutex_2d_lock_2d_anonymously_2d_out_2d_of_2d_line_21_",
     "___G__23__23_mutex_2d_lock_2d_unlocked_2d_owner_2d_out_2d_of_2d_line_21_",
     "___G_std_2f_sync_2f_mutex_2d_guard_23__25_mx_2d_trylock_2d_owned_21_",
+    "___G_____runtime_2d_mx_2d_trylock_2d_into_21_",
 }
 ANON_MUTEX_OOL = "___G__23__23_mutex_2d_lock_2d_anonymously_2d_out_2d_of_2d_line_21_"
 MUTEX_UNLOCK_OOL = "___G__23__23_mutex_2d_unlock_2d_out_2d_of_2d_line_21_"
@@ -62,6 +63,7 @@ MUTEX_CONDVAR_WAIT = "___G__23__23_mutex_2d_signal_2d_and_2d_condvar_2d_wait_21_
 
 OWNED_MUTEX_ENFORCED_PREFIXES = (
     "std__",
+    "gerbil__runtime__",
 )
 
 FORBIDDEN_IN_ANON_LOCK = {
@@ -203,7 +205,10 @@ def check_anon_mutex_cfg(
             jg = JUMP_GLO_RE.search(line)
             target = ji.group(1) if ji else (jg.group(1) if jg else None)
             if target is not None:
-                if target in MUTEX_LOCK_OOL_SET and target != "___G_std_2f_sync_2f_mutex_2d_guard_23__25_mx_2d_trylock_2d_owned_21_":
+                if target in MUTEX_LOCK_OOL_SET and target not in (
+                    "___G_std_2f_sync_2f_mutex_2d_guard_23__25_mx_2d_trylock_2d_owned_21_",
+                    "___G_____runtime_2d_mx_2d_trylock_2d_into_21_",
+                ):
                     enqueue(pending_ret, True)
                 elif target in (MUTEX_UNLOCK_OOL, MUTEX_CONDVAR_WAIT):
                     enqueue(pending_ret, False)
@@ -343,6 +348,75 @@ def check_c_file(
                                 f"{path.name}:{proc_name}: ___POLL found on acquired-return block `{acq_lbl}`"
                             )
 
+        # Rule 3d: gerbil__runtime__util.c atomic inline-lock & owned-mutex helpers must be
+        # 100% ___POLL-free, while __inline-safepoint! MUST keep ___POLL( and __inline-lock-slow!
+        # MUST either execute ___POLL( or call __inline-safepoint! on its unlocked retry path
+        # with ZERO ___POLL( on its acquired return block.
+        if path.name == "gerbil__runtime__util.c":
+            if any(
+                proc_name.endswith(s)
+                for s in (
+                    "_____inline_2d_lock_2d_owner_2d_dead_3f_",
+                    "_____inline_2d_trylock_2d_into_21_",
+                    "_____inline_2d_burst_2d_into_21_",
+                    "_____inline_2d_unlock_2d_if_2d_held_21_",
+                    "_____runtime_2d_abandoned_2d_mutex_2d_exc_3f_",
+                    "_____runtime_2d_mx_2d_owned_2d_by_3f_",
+                    "_____runtime_2d_mx_2d_trylock_2d_into_21_",
+                    "_____runtime_2d_mx_2d_lock_2d_slow_21_",
+                    "_____runtime_2d_mx_2d_lock_2d_into_21_",
+                    "_____runtime_2d_mx_2d_unlock_2d_if_2d_held_21_",
+                )
+            ):
+                if POLL_RE.search(body):
+                    errors.append(
+                        f"{path.name}:{proc_name}: ___POLL found in runtime atomic lock/mutex helper"
+                    )
+            elif proc_name.endswith("_____inline_2d_safepoint_21_"):
+                if not POLL_RE.search(body):
+                    errors.append(
+                        f"{path.name}:{proc_name}: missing ___POLL STW-GC safepoint in __inline-safepoint!"
+                    )
+            elif proc_name.endswith("_____inline_2d_lock_2d_slow_21_"):
+                has_safepoint = (
+                    POLL_RE.search(body) is not None
+                    or "_____inline_2d_safepoint_21_" in body
+                )
+                if not has_safepoint:
+                    errors.append(
+                        f"{path.name}:{proc_name}: missing ___POLL / __inline-safepoint! in __inline-lock-slow! (STW-GC AB-BA deadlock risk)"
+                    )
+                m_acq = re.search(
+                    r"___IF\(___EQP\(___R1,___TRU\)\)\s*\n\s*___GOTO\((___L_[A-Za-z0-9_]+)\)",
+                    body,
+                )
+                if m_acq:
+                    acq_lbl = m_acq.group(1)
+                    idx_lbl = body.find(f"___DEF_GLBL({acq_lbl})")
+                    if idx_lbl != -1:
+                        acq_tail = body[idx_lbl:]
+                        end_ret = acq_tail.find("___JUMPRET(")
+                        acq_block = acq_tail[: end_ret + 32] if end_ret != -1 else acq_tail
+                        if POLL_RE.search(acq_block):
+                            errors.append(
+                                f"{path.name}:{proc_name}: ___POLL found on acquired-return block `{acq_lbl}`"
+                            )
+
+        # Rule 3e: gerbil__runtime__control.c `__with-unwind-protect!` normal-exit
+        # claim and exception-handler claim paths must be 100% ___POLL-free so an
+        # async interrupt cannot skip or duplicate cleanup.
+        if path.name == "gerbil__runtime__control.c" and proc_name == "___H_____with_2d_unwind_2d_protect_21_":
+            # Everything from the post-K return label (first ___DEF_SLBL after
+            # ___JUMPGENNOTSAFE calling K) through procedure end is either the
+            # normal-exit claim or the exception-handler claim -- must have 0 ___POLL(.
+            k_call = re.search(r"___JUMPGENNOTSAFE\(___SET_NARGS\(0\),___CLO\(___R4,\d+\)\)", body)
+            if k_call:
+                post_k = body[k_call.end():]
+                if POLL_RE.search(post_k):
+                    errors.append(
+                        f"{path.name}:{proc_name}: ___POLL found in post-K normal-exit or exception-handler claim path"
+                    )
+
     return errors
 
 
@@ -434,10 +508,9 @@ def main() -> int:
     errors: list[str] = []
     lock_procs_files = 0
     for c_path in target_files:
-        is_std = c_path.name.startswith("std__")
-        if is_std and LOCK_RE.search(c_path.read_text(encoding="utf-8", errors="replace")):
+        if LOCK_RE.search(c_path.read_text(encoding="utf-8", errors="replace")):
             lock_procs_files += 1
-        errors.extend(check_c_file(c_path, check_locks=is_std, poll_map=poll_map))
+        errors.extend(check_c_file(c_path, check_locks=True, poll_map=poll_map))
 
     if args.check_build:
         errors.extend(check_build_freshness(args.build_lib))
@@ -450,7 +523,7 @@ def main() -> int:
 
     print(
         f"SMP STATIC INVARIANTS OK "
-        f"(scanned={len(target_files)} static C files, std_primitive_lock_files={lock_procs_files}, "
+        f"(scanned={len(target_files)} static C files, primitive_lock_files={lock_procs_files}, "
         f"indexed_procs={len(poll_map)}, violations=0)"
     )
     return 0

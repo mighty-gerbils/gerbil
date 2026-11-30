@@ -137,26 +137,27 @@ namespace: #f
   (thread-thread-group (current-thread)))
 
 (def (with-lock (mx : :mutex) (proc : :procedure))
-  (let (handler (current-exception-handler))
-    (mutex-lock! mx)
+  (let ((handler (current-exception-handler))
+        (self (##current-thread))
+        (state (##vector 0)))
     (with-exception-handler
      (lambda (e)
+       (declare (not interrupts-enabled))
+       (__runtime-mx-unlock-if-held! mx self state)
        (with-catch void
          (lambda ()
-           (mutex-unlock! mx)
+           (declare (interrupts-enabled))
            (handler e)))
        ;; if the handler returns here the state is inconsistent -- we need to bail
        (##thread-end-with-uncaught-exception! e))
      (lambda ()
+       (__runtime-mx-lock-into! mx self state)
        (let (result (__call-with-runtime-barrier proc))
-         (mutex-unlock! mx)
+         (__runtime-mx-unlock-if-held! mx self state)
          result)))))
 
 (def (with-dynamic-lock (mx : :mutex) (proc : :procedure))
-  (dynamic-wind
-      (cut mutex-lock! mx)
-      proc
-      (cut mutex-unlock! mx)))
+  (__with-dynamic-mutex-lock mx proc))
 
 ;; utilities for exception printing
 (def (with-exception-stack-trace (thunk : :procedure)
