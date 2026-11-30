@@ -635,11 +635,10 @@
         (held-box (vector #f)))
     (with-exception-handler
      (lambda (e)
-       (with-catch void
-         (lambda ()
-           (%rwlock-read-unlock-if-held! rw held-box)
-           (handler e)))
-       ;; if the handler returns here the state is inconsistent -- we need to bail
+       (declare (not interrupts-enabled))
+       (%rwlock-read-unlock-if-held! rw held-box)
+       (handler e)
+       ;; if a non-abortive handler returns here the state is inconsistent -- we need to bail
        (##thread-end-with-uncaught-exception! e))
      (lambda ()
        (%rwlock-read-lock-inner! rw held-box)
@@ -652,11 +651,10 @@
         (held-box (vector #f)))
     (with-exception-handler
      (lambda (e)
-       (with-catch void
-         (lambda ()
-           (%rwlock-write-unlock-if-held! rw held-box)
-           (handler e)))
-       ;; if the handler returns here the state is inconsistent -- we need to bail
+       (declare (not interrupts-enabled))
+       (%rwlock-write-unlock-if-held! rw held-box)
+       (handler e)
+       ;; if a non-abortive handler returns here the state is inconsistent -- we need to bail
        (##thread-end-with-uncaught-exception! e))
      (lambda ()
        (%rwlock-write-lock-inner! rw held-box)
@@ -739,11 +737,10 @@
         (rel-box (vector #f)))
     (with-exception-handler
      (lambda (e)
-       (with-catch void
-         (lambda ()
-           (%rwlock-read-reacquire-if-released! rw rel-box #f)
-           (handler e)))
-       ;; if the handler returns here the state is inconsistent -- we need to bail
+       (declare (not interrupts-enabled))
+       (%rwlock-read-reacquire-if-released! rw rel-box #f)
+       (handler e)
+       ;; if a non-abortive handler returns here the state is inconsistent -- we need to bail
        (##thread-end-with-uncaught-exception! e))
      (lambda ()
        (%rwlock-read-release-into! rw rel-box)

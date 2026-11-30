@@ -417,6 +417,36 @@ def check_c_file(
                         f"{path.name}:{proc_name}: ___POLL found in post-K normal-exit or exception-handler claim path"
                     )
 
+        # Rule 3f: std__net__http__server__server.c must NEVER call bare Gambit
+        # `mutex-lock!` or `mutex-unlock!` (all HTTP server mutex ops must use owned
+        # `with-internal-mutex-*`, `do-with-lock`, or `##mutex-signal-and-condvar-wait!`).
+        if path.name == "std__net__http__server__server.c":
+            for bare_sym in ("___G_mutex_2d_lock_21_", "___G_mutex_2d_unlock_21_"):
+                if bare_sym in body:
+                    errors.append(
+                        f"{path.name}:{proc_name}: bare `{bare_sym}` in HTTP server "
+                        f"(use owned `with-internal-mutex-*` / `do-with-lock` / `##mutex-signal-and-condvar-wait!`)"
+                    )
+
+        # Rule 3g: std__io__socket__basic.c `__basic-socket-wait-input!` and
+        # `__basic-socket-wait-output!` must snapshot the device io-condvar while
+        # holding the read lock (`__device-input-condvar` / `__device-output-condvar`)
+        # and NEVER call `device-wait-input!` / `device-wait-output!` after unlocking
+        # (prevents concurrent `device-close` nulling `dev.raw` -> SIGSEGV).
+        if path.name == "std__io__socket__basic.c":
+            if proc_name.endswith("_____basic_2d_socket_2d_wait_2d_input_21_") or proc_name.endswith(
+                "_____basic_2d_socket_2d_wait_2d_output_21_"
+            ):
+                for bad_wait in (
+                    "___G_std_2f_os_2f_device_23_device_2d_wait_2d_input_21_",
+                    "___G_std_2f_os_2f_device_23_device_2d_wait_2d_output_21_",
+                ):
+                    if bad_wait in body:
+                        errors.append(
+                            f"{path.name}:{proc_name}: unlocked `{bad_wait}` call inside socket wait-io "
+                            f"(must snapshot io-condvar under read lock before `with-read-lock-released`)"
+                        )
+
     return errors
 
 

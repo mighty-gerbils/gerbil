@@ -14,19 +14,23 @@
         ./sockaddr)
 (export #t)
 
-;; PRECONDITION: caller holds read lock
-;; relinquish read lock before waiting for io
-;; so that another thread can close the socket
+;; PRECONDITION: caller holds read lock on sock.lock.
+;; Snapshot the device io-condvar and timeout deadline while still holding the
+;; read lock, then relinquish the read lock across ##wait-for-io! so another
+;; thread can close or update timeouts on the socket without racing on dev.raw.
 (defsyntax-case do-basic-socket-wait-io! ()
   ((_ sock mode)
    (with-identifiers ((sock.dev   #'sock #'sock ".dev")
                       (sock.timeo #'sock #'sock ".timeo-" #'mode)
                       (sock.lock  #'sock #'sock ".lock")
-                      (wait-io!   #'sock "device-wait-" #'mode "put!"))
-     #'(do-with-rwlock sock.lock
-         (wait-io! sock.dev sock.timeo)
-         rwlock-read-unlock!
-         rwlock-read-lock!))))
+                      (get-ioc    #'sock "__device-" #'mode "put-condvar")
+                      (where      #'sock "__basic-socket-wait-" #'mode "put!"))
+     #'(let ((ioc (get-ioc where sock.dev))
+             (abs-timeo (device-timeout sock.timeo)))
+         (do-with-rwlock sock.lock
+           (##wait-for-io! ioc abs-timeo)
+           rwlock-read-unlock!
+           rwlock-read-lock!)))))
 
 ;; PRECONDITION: caller holds read lock
 (def (__basic-socket-wait-input! (sock :- basic-socket))

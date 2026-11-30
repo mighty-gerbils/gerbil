@@ -3,6 +3,7 @@
 ;;; The Gerbil HTTP Daemon
 (import :gerbil/expander
         :std/net/http/server
+        :std/sync/rwlock
         :std/iter
         :std/log
         :std/os/sockopt
@@ -36,6 +37,7 @@
                         (handlers :- HashTable)
                         (servlets :- HashTable)
                         (mx :- :mutex)
+                        (cache-lock :- RWLock)
                         (cache :- HashTable)
                         (cache-ttl :- :real)
                         (cache-max-size :- :fixnum))
@@ -49,13 +51,14 @@
 (defmethod {:init! dynamic-mux}
   (lambda (self (cfg : Config))
     (set! self.root cfg.root)
+    (set! self.cache-lock (make-rwlock 'mux-cache))
     (set! self.cache (make-hash-table-string))
     (set! self.cache-ttl (inexact cfg.cache-ttl))
     (set! self.cache-max-size cfg.cache-max-size)
     (set! self.handlers (make-hash-table-string))
+    (set! self.mx (make-mutex 'mux-loader))
     (when cfg.enable-servlets
-      (set! self.servlets (make-hash-table-string))
-      (set! self.mx (make-mutex 'mux-loader)))
+      (set! self.servlets (make-hash-table-string)))
     (for ([path . handler-module] cfg.handlers)
       (let* ((ctx (import-module handler-module #f #t))
              (init! (find-runtime-symbol ctx 'handler-init!))
@@ -71,25 +74,24 @@
 
 (defmethod {request-handler dynamic-mux}
   (lambda (self req)
-    ;; flush the cache if it gets too big
-    (when (fx> (hash-length self.cache) self.cache-max-size)
-      (set! self.cache (make-hash-table-string)))
-    (: (cond
-        ((hash-get self.cache req.url.path)
-         => (lambda (cache-entry)
-              (let (now (##current-time-point))
-                (cond
-                 ((fl< now (&cache-entry-expire cache-entry))
-                  (&cache-entry-handler cache-entry))
-                 (((&cache-entry-preserve? cache-entry))
-                  (set! (&cache-entry-expire cache-entry)
-                    (fl+ now self.cache-ttl))
-                  (&cache-entry-handler cache-entry))
-                 (else
-                  {self.__get-handler req.url.path})))))
-        (else
-         {self.__get-handler req.url.path}))
-       RequestHandler))
+    (let* ((path req.url.path)
+           (now (##current-time-point))
+           (hit (do-with-read-lock self.cache-lock
+                  (hash-get self.cache path))))
+      (: (cond
+          ((and hit (fl< now (&cache-entry-expire hit)))
+           (&cache-entry-handler hit))
+          ((and hit ((&cache-entry-preserve? hit)))
+           (let* ((handler (&cache-entry-handler hit))
+                  (refreshed (cache-entry handler
+                                          (fl+ now self.cache-ttl)
+                                          (&cache-entry-preserve? hit))))
+             (do-with-write-lock self.cache-lock
+               (hash-put! self.cache path refreshed))
+             handler))
+          (else
+           {self.__get-handler path}))
+         RequestHandler)))
   interface: ServerMux)
 
 (defmethod {__get-handler dynamic-mux}
@@ -126,7 +128,11 @@
                       (file-cache-entry file-path expire now
                                         (file-handler file-path)))
                     (not-found-cache-entry expire))))))))
-      (hash-put! self.cache path entry)
+      (do-with-write-lock self.cache-lock
+        (begin
+          (when (fx> (hash-length self.cache) self.cache-max-size)
+            (set! self.cache (make-hash-table-string)))
+          (hash-put! self.cache path entry)))
       (&cache-entry-handler entry))))
 
 (defstruct servlet ((handler   :- RequestHandler)
@@ -137,7 +143,7 @@
 (def (find-servlet-handler servlet-tab mx file-path)
   (def (load-servlet! file-path reload?)
     (let* ((load-time (time->seconds (current-time)))
-           (ctx (with-lock mx (cut import-module file-path reload? #t)))
+           (ctx (import-module file-path reload? #t))
            (init! (find-runtime-symbol ctx 'handler-init!))
            (request-handler (find-runtime-symbol ctx 'request-handler)))
       (unless request-handler
@@ -151,19 +157,20 @@
         (hash-put! servlet-tab file-path srv)
         srv)))
 
-  (cond
-   ((hash-get servlet-tab file-path)
-    => (lambda (srv)
-         (using (srv :- servlet)
-           (let (modtime
-                 (time->seconds
-                  (file-info-last-modification-time
-                   (file-info file-path #t))))
-             (if (> modtime srv.timestamp)
-               (servlet-handler (load-servlet! file-path #t))
-               srv.handler)))))
-   (else
-    (servlet-handler (load-servlet! file-path #f)))))
+  (do-with-lock mx
+    (cond
+     ((hash-get servlet-tab file-path)
+      => (lambda (srv)
+           (using (srv :- servlet)
+             (let (modtime
+                   (time->seconds
+                    (file-info-last-modification-time
+                     (file-info file-path #t))))
+               (if (> modtime srv.timestamp)
+                 (servlet-handler (load-servlet! file-path #t))
+                 srv.handler)))))
+     (else
+      (servlet-handler (load-servlet! file-path #f))))))
 
 (def (file-handler path)
   => RequestHandler

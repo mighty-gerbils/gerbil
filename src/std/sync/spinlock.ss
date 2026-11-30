@@ -130,11 +130,10 @@
          (__held-box (##vector #f)))
      (##with-exception-handler
       (lambda (__exn)
-        (with-catch void
-          (lambda ()
-            (%spin-unlock-if-held! __lock __held-box)
-            (__eh __exn)))
-        ;; if the handler returns here the state is inconsistent -- we need to bail
+        (declare (not interrupts-enabled))
+        (%spin-unlock-if-held! __lock __held-box)
+        (__eh __exn)
+        ;; if a non-abortive handler returns here the state is inconsistent -- we need to bail
         (##thread-end-with-uncaught-exception! __exn))
       (lambda ()
         (%spin-lock-into! __lock __held-box)

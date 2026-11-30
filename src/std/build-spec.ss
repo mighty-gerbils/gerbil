@@ -330,7 +330,7 @@
     "net/http/server/handlers/closure"
     "net/http/server/mux/static"
     "net/http/server/request"
-    "net/http/server/server"
+    (gxc: "net/http/server/server" ,@(include-gambit-sharp))
     "net/http/server/api"
     "net/http/server"
 

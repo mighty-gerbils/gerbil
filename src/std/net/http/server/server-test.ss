@@ -11,6 +11,7 @@
   :std/net/http/server
   :std/net/url
   :std/os/error
+  :std/sync/barrier
   :std/sync/channel
   :std/test
   :std/time/timeout
@@ -1343,5 +1344,139 @@
           (test-case "startup continues after one listener fails"
             (partial-listener-failure))
           (test-case "startup fails when every listener fails"
-            (all-listeners-fail))))
+            (all-listeners-fail))
+          (test-case "SMP concurrent HTTP burst, rapid stop/restart, and stop-abort recovery"
+            (let* ((vm-cores (##current-vm-processor-count))
+                   (build-cores (let ((s (getenv "GERBIL_BUILD_CORES" #f)))
+                                  (let ((v (and s (string->number s))))
+                                    (if (and (fixnum? v) (fx> v 0)) v 0))))
+                   (cores (max 4 (if (fx> vm-cores 1) vm-cores build-cores)))
+                   (nworkers (fx* 2 cores))
+                   (smp-addr (InetAddress localhost4 20014))
+                   (smp-listen "inet4:127.0.0.1:20014"))
+              ;; A. 2x-oversubscribed concurrent burst + mid-flight stop & immediate restart
+              (let-values (((log records) (new-test-log-sink "/net/httpd/server-test/smp-burst")))
+                (let ((server
+                       (new-http-server
+                        (ServerConfig
+                         mux: (new-static-mux
+                               rest: "/"
+                               (new-closure-handler
+                                (lambda (req resp)
+                                  (ResponseHandler-write! resp OK '() (string->utf8 "ok")))))
+                         log: log
+                         listen: [smp-listen]))))
+                  (unwind-protect
+                    (begin
+                      (Server-start! server)
+                      (let* ((bar (make-barrier (fx+ nworkers 1)))
+                             (clients
+                              (let mk ((i 0) (acc []))
+                                (if (fx< i nworkers)
+                                  (mk (fx+ i 1)
+                                      (cons
+                                       (spawn/name `(smp-http-cli ,i)
+                                         (lambda ()
+                                           (barrier-post! bar)
+                                           (barrier-wait! bar)
+                                           (let req-loop ((k 0))
+                                             (when (fx< k 6)
+                                               (with-catch
+                                                (lambda (_) (void))
+                                                (lambda ()
+                                                  (let ((c (tcp-connect smp-addr (IOTimeout 2))))
+                                                    (unwind-protect
+                                                      (let ((w (StreamSocket-writer c))
+                                                            (r (StreamSocket-reader c))
+                                                            (buf (make-u8vector 256)))
+                                                        (Writer-write w (string->utf8 "GET / HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n"))
+                                                        (Reader-read r buf))
+                                                      (ignore-errors (Socket-close c))))))
+                                               (req-loop (fx+ k 1))))
+                                           'ok))
+                                       acc))
+                                  acc))))
+                        (barrier-post! bar)
+                        (barrier-wait! bar)
+                        (thread-sleep! 0.03)
+                        (let ((t0 (##current-time-point)))
+                          (Server-stop! server)
+                          (check (< (- (##current-time-point) t0) 2.5) => #t))
+                        (for-each (lambda (th) (check (thread-join! th 5.0) => 'ok)) clients)
+                        (check (Server-active-connections server) => 0))
+                      ;; Immediate restart & verify healthy response
+                      (Server-start! server)
+                      (let ((c (tcp-connect smp-addr (IOTimeout 2))))
+                        (unwind-protect
+                          (let ((w (StreamSocket-writer c))
+                                (r (StreamSocket-reader c))
+                                (buf (make-u8vector 256)))
+                            (Writer-write w (string->utf8 "GET / HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n"))
+                            (let* ((n (Reader-read r buf))
+                                   (s (utf8->string (subu8vector buf 0 n))))
+                              (check (and (>= (string-length s) 12)
+                                          (string=? (substring s 0 12) "HTTP/1.1 200")) => #t)))
+                          (ignore-errors (Socket-close c))))
+                      (Server-stop! server)
+                      (check (Server-active-connections server) => 0))
+                    (ignore-errors (Server-stop! server)))))
+              ;; B. Async abort of server-stop! during drain must NOT corrupt mx or stick stopping?
+              (let-values (((log records) (new-test-log-sink "/net/httpd/server-test/smp-abort")))
+                (let ((entered (make-channel 1))
+                      (gate (make-channel 1))
+                      (abort-tag (gensym 'http-stop-abort))
+                      (server #f)
+                      (cli #f))
+                  (unwind-protect
+                    (begin
+                      (set! server
+                        (new-http-server
+                         (ServerConfig
+                          mux: (new-static-mux
+                                rest: "/"
+                                (new-closure-handler
+                                 (lambda (req resp)
+                                   (channel-put entered #t)
+                                   (channel-get gate)
+                                   (ResponseHandler-write! resp OK '() #u8()))))
+                          log: log
+                          listen: [smp-listen])))
+                      (Server-start! server)
+                      (set! cli (tcp-connect smp-addr (IOTimeout 2)))
+                      (Writer-write (StreamSocket-writer cli)
+                                    (string->utf8 "GET / HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n"))
+                      (check (channel-get/bounded entered 4 #f) => #t)
+                      ;; Spawn stopper 1 and asynchronously abort it while parked in condvar drain
+                      (let ((stopper1
+                             (spawn/name 'smp-http-stopper1
+                               (lambda ()
+                                 (parameterize ((dump-stack-trace? #f))
+                                   (with-catch
+                                    (lambda (e) (if (eq? e abort-tag) 'aborted e))
+                                    (lambda ()
+                                      (Server-stop! server)
+                                      'stopped)))))))
+                        (thread-sleep! 0.05)
+                        (with-catch void
+                          (lambda ()
+                            (##thread-intr! stopper1 #t (lambda () (raise abort-tag)))))
+                        (check (with-catch
+                                (lambda (e)
+                                  (unless (and (uncaught-exception? e)
+                                               (eq? (uncaught-exception-reason e) abort-tag))
+                                    (raise e))
+                                  'aborted)
+                                (lambda ()
+                                  (thread-join! stopper1 5.0)))
+                               => 'aborted))
+                      ;; Unblock handler and verify second server-stop! recovers & drains promptly
+                      (channel-try-put gate #t)
+                      (let ((t0 (##current-time-point)))
+                        (Server-stop! server)
+                        (check (< (- (##current-time-point) t0) 2.0) => #t))
+                      (check (Server-active-connections server) => 0))
+                    (begin
+                      (channel-try-put gate #t)
+                      (when cli (ignore-errors (Socket-close cli)))
+                      (when server (ignore-errors (Server-stop! server)))))))))))
        (else (error "invalid GERBIL_HTTP_SERVER_TEST_ONLY" selector))))))

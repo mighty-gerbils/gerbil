@@ -1,7 +1,8 @@
 ;;; -*- Gerbil -*-
 ;;; © vyzo
 ;;; file system rotating loger
-(import :std/error
+(import :gerbil/runtime/util
+        :std/error
         :std/interface
         :std/io
         :std/time/precise
@@ -30,14 +31,15 @@
   final: #t)
 
 (defclass (LogRotateSink BasicLogger)
-  ((opt      :- LogRotateOpt)
-   (thread   :- :thread)
-   (path     :- :string)
-   (size     :- :fixnum)
-   (backlog  :- :fixnum)
-   (backlogq :- Queue)
-   (file     :- Writer)
-   (buffer   :- BufferedWriter))
+  ((opt        :- LogRotateOpt)
+   (mx         :- :mutex)
+   (thread-box :- :vector)
+   (path       :- :string)
+   (size       :- :fixnum)
+   (backlog    :- :fixnum)
+   (backlogq   :- Queue)
+   (file       :- Writer)
+   (buffer     :- BufferedWriter))
   final: #t)
 
 (def (new-log-rotate-sink (opt : LogRotateOpt := (LogRotateOpt)))
@@ -46,33 +48,39 @@
    (LogRotateSink
     name: opt.name
     level: opt.level
-    opt: opt)))
+    opt: opt
+    mx: (make-mutex 'log-rotate)
+    thread-box: (vector #f)
+    size: 0
+    backlog: 0
+    backlogq: (make-Queue))))
 
 (def (accept-all _) #t)
 
 (defmethod {start! LogRotateSink}
   (lambda (self)
-    (unless self.thread
-      {self.__start}
-      (set! self.thread
-        (spawn-thread (lambda () {self.__background})
-                      'system/log/rotate))))
+    (do-with-lock self.mx
+      (unless (__atomic-slot-load self.thread-box 0 1)
+        {self.__start}
+        (let ((th (spawn-thread (lambda () {self.__background})
+                                'system/log/rotate)))
+          (__atomic-slot-exchange! self.thread-box 0 th 4)))))
   interface: LogSink)
 
 (defmethod {stop! LogRotateSink}
   (lambda (self)
-    (when self.thread
-      (thread-send self.thread !STOP!))
-    (unwind-protect!
-      (thread-join! self.thread)
-      (set! self.thread #f)))
+    (let ((th (do-with-lock self.mx
+                (__atomic-slot-exchange! self.thread-box 0 #f 4))))
+      (when th
+        (ignore-errors (thread-send th !STOP!))
+        (ignore-errors (thread-join! th)))))
   interface: LogSink)
 
 (defmethod {log LogRotateSink}
   (lambda (self record)
-    (when self.thread
-      (when (self.opt.accept record)
-        (thread-send self.thread record))))
+    (let ((th (__atomic-slot-load self.thread-box 0 1)))
+      (when (and th (self.opt.accept record))
+        (ignore-errors (thread-send th record)))))
   interface: Logger)
 
 (defmethod {__start LogRotateSink}

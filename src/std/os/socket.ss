@@ -64,7 +64,7 @@
 (def (socket-device-shutdown (sock : SocketDevice) (how : :fixnum))
   => :void
   (let (dir (socket-shutdown-direction how))
-    (unless (fx= (fxand sock.dir dir) 0)
+    (unless (fx= (fxand (__device-dir sock) dir) 0)
       (__shutdown sock.fd how)
       (device-close sock dir))))
 

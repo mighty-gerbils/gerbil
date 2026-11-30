@@ -15,6 +15,9 @@
                  SSL_ERROR_WANT_READ)
         (only-in :std/net/ssl/socket ssl-socket-ssl)
         :std/test
+        :std/os/error
+        :std/os/socket
+        :std/sync/barrier
         :std/time/timeout
         (only-in "../../io/socket/stream-test.ss" check-stream-reader-minimum))
 (export ssl-reader-test
@@ -63,7 +66,114 @@
     (test-case "tls accumulated partial reads before EOF"
       (check-ssl-reader-minimum [#u8(1 2 3) #u8(4 5) #u8(6 7)] 13 #t))
     (test-case "tls accumulated exact minimum with open peer"
-      (check-ssl-reader-minimum [#u8(1 2 3) #u8(4 5) #u8(6 7)] 7 #f))))
+      (check-ssl-reader-minimum [#u8(1 2 3) #u8(4 5) #u8(6 7)] 7 #f))
+    (test-case "SMP concurrent TLS recv/send/peer-cert vs close, shutdown, and async abort"
+      (let* ((vm-cores (##current-vm-processor-count))
+             (build-cores (let ((s (getenv "GERBIL_BUILD_CORES" #f)))
+                            (let ((v (and s (string->number s))))
+                              (if (and (fixnum? v) (fx> v 0)) v 0))))
+             (cores (max 4 (if (fx> vm-cores 1) vm-cores build-cores)))
+             (nworkers (fx* 2 cores))
+             (abort-tag (gensym 'tls-abort)))
+        (call-with-reader-tls-context "reader-server.test"
+          (lambda (server-ctx)
+            (call-with-reader-tls-context "reader-client.test"
+              (lambda (client-ctx)
+                (using (listener (ssl-listen (string->address "inet4:127.0.0.1:0") server-ctx)
+                                 :- ServerSocket)
+                  (unwind-protect
+                    (let loop ((round 0))
+                      (when (fx< round 6)
+                        (let ((server #f)
+                              (client #f)
+                              (acc #f))
+                          (unwind-protect
+                            (begin
+                              (set! acc
+                                (spawn/name `(smp-tls-acc ,round)
+                                  (lambda () (set! server (listener.accept)))))
+                              (set! client
+                                (ssl-connect (listener.address)
+                                             timeout: (timeout->deadline 5)
+                                             context: client-ctx
+                                             host: "reader-server.test"))
+                              (thread-join! acc 5.0)
+                              (StreamSocket-set-input-timeout! client (timeout->deadline 2))
+                              (StreamSocket-set-output-timeout! client (timeout->deadline 2))
+                              (let* ((bar (make-barrier (fx+ nworkers 1)))
+                                     (workers
+                                      (let mk ((i 0) (acc []))
+                                        (if (fx< i nworkers)
+                                          (mk (fx+ i 1)
+                                              (cons
+                                               (spawn/name `(smp-tls-w ,round ,i)
+                                                 (lambda ()
+                                                   (parameterize ((dump-stack-trace? #f))
+                                                     (with-catch
+                                                      (lambda (e)
+                                                        (unless (or (io-closed-error? e)
+                                                                    (ssl-error? e)
+                                                                    (timeout-error? e)
+                                                                    (OSError? e)
+                                                                    (eq? e abort-tag))
+                                                          (raise e))
+                                                        'ok)
+                                                      (lambda ()
+                                                        (barrier-post! bar)
+                                                        (barrier-wait! bar)
+                                                        (case (fxmodulo i 4)
+                                                          ((0)
+                                                           (let ((buf (make-u8vector 32)))
+                                                             (StreamSocket-recv client buf)))
+                                                          ((1)
+                                                           (StreamSocket-send client #u8(1 2 3 4)))
+                                                          ((2)
+                                                           (TLS-peer-certificate client))
+                                                          (else
+                                                           (if (fx= (fxmodulo round 2) 0)
+                                                             (Closer-close client)
+                                                             (StreamSocket-shutdown client SHUT_RDWR))))
+                                                        'ok)))))
+                                               acc))
+                                          acc))))
+                                (barrier-post! bar)
+                                (barrier-wait! bar)
+                                (let abort-lp ((xs workers) (n (fxquotient cores 2)))
+                                  (when (and (pair? xs) (fx> n 0))
+                                    (with-catch void
+                                      (lambda ()
+                                        (##thread-intr! (car xs) #t (lambda () (raise abort-tag)))))
+                                    (abort-lp (cdr xs) (fx- n 1))))
+                                (for-each
+                                 (lambda (th)
+                                   (let ((res (with-catch
+                                               (lambda (e)
+                                                 (unless (and (uncaught-exception? e)
+                                                              (eq? (uncaught-exception-reason e) abort-tag))
+                                                   (raise e))
+                                                 'aborted)
+                                               (lambda ()
+                                                 (thread-join! th 5.0)))))
+                                     (check (or (eq? res 'ok) (eq? res 'aborted)) => #t)))
+                                 workers)
+                                (ignore-errors (Closer-close client))
+                                ;; Post-close operations must never crash on NULL SSL*:
+                                ;; recv/send always raise io-closed-error?; peer-certificate returns
+                                ;; cached X509* if queried before close or raises io-closed-error?.
+                                (check-exception (StreamSocket-recv client (make-u8vector 8)) io-closed-error?)
+                                (check-exception (StreamSocket-send client #u8(1)) io-closed-error?)
+                                (check (with-catch
+                                        (lambda (e) (io-closed-error? e))
+                                        (lambda () (foreign? (TLS-peer-certificate client))))
+                                       => #t)
+                                ;; Uncached closed peer must cleanly raise io-closed-error?
+                                (ignore-errors (Closer-close server))
+                                (check-exception (TLS-peer-certificate server) io-closed-error?)))
+                            (begin
+                              (when client (ignore-errors (Closer-close client)))
+                              (when server (ignore-errors (Closer-close server))))))
+                        (loop (fx+ round 1))))
+                    (ignore-errors (listener.close))))))))))))
 
 (def ssl-error-test
   (test-suite "TLS native error queue isolation"

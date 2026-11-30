@@ -6,7 +6,12 @@
         :std/net/address
         :std/net/address/parser
         :std/time/timeout
+        :std/os/device
+        :std/os/error
+        :std/os/pipe
+        :std/os/socket
         :std/os/sockopt
+        :std/sync/barrier
         ../interface
         ../util
         ../tempfile
@@ -81,6 +86,28 @@
 (def echo-client-address-any
   (InetAddress inaddr-any4 0))
 
+(def (smp-core-count)
+  (let* ((vm-cores (##current-vm-processor-count))
+         (build-cores (let ((s (getenv "GERBIL_BUILD_CORES" #f)))
+                        (let ((v (and s (string->number s))))
+                          (if (and (fixnum? v) (fx> v 0)) v 0)))))
+    (max 4 (if (fx> vm-cores 1) vm-cores build-cores))))
+
+(def (async-abort! th tag)
+  (with-catch void
+    (lambda ()
+      (##thread-intr! th #t (lambda () (raise tag))))))
+
+(def (join-victim-or-abort! th tag)
+  (with-catch
+   (lambda (e)
+     (unless (and (uncaught-exception? e)
+                  (eq? (uncaught-exception-reason e) tag))
+       (raise e))
+     'aborted)
+   (lambda ()
+     (thread-join! th 5.0))))
+
 (def stream-socket-test
   (test-suite "stream sockets"
     (test-case "tcp echo"
@@ -113,7 +140,145 @@
              (cli (tcp-connect echo-server-address)))
         (check-exception (do-echo cli input 1.0) timeout-error?)
         (Socket-close cli)
-        (Socket-close srv)))))
+        (Socket-close srv)))
+    (test-case "SMP concurrent wait-io vs close, half-close SHUT_RD, and OSDevice close storm"
+      (let* ((cores (smp-core-count))
+             (nworkers (fx* 2 cores))
+             (abort-tag (gensym 'sock-abort)))
+        ;; A. Concurrent recv/wait-io vs close, timeout updates, and async abort
+        (let loop ((round 0))
+          (when (fx< round 12)
+            (let* ((srv (tcp-listen (string->address "inet4:127.0.0.1:0")))
+                   (addr (Socket-address srv))
+                   (acc (spawn/name 'smp-sock-acc
+                          (lambda ()
+                            (with-catch (lambda (_) #f)
+                              (lambda () (ServerSocket-accept srv))))))
+                   (cli (tcp-connect addr))
+                   (peer (thread-join! acc 5.0))
+                   (bar (make-barrier (fx+ nworkers 1)))
+                   (readers
+                    (let mk ((i 0) (acc []))
+                      (if (fx< i cores)
+                        (mk (fx+ i 1)
+                            (cons
+                             (spawn/name `(smp-sock-reader ,round ,i)
+                               (lambda ()
+                                 (parameterize ((dump-stack-trace? #f))
+                                   (let ((buf (make-u8vector 64)))
+                                     (with-catch
+                                      (lambda (e)
+                                        (unless (or (io-closed-error? e)
+                                                    (timeout-error? e)
+                                                    (OSError? e)
+                                                    (eq? e abort-tag))
+                                          (raise e))
+                                        'ok)
+                                      (lambda ()
+                                        (barrier-post! bar)
+                                        (barrier-wait! bar)
+                                        (StreamSocket-recv cli buf)
+                                        'ok))))))
+                             acc))
+                        acc)))
+                   (closers
+                    (let mk ((i 0) (acc []))
+                      (if (fx< i cores)
+                        (mk (fx+ i 1)
+                            (cons
+                             (spawn/name `(smp-sock-closer ,round ,i)
+                               (lambda ()
+                                 (barrier-post! bar)
+                                 (barrier-wait! bar)
+                                 (when (fx= (fxmodulo i 2) 0)
+                                   (ignore-errors
+                                    (StreamSocket-set-input-timeout! cli (IOTimeout 0.25))))
+                                 (when (fx= (fxmodulo round 3) 0)
+                                   (thread-yield!))
+                                 (ignore-errors (Socket-close cli))
+                                 'ok))
+                             acc))
+                        acc))))
+              (unwind-protect
+                (begin
+                  (barrier-post! bar)
+                  (barrier-wait! bar)
+                  ;; Inject async abort on half the readers mid-flight
+                  (let abort-lp ((xs readers) (n (fxquotient cores 2)))
+                    (when (and (pair? xs) (fx> n 0))
+                      (async-abort! (car xs) abort-tag)
+                      (abort-lp (cdr xs) (fx- n 1))))
+                  (for-each (lambda (th) (check (thread-join! th 5.0) => 'ok)) closers)
+                  (for-each (lambda (th)
+                              (let ((res (join-victim-or-abort! th abort-tag)))
+                                (check (or (eq? res 'ok) (eq? res 'aborted)) => #t)))
+                            readers))
+                (begin
+                  (ignore-errors (Socket-close cli))
+                  (when peer (ignore-errors (Socket-close peer)))
+                  (ignore-errors (Socket-close srv)))))
+            (loop (fx+ round 1))))
+        ;; B. Half-close SHUT_RD immediately wakes parked !NoTimeout reader while write stays open
+        (let* ((srv (tcp-listen (string->address "inet4:127.0.0.1:0")))
+               (addr (Socket-address srv))
+               (acc (spawn/name 'smp-halfclose-acc (lambda () (ServerSocket-accept srv))))
+               (cli (tcp-connect addr))
+               (peer (thread-join! acc 5.0))
+               (entered (make-barrier 2)))
+          (unwind-protect
+            (let ((reader
+                   (spawn/name 'smp-halfclose-reader
+                     (lambda ()
+                       (barrier-post! entered)
+                       (let ((buf (make-u8vector 16)))
+                         (with-catch
+                          (lambda (e) (if (io-closed-error? e) 'closed e))
+                          (lambda ()
+                            (StreamSocket-recv cli buf)
+                            'unexpected)))))))
+              (barrier-post! entered)
+              (barrier-wait! entered)
+              (thread-sleep! 0.02)
+              (let ((t0 (##current-time-point)))
+                (StreamSocket-shutdown cli SHUT_RD)
+                (check (thread-join! reader 2.0) => 'closed)
+                (check (< (- (##current-time-point) t0) 1.5) => #t))
+              ;; Write direction must still succeed after SHUT_RD!
+              (let ((payload (string->utf8 "still-writable"))
+                    (rbuf (make-u8vector 14)))
+                (check (StreamSocket-send cli payload) => 14)
+                (StreamSocket-set-input-timeout! peer (IOTimeout 2.0))
+                (check (StreamSocket-recv peer rbuf) => 14)
+                (check (utf8->string rbuf) => "still-writable")))
+            (begin
+              (ignore-errors (Socket-close cli))
+              (ignore-errors (Socket-close peer))
+              (ignore-errors (Socket-close srv)))))
+        ;; C. Concurrent bare OSDevice close storm (zero close-port #f crashes)
+        (let loop ((round 0))
+          (when (fx< round 16)
+            (let-values (((idev odev) (pipe)))
+              (let* ((bar (make-barrier (fx+ nworkers 1)))
+                     (workers
+                      (let mk ((i 0) (acc []))
+                        (if (fx< i nworkers)
+                          (mk (fx+ i 1)
+                              (cons
+                               (spawn/name `(smp-dev-close ,round ,i)
+                                 (lambda ()
+                                   (barrier-post! bar)
+                                   (barrier-wait! bar)
+                                   (device-close idev)
+                                   (device-close odev)
+                                   'ok))
+                               acc))
+                          acc))))
+                (barrier-post! bar)
+                (barrier-wait! bar)
+                (for-each (lambda (th) (check (thread-join! th 5.0) => 'ok)) workers)
+                (check (device-closed? idev) => #t)
+                (check (device-closed? odev) => #t)))
+            (loop (fx+ round 1))))))))
 
 (def datagram-socket-test
   (test-suite "datagram sockets"

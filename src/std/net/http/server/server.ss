@@ -10,6 +10,7 @@
         :std/io/bio/buffer
         :std/net/ssl
         :std/net/address
+        :std/sync/mutex-guard
         :std/time/timeout
         :std/os/error
         ../common/ioutil
@@ -19,64 +20,221 @@
         ./handlers/empty)
 (export new-http-server)
 
+(cond-expand
+ (gerbil-smp
+  (extern namespace: #f
+    macro-mutex-unlock!
+    ##mutex-signal-and-condvar-wait!
+    ##condvar-signal-no-reschedule!)))
+
 ;; the server system log
 (deflogger syslog
   name: "/net/httpd"
   level: INFO)
 
 ;; the server implementation
+;; Lock order: lifecycle-mx -> mx (never hold mx across socket I/O, thread start/terminate, or log start/stop).
 (defstruct http-server
-  ((mx        :- :mutex)
-   (cv        :- :condvar)
-   (tgroup    :- :thread-group)
-   (running   :- :boolean)
-   (stopping? :- :boolean)
-   (cfg       :- ServerConfig)
-   ;; ServerSocket -> thread
-   (listeners :- HashTable)
-   ;; StreamSocket -> thread
-   (handlers  :- HashTable))
+  ((lifecycle-mx :- :mutex)
+   (mx           :- :mutex)
+   (cv           :- :condvar)
+   (tgroup       :- :thread-group)
+   (running      :- :boolean)
+   (stopping?    :- :boolean)
+   (cfg          :- ServerConfig)
+   ;; ServerSocket -> thread (Gambit eq? table for zero-___POLL SMP mutation)
+   listeners
+   ;; StreamSocket -> thread (Gambit eq? table for zero-___POLL SMP mutation)
+   handlers)
   final: #t)
 
 (def (new-http-server (cfg : ServerConfig))
   => Server
   (Server
    (http-server
+    (make-mutex 'httpd-lifecycle)
     (make-mutex 'httpd)
     (make-condition-variable 'httpd)
     (make-thread-group 'httpd)
     #f #f cfg
-    (make-hash-table-eq)
-    (make-hash-table-eq))))
+    (make-table test: eq?)
+    (make-table test: eq?))))
+
+(def (%table-keys tbl)
+  (let ((ks []))
+    (table-for-each (lambda (k _) (set! ks (cons k ks))) tbl)
+    ks))
+
+(def (%table-values tbl)
+  (let ((vs []))
+    (table-for-each (lambda (_ v) (set! vs (cons v vs))) tbl)
+    vs))
+
+(def (%server-register-listener! (self :- http-server) sock thread)
+  (cond-expand
+   (gerbil-smp
+    (let ((mx self.mx))
+      (with-internal-mutex-uninterruptible! mx
+        (##table-set! self.listeners sock thread)
+        (macro-mutex-unlock! mx))))
+   (else
+    (do-with-lock self.mx
+      (table-set! self.listeners sock thread)))))
+
+(def (%server-unregister-listener! (self :- http-server) sock)
+  (cond-expand
+   (gerbil-smp
+    (let ((mx self.mx)
+          (cv self.cv))
+      (with-internal-mutex-uninterruptible! mx
+        (##table-set! self.listeners sock)
+        (let ((wake? self.stopping?))
+          (macro-mutex-unlock! mx)
+          (when wake?
+            (##condvar-signal-no-reschedule! cv #t))))))
+   (else
+    (do-with-lock self.mx
+      (table-set! self.listeners sock)
+      (when self.stopping?
+        (condition-variable-broadcast! self.cv))))))
+
+(def (%server-try-accept-handler! (self :- http-server) cli thread)
+  (cond-expand
+   (gerbil-smp
+    (let ((mx self.mx))
+      (with-internal-mutex-uninterruptible! mx
+        (if (and (##not self.stopping?)
+                 (##fx< (##table-length self.handlers) self.cfg.max-connections))
+          (begin
+            (##table-set! self.handlers cli thread)
+            (macro-mutex-unlock! mx)
+            #t)
+          (begin
+            (macro-mutex-unlock! mx)
+            #f)))))
+   (else
+    (do-with-lock self.mx
+      (if (and (not self.stopping?)
+               (fx< (table-length self.handlers) self.cfg.max-connections))
+        (begin
+          (table-set! self.handlers cli thread)
+          #t)
+        #f)))))
+
+(def (%server-unregister-handler! (self :- http-server) sock)
+  (cond-expand
+   (gerbil-smp
+    (let ((mx self.mx)
+          (cv self.cv))
+      (with-internal-mutex-uninterruptible! mx
+        (##table-set! self.handlers sock)
+        (let ((wake? self.stopping?))
+          (macro-mutex-unlock! mx)
+          (when wake?
+            (##condvar-signal-no-reschedule! cv #t))))))
+   (else
+    (do-with-lock self.mx
+      (table-set! self.handlers sock)
+      (when self.stopping?
+        (condition-variable-broadcast! self.cv))))))
+
+(def (%server-listeners-count (self :- http-server))
+  => :fixnum
+  (cond-expand
+   (gerbil-smp
+    (let ((mx self.mx))
+      (with-internal-mutex-uninterruptible! mx
+        (let ((n (##table-length self.listeners)))
+          (macro-mutex-unlock! mx)
+          n))))
+   (else
+    (do-with-lock self.mx :- :fixnum
+      (table-length self.listeners)))))
+
+(def (%server-drained? (self :- http-server))
+  (cond-expand
+   (gerbil-smp
+    (let ((mx self.mx))
+      (with-internal-mutex-uninterruptible! mx
+        (let ((empty? (and (##fx= (##table-length self.listeners) 0)
+                           (##fx= (##table-length self.handlers) 0))))
+          (macro-mutex-unlock! mx)
+          empty?))))
+   (else
+    (do-with-lock self.mx
+      (and (fx= (table-length self.listeners) 0)
+           (fx= (table-length self.handlers) 0))))))
+
+(def (%server-wait-drain-step! (self :- http-server) (deadline :- :flonum))
+  (cond-expand
+   (gerbil-smp
+    (let ((mx self.mx)
+          (cv self.cv))
+      (with-internal-mutex-cancellable! mx
+        (cond
+         ((and (##fx= (##table-length self.listeners) 0)
+               (##fx= (##table-length self.handlers) 0))
+          (macro-mutex-unlock! mx)
+          'drained)
+         ((##fl>= (##current-time-point) deadline)
+          (macro-mutex-unlock! mx)
+          'timeout)
+         (else
+          (let ((woke? (##mutex-signal-and-condvar-wait! mx cv deadline)))
+            (if woke? 'woke 'timeout)))))))
+   (else
+    (do-with-lock self.mx
+      (cond
+       ((and (fx= (table-length self.listeners) 0)
+             (fx= (table-length self.handlers) 0))
+        'drained)
+       ((fl>= (##current-time-point) deadline)
+        'timeout)
+       (else
+        (let ((woke? (mutex-unlock! self.mx self.cv (seconds->time deadline))))
+          (mutex-lock! self.mx)
+          (if woke? 'woke 'timeout))))))))
 
 (def (server-start! (self : http-server))
   => :void
-  (do-with-lock self.mx
+  (do-with-lock self.lifecycle-mx
     (unless self.running
       (do-server-start! self))))
 
 (def (server-stop! (self : http-server))
   => :void
-  (do-with-lock self.mx
+  (do-with-lock self.lifecycle-mx
     (when self.running
-      (do-server-stop! self))))
+      (do-server-stop! self #t))))
 
 (def (server-restart! (self : http-server) (cfg : ServerConfig))
   => :void
-  (do-with-lock self.mx
+  (do-with-lock self.lifecycle-mx
     (when self.running
-      (do-server-stop! self))
-    (set! self.cfg cfg)
+      (do-server-stop! self #t))
+    (do-with-lock self.mx
+      (set! self.cfg cfg))
     (do-server-start! self)))
 
 (def (do-server-start! (self : http-server))
   => :void
+  (def log-started? #f)
+
   (def (start-listener! (sock : ServerSocket))
     (with-error (ignore-errors (sock.close))
       (let* ((address (sock.address))
-             (thread (spawn-actor (cut server-listener self sock address)
-                                  [] 'httpd/listener self.tgroup)))
-        (self.listeners.set! sock thread))))
+             (thread (thread-init!
+                      (construct-actor-thread #f #f)
+                      (cut thread-main
+                           (cut with-exception-stack-trace
+                                (cut server-listener self sock address)))
+                      'httpd/listener
+                      self.tgroup)))
+        ;; Register strictly before starting the listener thread so an early
+        ;; unregister on another VP can never lose to a late insert.
+        (%server-register-listener! self sock thread)
+        (with-error (%server-unregister-listener! self sock)
+          (thread-start! thread)))))
 
   (def (add-tcp-listener! addr)
     (syslog.info "adding tcp listener" address: addr)
@@ -92,6 +250,8 @@
                  backlog: self.cfg.backlog
                  sockopts: self.cfg.sockopts)))
 
+  (do-with-lock self.mx
+    (set! self.stopping? #f))
   (try
    (for (addr self.cfg.listen)
      (try
@@ -112,58 +272,103 @@
                       address: addr
                       exception: (exception->string e)))))
    (when (and (pair? self.cfg.listen)
-              (fxzero? (self.listeners.length)))
+              (fxzero? (%server-listeners-count self)))
      (raise-io-error server-start! "all configured listeners failed"
                      addresses: self.cfg.listen))
    (self.cfg.log.start!)
-   (set! self.stopping? #f)
-   (set! self.running #t)
+   (set! log-started? #t)
+   (do-with-lock self.mx
+     (set! self.stopping? #f)
+     (set! self.running #t))
    (catch (e)
      (syslog.error "unhandled exception in start"
                      exception: (exception->string e))
-     (ignore-errors (do-server-stop! self))
+     (ignore-errors (do-server-stop! self log-started?))
      (raise e))))
 
-(def (do-server-stop! (self : http-server))
+(def (do-server-stop! (self : http-server) (stop-log? : :boolean := #t))
   => :void
-  (set! self.stopping? #t)
-  (for (sock (in-hash-keys self.listeners) :- ServerSocket)
-    (ignore-errors (sock.close)))
-  (for (sock (in-hash-keys self.handlers) :- StreamSocket)
-    (ignore-errors (sock.close)))
-  (let (deadline (seconds->time (+ (##current-time-point) 3)))
-    (def (wait-for-change!)
-      (let (changed? (mutex-unlock! self.mx self.cv deadline))
-        (mutex-lock! self.mx)
-        (unless changed?
-          (raise-timeout server-stop! "server shutdown deadline exceeded"))))
-    (try
-     (while (fx> (self.listeners.length) 0)
-       (wait-for-change!))
-     (while (fx> (self.handlers.length) 0)
-       (wait-for-change!))
-     (catch (e)
-       (for (thread (in-hash-values self.listeners))
-         (syslog.warn "terminating thread" thread: thread)
-         (thread-terminate! thread))
-       (for (thread (in-hash-values self.handlers))
-         (syslog.warn "terminating thread" thread: thread)
-         (thread-terminate! thread))
-       (self.listeners.clear!)
-       (self.handlers.clear!))))
-  (self.cfg.log.stop!)
-  (set! self.stopping? #f)
-  (set! self.running #f))
+  (let ((completed? #f))
+    (unwind-protect
+      (begin
+        (let-values (((listener-socks handler-socks)
+                      (do-with-lock self.mx
+                        (set! self.stopping? #t)
+                        (values (%table-keys self.listeners)
+                                (%table-keys self.handlers)))))
+          ;; Close all listener and handler sockets OUTSIDE self.mx so socket
+          ;; write-locks never invert with self.mx and TLS shutdown cannot stall state access.
+          (for-each (lambda ((sock :- ServerSocket))
+                      (ignore-errors (sock.close)))
+                    listener-socks)
+          (for-each (lambda ((sock :- StreamSocket))
+                      (ignore-errors (sock.close)))
+                    handler-socks))
+        (let* ((deadline (fl+ (##current-time-point) 3.0))
+               (drained?
+                (let loop ()
+                  (case (%server-wait-drain-step! self deadline)
+                    ((drained) #t)
+                    ((woke) (loop))
+                    ((timeout)
+                     (%server-drained? self))))))
+          (unless drained?
+            (let-values (((lthreads hthreads)
+                          (do-with-lock self.mx
+                            (let ((ls (%table-values self.listeners))
+                                  (hs (%table-values self.handlers)))
+                              (set! self.listeners (make-table test: eq?))
+                              (set! self.handlers (make-table test: eq?))
+                              (values ls hs)))))
+              (for-each (lambda (thread)
+                          (syslog.warn "terminating thread" thread: thread)
+                          (ignore-errors (thread-terminate! thread)))
+                        lthreads)
+              (for-each (lambda (thread)
+                          (syslog.warn "terminating thread" thread: thread)
+                          (ignore-errors (thread-terminate! thread)))
+                        hthreads))))
+        (unwind-protect
+          (when stop-log?
+            (self.cfg.log.stop!))
+          (begin
+            (do-with-lock self.mx
+              (set! self.stopping? #f)
+              (set! self.running #f))
+            (set! completed? #t))))
+      ;; If stop was asynchronously aborted mid-drain, clear stopping? so a
+      ;; subsequent server-stop! can retry cleanly instead of seeing a stuck state.
+      (unless completed?
+        (do-with-lock self.mx
+          (set! self.stopping? #f))))))
 
 (def (server-active-connections (self : http-server))
   => :fixnum
-  (do-with-lock self.mx :- :fixnum
-    (self.handlers.length)))
+  (cond-expand
+   (gerbil-smp
+    (let ((mx self.mx))
+      (with-internal-mutex-uninterruptible! mx
+        (let ((n (##table-length self.handlers)))
+          (macro-mutex-unlock! mx)
+          n))))
+   (else
+    (do-with-lock self.mx :- :fixnum
+      (table-length self.handlers)))))
 
 (def (server-config (self : http-server))
   => ServerConfig
-  (do-with-lock self.mx :- ServerConfig
-    (##structure-copy self.cfg)))
+  (let ((cfg
+         (cond-expand
+          (gerbil-smp
+           (let ((mx self.mx))
+             (with-internal-mutex-uninterruptible! mx
+               (let ((c self.cfg))
+                 (macro-mutex-unlock! mx)
+                 c))))
+          (else
+           (do-with-lock self.mx :- ServerConfig
+             self.cfg)))))
+    (##structure-copy cfg)))
 
 (def (server-listener (self : http-server)
                       (sock : ServerSocket)
@@ -171,58 +376,51 @@
   => :void
   (def (accept)
     (using (cli (sock.accept) : StreamSocket)
-      (syslog.debug "incoming connection"
-                    client: (cli.peer-address))
-      (let* ((thunk (cut with-exception-stack-trace (cut server-handler self cli)))
-             (thread (thread-init!
-                      (construct-actor-thread #f #f)
-                      (cut thread-main thunk)
-                      'httpd/handler
-                      self.tgroup))
-             (accepted
-              (do-with-lock self.mx
-                (if (and (not self.stopping?)
-                         (fx< (self.handlers.length) self.cfg.max-connections))
-                  (begin
-                    (self.handlers.set! cli thread)
-                    #t)
-                  #f))))
-        (if accepted
-          (with-catch
-           (lambda (e) (unless self.stopping? (raise e)))
-           (cut thread-start! thread))
+      (let ((handed-off? #f)
+            (registered? #f))
+        (unwind-protect
           (begin
-            (syslog.warn "rejected connection; active request limit reached")
+            (syslog.debug "incoming connection"
+                          client: (with-catch (lambda (_) 'unknown)
+                                    (cut cli.peer-address)))
+            (let* ((thunk (cut with-exception-stack-trace (cut server-handler self cli)))
+                   (thread (thread-init!
+                            (construct-actor-thread #f #f)
+                            (cut thread-main thunk)
+                            'httpd/handler
+                            self.tgroup)))
+              (if (%server-try-accept-handler! self cli thread)
+                (begin
+                  (set! registered? #t)
+                  (thread-start! thread)
+                  (set! handed-off? #t))
+                (syslog.warn "rejected connection; active request limit reached"))))
+          (unless handed-off?
+            (when registered?
+              (%server-unregister-handler! self cli))
             (ignore-errors (cli.close))))))
-      (accept))
-
-  (def (unregister!)
-    (do-with-lock self.mx
-      (self.listeners.delete! sock)
-      (when self.stopping?
-        (condition-variable-broadcast! self.cv))))
+    (accept))
 
   (syslog.info "listener starting" address: address)
-  (let loop ()
-    (try
-     (accept)
-     (catch (OSError? e)
-       (cond
-        ((fx= (OSError-errno e) EBADF)
-         (syslog.info "listener closed" address: address)
-         (unregister!))
-        (else
-         (syslog.warn "error accepting connection"
-                      error: (OSError-message e)
-                      errno: (OSError-errno e))
-         (loop))))
-     (catch (Closed? e)
-       (syslog.info "listener closed" address: address)
-       (unregister!))
-     (catch (e)
-       (syslog.error "unhandled exception in listener"
-                     exception: (exception->string e))
-       (unregister!)))))
+  (unwind-protect
+    (let loop ()
+      (try
+       (accept)
+       (catch (OSError? e)
+         (cond
+          ((fx= (OSError-errno e) EBADF)
+           (syslog.info "listener closed" address: address))
+          (else
+           (syslog.warn "error accepting connection"
+                        error: (OSError-message e)
+                        errno: (OSError-errno e))
+           (loop))))
+       (catch (Closed? e)
+         (syslog.info "listener closed" address: address))
+       (catch (e)
+         (syslog.error "unhandled exception in listener"
+                       exception: (exception->string e)))))
+    (%server-unregister-listener! self sock)))
 
 ;; Called only after new-request validates framing. Unsupported or multiple
 ;; Expect fields retain their existing ignored behavior; no body input is read.
@@ -267,97 +465,105 @@
                      (fx= errno ECONNRESET))
            (raise e))))))
 
-  (using ((reader (open-buffered-reader (sock.reader) self.cfg.request-buffer)
-                  :- BufferedReader)
-          (writer (open-buffered-writer (sock.writer) self.cfg.response-buffer)
-                  :- BufferedWriter))
-
-    ;; The connection boundary must not translate a mux/application exception
-    ;; merely because it has the same type as a parser error.
-    (def reading-request-head? #f)
-
-    (def (handle-next-request!)
-      => :void
-      (sock.set-input-timeout! (timeout->deadline self.cfg.request-timeout))
-      (set! reading-request-head? #t)
-      (let* (((values method target proto)
-              (read-request-line! reader (box self.cfg.max-request-line)))
-             (headers
-              (read-headers! reader (box self.cfg.max-headers)))
-             (_ (validate-request-host! proto headers))
-             (request
-              (new-request method target proto headers
-                           sock reader
-                           (Logger self.cfg.log)))
-             (_ (set! reading-request-head? #f))
-             (response
-              (rec response
-                (new-response-handler
-                 (RequestContext sock reader writer)
-                 (Request-url request) headers
-                 (lambda (url headers)
-                   (set! (Request-url request) url)
-                   (set! (Request-headers request)
-                     (foldr cons
-                            (Request-headers request)
-                            headers))
-                   (using (handler (self.cfg.mux.request-handler request)
-                                   : RequestHandler)
-                     (handler.handle-request! request response))))))
-             (handler
-              (case proto
-                (("HTTP/1.1" "HTTP/1.0")
-                 (self.cfg.mux.request-handler request))
-                (else
-                 HTTP-Version-Not-Supported-handler))))
-        (using ((handler  : RequestHandler)
-                (request  : Request)
-                (response : ResponseHandler))
-          (try
-           (self.cfg.log.info method
-                              target: target
-                              proto: proto)
-           (sock.set-output-timeout! (timeout->deadline self.cfg.response-timeout))
-           (when (request-expects-continue? proto headers)
-             (write-status-line! writer "HTTP/1.1" 100 "Continue")
-             (write-newline! writer)
-             (writer.flush))
-           (handler.handle-request! request response)
-           (catch (e)
-             (self.cfg.log.error "unhandled exception in handler"
-                           exception: (call-with-output-string ""
-                                        (cut display-exception e <>)))
-             (response.write! Internal-Server-Error [] #u8()))
-           (finally
-            (request.body.close)
-            (finalize-response! response))))))
-
+  (let ((reader-box #f)
+        (writer-box #f))
     (try
-     (handle-next-request!)
-     (catch (e)
+     (using ((reader (open-buffered-reader (sock.reader) self.cfg.request-buffer)
+                     :- BufferedReader)
+             (writer (open-buffered-writer (sock.writer) self.cfg.response-buffer)
+                     :- BufferedWriter))
+       (set! reader-box reader)
+       (set! writer-box writer)
+
+       ;; The connection boundary must not translate a mux/application exception
+       ;; merely because it has the same type as a parser error.
+       (def reading-request-head? #f)
+
+       (def (handle-next-request!)
+         => :void
+         (sock.set-input-timeout! (timeout->deadline self.cfg.request-timeout))
+         (set! reading-request-head? #t)
+         (let* (((values method target proto)
+                 (read-request-line! reader (box self.cfg.max-request-line)))
+                (headers
+                 (read-headers! reader (box self.cfg.max-headers)))
+                (_ (validate-request-host! proto headers))
+                (request
+                 (new-request method target proto headers
+                              sock reader
+                              (Logger self.cfg.log)))
+                (_ (set! reading-request-head? #f))
+                (response
+                 (rec response
+                   (new-response-handler
+                    (RequestContext sock reader writer)
+                    (Request-url request) headers
+                    (lambda (url headers)
+                      (set! (Request-url request) url)
+                      (set! (Request-headers request)
+                        (foldr cons
+                               (Request-headers request)
+                               headers))
+                      (using (handler (self.cfg.mux.request-handler request)
+                                      : RequestHandler)
+                        (handler.handle-request! request response))))))
+                (handler
+                 (case proto
+                   (("HTTP/1.1" "HTTP/1.0")
+                    (self.cfg.mux.request-handler request))
+                   (else
+                    HTTP-Version-Not-Supported-handler))))
+           (using ((handler  : RequestHandler)
+                   (request  : Request)
+                   (response : ResponseHandler))
+             (try
+              (self.cfg.log.info method
+                                 target: target
+                                 proto: proto)
+              (sock.set-output-timeout! (timeout->deadline self.cfg.response-timeout))
+              (when (request-expects-continue? proto headers)
+                (write-status-line! writer "HTTP/1.1" 100 "Continue")
+                (write-newline! writer)
+                (writer.flush))
+              (handler.handle-request! request response)
+              (catch (e)
+                (self.cfg.log.error "unhandled exception in handler"
+                              exception: (call-with-output-string ""
+                                           (cut display-exception e <>)))
+                (response.write! Internal-Server-Error [] #u8()))
+              (finally
+               (request.body.close)
+               (finalize-response! response))))))
+
        (try
-        (if (and reading-request-head?
-                 (HTTPInputError? e))
-          (begin
-            (sock.set-output-timeout! (timeout->deadline self.cfg.response-timeout))
-            (write-status-line! writer "HTTP/1.1" 400 "Bad Request")
-            (write-header! writer "Connection" "close")
-            (write-header! writer "Content-Length" "0")
-            (write-newline! writer)
-            (writer.flush))
-          (raise e))
+        (handle-next-request!)
         (catch (e)
-          (syslog.error "unhandled exception in handler"
-                        exception: (call-with-output-string ""
-                                     (cut display-exception e <>))))))
+          (try
+           (if (and reading-request-head?
+                    (HTTPInputError? e))
+             (begin
+               (sock.set-output-timeout! (timeout->deadline self.cfg.response-timeout))
+               (write-status-line! writer "HTTP/1.1" 400 "Bad Request")
+               (write-header! writer "Connection" "close")
+               (write-header! writer "Content-Length" "0")
+               (write-newline! writer)
+               (writer.flush))
+             (raise e))
+           (catch (e)
+             (syslog.error "unhandled exception in handler"
+                           exception: (call-with-output-string ""
+                                        (cut display-exception e <>))))))))
+     (catch (e)
+       (syslog.error "unhandled exception in handler setup"
+                     exception: (call-with-output-string ""
+                                  (cut display-exception e <>))))
      (finally
-      (ignore-errors (reader.close))
-      (ignore-errors (writer.close))
+      (when reader-box
+        (ignore-errors (Closer-close reader-box)))
+      (when writer-box
+        (ignore-errors (Closer-close writer-box)))
       (ignore-errors (sock.close))
-      (do-with-lock self.mx
-        (self.handlers.delete! sock)
-        (when self.stopping?
-          (condition-variable-broadcast! self.cv)))))))
+      (%server-unregister-handler! self sock)))))
 
 (implement Server http-server
   (start!   __server-start!)

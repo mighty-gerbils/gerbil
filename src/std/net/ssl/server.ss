@@ -52,8 +52,9 @@
        (with-ssl-result (SSL_set_fd ssl sslsock.dev.fd))
        (ssl-server-handshake sslsock)
        (catch (e)
-         (foreign-release! ssl)
-         (clisock.close)
+         (set! sslsock.ssl #f)
+         (ignore-errors (foreign-release! ssl))
+         (ignore-errors (clisock.close))
          (raise e)))
       (set! sslsock.timeo-in #f)
       (set! sslsock.timeo-out #f)
@@ -63,18 +64,19 @@
   (do-with-read-lock sock.lock
     (let loop ()
       (do-check-device-direction ssl-server-handshake sock.dev DIRECTION-INOUT
-        (let (result (SSL_accept sock.ssl))
-          (cond
-           ((and (fixnum? result) (fx> result 0)) (void))
-           ((eq? result SSL_ERROR_WANT_READ)
-            (if (__basic-socket-wait-input! sock)
-              (loop)
-              (raise-timeout ssl-accept "receive timeout")))
-           ((eq? result SSL_ERROR_WANT_WRITE)
-            (if (__basic-socket-wait-output! sock)
-              (loop)
-              (raise-timeout ssl-accept "send timeout")))
-           (else
-            (if (ssl-local-error? result)
-              (raise-ssl-error ssl-accept result)
-              (raise-ssl-handshake-error ssl-accept result)))))))))
+        (do-check-ssl-open ssl-server-handshake sock.ssl
+          (let (result (SSL_accept sock.ssl))
+            (cond
+             ((and (fixnum? result) (fx> result 0)) (void))
+             ((eq? result SSL_ERROR_WANT_READ)
+              (if (__basic-socket-wait-input! sock)
+                (loop)
+                (raise-timeout ssl-accept "receive timeout")))
+             ((eq? result SSL_ERROR_WANT_WRITE)
+              (if (__basic-socket-wait-output! sock)
+                (loop)
+                (raise-timeout ssl-accept "send timeout")))
+             (else
+              (if (ssl-local-error? result)
+                (raise-ssl-error ssl-accept result)
+                (raise-ssl-handshake-error ssl-accept result))))))))))

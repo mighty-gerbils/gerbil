@@ -44,8 +44,9 @@
        (with-ssl-result (SSL_set_host ssl host))
        (ssl-client-handshake sslsock)
        (catch (e)
-         (foreign-release! ssl)
-         (ssock.close)
+         (set! sslsock.ssl #f)
+         (ignore-errors (foreign-release! ssl))
+         (ignore-errors (ssock.close))
          (raise e)))
       (set! sslsock.timeo-in #f)
       (set! sslsock.timeo-out #f)
@@ -55,21 +56,22 @@
   (do-with-read-lock sock.lock
     (let loop ()
       (do-check-device-direction ssl-client-handshake sock.dev DIRECTION-INOUT
-        (let (result (SSL_connect sock.ssl))
-          (cond
-           ((and (fixnum? result) (fx> result 0)) (void))
-           ((eq? result SSL_ERROR_WANT_READ)
-            (if (__basic-socket-wait-input! sock)
-              (loop)
-              (raise-timeout ssl-connect "receive timeout")))
-           ((eq? result SSL_ERROR_WANT_WRITE)
-            (if (__basic-socket-wait-output! sock)
-              (loop)
-              (raise-timeout ssl-connect "send timeout")))
-           (else
-            (if (ssl-local-error? result)
-              (raise-ssl-error ssl-connect result)
-              (raise-ssl-handshake-error ssl-connect result)))))))))
+        (do-check-ssl-open ssl-client-handshake sock.ssl
+          (let (result (SSL_connect sock.ssl))
+            (cond
+             ((and (fixnum? result) (fx> result 0)) (void))
+             ((eq? result SSL_ERROR_WANT_READ)
+              (if (__basic-socket-wait-input! sock)
+                (loop)
+                (raise-timeout ssl-connect "receive timeout")))
+             ((eq? result SSL_ERROR_WANT_WRITE)
+              (if (__basic-socket-wait-output! sock)
+                (loop)
+                (raise-timeout ssl-connect "send timeout")))
+             (else
+              (if (ssl-local-error? result)
+                (raise-ssl-error ssl-connect result)
+                (raise-ssl-handshake-error ssl-connect result))))))))))
 
 (def (default-client-ssl-context)
   (force __default-client-ssl-context))

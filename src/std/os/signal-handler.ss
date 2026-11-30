@@ -174,7 +174,7 @@ extern int pipe2(int pipefd[2], int flags);
 _Static_assert(ATOMIC_INT_LOCK_FREE == 2,
                "signal handling requires lock-free unsigned int atomics");
 
-static volatile sig_atomic_t ffi_signal_write_fd = -1;
+static _Atomic int ffi_signal_write_fd = -1;
 static _Atomic unsigned int ffi_signal_pending[UCHAR_MAX + 1];
 static _Atomic unsigned int ffi_signal_wake_outstanding;
 static int ffi_signal_cursor = 1;
@@ -229,7 +229,7 @@ static void ffi_signal_dispatch(int signo)
 {
   int saved_errno = errno;
   unsigned char message = 0;
-  int fd = (int)ffi_signal_write_fd;
+  int fd = atomic_load_explicit(&ffi_signal_write_fd, memory_order_acquire);
   ffi_signal_mark_pending(signo);
   /* Keep at most one queued or in-flight wake byte. */
   if (fd >= 0 &&
@@ -299,7 +299,7 @@ END-C
 
    (def-C (ffi-set-signal-write-fd! (fd :- :fixnum))
      => :void
-     "(ffi_signal_write_fd = ___arg1)")
+     "atomic_store_explicit(&ffi_signal_write_fd, ___arg1, memory_order_release)")
 
    (def-C (ffi-begin-pending-signal-scan!)
      => :void

@@ -13,11 +13,13 @@ CI floor (`ci4`):
      - Synthetic Forbidden Anonymous Mutex across all `std__*.c` (including `std/actor`) rejected.
      - Synthetic Missing SpinLock STW-GC Safepoint (`%spin-lock-slow!` omitting `%spin-safepoint!`) rejected.
      - Synthetic Missing Runtime Inline-Lock STW-GC Safepoint (`__inline-lock-slow!` omitting `__inline-safepoint!`) rejected.
+     - Synthetic Bare HTTP Server Mutex (`mutex-lock!` in `std__net__http__server__server.c`) rejected.
+     - Synthetic Unlocked Socket Wait-IO (`device-wait-input!` in `std__io__socket__basic.c`) rejected.
 
   2. Layer 2a (4-core CI floor -- `ci4`):
-     Instantiates all 10 `const`-parameterized Quint models at the 4-core minimum,
+     Instantiates all 12 `const`-parameterized Quint models at the 4-core minimum,
      exhaustively proves positive `safe` + weakFair `progress` in TLC, and falsifies
-     all 34 fault-injected negative controls:
+     all 42 fault-injected negative controls:
        - `nursery_tgroup_teardown.qnt`    (4 scopes, 4 negative controls)
        - `connpool_parallel_connect.qnt`  (6 workers, cap=2, 4 negative controls)
        - `channel_dekker_wakeup.qnt`      (2P+2C, cap=2, 3 negative controls)
@@ -28,13 +30,15 @@ CI floor (`ci4`):
        - `spinlock_stwgc_abort.qnt`       (4 workers + STW-GC, 3 negative controls)
        - `runtime_with_lock_abort.qnt`    (4 workers, 3 negative controls)
        - `runtime_loader_once.qnt`        (4 loaders, 3 negative controls)
+       - `socket_close_wait_io.qnt`       (3W+2C, 4 negative controls)
+       - `httpd_lifecycle_abort.qnt`      (3C+2S, 4 negative controls)
 
   3. Layer 2b (Host-scaled exhaustive TLC -- `host`, whenever `cores > 4`):
-     Instantiates all 10 `const`-parameterized Quint models at host concurrency
+     Instantiates all 12 `const`-parameterized Quint models at host concurrency
      (bounded cleanly at polynomial TLC ceilings so 32+ core servers stay fast).
 
   4. Layer 2c (2x oversubscribed deep simulation -- `quint run`):
-     Instantiates all 10 `const`-parameterized models at `2 * cores` concurrency
+     Instantiates all 12 `const`-parameterized models at `2 * cores` concurrency
      (4-core CI -> 8, 12-core -> 24, 32-core -> 64) and runs deep randomized traces.
 """
 
@@ -76,6 +80,10 @@ class ModelParams:
     spinlock_workers: int
     withlock_workers: int
     loader_workers: int
+    sock_io_workers: int
+    sock_closers: int
+    httpd_conns: int
+    httpd_stoppers: int
 
 
 def detect_cores(cli_cores: int | None) -> int:
@@ -106,6 +114,10 @@ def params_for_ci4() -> ModelParams:
         spinlock_workers=4,    # 4 workers competing under STW-GC + async abort
         withlock_workers=4,    # 4 workers competing on runtime with-lock under async abort
         loader_workers=4,      # 4 concurrent module loaders racing on single-flight state
+        sock_io_workers=3,     # 3 I/O waiters + 2 concurrent closers/half-closers
+        sock_closers=2,
+        httpd_conns=3,         # 3 connections + 2 stoppers (covers abort-in-drain + retry!)
+        httpd_stoppers=2,
     )
 
 
@@ -126,6 +138,10 @@ def params_for_host_tlc(cores: int) -> ModelParams:
     sp_w = max(4, min(cores, 10))
     wl_w = max(4, min(cores, 10))
     ld_w = max(4, min(cores, 12))
+    sk_w = max(3, min(cores, 8))
+    sk_c = max(2, min(4, cores // 3))
+    ht_c = max(3, min(cores, 8))
+    ht_s = max(2, min(4, cores // 3))
     return ModelParams(
         label=f"host({cores}c)",
         nursery_peers=nursery_scopes - 1,
@@ -144,6 +160,10 @@ def params_for_host_tlc(cores: int) -> ModelParams:
         spinlock_workers=sp_w,
         withlock_workers=wl_w,
         loader_workers=ld_w,
+        sock_io_workers=sk_w,
+        sock_closers=sk_c,
+        httpd_conns=ht_c,
+        httpd_stoppers=ht_s,
     )
 
 
@@ -167,6 +187,10 @@ def params_for_oversub_sim(cores: int) -> ModelParams:
         spinlock_workers=oversub,
         withlock_workers=oversub,
         loader_workers=oversub,
+        sock_io_workers=oversub,
+        sock_closers=cores,
+        httpd_conns=oversub,
+        httpd_stoppers=cores,
     )
 
 
@@ -452,6 +476,56 @@ def self_test_static_c_gate() -> bool:
             print(p.stdout, p.stderr, flush=True)
         ok &= hit
 
+    # 6. Synthetic bare mutex-lock! in HTTP server rejected (Rule 3f)
+    with tempfile.TemporaryDirectory() as tmp:
+        static_dir = Path(tmp) / "static"
+        static_dir.mkdir()
+        (static_dir / "std__net__http__server__server.c").write_text(
+            "#define ___PH_PROC ___H_std_2f_net_2f_http_2f_server_2f_server_23_do_2d_server_2d_stop_21_\n"
+            "___BEGIN_P_COD\n"
+            "   ___JUMPGLONOTSAFE(___SET_NARGS(1),___G_mutex_2d_lock_21_)\n"
+            "___END_P_COD\n",
+            encoding="utf-8",
+        )
+        p = subprocess.run(
+            [sys.executable, str(STATIC_CHECK), "--build-lib", tmp],
+            capture_output=True,
+            text=True,
+        )
+        hit = p.returncode != 0 and "bare `___G_mutex_2d_lock_21_` in HTTP server" in p.stdout
+        print(
+            f"[{'NEG-CAUGHT' if hit else 'NEG-MISSED'}] static-C gate: synthetic bare mutex-lock! in HTTP server",
+            flush=True,
+        )
+        if not hit:
+            print(p.stdout, p.stderr, flush=True)
+        ok &= hit
+
+    # 7. Synthetic unlocked device-wait-input! inside basic-socket-wait-input! rejected (Rule 3g)
+    with tempfile.TemporaryDirectory() as tmp:
+        static_dir = Path(tmp) / "static"
+        static_dir.mkdir()
+        (static_dir / "std__io__socket__basic.c").write_text(
+            "#define ___PH_PROC ___H_std_2f_io_2f_socket_2f_basic_23_____basic_2d_socket_2d_wait_2d_input_21_\n"
+            "___BEGIN_P_COD\n"
+            "   ___JUMPGLONOTSAFE(___SET_NARGS(2),___G_std_2f_os_2f_device_23_device_2d_wait_2d_input_21_)\n"
+            "___END_P_COD\n",
+            encoding="utf-8",
+        )
+        p = subprocess.run(
+            [sys.executable, str(STATIC_CHECK), "--build-lib", tmp],
+            capture_output=True,
+            text=True,
+        )
+        hit = p.returncode != 0 and "unlocked `___G_std_2f_os_2f_device_23_device_2d_wait_2d_input_21_`" in p.stdout
+        print(
+            f"[{'NEG-CAUGHT' if hit else 'NEG-MISSED'}] static-C gate: synthetic unlocked device-wait-input! in socket basic",
+            flush=True,
+        )
+        if not hit:
+            print(p.stdout, p.stderr, flush=True)
+        ok &= hit
+
     return ok
 
 
@@ -524,6 +598,18 @@ def verify_tlc_profile(
         {"N_LOADERS": params.loader_workers},
         suffix,
     )
+    socket_qnt = instantiate_model(
+        tmp_dir,
+        "socket_close_wait_io",
+        {"N_IO_WORKERS": params.sock_io_workers, "N_CLOSERS": params.sock_closers},
+        suffix,
+    )
+    httpd_qnt = instantiate_model(
+        tmp_dir,
+        "httpd_lifecycle_abort",
+        {"N_CONNS": params.httpd_conns, "N_STOPPERS": params.httpd_stoppers},
+        suffix,
+    )
 
     n_tag = f"nursery[{params.label},scopes={params.nursery_peers + 1}]"
     c_tag = f"connpool[{params.label},w={params.connpool_workers},cap={params.connpool_cap}]"
@@ -535,6 +621,8 @@ def verify_tlc_profile(
     sp_tag = f"spinlock[{params.label},w={params.spinlock_workers}+GC]"
     wl_tag = f"runtime_with_lock[{params.label},w={params.withlock_workers}]"
     ld_tag = f"runtime_loader[{params.label},l={params.loader_workers}]"
+    sk_tag = f"socket_close_io[{params.label},{params.sock_io_workers}W+{params.sock_closers}C]"
+    ht_tag = f"httpd_lifecycle[{params.label},{params.httpd_conns}C+{params.httpd_stoppers}S]"
 
     # 1. Nursery / tgroup teardown
     ok &= run_tlc(nursery_qnt, n_tag, "initFixed", "safe", temporal="progress")
@@ -641,6 +729,28 @@ def verify_tlc_profile(
         ):
             ok &= run_tlc(loader_qnt, ld_tag, neg_init, "safe", expect_fail=True)
 
+    # 11. OSDevice / basic-socket / ssl-socket concurrent wait-io vs close & half-close safety
+    ok &= run_tlc(socket_qnt, sk_tag, "initFixed", "safe", temporal="progress")
+    if run_negatives:
+        for neg_init in (
+            "initBug_ReadRawAfterUnlock",
+            "initBug_NonAtomicDeviceClose",
+            "initBug_ReleaseSslBeforeClear",
+            "initBug_HalfCloseNoStageOrWake",
+        ):
+            ok &= run_tlc(socket_qnt, sk_tag, neg_init, "safe", expect_fail=True)
+
+    # 12. HTTP server lifecycle, owned-mutex drain, listener/handler registration & abort safety
+    ok &= run_tlc(httpd_qnt, ht_tag, "initFixed", "safe", temporal="progress")
+    if run_negatives:
+        for neg_init in (
+            "initBug_AbortClearWithoutMx",
+            "initBug_StartListenerBeforeRegister",
+            "initBug_ThreadStartFailLeaksHandler",
+            "initBug_SetupOutsideFinallyLeaksHandler",
+        ):
+            ok &= run_tlc(httpd_qnt, ht_tag, neg_init, "safe", expect_fail=True)
+
     return ok
 
 
@@ -657,6 +767,8 @@ def verify_oversub_sim(tmp_dir: Path, params: ModelParams) -> bool:
         ("spinlock_stwgc_abort", {"N_WORKERS": params.spinlock_workers}, f"spinlock[{params.label},w={params.spinlock_workers}+GC]", params.spinlock_workers * 10),
         ("runtime_with_lock_abort", {"N_WORKERS": params.withlock_workers}, f"runtime_with_lock[{params.label},w={params.withlock_workers}]", params.withlock_workers * 10),
         ("runtime_loader_once", {"N_LOADERS": params.loader_workers}, f"runtime_loader[{params.label},l={params.loader_workers}]", params.loader_workers * 10),
+        ("socket_close_wait_io", {"N_IO_WORKERS": params.sock_io_workers, "N_CLOSERS": params.sock_closers}, f"socket_close_io[{params.label},{params.sock_io_workers}W+{params.sock_closers}C]", (params.sock_io_workers + params.sock_closers) * 10),
+        ("httpd_lifecycle_abort", {"N_CONNS": params.httpd_conns, "N_STOPPERS": params.httpd_stoppers}, f"httpd_lifecycle[{params.label},{params.httpd_conns}C+{params.httpd_stoppers}S]", (params.httpd_conns + params.httpd_stoppers) * 10),
     ]
     for base, consts, label, steps in specs:
         inst = instantiate_model(tmp_dir, base, consts, "sim")
@@ -711,7 +823,7 @@ def main() -> int:
         ok &= verify_oversub_sim(tmp_dir, sim)
 
     if ok:
-        print(f"ALL_10_PARAMETERIZED_SMP_FORMAL_MODELS_AND_39_CONTROLS_PASSED (cores={cores})", flush=True)
+        print(f"ALL_12_PARAMETERIZED_SMP_FORMAL_MODELS_AND_49_CONTROLS_PASSED (cores={cores})", flush=True)
         return 0
     return 1
 

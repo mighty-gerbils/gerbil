@@ -1,8 +1,10 @@
 ;;; -*- Gerbil -*-
 ;;; system logger lifecycle regressions
 (import :std/interface
+        :std/io/tempfile
         :std/list/walist
         :std/log
+        :std/sync/barrier
         :std/sync/channel
         :std/test
         :std/time/precise
@@ -76,4 +78,54 @@
              (check-eq? (channel-get/bounded capture-channel .1 missing)
                         missing)))
          (finally
-          (set-system-log-level! system-level)))))))
+          (set-system-log-level! system-level))))
+    (test-case "SMP LogRotateSink concurrent log, start!, and idempotent stop!"
+      (let* ((vm-cores (##current-vm-processor-count))
+             (build-cores (let ((s (getenv "GERBIL_BUILD_CORES" #f)))
+                            (let ((v (and s (string->number s))))
+                              (if (and (fixnum? v) (fx> v 0)) v 0))))
+             (cores (max 4 (if (fx> vm-cores 1) vm-cores build-cores)))
+             (nworkers (fx* 2 cores))
+             (tmpdir (make-temporary-file-name "log-rotate-smp")))
+        (unwind-protect
+          (let ((sink (new-log-rotate-sink
+                       (LogRotateOpt
+                        name: "/std/log/rotate-smp"
+                        dir: tmpdir
+                        file: "smp.log"
+                        flush: 0.02))))
+            ;; Calling stop! before start! must be a safe no-op (never thread-join! #f)
+            (LogSink-stop! sink)
+            (LogSink-start! sink)
+            (let* ((bar (make-barrier (fx+ nworkers 1)))
+                   (workers
+                    (let mk ((i 0) (acc []))
+                      (if (fx< i nworkers)
+                        (mk (fx+ i 1)
+                            (cons
+                             (spawn/name `(smp-logrot-w ,i)
+                               (lambda ()
+                                 (barrier-post! bar)
+                                 (barrier-wait! bar)
+                                 (let lp ((k 0))
+                                   (when (fx< k 64)
+                                     (cond
+                                      ((and (fx= i 0) (fx= k 32))
+                                       (LogSink-stop! sink))
+                                      ((and (fx= i 1) (fx= k 48))
+                                       (LogSink-start! sink))
+                                      (else
+                                       (Logger-log sink
+                                                   (make-record INFO "/std/log/rotate-smp" "msg"))))
+                                     (lp (fx+ k 1))))
+                                 'ok))
+                             acc))
+                        acc))))
+              (barrier-post! bar)
+              (barrier-wait! bar)
+              (for-each (lambda (th) (check (thread-join! th 5.0) => 'ok)) workers))
+            ;; Double stop! must be idempotent
+            (LogSink-stop! sink)
+            (LogSink-stop! sink))
+          (when (file-exists? tmpdir)
+            (delete-file-or-directory tmpdir #t))))))))
