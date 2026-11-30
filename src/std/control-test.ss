@@ -905,9 +905,13 @@
         (check (continuation-prompt-available? t2 os-noncomp) => #f)
         ;; Captured mark inspection before and after consumption
         (check (continuation-mark-set-first (continuation-marks os-comp t1) k1 #f) => 'captured-mark)
-        ;; call-in-continuation with extra arguments and return-to
+        ;; call-in-continuation with extra arguments; call-in/return-to enforce non-composable
         (check (call-in-continuation comp-k + 10 20 12) => 43)
-        (check (call-in os-comp (lambda (a b) (+ a b)) 10 31) => 42)
+        (check-exception (call-in os-comp + 1 2) ContractViolation?)
+        (check-exception (return-to os-comp 1) ContractViolation?)
+        ;; Rejected call-in / return-to on composable one-shot never consumes it
+        (check (one-shot-continuation-state os-comp) => 'live)
+        (check (call-in-continuation os-comp (lambda (a b) (+ a b)) 10 31) => 42)
         (check (one-shot-continuation-state os-comp) => 'consumed)
         (check (continuation-mark-set-first (continuation-marks os-comp t1) k1 'empty) => 'empty)
         ;; ConsumedContinuationError is both consumed-continuation-error? and ContextError?
@@ -919,7 +923,20 @@
           (check (ContextError? caught) => #t)
           (check (string? (consumed-continuation-error-message caught)) => #t)
           (check (eq? (consumed-continuation-error-continuation caught) os-comp) => #t))
-        ;; return-to on non-composable one-shot under active prompt
+        ;; call-in and return-to on non-composable one-shot under active prompt
+        (let ((os-nc2 #f))
+          (call-with-continuation-prompt
+           (lambda ()
+             (call-with-one-shot-non-composable-continuation
+              (lambda (k) (set! os-nc2 k) 'init)
+              t1))
+           t1)
+          (check
+           (call-with-continuation-prompt
+            (lambda () (call-in os-nc2 (lambda (a b) (+ a b)) 19 23))
+            t1)
+           => 42)
+          (check (one-shot-continuation-state os-nc2) => 'consumed))
         (check
          (call-with-continuation-prompt
           (lambda () (return-to os-noncomp 'returned-ok))

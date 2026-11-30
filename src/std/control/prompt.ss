@@ -635,11 +635,15 @@
      (else (raise-bad-argument call-in-continuation "continuation" k)))))
 
 (def (call-in k (proc : :procedure) . args)
+  (unless (non-composable-continuation? k)
+    (raise-bad-argument call-in "non-composable continuation" k))
   (if (null? args)
     (call-in-continuation k proc)
     (apply call-in-continuation k proc args)))
 
 (def (return-to k . vals)
+  (unless (non-composable-continuation? k)
+    (raise-bad-argument return-to "non-composable continuation" k))
   (call-in-continuation k (lambda () (apply values vals))))
 
 ;;;----------------------------------------------------------------------------
