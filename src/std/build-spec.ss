@@ -74,6 +74,7 @@
     (gxc: "os/signal-test-support" (extra-inputs: ("os/signal.ss")))
     ,@(cond-expand
         (linux '("os/signalfd"))
+        (darwin '((gxc: "os/kqueue" "-cc-options" "-Wno-deprecated-declarations")))
         (bsd '("os/kqueue"))
         (else '()))
     "os/signal-handler"

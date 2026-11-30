@@ -1354,9 +1354,10 @@ namespace: gxc
 ;; Persistent gsc -i loop: compiles Scheme files via compile-file-to-target
 ;; without re-spawning gsc and re-parsing _gambit#.scm on every module.
 ;; Saves/restores ##cond-expand-features, ##interaction-cte, current-directory,
-;; and current-readtable via dynamic-wind around every compilation, redirects
-;; stdout to stderr so warnings never corrupt the framed reply channel, and
-;; checks (string? res) so internal c#cf errors never report ok.
+;; and current-readtable via dynamic-wind around every compilation, captures
+;; compiler diagnostics into a string returned in the framed reply (preventing
+;; protocol corruption and avoiding duplicate diagnostics on compile errors),
+;; and checks (string? res) so internal c#cf errors never report ok.
 (def +gsc-worker-loop-expr+
   (string-append
    "(let ((proto-in (current-input-port))"
@@ -1370,6 +1371,7 @@ namespace: gxc
    "               (scm (caddr req))"
    "               (out (cadddr req))"
    "               (opts (car (cddddr req)))"
+   "               (diag-port (open-output-string))"
    "               (saved-features (##cond-expand-features))"
    "               (saved-cte ##interaction-cte)"
    "               (saved-dir (current-directory))"
@@ -1379,11 +1381,14 @@ namespace: gxc
    "                  (lambda () #f)"
    "                  (lambda ()"
    "                    (with-exception-catcher"
-   "                      (lambda (e) (quote err))"
+   "                      (lambda (e)"
+   "                        (display-exception e diag-port)"
+   "                        (quote err))"
    "                      (lambda ()"
    "                        (current-directory cwd)"
    "                        (current-readtable (##readtable-copy base-rt))"
-   "                        (parameterize ((current-output-port (current-error-port)))"
+   "                        (parameterize ((current-error-port diag-port)"
+   "                                       (current-output-port diag-port))"
    "                          (let ((res (compile-file-to-target scm output: out options: opts)))"
    "                            (if (and (string? res) (file-exists? out))"
    "                              (quote ok)"
@@ -1393,7 +1398,7 @@ namespace: gxc
    "                    (set! ##interaction-cte saved-cte)"
    "                    (current-directory saved-dir)"
    "                    (current-readtable saved-rt)))))"
-   "          (write (list (quote gerbil-gsc-reply) seq status) proto-out)"
+   "          (write (list (quote gerbil-gsc-reply) seq status (get-output-string diag-port)) proto-out)"
    "          (newline proto-out)"
    "          (force-output proto-out)"
    "          (loop))))))"))
@@ -1519,7 +1524,7 @@ namespace: gxc
              (invoke program args environment: environment)
              (let* ((seq (fx1+ (gsc-worker-seq w)))
                     (proc (gsc-worker-proc w))
-                    (ok?
+                    (reply
                      (with-catch
                       (lambda (_) #f)
                       (lambda ()
@@ -1528,20 +1533,34 @@ namespace: gxc
                         (write (list seq (current-directory) scm-abs out-abs opts) proc)
                         (newline proc)
                         (force-output proc)
-                        (let (reply (read proc))
-                          (and (pair? reply)
-                               (eq? (car reply) 'gerbil-gsc-reply)
-                               (pair? (cdr reply))
-                               (eqv? (cadr reply) seq)
-                               (pair? (cddr reply))
-                               (eq? (caddr reply) 'ok)))))))
-               (if ok?
-                 (gsc-worker-return! w)
-                 (begin
-                   (gsc-worker-close! w)
-                   (when (file-exists? out-abs)
-                     (with-catch void (lambda () (delete-file out-abs))))
-                   (invoke program args environment: environment)))))))))))
+                        (read proc)))))
+               (match reply
+                 (['gerbil-gsc-reply rseq 'ok diag]
+                  (when (eqv? rseq seq)
+                    (when (and (string? diag) (not (string-empty? diag)))
+                      (display diag (current-error-port)))
+                    (gsc-worker-return! w))
+                  (unless (eqv? rseq seq)
+                    (gsc-worker-close! w)
+                    (when (file-exists? out-abs)
+                      (with-catch void (lambda () (delete-file out-abs))))
+                    (invoke program args environment: environment)))
+                 (['gerbil-gsc-reply rseq 'err diag]
+                  (gsc-worker-close! w)
+                  (when (file-exists? out-abs)
+                    (with-catch void (lambda () (delete-file out-abs))))
+                  (if (and (eqv? rseq seq) (string? diag) (not (string-empty? diag)))
+                    (begin
+                      (display diag (current-error-port))
+                      (raise-compile-error "Compilation error; gsc compile-file-to-target failed"
+                                           [program . args]
+                                           diag))
+                    (invoke program args environment: environment)))
+                 (else
+                  (gsc-worker-close! w)
+                  (when (file-exists? out-abs)
+                    (with-catch void (lambda () (delete-file out-abs))))
+                  (invoke program args environment: environment)))))))))))
 
 (register-compile-executor-cleanup! gsc-worker-pool-shutdown!)
 (##add-exit-job! gsc-worker-pool-shutdown!)
@@ -1914,7 +1933,7 @@ namespace: gxc
 
 (def (invoke program args
              stdout-redirection: (stdout-redirection #f)
-             stderr-redirection: (stderr-redirection #f)
+             stderr-redirection: (stderr-redirection #t)
              environment: (environment #f))
   (verbose "invoke " [program . args])
   (let* ((proc (open-process [path: program arguments: args
@@ -1925,8 +1944,20 @@ namespace: gxc
                       (read-line proc #f))))
     (let (status (process-status proc))
       (close-port proc)
-      (unless (zero? status)
-        (display output)
-        (raise-compile-error "Compilation error; process exit with nonzero status"
-                             [program . args]
-                             status)))))
+      (cond
+       ((and (not stdout-redirection) stderr-redirection)
+        ;; Always forward captured stderr to (current-error-port) so warnings
+        ;; on exit 0 and errors on nonzero exit are both preserved cleanly.
+        (when (and (string? output) (not (string-empty? output)))
+          (display output (current-error-port)))
+        (unless (zero? status)
+          (raise-compile-error "Compilation error; process exit with nonzero status"
+                               [program . args]
+                               status)))
+       (else
+        (unless (zero? status)
+          (when (string? output)
+            (display output))
+          (raise-compile-error "Compilation error; process exit with nonzero status"
+                               [program . args]
+                               status)))))))

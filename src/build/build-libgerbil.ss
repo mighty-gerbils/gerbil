@@ -404,8 +404,7 @@
                (final-out (library-file-path shlib-name))
                (gcc (or (getenv "GERBIL_GCC" #f)
                         (getenv "CC" #f)
-                        default-gerbil-gcc))
-               (deduped-ldd (dedupe-ld-flags (cons "-lgambit" filtered-ldd))))
+                        default-gerbil-gcc)))
           (displayln "... link " final-out)
           (invoke-gsc ["-link" "-l" gambit-link-c
                        "-o" libgerbil_-c
@@ -418,34 +417,80 @@
             (lambda (port)
               (for-each (lambda (o) (display o port) (newline port))
                         (append static-module-o-paths [libgerbil_-o]))))
-          (invoke-process gcc
-                          [(cond-expand
-                             (darwin ["-dynamiclib"
-                                      "-install_name" "@rpath/libgerbil.dylib"
-                                      "-Wl,-S"
-                                      "-Wl,-rpath,@loader_path"
-                                      (string-append "-Wl,-rpath," install-libdir)])
-                             (linux ["-shared"
-                                     "-Wl,-soname,libgerbil.so"
-                                     "-Wl,--strip-debug"
-                                     "-Wl,-rpath=$ORIGIN"
-                                     (string-append "-Wl,-rpath=" install-libdir)])
-                             (else ["-shared"
-                                    (string-append "-Wl,-rpath=" install-libdir)])) ...
-                           "-L" libdir
-                           "-o" tmp-out
-                           (string-append "@" rsp-file)
-                           deduped-ldd ...])
+          (let ((link-flags
+                 (dedupe-ld-flags
+                  (append
+                   (cond-expand
+                     (darwin (append
+                              ["-dynamiclib"
+                               "-install_name" "@rpath/libgerbil.dylib"
+                               "-Wl,-S"]
+                              (if (compiler-injects-loader-path-rpath? gcc)
+                                []
+                                ["-Wl,-rpath,@loader_path"])
+                              [(string-append "-Wl,-rpath," install-libdir)]))
+                     (linux ["-shared"
+                             "-Wl,-soname,libgerbil.so"
+                             "-Wl,--strip-debug"
+                             "-Wl,-rpath=$ORIGIN"
+                             (string-append "-Wl,-rpath=" install-libdir)])
+                     (else ["-shared"
+                            (string-append "-Wl,-rpath=" install-libdir)]))
+                   ["-L" libdir
+                    "-o" tmp-out
+                    (string-append "@" rsp-file)
+                    "-lgambit"]
+                   filtered-ldd))))
+            (invoke-process gcc link-flags))
           (rename-file tmp-out final-out #t)
           (when (file-exists? libgerbil_-o) (delete-file libgerbil_-o))
           (when (file-exists? rsp-file) (delete-file rsp-file)))))))
+
+;; Homebrew GCC on macOS already injects `-rpath @loader_path` via its built-in
+;; specs when linking `-dynamiclib`, while Apple Clang does not. Detect this via
+;; `-dumpspecs` so libgerbil.dylib always carries `@loader_path` without duplicate
+;; `-rpath` linker warnings.
+(def (string-has-substring? str sub)
+  (let ((slen (string-length str))
+        (sublen (string-length sub)))
+    (if (= sublen 0)
+      #t
+      (let lp ((i 0))
+        (cond
+         ((> (+ i sublen) slen) #f)
+         ((let inner ((j 0))
+            (cond
+             ((= j sublen) #t)
+             ((char=? (string-ref str (+ i j)) (string-ref sub j))
+              (inner (+ j 1)))
+             (else #f)))
+          #t)
+         (else (lp (+ i 1))))))))
+
+(def (compiler-injects-loader-path-rpath? gcc)
+  (with-catch
+   (lambda (_) #f)
+   (lambda ()
+     (let (p (open-process [path: gcc
+                            arguments: '("-dumpspecs")
+                            stderr-redirection: #t]))
+       (unwind-protect
+         (let lp ((found? #f))
+           (let (line (read-line p))
+             (if (eof-object? line)
+               (and (zero? (process-status p)) found?)
+               (lp (or found? (string-has-substring? line "@loader_path"))))))
+         (close-port p))))))
 
 (def (dedupe-ld-flags flags)
   (let lp ((rest flags) (seen (make-hash-table)) (acc []))
     (match rest
       ([flag . tail]
        (if (and (> (string-length flag) 2)
-                (or (string-prefix? "-L" flag) (string-prefix? "-l" flag))
+                (or (string-prefix? "-L" flag)
+                    (string-prefix? "-l" flag)
+                    (string-prefix? "-Wl,-rpath," flag)
+                    (string-prefix? "-Wl,-rpath=" flag))
                 (hash-get seen flag))
          (lp tail seen acc)
          (begin

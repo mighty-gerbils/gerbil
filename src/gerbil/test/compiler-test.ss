@@ -472,15 +472,30 @@
                        => #f))
               (gsc-compile-object gsc victim-c ["-cc-options" "-fPIC"])
               (check (file-exists? (path-expand "victim.o" tmp)) => #t))
-            ;; 2. Silent #f compiler error must raise, not report ok, and must not
-            ;;    break subsequent valid compilations.
-            (let* ((bad (write-scm "bad" "(define (g x) (c-lambda (no-such-pool-c-type) int \"bad\"))\n"))
+            ;; 2. Silent #f compiler error must raise, emit diagnostics exactly once
+            ;;    (no duplicate cold-gsc diagnostic), and not break subsequent compilations.
+            (let* ((find-sub
+                    (lambda (hay needle (start 0))
+                      (let ((hlen (string-length hay))
+                            (nlen (string-length needle)))
+                        (let lp ((i start))
+                          (cond
+                           ((fx> (fx+ i nlen) hlen) #f)
+                           ((string=? (substring hay i (fx+ i nlen)) needle) i)
+                           (else (lp (fx1+ i))))))))
+                   (bad (write-scm "bad" "(define (g x) (c-lambda (no-such-pool-c-type) int \"bad\"))\n"))
                    (bad-c (path-expand "bad.c" tmp))
                    (after (write-scm "after" "(define (ok-after x) (+ x 1))\n"))
-                   (after-c (path-expand "after.c" tmp)))
-              (check-exception
-               (gsc-compile-to-c gsc ["-c" "-o" bad-c "-module-ref" "bad" "-e" inc-e bad])
-               true)
+                   (after-c (path-expand "after.c" tmp))
+                   (diag (call-with-output-string
+                           (lambda (errp)
+                             (parameterize ((current-error-port errp))
+                               (check-exception
+                                (gsc-compile-to-c gsc ["-c" "-o" bad-c "-module-ref" "bad" "-e" inc-e bad])
+                                true))))))
+              (let (pos (find-sub diag "*** ERROR -- Undefined C type identifier: no-such-pool-c-type"))
+                (check pos ? number?)
+                (check (and pos (find-sub diag "*** ERROR -- Undefined C type identifier:" (fx1+ pos))) => #f))
               (check (file-exists? bad-c) => #f)
               (gsc-compile-to-c gsc ["-c" "-o" after-c "-module-ref" "after" "-e" inc-e after])
               (check (file-exists? after-c) => #t))
@@ -566,12 +581,26 @@
               (gsc-compile-dynamic-file gsc scm-quot #f ["-cc-options" "-DGERBIL_DYN_QUOT='1'" "-e" inc-e scm-quot])
               (check (file-exists? (path-expand "quotmod.o1" tmp)) => #t)
               (check (file-exists? (path-expand "quotmod.o1.tmp.c" tmp)) => #f))
-            ;; 3. Failing C compile must raise and still clean up .tmp.c (zero leak).
-            (let ((scm-bad (write-scm "badcc"
-                             "(c-declare \"#error intentional dyn cc fail\")\n(define x 1)\n")))
-              (check-exception
-               (gsc-compile-dynamic-file gsc scm-bad #f ["-e" inc-e scm-bad])
-               true)
+            ;; 3. Failing C compile must raise, surface the C error via current-error-port,
+            ;;    and still clean up .tmp.c (zero leak).
+            (let* ((find-sub
+                    (lambda (hay needle)
+                      (let ((hlen (string-length hay))
+                            (nlen (string-length needle)))
+                        (let lp ((i 0))
+                          (cond
+                           ((fx> (fx+ i nlen) hlen) #f)
+                           ((string=? (substring hay i (fx+ i nlen)) needle) i)
+                           (else (lp (fx1+ i))))))))
+                   (scm-bad (write-scm "badcc"
+                              "(c-declare \"#error intentional dyn cc fail\")\n(define x 1)\n"))
+                   (diag (call-with-output-string
+                           (lambda (errp)
+                             (parameterize ((current-error-port errp))
+                               (check-exception
+                                (gsc-compile-dynamic-file gsc scm-bad #f ["-e" inc-e scm-bad])
+                                true))))))
+              (check (find-sub diag "intentional dyn cc fail") ? number?)
               (check (file-exists? (path-expand "badcc.o1" tmp)) => #f)
               (check (file-exists? (path-expand "badcc.o1.tmp.c" tmp)) => #f)))
           (begin
