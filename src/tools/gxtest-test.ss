@@ -6,7 +6,8 @@
         :std/misc/ports
         :std/misc/process
         :std/source
-        :std/text/pregexp)
+        :std/text/pregexp
+        (only-in :gerbil/tools/gxtest order-parallel-files test-file-heavy?))
 (export gxtest-test)
 
 (def tool-source (path-expand "gxtest.ss" (this-source-directory)))
@@ -590,4 +591,29 @@
                     (check 2 => 2))))))
           (let-values (((status output) (run-cli directory ["--parallel" "2" "-v" "0" "."])))
             (check status => 0)
-            (check (pregexp-match "LEAKED_THREAD_MUST_NOT_APPEAR" output) => #f)))))))
+            (check (pregexp-match "LEAKED_THREAD_MUST_NOT_APPEAR" output) => #f)))))
+
+    (test-case "order-parallel-files structurally classifies and interleaves heavy and normal tests"
+      (call-with-temporary-directory "gxtest-order-"
+        (lambda (directory)
+          (let ((h-big   (path-expand "h-big-test.ss" directory))
+                (h-small (path-expand "h-small-test.ss" directory))
+                (n-big   (path-expand "n-big-test.ss" directory))
+                (n-small (path-expand "n-small-test.ss" directory)))
+            (write-fixture directory "h-big-test.ss"
+              `((import :std/test :gerbil/compiler)
+                (def pad ,(make-string 2000 #\a))))
+            (write-fixture directory "h-small-test.ss"
+              '((import :std/test)
+                (def (run) (open-process [path: "true"]))))
+            (write-fixture directory "n-big-test.ss"
+              `((import :std/test)
+                (def pad ,(make-string 4000 #\b))))
+            (write-fixture directory "n-small-test.ss"
+              '((import :std/test) (def x 1)))
+            (check (test-file-heavy? h-big) => #t)
+            (check (test-file-heavy? h-small) => #t)
+            (check (test-file-heavy? n-big) => #f)
+            (check (test-file-heavy? n-small) => #f)
+            (check (order-parallel-files [n-small h-small n-big h-big])
+                   => [h-big n-big h-small n-small])))))))

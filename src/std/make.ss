@@ -212,14 +212,15 @@ TODO:
   (def consumers (make-hash-table-eq))
   (def positions (make-hash-table-eq))
   (def source-ids (make-hash-table))
+  (def resolved-paths (make-hash-table))
   (for-each (lambda (spec position)
               (let ((id (module-id spec)) (path (source-path spec)))
                 (hash-put! consumers id 0)
                 (hash-put! positions id position)
                 (when (member (path-extension path) '(".ss" ".ssi"))
-                  (hash-put! source-ids
-                             (path-normalize (core-resolve-module-path path))
-                             id))))
+                  (let (norm (path-normalize (core-resolve-module-path path)))
+                    (hash-put! resolved-paths path norm)
+                    (hash-put! source-ids norm id)))))
             specs (iota (length specs)))
   (def (source-hints path)
     (def seen (make-hash-table-eq))
@@ -252,9 +253,7 @@ TODO:
                (when (stx-pair? branch)
                  (for-each form! (syntax->list (stx-cdr branch)))))
              (syntax->list (stx-cdr syntax)))))))
-    (when (and (member (path-extension path) '(".ss" ".ssi"))
-               (hash-key? source-ids
-                          (path-normalize (core-resolve-module-path path))))
+    (when (hash-key? resolved-paths path)
       (alet (body (core-read-module-declaration path))
         (for-each form! (syntax->list body))))
     (hash-keys seen))
@@ -434,26 +433,54 @@ TODO:
          (error "unexpected import" in)))
       (ormap newer? (module-context-import mod)))
 
+    ;; per-build memoization of library timestamps, invalidated before posting
+    ;; completion whenever a spec is rebuilt so dependents never read stale data
+    (def dep-timestamps (make-hash-table-eq))
+    (def (invalidate-dependency-timestamp! mod-id)
+      (with-lock dependency-mx
+        (lambda ()
+          (hash-remove! dep-timestamps mod-id)
+          (for-each
+            (lambda (k)
+              (when (eq? (module-strip-nesting k) mod-id)
+                (hash-remove! dep-timestamps k)))
+            (hash-keys dep-timestamps)))))
     (def (dependency-timestamp id)
       (with-lock dependency-mx
-                 (lambda ()
-                   ;; drop the srcdir from the load path and then get the library timestamp
-                   (let (current-load-path (load-path))
-                     (dynamic-wind
-                         (lambda ()
-                           (set-load-path!
-                            (cons (settings-libdir settings)
-                                  (filter (lambda (p) (not (equal? p (settings-srcdir settings))))
-                                          current-load-path))))
-                         (lambda () (library-timestamp id))
-                         (lambda () (set-load-path! current-load-path)))))))
+        (lambda ()
+          (let (cached (hash-get dep-timestamps id))
+            (if cached
+              (if (eq? cached 'missing)
+                (error "cannot find library module" id)
+                cached)
+              ;; drop the srcdir from the load path and then get the library timestamp
+              (let (current-load-path (load-path))
+                (let (ts (with-catch
+                          (lambda (exn)
+                            (hash-put! dep-timestamps id 'missing)
+                            (raise exn))
+                          (lambda ()
+                            (dynamic-wind
+                                (lambda ()
+                                  (set-load-path!
+                                   (cons (settings-libdir settings)
+                                         (filter (lambda (p) (not (equal? p (settings-srcdir settings))))
+                                                 current-load-path))))
+                                (lambda () (library-timestamp id))
+                                (lambda () (set-load-path! current-load-path))))))
+                  (hash-put! dep-timestamps id ts)
+                  ts)))))))
 
     ;; the build worker itself
+    (def rebuilt-any? #f)
     (def (build-worker)
       (with-barrier-error build-barrier
         (for (spec workch)
-          (build spec settings)
-          (completion-post! (hash-ref completions (module-id spec)) 'done))))
+          (let (id (module-id spec))
+            (set! rebuilt-any? #t)
+            (build spec settings)
+            (invalidate-dependency-timestamp! id)
+            (completion-post! (hash-ref completions id) 'done)))))
 
     ;; the build coordinator
     (def (build-coordinator spec)
@@ -524,8 +551,11 @@ TODO:
       ;; so all staged .c/.o/.ldd objects and .o1 images exist on disk.
       (when (> (settings-parallelize settings) 1)
         (execute-pending-compile-jobs!))
-      ;; If third-party dynamic objects were staged, link a shared package bundle.
-      (when pkg-bundle-dir
+      ;; If third-party dynamic objects were staged, link a shared package bundle
+      ;; only when at least one spec was rebuilt or the bundle does not exist yet.
+      (when (and pkg-bundle-dir
+                 (or rebuilt-any?
+                     (not (file-exists? (path-expand "libgerbil-bundle.o1" pkg-bundle-dir)))))
         (with-catch
          (lambda (exn)
            (displayln "*** WARNING failed to link shared package bundle in "

@@ -14,7 +14,7 @@
         :std/text/pregexp
         :std/test/base
         ./env)
-(export main)
+(export main order-parallel-files test-file-heavy?)
 
 (def +gxtest-worker-max-jobs+ 32)
 
@@ -73,21 +73,73 @@
       cores
       (raise-bad-argument gxtest "positive integer for --parallel" value))))
 
+(def +heavy-test-indicators+
+  '(:gerbil/compiler :std/make :std/misc/process
+    open-process start-process! run-process
+    compile-module compile-exe))
+
+(def (datum-has-heavy-indicator? x)
+  (cond
+   ((symbol? x) (and (memq x +heavy-test-indicators+) #t))
+   ((pair? x)
+    (or (datum-has-heavy-indicator? (car x))
+        (datum-has-heavy-indicator? (cdr x))))
+   ((vector? x)
+    (let ((len (vector-length x)))
+      (let lp ((i 0))
+        (and (fx< i len)
+             (or (datum-has-heavy-indicator? (vector-ref x i))
+                 (lp (fx1+ i)))))))
+   (else #f)))
+
+;; Structurally classify tests that invoke the compiler, build system, or child
+;; processes so small integration suites start early rather than forming a tail.
+(def (test-file-heavy? (file : :string))
+  => :boolean
+  (with-catch
+   (lambda (_) #f)
+   (lambda ()
+     (call-with-input-file file
+       (lambda (port)
+         (let lp ()
+           (let (form (read port))
+             (cond
+              ((eof-object? form) #f)
+              ((datum-has-heavy-indicator? form) #t)
+              (else (lp))))))))))
+
+(def (interleave-lists xs ys)
+  (let lp ((a xs) (b ys) (acc []))
+    (cond
+     ((null? a) (append (reverse acc) b))
+     ((null? b) (append (reverse acc) a))
+     (else (lp (cdr a) (cdr b) (cons (car b) (cons (car a) acc)))))))
+
 (def (order-parallel-files (files : :list))
   => :list
-  ;; Start larger (typically slower) test files first (LPT scheduling) to avoid
-  ;; tail stragglers while keeping deterministic alphabetical tie-breaking.
-  (let (sized (map (lambda (file)
-                     (cons file (with-catch (lambda (_) 0)
-                                  (lambda () (file-info-size (file-info file))))))
-                   files))
+  ;; Two-tier interleaved LPT scheduling: partition compilation/subprocess
+  ;; integration tests from pure unit tests, sort each tier by file size
+  ;; descending (alphabetical tie-break), and interleave 1:1 so both heavy
+  ;; integration suites and large protocol suites launch in the opening wave.
+  (def (sort-tier entries)
     (map car
          (list-sort (lambda (a b)
                       (let ((sa (cdr a)) (sb (cdr b)))
                         (if (fx= sa sb)
                           (string<? (car a) (car b))
                           (fx> sa sb))))
-                    sized))))
+                    entries)))
+  (let lp ((rest files) (heavy []) (normal []))
+    (match rest
+      ([file . tail]
+       (let* ((sz (with-catch (lambda (_) 0)
+                    (lambda () (file-info-size (file-info file)))))
+              (entry (cons file sz)))
+         (if (test-file-heavy? file)
+           (lp tail (cons entry heavy) normal)
+           (lp tail heavy (cons entry normal)))))
+      (else
+       (interleave-lists (sort-tier heavy) (sort-tier normal))))))
 
 (def (u8vector-find-sub (hay : :u8vector) (needle : :u8vector))
   (let ((hlen (u8vector-length hay))
