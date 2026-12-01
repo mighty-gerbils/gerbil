@@ -24,6 +24,8 @@ namespace: gxc
   (make-parameter #f))
 (def current-compile-path-type
   (make-parameter []))
+(def current-compile-type-changed?
+  (make-parameter #f))
 
 (defstruct optimizer-info (type classes ssxi methods)
   constructor: :init!)
@@ -459,9 +461,16 @@ namespace: gxc
   (unless (!type? type)
     (error "bad declaration: expected !type" sym type))
   (verbose "declare-type " sym " " type)
-  (let (table (if local?
-                (current-compile-local-type)
-                (optimizer-info-type (current-compile-optimizer-info))))
+  (let ((table (if local?
+                 (current-compile-local-type)
+                 (optimizer-info-type (current-compile-optimizer-info))))
+        (changed? (current-compile-type-changed?)))
+    (when (and changed? (not (unbox changed?)))
+      (let (prev (hash-get table sym))
+        (when (or (not prev)
+                  (not (equal? (optimizer-type-key prev)
+                               (optimizer-type-key type))))
+          (set-box! changed? #t))))
     (hash-put! table sym type)
     (unless local?
       (optimizer-record-delta! ['type sym type]))))
@@ -585,46 +594,38 @@ namespace: gxc
 (def (optimizer-top-level-method? sym)
   (hash-get (optimizer-info-methods (current-compile-optimizer-info)) sym))
 
+(def (optimizer-type-key t)
+  (cond
+   ((symbol? t)
+    (optimizer-type-key (optimizer-lookup-type t)))
+   ((!lambda? t)
+    (using (t :- !lambda)
+      (if t.dispatch
+        (optimizer-type-key t.dispatch)
+        (cons 'procedure (and t.signature t.signature.return)))))
+   ((!kw-lambda? t)
+    (using (t :- !kw-lambda)
+      (optimizer-type-key t.dispatch)))
+   ((!kw-lambda-primary? t)
+    (using (t :- !kw-lambda-primary)
+      (optimizer-type-key t.main)))
+   ((!procedure? t)
+    (cons 'procedure
+          (using (t :- !procedure)
+            (and t.signature t.signature.return))))
+   ((!nullable-type? t)
+    (optimizer-type-expression t))
+   ((!type? t)
+    (!type-id t))
+   (else #f)))
+
 (def (optimizer-current-types)
-  (def (type-e t)
-    (cond
-     ((symbol? t)
-      (type-e (optimizer-lookup-type t)))
-     ((!lambda? t)
-      (lambda-type t))
-     ((!kw-lambda? t)
-      (kw-lambda-type t))
-     ((!kw-lambda-primary? t)
-      (kw-lambda-primary-type t))
-     ((!procedure? t)
-      (cons 'procedure
-            (using (t :- !procedure)
-              (and t.signature t.signature.return))))
-     ((!nullable-type? t)
-      (optimizer-type-expression t))
-     ((!type? t)
-      (!type-id t))
-     (else #f)))
-
-  (def (lambda-type (t :- !lambda))
-    (if t.dispatch
-      (type-e t.dispatch)
-      (cons 'procedure (and t.signature t.signature.return))))
-
-  (def (kw-lambda-type (t :- !kw-lambda))
-    (type-e t.dispatch))
-
-  (def (kw-lambda-primary-type (t :- !kw-lambda-primary))
-    (type-e t.main))
-
   (let* ((ht1 (optimizer-info-type (current-compile-optimizer-info)))
          (ht2 (current-compile-local-type))
          (result (if ht1 (hash->list ht1) []))
          (result (if ht2 (foldl cons result (hash->list ht2)) result)))
     (for-each (lambda (p)
-                (let* ((t (cdr p))
-                       (tr (type-e t)))
-                  (set-cdr! p tr)))
+                (set-cdr! p (optimizer-type-key (cdr p))))
               result)
     (list-sort (lambda (a b)
                  (string<? (symbol->string (car a))

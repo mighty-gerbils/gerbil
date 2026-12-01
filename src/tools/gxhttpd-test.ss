@@ -61,7 +61,8 @@
     (process-status httpd-process)
     (thread-sleep! 1))
   (let (test-directory-dot-gerbil (path-expand ".gerbil" test-directory))
-    (delete-file-or-directory test-directory-dot-gerbil #t))
+    (when (file-exists? test-directory-dot-gerbil)
+      (delete-file-or-directory test-directory-dot-gerbil #t)))
   (when current-gerbil-path
     (setenv "GERBIL_PATH" current-gerbil-path)))
 

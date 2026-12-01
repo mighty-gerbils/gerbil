@@ -22,6 +22,7 @@ package: gerbil
     "gerbil/runtime/error"
     "gerbil/runtime/interface"
     "gerbil/runtime/hash"
+    "gerbil/runtime/thread"
     "gerbil/runtime/syntax"
     "gerbil/runtime/eval"
     "gerbil/runtime/repl"
@@ -201,22 +202,24 @@ package: gerbil
    (else #f)))
 
 (def (runtime-tool-load-path?)
-  ;; A compiled tool must not bypass a user-supplied standard-library or
-  ;; expander provider. Package-private namespaces do not need the interpreter.
-  (let (libdir (path-expand "lib" (gerbil-home)))
-    (and (file-exists? libdir)
-         (let (installed (path-normalize libdir))
-           (andmap
-            (lambda (dir)
-              (or (not (file-exists? dir))
-                  (equal? (path-normalize dir) installed)
-                  (and (not (file-exists? (path-expand "std" dir)))
-                       (not (file-exists? (path-expand "gerbil" dir)))
-                       (let (prefix (core-library-package-path-prefix dir))
-                         (not (and prefix
-                                   (or (string-prefix? "std/" prefix)
-                                       (string-prefix? "gerbil/" prefix))))))))
-            (load-path))))))
+  ;; Do not bypass user-supplied :std/* or :gerbil/* overrides on load-path.
+  (with-catch
+    false
+    (lambda ()
+      (let (libdir (path-expand "lib" (gerbil-home)))
+        (and (file-exists? libdir)
+             (let (installed (path-normalize libdir))
+               (andmap
+                (lambda (dir)
+                  (or (not (file-exists? dir))
+                      (equal? (path-normalize dir) installed)
+                      (and (not (file-exists? (path-expand "std" dir)))
+                           (not (file-exists? (path-expand "gerbil" dir)))
+                           (let (prefix (core-library-package-path-prefix dir))
+                             (not (and prefix
+                                       (or (string-prefix? "std/" prefix)
+                                           (string-prefix? "gerbil/" prefix))))))))
+                (load-path))))))))
 
 (def (tool-main program-name args)
   (init-expander!)
@@ -260,8 +263,8 @@ package: gerbil
         (when (and (file-exists? path)
                    (eq? (file-info-type (file-info path #f)) 'regular)
                    (runtime-tool-load-path?))
-          ;; The new runtime installs its heartbeat handler before unblocking
-          ;; SIGALRM. A failed exec restores this process's signal mask.
+          ;; Block SIGALRM across execv until the new runtime installs its heartbeat
+          ;; handler; a failed execv restores the caller's signal mask.
           (let (err (exec-installed-tool path (cons path args)))
             (error "installed tool execution failed" path err))))))
    (else (void)))

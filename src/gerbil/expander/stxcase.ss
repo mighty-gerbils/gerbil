@@ -35,77 +35,196 @@ namespace: gx
            ((pattern) (local-pattern-e e))
            (else (BUG arg))))))
 
-    (let recur ((e e) (vars []))
+    (def (constant-subtree-stats e)
       (match e
         ([tag . body]
          (case tag
-           ((datum)
-            (core-list 'quote body))
-           ((term)
-            (let (id (syntax-local-unwrap body))
-              (cond
-               ((identifier-wrap? id)
-                (let (marks (&identifier-wrap-marks id))
-                  (if (null? marks)
-                    (core-list 'datum->syntax #f (core-list 'quote body))
-                    (core-list 'datum->syntax
-                               (core-list 'quote-syntax body)
-                               (core-list 'quote body)
-                               #f #f))))
-               ((syntax-quote? id)
-                (core-list 'quote-syntax body))
-               (else (BUG e)))))
-           ((pattern)
-            (local-pattern-e body))
-           ((ref)
-            (getvar body vars))
+           ((datum) (values #t 0 1))
+           ((term)  (values #t 1 1))
            ((cons)
-            (core-list 'cons
-              (recur (car body) vars)
-              (recur (cdr body) vars)))
-           ((vector)
-            (core-list 'list->vector
-              (recur body vars)))
-           ((box)
-            (core-list 'box
-              (recur body vars)))
-           ((splice)
-            (match body
-              ([depth hd iv . args]
-               (let* ((targets (map (cut getarg <> vars) args))
-                      (fold-in (gentemps args))
-                      (fold-out (genident))
-                      (lambda-args
-                       (append fold-in [fold-out]))
-                      (lambda-body
-                       (if (fx> depth 1)
-                         (let ((r-args
-                                (map (lambda (arg) (cons 'ref (cdr arg)))
-                                  args))
-                               (r-vars
-                                (foldr (lambda (arg var r)
-                                         (cons (cons (cdr arg) var) r))
-                                       vars args fold-in)))
-                           (recur (cons* 'splice (fx1- depth)
-                                         hd (cons 'var fold-out) r-args)
-                                  r-vars))
-                         (let ((hd-vars
-                                (foldr (lambda (arg var r)
-                                         (cons (cons (cdr arg) var) r))
-                                       vars args fold-in)))
-                           (core-list 'cons
-                             (recur hd hd-vars)
-                             fold-out)))))
-                 (core-list 'begin
-                   (if (fx> (length targets) 1)
-                     (core-cons* 'syntax-check-splice-targets targets)
-                     #!void)
-                   (core-cons* 'foldr
-                     (core-list 'lambda% lambda-args lambda-body)
-                     (recur iv vars)
-                     targets))))))
-           ((var) body)
-           (else (BUG e)))))))
+            (let-values (((hc ht hn) (constant-subtree-stats (car body))))
+              (if hc
+                (let-values (((tc tt tn) (constant-subtree-stats (cdr body))))
+                  (if tc
+                    (values #t (fx+ ht tt) (fx+ 1 hn tn))
+                    (values #f 0 0)))
+                (values #f 0 0))))
+           ((vector box)
+            (let-values (((c t n) (constant-subtree-stats body)))
+              (if c
+                (values #t t (fx+ 1 n))
+                (values #f 0 0))))
+           (else (values #f 0 0))))
+        (else (values #f 0 0))))
+
+    (def (datum-contains-vector? d)
+      (cond
+       ((vector? d) #t)
+       ((pair? d)
+        (or (datum-contains-vector? (car d))
+            (datum-contains-vector? (cdr d))))
+       (else #f)))
+
+    (def (marks=? a b)
+      (cond
+       ((eq? a b) #t)
+       ((and (pair? a) (pair? b))
+        (and (eq? (car a) (car b))
+             (marks=? (cdr a) (cdr b))))
+       (else #f)))
+
+    (def (generate-compact-constant e)
+      (let ((refs [])
+            (ref-count 0)
+            (mark-refs [])
+            (quote-refs []))
+        (def (push-ref! body)
+          (let (idx ref-count)
+            (set! ref-count (fx1+ ref-count))
+            (set! refs (cons (core-list 'quote-syntax body) refs))
+            idx))
+
+        ;; Opcode 1 only consumes the mark list from (quote-syntax body), so all
+        ;; identifier-wrap terms sharing the exact same marks share one ref slot.
+        (def (intern-mark-ref! body marks)
+          (let lp ((rest mark-refs))
+            (match rest
+              ([[m . idx] . tail]
+               (if (marks=? m marks)
+                 idx
+                 (lp tail)))
+              (else
+               (let (idx (push-ref! body))
+                 (set! mark-refs (cons (cons marks idx) mark-refs))
+                 idx)))))
+
+        ;; Opcode 2 returns the syntax-quote object itself, so deduplication must
+        ;; preserve symbol, lexical context, mark identity, and source location.
+        (def (intern-quote-ref! body id)
+          (let lp ((rest quote-refs))
+            (match rest
+              ([[q . idx] . tail]
+               (if (and (eq? (&AST-e q) (&AST-e id))
+                        (eq? (&syntax-quote-context q) (&syntax-quote-context id))
+                        (marks=? (&syntax-quote-marks q) (&syntax-quote-marks id))
+                        (equal? (&AST-source q) (&AST-source id)))
+                 idx
+                 (lp tail)))
+              (else
+               (let (idx (push-ref! body))
+                 (set! quote-refs (cons (cons id idx) quote-refs))
+                 idx)))))
+
+        (def (enc e)
+          (match e
+            ([tag . body]
+             (case tag
+               ((datum)
+                (let (v (syntax->datum body))
+                  (if (datum-contains-vector? v)
+                    (vector 5 v)
+                    v)))
+               ((term)
+                (let (id (syntax-local-unwrap body))
+                  (cond
+                   ((identifier-wrap? id)
+                    (let (marks (&identifier-wrap-marks id))
+                      (if (null? marks)
+                        (vector 0 (stx-e body))
+                        (vector 1 (intern-mark-ref! body marks) (stx-e body)))))
+                   ((syntax-quote? id)
+                    (vector 2 (intern-quote-ref! body id)))
+                   (else (BUG e)))))
+               ((cons)
+                (cons (enc (car body)) (enc (cdr body))))
+               ((vector)
+                (vector 3 (enc body)))
+               ((box)
+                (vector 4 (enc body)))
+               (else (BUG e))))
+            (else (BUG e))))
+
+        (let (tmpl (enc e))
+          (core-list 'core-build-syntax-template
+                     (if (null? refs)
+                       (core-list 'quote '#())
+                       (core-cons* '##vector (reverse refs)))
+                     (core-list 'quote tmpl)))))
+
+    (let recur ((e e) (vars []))
+      (let-values (((const? terms nodes) (constant-subtree-stats e)))
+        (if (and const? (or (fx>= terms 3) (fx>= nodes 6)))
+          (generate-compact-constant e)
+          (match e
+            ([tag . body]
+             (case tag
+               ((datum)
+                (core-list 'quote body))
+               ((term)
+                (let (id (syntax-local-unwrap body))
+                  (cond
+                   ((identifier-wrap? id)
+                    (let (marks (&identifier-wrap-marks id))
+                      (if (null? marks)
+                        (core-list 'datum->syntax #f (core-list 'quote body))
+                        (core-list 'datum->syntax
+                                   (core-list 'quote-syntax body)
+                                   (core-list 'quote body)
+                                   #f #f))))
+                   ((syntax-quote? id)
+                    (core-list 'quote-syntax body))
+                   (else (BUG e)))))
+               ((pattern)
+                (local-pattern-e body))
+               ((ref)
+                (getvar body vars))
+               ((cons)
+                (core-list 'cons
+                  (recur (car body) vars)
+                  (recur (cdr body) vars)))
+               ((vector)
+                (core-list 'list->vector
+                  (recur body vars)))
+               ((box)
+                (core-list 'box
+                  (recur body vars)))
+               ((splice)
+                (match body
+                  ([depth hd iv . args]
+                   (let* ((targets (map (cut getarg <> vars) args))
+                          (fold-in (gentemps args))
+                          (fold-out (genident))
+                          (lambda-args
+                           (append fold-in [fold-out]))
+                          (lambda-body
+                           (if (fx> depth 1)
+                             (let ((r-args
+                                    (map (lambda (arg) (cons 'ref (cdr arg)))
+                                      args))
+                                   (r-vars
+                                    (foldr (lambda (arg var r)
+                                             (cons (cons (cdr arg) var) r))
+                                           vars args fold-in)))
+                               (recur (cons* 'splice (fx1- depth)
+                                             hd (cons 'var fold-out) r-args)
+                                      r-vars))
+                             (let ((hd-vars
+                                    (foldr (lambda (arg var r)
+                                             (cons (cons (cdr arg) var) r))
+                                           vars args fold-in)))
+                               (core-list 'cons
+                                 (recur hd hd-vars)
+                                 fold-out)))))
+                     (core-list 'begin
+                       (if (fx> (length targets) 1)
+                         (core-cons* 'syntax-check-splice-targets targets)
+                         #!void)
+                       (core-cons* 'foldr
+                         (core-list 'lambda% lambda-args lambda-body)
+                         (recur iv vars)
+                         targets))))))
+               ((var) body)
+               (else (BUG e)))))))))
 
   (def (parse e)
     ;; values are discrete objects in gerbil
@@ -522,6 +641,32 @@ namespace: gx
            (lp rest)
            (raise-syntax-error #f "Splice length mismatch" hd)))
         (else (void))))))
+
+;; Instantiate a compactly encoded constant syntax template produced by
+;; macro-expand-syntax. Vectors carry opcode tags so plain pairs stay untagged:
+;;   #(0 sym)     -> (datum->syntax #f sym)
+;;   #(1 idx sym) -> (datum->syntax (##vector-ref refs idx) sym #f #f)
+;;   #(2 idx)     -> (##vector-ref refs idx)
+;;   #(3 elems)   -> (list->vector (build elems))
+;;   #(4 inner)   -> (box (build inner))
+;;   #(5 val)     -> val (escaped literal datum containing a vector)
+(def (core-build-syntax-template refs tmpl)
+  (let recur ((e tmpl))
+    (cond
+     ((pair? e)
+      (cons (recur (car e)) (recur (cdr e))))
+     ((vector? e)
+      (case (##vector-ref e 0)
+        ((0) (datum->syntax #f (##vector-ref e 1)))
+        ((1) (datum->syntax (##vector-ref refs (##vector-ref e 1))
+                            (##vector-ref e 2)
+                            #f #f))
+        ((2) (##vector-ref refs (##vector-ref e 1)))
+        ((3) (list->vector (recur (##vector-ref e 1))))
+        ((4) (box (recur (##vector-ref e 1))))
+        ((5) (##vector-ref e 1))
+        (else (error "BUG: invalid syntax template opcode" e))))
+     (else e))))
 
 (def (syntax-split-splice stx n)
   (syntax-split-splice* stx n values))

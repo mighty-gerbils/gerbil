@@ -19,6 +19,11 @@
       (def b (make-barrier 2))
       (def thr (spawn barrier-error! b 'fail))
       (check-exception (barrier-wait! b) (cut eq? <> 'fail)))
+    (test-case "test barrier false error"
+      (def b (make-barrier 2))
+      (barrier-error! b #f)
+      (barrier-error! b 'second)
+      (check-exception (barrier-wait! b) not))
     (test-case "SMP all-core barrier synchronization & concurrent post/error race"
       (def n (max 4 (##current-vm-processor-count)))
       ;; 1. 20 rounds of all-core barrier-post! + barrier-wait! + post-trip fast-path wait

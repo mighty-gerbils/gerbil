@@ -99,9 +99,7 @@
               (else
                (let (fd (do-syscall (__accept sock.fd sa)
                                     EAGAIN EWOULDBLOCK))
-                 ;; A nonblocking accept may report EAGAIN as a negative
-                 ;; pending result.  Do not pass that sentinel through the
-                 ;; accepted-fd setup/cleanup path.
+                 ;; Nonblocking accept returns a negative errno sentinel on EAGAIN/EWOULDBLOCK.
                  (unless (fx< fd 0)
                    (with-error (__close-fd fd)
                      (fcntl-setfl! fd O_NONBLOCK)
@@ -211,9 +209,8 @@
 
 (cond-expand
  (darwin
-  ;; Darwin rejects an outbound sockaddr when socklen_t disagrees with the
-  ;; structure's leading sa_len byte.  The FFI value is a max-sized union, so
-  ;; its backing u8vector length is not the native endpoint length.
+  ;; Darwin requires the socklen_t argument to match sa_len rather than the
+  ;; enclosing sockaddr union size.
   (def-C-syscall (__bind (fd   :- :fixnum)
                          (addr :- sockaddr))
     "bind(___arg1, ___arg2, (socklen_t)___arg2->sa_len)")
@@ -283,7 +280,7 @@
                            (count   :- :fixnum)
                            (flags   :- :fixnum)
                            (src     :- sockaddr))
-  "({socklen_t len = (socklen_t)___U8VECTORSIZE(___ARG2); recvfrom(___arg1, (void*)(___arg2 + ___arg3), ___arg4, ___arg5, ___arg6, &len);})")
+  "({socklen_t len = (socklen_t)___U8VECTORSIZE(___ARG6); recvfrom(___arg1, (void*)(___arg2 + ___arg3), ___arg4, ___arg5, ___arg6, &len);})")
 
 (def-C-syscall (__getpeername (fd      :- :fixnum)
                               (sa      :- sockaddr))

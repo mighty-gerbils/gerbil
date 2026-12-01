@@ -659,26 +659,42 @@ def check_build_freshness(build_lib: Path) -> list[str]:
     static_root = build_lib / "static"
 
     if std_root.is_dir():
-        stale_o1: list[str] = []
-        for dp, _, files in os.walk(std_root):
-            for fname in files:
-                if fname.endswith(".scm"):
-                    scm = os.path.join(dp, fname)
-                    base = scm[:-4]
-                    objs = [
-                        p
-                        for p in glob.glob(base + ".o*")
-                        if not p.endswith(".dSYM") and os.path.isfile(p)
-                    ]
-                    if not objs or os.path.getmtime(scm) > max(
-                        os.path.getmtime(p) for p in objs
-                    ) + 0.5:
-                        stale_o1.append(os.path.relpath(scm, std_root))
-        if stale_o1:
-            errors.append(
-                f"build/lib/std: {len(stale_o1)} missing/stale .o1 file(s): "
-                + ", ".join(stale_o1[:10])
-            )
+        bundle = build_lib / "libgerbil-std.o1"
+        if bundle.is_file():
+            bundle_mtime = bundle.stat().st_mtime
+            stale_bundle: list[str] = []
+            for dp, _, files in os.walk(std_root):
+                for fname in files:
+                    if fname.endswith(".scm"):
+                        scm = os.path.join(dp, fname)
+                        if os.path.getmtime(scm) > bundle_mtime + 0.5:
+                            stale_bundle.append(os.path.relpath(scm, std_root))
+            if stale_bundle:
+                errors.append(
+                    f"build/lib/libgerbil-std.o1: older than {len(stale_bundle)} std .scm file(s): "
+                    + ", ".join(stale_bundle[:10])
+                )
+        else:
+            stale_o1: list[str] = []
+            for dp, _, files in os.walk(std_root):
+                for fname in files:
+                    if fname.endswith(".scm"):
+                        scm = os.path.join(dp, fname)
+                        base = scm[:-4]
+                        objs = [
+                            p
+                            for p in glob.glob(base + ".o*")
+                            if not p.endswith(".dSYM") and os.path.isfile(p)
+                        ]
+                        if not objs or os.path.getmtime(scm) > max(
+                            os.path.getmtime(p) for p in objs
+                        ) + 0.5:
+                            stale_o1.append(os.path.relpath(scm, std_root))
+            if stale_o1:
+                errors.append(
+                    f"build/lib/std: {len(stale_o1)} missing/stale .o1 file(s): "
+                    + ", ".join(stale_o1[:10])
+                )
 
     if static_root.is_dir():
         stray = sorted(glob.glob(str(static_root / "*_.c")))

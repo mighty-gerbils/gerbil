@@ -25,5 +25,4 @@ case "${gerbil_aot_tools_flag:-}" in
         ;;
 esac
 
-# Keep the worker's AOT mode local to this build invocation.
 (cd src && GERBIL_BUILD_AOT_TOOLS="$aot_tools" ./build.sh "$@") || die

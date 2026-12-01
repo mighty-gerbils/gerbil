@@ -12,7 +12,6 @@
            "<openssl/dh.h>"
            "<openssl/bn.h>"
            "<openssl/hmac.h>"
-           "<openssl/kdf.h>"
            "<openssl/rand.h>")
 (C-declare #<<END-C
 #if (OPENSSL_VERSION_MAJOR < 3)

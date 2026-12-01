@@ -222,8 +222,8 @@ namespace: gx
        ((and (not reload?) (hash-get __module-registry npath)))
        (else (import-source npath)))))))
 
-;; Read default package identities cheaply. Explicit native headers use the
-;; canonical unexpanded reader; only opaque readers need the cached importer.
+;; Resolve a source file's module id without expanding its body when it uses
+;; standard S-expression headers; custom # readers fall back to core-import-module.
 (def (core-read-module-id rpath)
   (let* ((path (core-resolve-module-path rpath))
          (head (call-with-input-source-file path
@@ -244,8 +244,8 @@ namespace: gx
          (pkg-id (if pkg (string-append pkg "/" path-id) path-id)))
     (string->symbol pkg-id)))
 
-;; Advisory source declarations only: never run an opaque/custom reader twice.
-;; Expansion remains the authority for actual dependency eligibility.
+;; Advisory unexpanded body for build scheduling; returns #f for # custom
+;; readers so they are never invoked twice.
 (def (core-read-module-declaration rpath)
   (let (path (core-resolve-module-path rpath))
     (and (not (call-with-input-source-file path

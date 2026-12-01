@@ -30,9 +30,8 @@
 
 (cond-expand
  (darwin
-  ;; Darwin sockaddr structures carry their native size in the leading
-  ;; sa_len byte.  Leaving it zero produces EINVAL from bind/connect even
-  ;; when sa_family and the address payload are otherwise valid.
+  ;; Darwin sockaddr structures require sa_len to match the address family;
+  ;; leaving it zero causes bind/connect/sendto to fail with EINVAL.
   (def-C (sockaddr-family-set! (sa     : sockaddr)
                                (family : :fixnum))
     => :void

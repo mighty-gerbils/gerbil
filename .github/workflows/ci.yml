@@ -22,7 +22,9 @@ jobs:
       - uses: actions/checkout@v3
       - name: Install Linux dependencies
         if: runner.os == 'Linux'
-        run: sudo apt-get -y install openssl libssl-dev sqlite3 libsqlite3-dev
+        run: |
+          sudo apt-get -y install openssl libssl-dev sqlite3 libsqlite3-dev
+          echo "GERBIL_BUILD_CORES=$(nproc)" >> "$GITHUB_ENV"
       - name: Install Darwin dependencies
         if: runner.os == 'macOS'
         shell: bash
@@ -32,11 +34,16 @@ jobs:
         run: |
           set -euo pipefail
           brew install coreutils gcc openssl@3 pkg-config sqlite zlib
+          gcc_bin="$(brew --prefix gcc)/bin"
+          cc_bin="$(ls -1 "$gcc_bin"/gcc-[0-9]* | sort -V | tail -n 1)"
+          cxx_bin="$(ls -1 "$gcc_bin"/g++-[0-9]* | sort -V | tail -n 1)"
+          test -x "$cc_bin" && test -x "$cxx_bin"
           {
-            echo "CC=$(command -v gcc-16)"
-            echo "CXX=$(command -v g++-16)"
-            echo "GERBIL_GCC=$(command -v gcc-16)"
+            echo "CC=$cc_bin"
+            echo "CXX=$cxx_bin"
+            echo "GERBIL_GCC=$cc_bin"
             echo "CFLAGS=-pipe"
+            echo "GERBIL_BUILD_CORES=$(sysctl -n hw.ncpu)"
             echo "GERBIL_CI_PREFIX=$RUNNER_TEMP/gerbil"
             echo "PKG_CONFIG_PATH=$(brew --prefix openssl@3)/lib/pkgconfig:$(brew --prefix sqlite)/lib/pkgconfig:$(brew --prefix zlib)/lib/pkgconfig"
           } >> "$GITHUB_ENV"
@@ -57,40 +64,54 @@ jobs:
           ./configure --prefix="$GERBIL_CI_PREFIX" "${native_args[@]}" ${{ matrix.smp-mode }} ${{ matrix.shared-mode }}
       - name: Create Gerbil version file
         run: |
-              echo "(def (gerbil-version-string) \"git-$(git rev-parse --short=8 HEAD)\")" > src/gerbil/runtime/version.ss
+          echo "(def (gerbil-version-string) \"git-$(git rev-parse --short=8 HEAD)\")" > src/gerbil/runtime/version.ss
       - name: Prepare Build
-        run: GERBIL_BUILD_CORES=$(nproc) ./build.sh prepare
+        run: ./build.sh prepare
       - name: Build Gambit
-        run: GERBIL_BUILD_CORES=$(nproc) ./build.sh gambit
+        run: ./build.sh gambit
       - name: Build Gerbil boot gxi
-        run: GERBIL_BUILD_CORES=$(nproc) ./build.sh boot-gxi
+        run: ./build.sh boot-gxi
       - name: Build Gerbil stage0
-        run: GERBIL_BUILD_CORES=$(nproc) ./build.sh stage0
+        run: ./build.sh stage0
       - name: Build Gerbil stage1
-        run: GERBIL_BUILD_CORES=$(nproc) ./build.sh stage1
+        run: ./build.sh stage1
       - name: Build Gerbil stdlib
-        run: GERBIL_BUILD_CORES=$(nproc) ./build.sh stdlib
+        run: ./build.sh stdlib
       - name: Build Gerbil libgerbil
-        run: GERBIL_BUILD_CORES=$(nproc) ./build.sh libgerbil
+        run: ./build.sh libgerbil
       - name: Build Gerbil lang
-        run: GERBIL_BUILD_CORES=$(nproc) ./build.sh lang
+        run: ./build.sh lang
       - name: Build Gerbil tools
-        run: GERBIL_BUILD_CORES=$(nproc) ./build.sh tools
+        run: ./build.sh tools
       - name: Install Gerbil
         run: ./install.sh
       - name: Run Gerbil tests
+        shell: bash
         run: |
+          set -euo pipefail
           export PATH="$GERBIL_CI_PREFIX/bin:$PATH"
           if [[ "$RUNNER_OS" == macOS ]]; then
-            test ! -L "$GERBIL_CI_PREFIX/bin/gxtest"
-            # Leave room for the test socket filenames within sun_path.
+            for tool in gxpkg gxtags gxtest; do
+              test -x "$GERBIL_CI_PREFIX/bin/$tool"
+              test ! -L "$GERBIL_CI_PREFIX/bin/$tool"
+            done
+            # Leave room for Unix domain socket filenames within Darwin's sun_path limit.
             export TMPDIR="$(mktemp -d /tmp/gerbil-tests.XXXXXXXX)"
-            # The multicast echo fixture runs entirely on this runner.
+            # Route the loopback multicast test group on lo0 for socket-test.ss.
             multicast_group=224.100.100.100
             sudo /sbin/route -n add -host "$multicast_group" -interface lo0
             trap 'sudo /sbin/route -n delete -host "$multicast_group" -interface lo0; rm -rf -- "$TMPDIR"' EXIT
           fi
-          NCPUS="$(nproc)"
+          test -f "$GERBIL_CI_PREFIX/lib/libgerbil-std.o1"
+          if [[ "${{ matrix.shared-mode }}" == "--enable-shared" ]]; then
+            test -f "$GERBIL_CI_PREFIX/lib/libgerbil_.c"
+            if [[ "$RUNNER_OS" == macOS ]]; then
+              test -f "$GERBIL_CI_PREFIX/lib/libgerbil.dylib"
+            else
+              test -f "$GERBIL_CI_PREFIX/lib/libgerbil.so"
+            fi
+          fi
+          NCPUS="$GERBIL_BUILD_CORES"
           EXPECTED_PROCS=$(( NCPUS > 64 ? 64 : NCPUS ))
           procs4="$(GAMBOPT=p4 gxi -e '(display (##current-vm-processor-count))')"
           procs_full="$(GAMBOPT="p${EXPECTED_PROCS}" gxi -e '(display (##current-vm-processor-count))')"
@@ -103,4 +124,4 @@ jobs:
           if [[ "$EXPECTED_PROCS" -ne 4 ]]; then
             GAMBOPT="p${EXPECTED_PROCS}" gxtest -q src/gerbil/test/smp-runtime-test.ss src/std/control-test.ss src/std/sync/... src/std/actor/... src/std/net/ssl/socket-test.ss src/std/net/repl-test.ss
           fi
-          GAMBOPT="p${EXPECTED_PROCS}" gxtest -q src/gerbil/test/... src/std/... src/lang/... src/tools/...
+          GAMBOPT="p${EXPECTED_PROCS}" gxtest -q --parallel "$GERBIL_BUILD_CORES" src/gerbil/test/... src/std/... src/lang/... src/tools/...

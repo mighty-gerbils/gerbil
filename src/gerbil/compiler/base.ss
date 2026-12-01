@@ -77,6 +77,8 @@ namespace: gxc
   (make-parameter #f))
 (def current-compile-parallel
   (make-parameter #f))
+(def current-compile-bundle-libdir
+  (make-parameter #f))
 
 ;; quote-syntax lifts
 (def current-compile-lift
@@ -294,19 +296,30 @@ namespace: gxc
                        props)))
           (else runtime-props))))
 
-;; Parallel build support. Fixed workers start while the frontend produces work,
-;; as in the installed Darwin streaming executor. Dependencies are completion
-;; records, not Scheme threads waiting for a bounded native-worker permit.
+;; Parallel build support: a fixed worker pool starts when the first job is
+;; submitted, allowing native compilation to overlap with Scheme expansion.
+;; Job dependencies are tracked via completion handles rather than blocked
+;; threads.
 (def (available-build-cores)
   (let* ((value (getenv "GERBIL_BUILD_CORES" #f))
          (configured (and value (string->number value))))
-    (if (and (integer? configured) (> configured 0)) configured (##core-count))))
+    (if (and (integer? configured) (> configured 0))
+      configured
+      (max 1 (##core-count)))))
+
 (def __available-cores (available-build-cores))
-(defstruct compile-executor (submit close output-job))
-(defstruct compile-output-result (owner completed? failed? callbacks))
-(defstruct compile-job-record (body name result remaining failed?))
+(defstruct compile-executor (submit close))
+(defstruct compile-job-handle (owner completed? failed? dependents))
+(defstruct compile-job-record (body name handle remaining failed?))
 (def __compile-executor #f)
 (def __compile-executor-mx (make-mutex 'compile-executor-lifecycle))
+(def __compile-executor-cleanups [])
+
+(def (register-compile-executor-cleanup! thunk)
+  (with-lock __compile-executor-mx
+    (lambda ()
+      (set! __compile-executor-cleanups
+            (cons thunk __compile-executor-cleanups)))))
 
 ;; Shared single-source owned-mutex & condvar helpers (stage0-bootstrap-safe in gxc namespace).
 (include "../runtime/smp-sync-impl.ss")
@@ -316,8 +329,7 @@ namespace: gxc
   (def cv (make-condition-variable 'compile-worker-pool))
   (def front [])
   (def back [])
-  (def outputs (make-hash-table))
-  (def producer-closed? #f)
+  (def closing? #f)
   (def active 0)
   (def first-error? #f)
   (def first-error #f)
@@ -325,46 +337,41 @@ namespace: gxc
   (def (broadcast!)
     (__runtime-cv-broadcast! cv))
 
-  (def (submit! thunk name dependencies paths key)
-    (unless (and (list? dependencies) (andmap compile-output-result? dependencies))
+  (def (submit! thunk name dependencies)
+    (unless (and (list? dependencies) (andmap compile-job-handle? dependencies))
       (error "Invalid compiler task dependencies" name))
     (set! dependencies
           (foldr (lambda (dep result) (if (memq dep result) result (cons dep result)))
                  [] dependencies))
     (match (make-compile-job thunk name)
       ([body job-name]
-       (let* ((result (make-compile-output-result mx #f #f []))
-              (job (make-compile-job-record body job-name result 0 #f)))
+       (let* ((handle (make-compile-job-handle mx #f #f []))
+              (job (make-compile-job-record body job-name handle 0 #f)))
          (with-lock mx
            (lambda ()
-             (when (and producer-closed? (not (memq (current-thread) workers)))
-               (error "Compiler producer admission is closed" name))
-             (for-each (lambda (dep)
-                         (unless (eq? (compile-output-result-owner dep) mx)
-                           (error "Compiler dependency belongs to a retired graph" name))) dependencies)
-             ;; Prepare every alias and callback cell before publishing any.
-             ;; A failed allocation leaves the previous graph authoritative.
-             (let* ((index (hash-copy outputs))
-                    (waiting (filter (lambda (dep) (not (compile-output-result-completed? dep))) dependencies))
-                    (callbacks (map (lambda (dep) (cons dep (cons job (compile-output-result-callbacks dep)))) waiting)))
-               (for-each (lambda (path)
-                           (when (hash-get index path) (error "Duplicate compile output producer" path))
-                           (hash-put! index path (cons result key))) paths)
-               (let (queue (if (null? waiting) (cons job back) back))
-                 (set! (compile-job-record-remaining job) (length waiting))
-                 (set! (compile-job-record-failed? job)
-                       (ormap compile-output-result-failed? dependencies))
-                 (for-each (lambda (entry) (set! (compile-output-result-callbacks (car entry)) (cdr entry))) callbacks)
-                 (set! outputs index)
-                 (set! back queue)))))
+             (when (and closing? (not (memq (current-thread) workers)))
+               (error "Compiler executor is closing" name))
+             (for-each
+              (lambda (dep)
+                (unless (eq? (compile-job-handle-owner dep) mx)
+                  (error "Compiler dependency belongs to a different executor" name)))
+              dependencies)
+             (let* ((waiting (filter (lambda (dep) (not (compile-job-handle-completed? dep)))
+                                     dependencies))
+                    (links (map (lambda (dep)
+                                  (cons dep (cons job (compile-job-handle-dependents dep))))
+                                waiting))
+                    (queue (if (null? waiting) (cons job back) back)))
+               (set! (compile-job-record-remaining job) (length waiting))
+               (set! (compile-job-record-failed? job)
+                     (ormap compile-job-handle-failed? dependencies))
+               (for-each
+                (lambda (entry)
+                  (set! (compile-job-handle-dependents (car entry)) (cdr entry)))
+                links)
+               (set! back queue))))
          (broadcast!)
-         result))))
-
-  (def (output-job path key)
-    (with-lock mx
-      (lambda ()
-        (alet (entry (hash-get outputs path))
-          (and (equal? (cdr entry) key) (car entry))))))
+         handle))))
 
   ;; Async-interrupt-safe dequeue recording the claimed job into `job-box`
   ;; atomically alongside `active += 1` so the caller's `unwind-protect` never
@@ -398,7 +405,7 @@ namespace: gxc
                      (set! front (reverse! back))
                      (set! back [])
                      (wait))
-                    ((and producer-closed? (fxzero? active))
+                    ((and closing? (fxzero? active))
                      (__runtime-mx-unlock-if-held! mx self state)
                      #f)
                     (else
@@ -421,22 +428,23 @@ namespace: gxc
                 #f
                 (begin
                   (##vector-set! done-box 0 #t)
-                  (let* ((result (compile-job-record-result job))
-                         (callbacks (compile-output-result-callbacks result))
-                         ;; Allocate queue cells before changing completion or counters.
-                         (ready (filter (lambda (dependent) (fx= (compile-job-record-remaining dependent) 1)) callbacks))
+                  (let* ((handle (compile-job-record-handle job))
+                         (dependents (compile-job-handle-dependents handle))
+                         (ready (filter (lambda (dep) (fx= (compile-job-record-remaining dep) 1))
+                                        dependents))
                          (queue (append ready back)))
                     (when (and (not success?) (not first-error?))
                       (set! first-error? #t)
                       (set! first-error value))
-                    (set! (compile-output-result-completed? result) #t)
-                    (set! (compile-output-result-failed? result) (not success?))
+                    (set! (compile-job-handle-completed? handle) #t)
+                    (set! (compile-job-handle-failed? handle) (not success?))
                     (for-each
-                     (lambda (dependent)
-                       (unless success? (set! (compile-job-record-failed? dependent) #t))
-                       (set! (compile-job-record-remaining dependent) (fx1- (compile-job-record-remaining dependent))))
-                     callbacks)
-                    (set! (compile-output-result-callbacks result) [])
+                     (lambda (dep)
+                       (unless success? (set! (compile-job-record-failed? dep) #t))
+                       (set! (compile-job-record-remaining dep)
+                             (fx1- (compile-job-record-remaining dep))))
+                     dependents)
+                    (set! (compile-job-handle-dependents handle) [])
                     (set! back queue))
                   (set! active (fx1- active))
                   #t))))))
@@ -461,7 +469,8 @@ namespace: gxc
                           (##vector-set! err-box 0 err))
                         (lambda ()
                           (unless pre-failed?
-                            (with-verbose-mutex (displayln "... execute compile job " (compile-job-record-name job)))
+                            (with-verbose-mutex
+                             (displayln "... execute compile job " (compile-job-record-name job)))
                             ((compile-job-record-body job)))))
                        (complete-once! job done-box
                                        (and (not pre-failed?) (not (##vector-ref has-err-box 0)))
@@ -486,7 +495,7 @@ namespace: gxc
     (__runtime-mx-call-uninterruptible!
      mx
      (lambda ()
-       (set! producer-closed? #t)))
+       (set! closing? #t)))
     (broadcast!)
     (let ((join-has-err? #f)
           (join-err #f))
@@ -504,42 +513,39 @@ namespace: gxc
         (cond
          (err? (raise err))
          (join-has-err? (raise join-err))))))
-  (make-compile-executor submit! close! output-job))
+
+  (make-compile-executor submit! close!))
 
 (def (current-or-open-compile-executor)
   (with-lock __compile-executor-mx
     (lambda ()
-      (unless __compile-executor (set! __compile-executor (open-compile-executor)))
+      (unless __compile-executor
+        (set! __compile-executor (open-compile-executor)))
       __compile-executor)))
 
 (def (add-compile-job! thunk (name (current-compile-context)) (dependencies []))
   (let (executor (current-or-open-compile-executor))
-    ((compile-executor-submit executor) thunk name dependencies [] #f)))
-
-(def (add-compile-output-job! paths key thunk (name (current-compile-context)))
-  (unless (and (pair? paths) (andmap string? paths))
-    (error "Invalid compiler output set" paths))
-  (let (executor (current-or-open-compile-executor))
-    ((compile-executor-submit executor) thunk name [] (map path-expand paths) key)))
-
-(def (current-compile-output-job path key)
-  (let (executor (with-lock __compile-executor-mx (lambda () __compile-executor)))
-    (and executor ((compile-executor-output-job executor) (path-expand path) key))))
+    ((compile-executor-submit executor) thunk name dependencies)))
 
 (def (execute-pending-compile-jobs!)
   (let (executor (with-lock __compile-executor-mx (lambda () __compile-executor)))
     (when executor
       (unwind-protect
         ((compile-executor-close executor))
-        (with-lock __compile-executor-mx
-          (lambda ()
-            (when (eq? __compile-executor executor) (set! __compile-executor #f))))))))
+        (let (cleanups
+              (with-lock __compile-executor-mx
+                (lambda ()
+                  (when (eq? __compile-executor executor)
+                    (set! __compile-executor #f))
+                  __compile-executor-cleanups)))
+          (for-each (lambda (fn) (with-catch void fn)) cleanups))))))
 
 (def (make-compile-job thunk name)
-  ;; The official executor created the job thread here, so Gambit captured the
-  ;; compiler parameterization at submission. A fixed worker pool must retain
-  ;; the same semantic explicitly.
-  (let ((output-dir (current-compile-output-dir))
+  ;; Capture compiler parameters at submission time so pooled workers observe
+  ;; the same dynamic environment as per-job threads did.
+  (let ((dir (current-directory))
+        (target (current-compilation-target))
+        (output-dir (current-compile-output-dir))
         (invoke-gsc (current-compile-invoke-gsc))
         (gsc-options (current-compile-gsc-options))
         (keep-scm (current-compile-keep-scm))
@@ -551,9 +557,12 @@ namespace: gxc
         (timestamp (current-compile-timestamp))
         (decls (current-compile-decls))
         (context (current-compile-context))
-        (parallel (current-compile-parallel)))
+        (parallel (current-compile-parallel))
+        (bundle-libdir (current-compile-bundle-libdir)))
     [(lambda ()
-       (parameterize ((current-compile-output-dir output-dir)
+       (parameterize ((current-directory dir)
+                      (current-compilation-target target)
+                      (current-compile-output-dir output-dir)
                       (current-compile-invoke-gsc invoke-gsc)
                       (current-compile-gsc-options gsc-options)
                       (current-compile-keep-scm keep-scm)
@@ -565,7 +574,8 @@ namespace: gxc
                       (current-compile-timestamp timestamp)
                       (current-compile-decls decls)
                       (current-compile-context context)
-                      (current-compile-parallel parallel))
+                      (current-compile-parallel parallel)
+                      (current-compile-bundle-libdir bundle-libdir))
          (thunk)))
      name]))
 

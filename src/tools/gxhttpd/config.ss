@@ -11,8 +11,8 @@
         :std/interface)
 (export #t)
 
-;; The config file stores data. The standard logging callbacks are installed
-;; when constructing the running server.
+;; Serializable subset of LogRotateOpt; runtime logging callbacks are
+;; instantiated when constructing the server.
 (defclass HttpdLogConfig
   ((name    : :string)
    (level   : :fixnum)

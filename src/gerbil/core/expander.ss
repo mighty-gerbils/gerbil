@@ -33,6 +33,7 @@ package: gerbil/core
     make-syntax-pattern syntax-pattern-id syntax-pattern-depth
     syntax-check-splice-targets
     syntax-split-splice
+    core-build-syntax-template
     underscore? ellipsis?
     check-duplicate-identifiers
     ;; core expander -- user api

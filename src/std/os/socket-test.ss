@@ -43,7 +43,7 @@
              (peer (thread-join! server)))
         (Socket-close peer)
         (Socket-close client)
-        (Socket-close listener)))
+        (ServerSocket-close listener)))
     (test-case "custom syscall raiser preserves EINTR and pending handling"
       (for-each
        (lambda (pending)

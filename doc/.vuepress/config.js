@@ -56,7 +56,6 @@ module.exports = {
                       'stxutil',
                       'assert',
                       'errors',
-                      'getopt',
                       'make',
                       'test',
                       'debug',
@@ -90,8 +89,7 @@ module.exports = {
 			  children: [
 			      "markup/sxml/",
 			      "markup/sxml/xml",
-			      "markup/sxml/html/",
-			      "markup/sxml/tal/"
+			      "markup/sxml/html/"
 			  ]
 		      },
 
@@ -139,7 +137,6 @@ module.exports = {
                         path: "/reference/std/cli/",
                         children: [
                             "cli/",
-                            "cli/getopt",
                             "cli/shell",
                             "cli/print-exit",
                             "cli/multicall",
@@ -196,7 +193,6 @@ module.exports = {
                             'misc/evector',
                             'misc/deque',
                             'misc/func',
-                            'misc/hash',
                             'misc/list',
                             'misc/list-builder',
                             'misc/lru',

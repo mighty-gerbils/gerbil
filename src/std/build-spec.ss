@@ -75,10 +75,18 @@
     (gxc: "os/sockopt" "-cc-options" "-D _GNU_SOURCE")
     (gxc: "os/hostname" "-cc-options" "-D _GNU_SOURCE")
     "os/pid"
+    (gxc: "os/pty" (extra-inputs: ("os/pty-native.h"))
+          "-cc-options" "-D_GNU_SOURCE"
+          "-ld-options" ,(cond-expand (darwin "") (else "-lutil")))
+    (gxc: "os/process-native" (extra-inputs: ("os/pty-native.h" "os/process-native.h"))
+          "-cc-options" "-D_GNU_SOURCE"
+          "-ld-options" ,(cond-expand (darwin "") (else "-lutil")))
+    "os/process"
     "os/signal"
     (gxc: "os/signal-test-support" (extra-inputs: ("os/signal.ss")))
     ,@(cond-expand
         (linux '("os/signalfd"))
+        (darwin '((gxc: "os/kqueue" "-cc-options" "-Wno-deprecated-declarations")))
         (bsd '("os/kqueue"))
         (else '()))
     "os/signal-handler"
@@ -172,6 +180,7 @@
 
     "struct/deque"
     "struct/lru"
+    "struct/option"
     "struct/queue"
     "struct/pqueue"
     "struct/rbtree"
@@ -183,6 +192,7 @@
     "cli/shell"
 
     "text/pregexp"
+    "text/glob"
     "text/parser/char-set"
     "text/parser/base"
     "text/parser/ll1"
@@ -271,6 +281,7 @@
 
     "encoding/utf16"
     "encoding/utf32"
+    "encoding/utf8"
 
     "vector/extensible"
     "vector/vector"
@@ -412,8 +423,29 @@
     "text/markup/sxml/sxml-inf"
     (gxc: "text/markup/sxml/html/parser" (extra-inputs: ("text/markup/sxml/html/html-parser.scm")))
     "text/markup/sxml"
-    "text/markup/html"
+    "text/markup/scan-input"
+    "text/markup/input"
+    "text/markup/output"
+    "text/markup/sink"
+    "text/markup/xml/node"
+    "text/markup/xml/scanner"
+    "text/markup/xml/types"
+    "text/markup/xml/reader"
+    "text/markup/xml/emitter"
+    "text/markup/xml/writer"
     "text/markup/xml"
+    "text/markup/html/node"
+    "text/markup/html/atoms"
+    "text/markup/html/rules"
+    "text/markup/html/types"
+    "text/markup/html/entities"
+    "text/markup/html/scanner"
+    "text/markup/html/tokenizer"
+    "text/markup/html/builder"
+    "text/markup/html/reader"
+    "text/markup/html/emitter"
+    "text/markup/html/writer"
+    "text/markup/html"
     "text/markup/djot/ast"
     "text/markup/djot/attributes"
     "text/markup/djot/inline"
@@ -425,12 +457,12 @@
 
     "net/s3/interface"
     "net/s3/sigv4"
+    "net/s3/response"
     "net/s3/client"
     "net/s3"
 
-    "text/markup/sxml/tal/toplevel"
-    "text/markup/sxml/tal/iter"
-    "text/markup/sxml/tal/expander"
-    "text/markup/sxml/tal/syntax"
+    "text/markup/tal/reader"
+    "text/markup/tal/compiler"
+    "text/markup/tal/runtime"
     "text/markup/tal"
     ))

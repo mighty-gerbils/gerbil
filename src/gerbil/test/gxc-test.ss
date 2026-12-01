@@ -50,6 +50,12 @@
 (def module-source-file
   (path-expand "test-lib.ss" this-directory))
 
+(def (static-executable-supported?)
+  (cond-expand
+   ;; macOS does not support statically linked executables (-static / crt0.o).
+   (darwin #f)
+   (else (not (member "--enable-shared" (string-split (configure-command-string) #\'))))))
+
 (def gxc-test
   (test-suite "executable compilation"
     (when (file-exists? gerbil-path)
@@ -64,7 +70,7 @@
         (check (compile-exe program-source-file bin) => 0)
         (check (execute bin) => (string-append "hello " (gerbil-system-version-string)))))
 
-    (unless (member "--enable-shared" (string-split (configure-command-string) #\'))
+    (when (static-executable-supported?)
       (test-case "static executable"
         (let (bin (string-append (path-strip-extension program-source-file) ".static-bin"))
           (check (compile-exe program-source-file bin "-static") => 0)
@@ -75,7 +81,7 @@
         (check (compile-exe program-source-file bin "-full-program-optimization") => 0)
         (check (execute bin) => (string-append "hello " (gerbil-system-version-string)))))
 
-    (unless (member "--enable-shared" (string-split (configure-command-string) #\'))
+    (when (static-executable-supported?)
       (test-case "optimized static executable"
         (let (bin (string-append (path-strip-extension program-source-file) ".opt-static-bin"))
           (check (compile-exe program-source-file bin "-static" "-full-program-optimization") => 0)
@@ -91,7 +97,7 @@
       (check (execute (path-expand "bin/test-program" gerbil-path))
              => (string-append "hello " (gerbil-system-version-string))))
 
-    (unless (member "--enable-shared" (string-split (configure-command-string) #\'))
+    (when (static-executable-supported?)
       (test-case "build static executable"
         (when (file-exists? gerbil-path)
           (delete-file-or-directory gerbil-path #t))

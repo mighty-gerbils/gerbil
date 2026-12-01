@@ -206,8 +206,13 @@
                ((eq? next #\.)
                 (reader.read-char-utf8)
                 (cond
+                 ;; A leading dot followed by a non-delimiter starts a token
+                 ;; (e.g. .1, ..., .foo) rather than a dotted pair.
                  ((let (following (reader.peek-char-utf8))
-                    (and (char? following) (char<=? #\0 following #\9)))
+                    (and (char? following)
+                         (not (char-whitespace? following))
+                         (not (char-symbolic-delimiter? following))
+                         (char-readable? following)))
                   (loop (cons (parse-seeded reader env (anchor.temporary) [#\.]) lst)))
                  ((not allow-improper?)
                   (raise-parse-error parse-list "unexpected character; improper list not allowed" char: next anchor: anchor))

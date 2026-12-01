@@ -29,6 +29,7 @@ namespace: #f
   ;; hook the expander
   (##expand-source-set! __expand-source)
   (##macro-descr-set! __macro-descr)
+  (__set-load-scheme! load-scheme)
   ;; hook the readtables
   (##main-readtable-set! __*readtable*)
   (for-each
@@ -48,7 +49,7 @@ namespace: #f
 ;; hook load to be able to load raw gambit code when the expander is hooked
 (def (load-scheme path)
   (parameterize ((__scheme-source path))
-    (##load path (lambda args #f) #t #t #f)))
+    (load path)))
 
 ;; expander stuffs
 (def (__expand-source src)

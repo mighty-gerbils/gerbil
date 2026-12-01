@@ -504,20 +504,66 @@ namespace: #f
    (else
     (make make-generic-hash-table true hash test))))
 
+(def (make-fast-raw-hash-table size-hint kons hash test)
+  => HashTable
+  (let* ((size (raw-table-size-hint->size size-hint))
+         (table (make-vector size (macro-unused-obj))))
+    (HashTable
+     (kons table 0 (fxquotient size 2) hash test
+           (random-integer (macro-max-fixnum32)) #f))))
+
+(def (fast-size-arg args)
+  (and (pair? args)
+       (eq? (car args) size:)
+       (pair? (cdr args))
+       (null? (cddr args))
+       (let (v (cadr args))
+         (and (fixnum? v) (fx> v 0) v))))
+
 (def (make-hash-table-eq . args)
-  (apply make-hash-table test: eq? args))
+  (cond
+   ((null? args)
+    (HashTable (make-gc-table #f gc-hash-table::t)))
+   ((fast-size-arg args)
+    => (lambda (v) (HashTable (make-gc-table v gc-hash-table::t))))
+   (else
+    (apply make-hash-table test: eq? args))))
 
 (def (make-hash-table-eqv . args)
-  (apply make-hash-table test: eqv? args))
+  (cond
+   ((null? args)
+    (make-fast-raw-hash-table #f make-eqv-hash-table eqv-hash eqv?))
+   ((fast-size-arg args)
+    => (lambda (v) (make-fast-raw-hash-table v make-eqv-hash-table eqv-hash eqv?)))
+   (else
+    (apply make-hash-table test: eqv? args))))
 
 (def (make-hash-table-symbolic . args)
-  (apply make-hash-table test: eq? hash: symbolic-hash args))
+  (cond
+   ((null? args)
+    (make-fast-raw-hash-table #f make-symbol-hash-table symbolic-hash eq?))
+   ((fast-size-arg args)
+    => (lambda (v) (make-fast-raw-hash-table v make-symbol-hash-table symbolic-hash eq?)))
+   (else
+    (apply make-hash-table test: eq? hash: symbolic-hash args))))
 
 (def (make-hash-table-string . args)
-  (apply make-hash-table test: string=? hash: string-hash args))
+  (cond
+   ((null? args)
+    (make-fast-raw-hash-table #f make-string-hash-table string-hash ##string=?))
+   ((fast-size-arg args)
+    => (lambda (v) (make-fast-raw-hash-table v make-string-hash-table string-hash ##string=?)))
+   (else
+    (apply make-hash-table test: string=? hash: string-hash args))))
 
 (def (make-hash-table-immediate . args)
-  (apply make-hash-table test: eq? hash: immediate-hash args))
+  (cond
+   ((null? args)
+    (make-fast-raw-hash-table #f make-immediate-hash-table immediate-hash eq?))
+   ((fast-size-arg args)
+    => (lambda (v) (make-fast-raw-hash-table v make-immediate-hash-table immediate-hash eq?)))
+   (else
+    (apply make-hash-table test: eq? hash: immediate-hash args))))
 
 (def (list->hash-table lst . args)
   (list->hash-table! lst (apply make-hash-table size: (length lst) args)))

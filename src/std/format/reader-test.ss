@@ -41,6 +41,8 @@
 	     => 1.1)
       (check (read-object-from-string "(flush .1)" (reader-environment))
              => '(flush 0.1))
+      (check (read-object-from-string "(a ...)" (reader-environment))
+             => '(a ...))
       (check (read-object-from-string "(head . tail)" (reader-environment))
              => '(head . tail)))
     (test-case "read ratnums"

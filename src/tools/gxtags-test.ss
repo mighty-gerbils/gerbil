@@ -1,6 +1,7 @@
 ;;; -*- Gerbil -*-
 ;;; gxtags public API and command-line regression tests
-(import :std/test
+(import :gerbil/expander
+        :std/test
         :std/source
         :std/io/tempfile
         :std/misc/process
@@ -9,6 +10,7 @@
 
 (def test-directory (make-temporary-file-name "gerbil-gxtags-test-"))
 (def tool-source (path-expand "gxtags.ss" (this-source-directory)))
+(def pkg-source (path-expand "gxpkg.ss" (this-source-directory)))
 
 (def (test-path (name : :string))
   => :string
@@ -226,4 +228,50 @@
       (let (help (run-cli ["-h"] test-directory))
         (check (string-contains help "--tag-format") ? number?)
         (check (string-contains help "--global-env") ? number?)
-        (check (string-contains help "GERBIL_TAGS_FORMAT") ? number?)))))
+        (check (string-contains help "GERBIL_TAGS_FORMAT") ? number?)))
+
+    (test-case "make-tags restores the caller module registry after indexing"
+      (let* ((before (hash-keys __module-registry))
+             (output (test-path "registry.TAGS"))
+             (a (path-normalize (test-path "tree/a.ss")))
+             (c (path-normalize (test-path "tree/b/c.ssi")))
+             (z (path-normalize (test-path "tree/z.ss"))))
+        (capture-tags [(test-path "tree")] output)
+        (check (hash-key? __module-registry a) => #f)
+        (check (hash-key? __module-registry c) => #f)
+        (check (hash-key? __module-registry z) => #f)
+        (check (length (hash-keys __module-registry)) => (length before))))
+
+    (test-case "parallel indexing via GERBIL_BUILD_CORES matches serial Emacs and Vim outputs"
+      (let ((serial-emacs (test-path "serial-emacs.TAGS"))
+            (parallel-emacs (test-path "parallel-emacs.TAGS"))
+            (serial-vim (test-path "serial-vim.TAGS"))
+            (parallel-vim (test-path "parallel-vim.TAGS"))
+            (tree (test-path "tree")))
+        (run-cli ["-o" serial-emacs tree] test-directory '((setenv "GERBIL_BUILD_CORES" "1")))
+        (let (out (run-cli ["-o" parallel-emacs tree] test-directory '((setenv "GERBIL_BUILD_CORES" "2"))))
+          (check (string-contains out "TAG ") ? number?)
+          (check-equal? (read-file-string parallel-emacs)
+                        (read-file-string serial-emacs)))
+        (run-cli ["-t" "vim" "-o" serial-vim tree] test-directory '((setenv "GERBIL_BUILD_CORES" "1")))
+        (run-cli ["-t" "vim" "-o" parallel-vim tree] test-directory '((setenv "GERBIL_BUILD_CORES" "2")))
+        (check-equal? (read-file-string parallel-vim)
+                      (read-file-string serial-vim))))
+
+    (test-case "gxpkg retag relays completed TAG progress"
+      (let* ((gpath (test-path "pkg-retag-env"))
+             (pkgdir (path-expand "pkg/demo" gpath))
+             (modfile (path-expand "mod.ss" pkgdir)))
+        (create-directory* pkgdir)
+        (write-file-string modfile "package: demo\n(export greeting)\n(def greeting 'ok)\n")
+        (let (out (run-process
+                   ["gxi" "-e" (object->string `(import ,pkg-source))
+                    "-e" (object->string `(begin
+                                            (setenv "GERBIL_PATH" ,gpath)
+                                            (pkg-retag)))]
+                   directory: test-directory
+                   stderr-redirection: #t))
+          (check (string-contains out "... tagging packages") ? number?)
+          (check (string-contains out "TAG ") ? number?)
+          (check (string-contains (read-file-string (path-expand "pkg/TAGS" gpath)) "greeting")
+                 ? number?))))))

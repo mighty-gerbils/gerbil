@@ -7,6 +7,7 @@ namespace: gx
 
 (export #t)
 (import "common" "stx")
+(extern namespace: #f __compile-top __compile-top-source __eval-import)
 (declare (not safe))
 
 ;;; expander environment
@@ -61,7 +62,7 @@ namespace: gx
 
 (defmethod {:init! local-context}
   (lambda (self (super (current-expander-context)))
-    (struct-instance-init! self (gensym 'L) (make-hash-table-eq) super)))
+    (struct-instance-init! self (gensym 'L) (make-hash-table-eq size: 4) super)))
 
 ;; bindings
 (defstruct binding (id key phi properties)
@@ -176,9 +177,122 @@ namespace: gx
 (def (eval-expression+1 stx)
   (eval-syntax+1 stx #t))
 
+(def (core-fast-eval-ignored? hd)
+  (and (memq hd '(%#begin-syntax %#module %#export %#provide %#define-syntax
+                  %#define-alias %#define-runtime %#extern %#declare))
+       #t))
+
+(def (core-fast-eval-ref-symbol id)
+  (and (identifier? id)
+       (let (sym (cond
+                  ((resolve-identifier id) => &binding-id)
+                  (else (stx-e id))))
+         (and (symbol? sym) sym))))
+
+;; Pure zero-side-effect pre-check: verify an expanded core expression can be
+;; evaluated directly without Gambit's ##eval compiler (every %#ref is bound
+;; and every %#call head resolves to a bound procedure). Rejecting up front
+;; guarantees fallback to ##eval never double-executes argument side effects.
+(def (core-fast-eval-expr-ready? stx)
+  (and (stx-pair? stx)
+       (let ((hd (stx-e (stx-car stx)))
+             (rest (stx-cdr stx)))
+         (cond
+          ((eq? hd '%#begin-annotation)
+           (and (stx-pair? rest)
+                (let (r2 (stx-cdr rest))
+                  (and (stx-pair? r2)
+                       (stx-null? (stx-cdr r2))
+                       (core-fast-eval-expr-ready? (stx-car r2))))))
+          ((or (eq? hd '%#quote) (eq? hd '%#quote-syntax))
+           (and (stx-pair? rest)
+                (stx-null? (stx-cdr rest))))
+          ((eq? hd '%#ref)
+           (and (stx-pair? rest)
+                (stx-null? (stx-cdr rest))
+                (let (sym (core-fast-eval-ref-symbol (stx-car rest)))
+                  (and sym
+                       (not (##unbound? (##global-var-ref (##make-global-var sym))))))))
+          ((eq? hd '%#call)
+           (and (stx-pair? rest)
+                (let ((rator (stx-car rest))
+                      (args (stx-cdr rest)))
+                  (and (stx-pair? rator)
+                       (eq? (stx-e (stx-car rator)) '%#ref)
+                       (let (r1 (stx-cdr rator))
+                         (and (stx-pair? r1)
+                              (stx-null? (stx-cdr r1))
+                              (let (sym (core-fast-eval-ref-symbol (stx-car r1)))
+                                (and sym
+                                     (let (fn (##global-var-ref (##make-global-var sym)))
+                                       (and (not (##unbound? fn))
+                                            (procedure? fn)))))))
+                       (let lp ((r args))
+                         (cond
+                          ((stx-null? r) #t)
+                          ((stx-pair? r)
+                           (and (core-fast-eval-expr-ready? (stx-car r))
+                                (lp (stx-cdr r))))
+                          (else #f)))))))
+          (else #f)))))
+
+(def (core-fast-eval-expr! stx)
+  (let ((hd (stx-e (stx-car stx)))
+        (rest (stx-cdr stx)))
+    (cond
+     ((eq? hd '%#begin-annotation)
+      (core-fast-eval-expr! (stx-car (stx-cdr rest))))
+     ((eq? hd '%#quote)
+      (syntax->datum (stx-car rest)))
+     ((eq? hd '%#quote-syntax)
+      (core-quote-syntax (stx-car rest)))
+     ((eq? hd '%#ref)
+      (##global-var-ref (##make-global-var (core-fast-eval-ref-symbol (stx-car rest)))))
+     ((eq? hd '%#call)
+      (let* ((rator (stx-car rest))
+             (fn (##global-var-ref
+                  (##make-global-var (core-fast-eval-ref-symbol (stx-car (stx-cdr rator))))))
+             (args (let lp ((r (stx-cdr rest)) (acc []))
+                     (if (stx-null? r)
+                       (reverse acc)
+                       (lp (stx-cdr r) (cons (core-fast-eval-expr! (stx-car r)) acc))))))
+        (apply fn args))))))
+
+;; Evaluate top-level forms sequentially so %#begin subforms (e.g. load-module
+;; or define-values) make new global bindings visible to subsequent subforms.
+(def (core-fast-eval-top stx compile)
+  (if (stx-pair? stx)
+    (let ((hd (stx-e (stx-car stx)))
+          (rest (stx-cdr stx)))
+      (cond
+       ((core-fast-eval-ignored? hd) #!void)
+       ((and (eq? hd '%#import) (list? (stx-e rest)))
+        (__eval-import (stx-e rest)))
+       ((and (eq? hd '%#begin) (stx-list? rest))
+        (if (stx-null? rest)
+          #!void
+          (let lp ((body rest))
+            (let ((form (stx-car body))
+                  (tail (stx-cdr body)))
+              (if (stx-null? tail)
+                (core-fast-eval-top form compile)
+                (begin
+                  (core-fast-eval-top form compile)
+                  (lp tail)))))))
+       ((core-fast-eval-expr-ready? stx)
+        (core-fast-eval-expr! stx))
+       (else
+        (##eval (compile stx)))))
+    (##eval (compile stx))))
+
 (def (eval-syntax* stx)
-  ((current-expander-eval)
-   ((current-expander-compile) stx)))
+  (let (compile (current-expander-compile))
+    (if (and (eq? (current-expander-eval) ##eval)
+             (or (eq? compile __compile-top)
+                 (eq? compile __compile-top-source)))
+      (core-fast-eval-top stx compile)
+      ((current-expander-eval)
+       (compile stx)))))
 
 (def (core-expand stx (expression? #f))
   (if expression?
@@ -521,48 +635,59 @@ namespace: gx
   (let lp ((e stx) (marks (current-expander-marks)))
     (cond
      ((symbol? e)
-      (core-resolve-binding e phi phi ctx (reverse marks)))
-     ((identifier-quote? e)
-      (core-resolve-binding (&AST-e e) phi 0
-                            (&syntax-quote-context e)
-                            (&syntax-quote-marks e)))
-     ((identifier-wrap? e)
-      (core-resolve-binding (&AST-e e) phi phi ctx
-                            (foldl apply-mark (&identifier-wrap-marks e)
-                                   marks)))
-     ((syntax-wrap? e)
-      (lp (&AST-e e) (apply-mark (&syntax-wrap-mark e) marks)))
-     ((AST? e)
-      (lp (&AST-e e) marks))
+      (core-resolve-binding
+       e phi phi ctx
+       (if (or (null? marks) (null? (cdr marks))) marks (reverse marks))))
+     ((##structure? e)
+      (case (##type-id (##structure-type e))
+        ((gx#syntax-quote::t)
+         (let (sym (&AST-e e))
+           (if (symbol? sym)
+             (core-resolve-binding sym phi 0
+                                   (&syntax-quote-context e)
+                                   (&syntax-quote-marks e))
+             (raise-syntax-error #f "Bad identifier" stx))))
+        ((gx#identifier-wrap::t)
+         (core-resolve-binding (&AST-e e) phi phi ctx
+                               (if (null? marks)
+                                 (&identifier-wrap-marks e)
+                                 (foldl apply-mark (&identifier-wrap-marks e) marks))))
+        ((gx#syntax-wrap::t)
+         (lp (&AST-e e) (apply-mark (&syntax-wrap-mark e) marks)))
+        ((gerbil#AST::t)
+         (lp (&AST-e e) marks))
+        (else
+         (if (AST? e)
+           (lp (&AST-e e) marks)
+           (raise-syntax-error #f "Bad identifier" stx)))))
      (else
       (raise-syntax-error #f "Bad identifier" stx)))))
+
+(def (core-resolve-binding-in ctx phi src-phi key)
+  (let lp ((ctx (core-context-shift ctx phi)) (dphi (fx- phi src-phi)))
+    (cond
+     ((core-context-resolve ctx key))
+     ((fxzero? dphi) #f)
+     ;; phi-displaced macro
+     ((fxpositive? dphi)
+      (lp (core-context-shift ctx -1) (fx1- dphi)))
+     (else
+      (lp (core-context-shift ctx +1) (fx1+ dphi))))))
 
 ;; identifier key:
 ;;  original source: id
 ;;  macro introduced: [id . top-mark] => subst => eid
 (def (core-resolve-binding id phi src-phi ctx marks)
-  (def (resolve ctx src-phi key)
-    (let lp ((ctx (core-context-shift ctx phi)) (dphi (fx- phi src-phi)))
-      (cond
-       ((core-context-resolve ctx key))
-       ((fxzero? dphi) #f)
-       ;; phi-displaced macro
-       ((fxpositive? dphi)
-        (lp (core-context-shift ctx -1) (fx1- dphi)))
-       (else
-        (lp (core-context-shift ctx +1) (fx1+ dphi))))))
-
   (let lp ((ctx ctx) (src-phi src-phi) (rest marks))
-    (match rest
-      ([hd . rest]
-       (with ((expander-mark subst) hd)
-         (or (let (key (and subst (hash-get subst id)))
-               (and key (resolve ctx src-phi key)))
-             (lp (&expander-mark-context hd)
-                 (&expander-mark-phi hd)
-                 rest))))
-      (else
-       (resolve ctx src-phi id)))))
+    (if (pair? rest)
+      (let* ((hd (car rest))
+             (subst (&expander-mark-subst hd)))
+        (or (let (key (and subst (hash-get subst id)))
+              (and key (core-resolve-binding-in ctx phi src-phi key)))
+            (lp (&expander-mark-context hd)
+                (&expander-mark-phi hd)
+                (cdr rest))))
+      (core-resolve-binding-in ctx phi src-phi id))))
 
 (def (core-bind! key val
                  (rebind? false)
@@ -607,7 +732,7 @@ namespace: gx
        (with ((expander-mark subst) mark)
          (cond
           ((not subst)
-           (let (subst (make-hash-table-eq))
+           (let (subst (make-hash-table-eq size: 4))
              (set! (&expander-mark-subst mark) subst)
              (gensubst subst id)))
           ((hash-get subst id))
@@ -649,45 +774,40 @@ namespace: gx
   (else
    (def &phi-context? phi-context?)))
 
-(def (core-context-shift ctx phi)
-  (def (make-phi super)
-    (make-phi-context (gensym 'phi) super))
+(def (core-context-shift-up ctx super)
+  (let (ctx+1 (make-phi-context (gensym 'phi) super))
+    (set! (&phi-context-up ctx) ctx+1)
+    (set! (&phi-context-down ctx+1) ctx)
+    ctx+1))
 
-  (def (make-phi/up ctx super)
-    (let (ctx+1 (make-phi super))
-      (set! (&phi-context-up ctx) ctx+1)
-      (set! (&phi-context-down ctx+1) ctx)
-      ctx+1))
+(def (core-context-shift-down ctx super)
+  (let (ctx-1 (make-phi-context (gensym 'phi) super))
+    (set! (&phi-context-up ctx-1) ctx)
+    (set! (&phi-context-down ctx) ctx-1)
+    ctx-1))
 
-  (def (make-phi/down ctx super)
-    (let (ctx-1 (make-phi super))
-      (set! (&phi-context-up ctx-1) ctx)
-      (set! (&phi-context-down ctx) ctx-1)
-      ctx-1))
-
-  (def (shift ctx delta make-delta-context phi K)
-    (cond
-     ((&phi-context-super ctx)
-      => (lambda (super)
-           (let* ((super (K super delta))
-                  (ctx+d (make-delta-context ctx super)))
-             (K ctx+d (fx- phi delta)))))
-     (else
+(def (core-context-shift-alloc ctx delta make-delta-context phi)
+  (let (super (&phi-context-super ctx))
+    (if super
+      (let* ((super (core-context-shift super delta))
+             (ctx+d (make-delta-context ctx super)))
+        (core-context-shift ctx+d (fx- phi delta)))
       (error "Bad context" ctx))))
 
+(def (core-context-shift ctx phi)
   (let K ((ctx ctx) (phi phi))
     (cond
      ((fxzero? phi) ctx)
      ((&phi-context? ctx)
       (if (fxpositive? phi)
-        (cond
-         ((&phi-context-up ctx) => (cut K <> (fx1- phi)))
-         (else
-          (shift ctx +1 make-phi/up phi K)))
-        (cond
-         ((&phi-context-down ctx) => (cut K <> (fx1+ phi)))
-         (else
-          (shift ctx -1 make-phi/down phi K)))))
+        (let (up (&phi-context-up ctx))
+          (if up
+            (K up (fx1- phi))
+            (core-context-shift-alloc ctx +1 core-context-shift-up phi)))
+        (let (down (&phi-context-down ctx))
+          (if down
+            (K down (fx1+ phi))
+            (core-context-shift-alloc ctx -1 core-context-shift-down phi)))))
      (else ctx))))
 
 (def (core-context-get ctx key)

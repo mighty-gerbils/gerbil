@@ -3,7 +3,8 @@
 ;;; utility macros
 (import :std/error
         :std/sync/atomic
-        ../interface
+        ../interface/base
+        ../interface/bio
         ./types)
 (export #t)
 

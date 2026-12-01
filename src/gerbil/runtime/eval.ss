@@ -72,10 +72,32 @@ namespace: #f
 (def (__compile-ignore% stx)
   (__SRC '(quote #!void) stx))
 
+(def (__compile-ignored-form? stx)
+  (core-ast-case stx ()
+    ((form . _)
+     (let (bind (__core-resolve form))
+       (and bind (eq? (__syntax-e bind) __compile-ignore%))))
+    (else #f)))
+
 (def (__compile-begin% stx)
   (core-ast-case stx ()
     ((_ . body)
-     (__SRC (cons 'begin (map __compile body)) stx))))
+     (let lp ((rest body) (acc []) (last-ignored? #f))
+       (match rest
+         ([hd . tail]
+          (if (__compile-ignored-form? hd)
+            (lp tail acc #t)
+            (lp tail (cons (__compile hd) acc) #f)))
+         (else
+          (cond
+           ((null? acc)
+            (__SRC '(quote #!void) stx))
+           (last-ignored?
+            (__SRC (cons 'begin (reverse (cons (__SRC '(quote #!void) stx) acc))) stx))
+           ((null? (cdr acc))
+            (car acc))
+           (else
+            (__SRC (cons 'begin (reverse acc)) stx)))))))))
 
 (def (__compile-begin-foreign% stx)
   (core-ast-case stx ()

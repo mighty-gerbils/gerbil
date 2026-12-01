@@ -2171,11 +2171,42 @@ package: gerbil/core
                      ($method (##unchecked-structure-ref self offset #f 'method)))
                  ($method $object arg ...))))))))
 
+  (begin-syntax
+    ;; Shared closure factory for defdispatch-rule so typed functions, struct
+    ;; constructors, and setters do not duplicate full syntax-case dispatch
+    ;; templates per definition. Lazy immutable vector publication keeps module
+    ;; load O(1) and SMP-safe.
+    (def (make-dispatch-rule thunk)
+      (let (cached #f)
+        (lambda (stx)
+          (cond
+           ((stx-pair? stx)
+            (let (args (stx-cdr stx))
+              (if (stx-list? args)
+                (let (spec (or cached
+                               (let (v (thunk))
+                                 (set! cached v)
+                                 v)))
+                  (stx-wrap-source
+                   (cons (##vector-ref spec 0)
+                         (cons (list (##vector-ref spec 2) args)
+                               (##vector-ref spec 3)))
+                   (stx-source stx)))
+                (raise-syntax-error #f "Bad syntax; invalid match target" stx))))
+           ((identifier? stx)
+            (let (spec (or cached
+                           (let (v (thunk))
+                             (set! cached v)
+                             v)))
+              (##vector-ref spec 1)))
+           (else
+            (raise-syntax-error #f "Bad syntax; invalid match target" stx)))))))
+
   (defrule (defdispatch-rule (macro . in) lift: proc body rest ...)
-    (defrules macro ()
-      ((_ arg (... ...))
-       (with-dispatch-arguments (in (arg (... ...))) body rest ...))
-      (id (identifier? #'id) proc)))
+    (defsyntax macro
+      (make-dispatch-rule
+       (lambda ()
+         #'#(with-dispatch-arguments proc in (body rest ...))))))
 
   (defsyntax (with-dispatch-arguments stx)
     (def (explode sig)

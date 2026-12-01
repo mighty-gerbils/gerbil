@@ -16,7 +16,8 @@
   ;; The indirection below allows the build-std to do its imports in a module context, transitively
   (gx#import-module "build-std.ss" #t #t)
   ((eval 'std/build-std#build)
-   srcdir: srcdir libdir: libdir debug: #t
+   srcdir: srcdir libdir: libdir
+   debug: (if (getenv "GERBIL_BUILD_DEBUG" #f) #t 'loc)
    target: (string->symbol (getenv "GERBIL_BUILD_TARGET" "C"))))
 
 (match (cddr (command-line))

@@ -76,6 +76,48 @@
      directory))
   (void))
 
+(def (test-bundle-only-single-and-recovery)
+  => :void
+  (call-with-temporary-directory
+   "gerbil-make-bundle-test-"
+   (lambda (directory)
+     (def srcdir (path-expand "src" directory))
+     (def libdir (path-expand "lib" directory))
+     (def prefix (path-strip-directory directory))
+     (def saved-load-path (load-path))
+     (def bundle (path-expand "libgerbil-bundle.o1" libdir))
+     (def (write-source name forms)
+       (call-with-output-file (path-expand name srcdir)
+         (lambda (port)
+           (for-each (lambda (form) (write form port) (newline port)) forms))))
+     (def (build)
+       (with-output-to-string
+         (lambda ()
+           (make '("solo") srcdir: srcdir libdir: libdir
+                 bindir: (path-expand "bin" directory)
+                 parallelize: 2 optimize: #f))))
+     (try
+      (create-directory srcdir)
+      (write-source "gerbil.pkg" `((package: ,(string->symbol prefix))))
+      (write-source "solo.ss" '((export solo-val) (def (solo-val) 77)))
+      (build)
+      ;; Single-module package must emit libgerbil-bundle.o1 with zero standalone .o1 images.
+      (check (file-exists? bundle) => #t)
+      (check (file-exists? (path-expand (string-append prefix "/solo.o1") libdir)) => #f)
+      (check (file-exists? (path-expand (string-append prefix "/solo~0.o1") libdir)) => #f)
+      ;; Warm no-op build produces zero output and leaves bundle mtime untouched.
+      (let (mtime0 (time->seconds (file-info-last-modification-time (file-info bundle))))
+        (check (build) => "")
+        (check (time->seconds (file-info-last-modification-time (file-info bundle))) => mtime0))
+      ;; Deleting libgerbil-bundle.o1 relinks it without recompiling solo.ss.
+      (delete-file bundle)
+      (check (build) => "")
+      (check (file-exists? bundle) => #t)
+      (finally
+       (set-load-path! saved-load-path)))
+     directory))
+  (void))
+
 (def (test-parallel-make-error-unwind (cores : :fixnum))
   => :void
   (call-with-temporary-directory
@@ -102,7 +144,7 @@
            (lambda ()
              (make modules srcdir: srcdir libdir: libdir
                    bindir: (path-expand "bin" directory)
-                   parallelize: cores optimize: #f separate-compiler: #f)))
+                   parallelize: cores optimize: #f)))
          true)
         ;; Must unwind and join all workers/coordinators promptly without deadlocking
         (check (< (- (##current-time-point) t0) 10.0) => #t))
@@ -121,6 +163,8 @@
                               (if (and (fixnum? v) (fx> v 0)) v 0))))
              (cores (max 4 (if (fx> vm-cores 1) vm-cores build-cores))))
         (test-incremental-make cores)))
+    (test-case "bundle-only single-module build and recovery"
+      (test-bundle-only-single-and-recovery))
     (test-case "parallel build failure unwinds workers and coordinators without deadlock"
       (let* ((vm-cores (##current-vm-processor-count))
              (build-cores (let ((s (getenv "GERBIL_BUILD_CORES" #f)))

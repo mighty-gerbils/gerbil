@@ -28,7 +28,7 @@
         :std/hash/misc
         :std/iter
         :std/misc/process
-        :std/net/request
+        (only-in :gerbil/expander current-expander-context make-top-context eval-syntax)
         :std/string/misc
         :std/text/pregexp
         :std/text/template
@@ -81,7 +81,7 @@
             help: "rebuild installed package dependents")
       (flag 'build-release "-R" "--release" help: "build released (static) executables")
       (flag 'build-optimized "-O" "--optimized" help: "build full program optimized executables")
-      (flag 'build-debug "-g" "--debug" help: "build with debug symbols")
+      (flag 'build-debug "--debug" help: "build with debug symbols")
       (rest-arguments 'pkg help: "package to build; all for all packages, omit to build in current directory")))
   (def clean-cmd
     (command 'clean help: "clean compilation artefacts from one or more packages"
@@ -164,7 +164,7 @@
       ((version)
        (displayln "gxpkg " (gerbil-version-string)))
       ((new)
-       (pkg-new .package .name .link))
+       (pkg-new .?package .?name .?link))
       ((build)
        (build-pkgs .pkg .?build-dependencies .?build-dependents .?build-release
                    .?build-optimized .?build-debug .?global))
@@ -187,7 +187,7 @@
       ((retag)
        (retag-pkgs .?global))
       ((search)
-       (search-pkgs .keywords .directory .?as-list))
+       (search-pkgs .keywords .?directory .?as-list))
       ((dir)
        (manage-dirs .directories .?add .?remove .?global))
       ((env)
@@ -776,8 +776,10 @@
          (dirs (filter (lambda (file) (file-directory? (path-expand file root)))
                        (directory-files root))))
     (displayln "... tagging packages")
-    (run-process [(path-expand "bin/gxtags" (gerbil-home)) dirs ...]
-                 directory: root)))
+    (force-output)
+    (run-process/batch
+      [(path-expand "~~bin/gxtags") dirs ...]
+      directory: root)))
 
 ;; package directory search
 (def (pkg-search keywords dir as-list?)
@@ -910,7 +912,17 @@
          (all-dirs (remove-duplicates (append default-dirs other-dirs))))
     (map pkg-directory-url all-dirs)))
 
+;; HTTP is needed only for directory search. Use the ordinary Gerbil
+;; importer so build, clean, and dependency installation do not initialize it.
+(def (pkg-directory-http)
+  (parameterize ((current-expander-context (make-top-context)))
+    (eval-syntax '(import :std/net/request))
+    (apply values
+      (map eval-syntax '(http-get request-status request-status-text request-url request-text)))))
+
 (def (pkg-directory-list-all)
+  (defvalues (http-get request-status request-status-text request-url request-text)
+    (pkg-directory-http))
   (remove-duplicates
    (for/fold (result []) (url (pkg-directory-urls))
      (let (req (with-catch
@@ -934,6 +946,8 @@
            result))))))
 
 (def (pkg-directory-list dir)
+  (defvalues (http-get request-status request-status-text _request-url request-text)
+    (pkg-directory-http))
   (let* ((url (pkg-directory-url dir))
          (req (http-get url)))
     (if (fx= (request-status req) 200)
