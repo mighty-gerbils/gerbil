@@ -901,7 +901,51 @@
         (check (gx#eval-syntax* '(%#begin
                                   (%#define-values (__trackf_seq_v) (%#quote 77))
                                   (%#ref __trackf_seq_v)))
-               => 77)))))
+               => 77)))
+    (test-case "stage0 build0-lib classification, LPT ordering, and fail-fast worker pool"
+      (let ((lib (path-expand "src/build/build0-lib.scm" (current-directory))))
+        (when (file-exists? lib)
+          (load-scheme lib)
+          (let* ((tmp (create-temporary-directory))
+                 (pure1 (path-expand "pure_loader.scm" tmp))
+                 (code1 (path-expand "real_mod~0.scm" tmp))
+                 (phi1  (path-expand "macro_mod~1.scm" tmp))
+                 (bad1  (path-expand "broken~1.scm" tmp)))
+            (unwind-protect
+              (begin
+                (call-with-output-file pure1
+                  (lambda (p)
+                    (display "(declare (block) (standard-bindings))\n(begin (begin (load-module \"gerbil/runtime/gambit\")) (load-module \"gerbil/runtime/util~0\"))\n" p)))
+                (call-with-output-file code1
+                  (lambda (p)
+                    (display "(declare (block))\n(define __stage0_test_a 1)\n" p)))
+                (call-with-output-file phi1
+                  (lambda (p)
+                    (display "(declare (block))\n(define __stage0_test_b (make-string 200 #\\a))\n" p)))
+                (call-with-output-file bad1
+                  (lambda (p)
+                    (display "(declare (block))\n(define __stage0_broken (unterminated\n" p)))
+                (check ((eval 'pure-loader-scm?) pure1) => #t)
+                (check ((eval 'pure-loader-scm?) code1) => #f)
+                (check ((eval 'pure-loader-scm?) phi1) => #f)
+                (check ((eval 'phi-scm?) code1) => #f)
+                (check ((eval 'phi-scm?) phi1) => #t)
+                (check ((eval 'phi-scm?) pure1) => #f)
+                ;; LPT ordering puts larger file first.
+                (check (car ((eval 'sort-by-size-desc) [code1 phi1])) => phi1)
+                ;; Persistent worker pool compiles valid files and fails fast on broken input.
+                ((eval 'parallel-compile-stage0)
+                 [phi1 code1]
+                 (lambda (modf) (cons '() (if ((eval 'phi-scm?) modf) "-O0" ""))))
+                (check (file-exists? (path-expand "real_mod~0.o1" tmp)) => #t)
+                (check (file-exists? (path-expand "macro_mod~1.o1" tmp)) => #t)
+                (check-exception
+                 ((eval 'parallel-compile-stage0)
+                  [bad1]
+                  (lambda (_) (cons '() "")))
+                 true))
+              (when (file-exists? tmp)
+                (delete-file-or-directory tmp #t)))))))))
 
 (def compiler-builtins-test
   (test-suite "compiler builtins support"

@@ -242,11 +242,7 @@ build_stage1 () {
   "${GERBIL_STAGE0}/bin/boot-gxi" ./build/build1.ss || die
 
   feedback_mid "compiling gerbil bach"
-  # Stage0's bootstrap loader calls (load path) on uncompiled .scm modules; bypass
-  # Gerbil expansion for .scm containers while build-bach runs before native stage1.
-  "${GERBIL_STAGE0}/bin/boot-gxi" \
-    -e '(let ((orig ##expand-source)) (##expand-source-set! (lambda (src) (let* ((loc (and (##source? src) (##source-locat src))) (c (and loc (##locat-container loc)))) (if (and (string? c) (string-suffix? ".scm" c)) src (orig src))))))' \
-    ./build/build-bach.ss || die
+  "${GERBIL_STAGE0}/bin/boot-gxi" ./build/build-bach.ss || die
 
   ## unset GERBIL_HOME from its bootstrap value to avoid confusing the rest of the build
   unset GERBIL_HOME
@@ -278,9 +274,7 @@ build_stage1_bach () {
     unset GERBIL_HOME
     "${target_bin}/gxi" ./build/build-bach.ss || die
   else
-    "${GERBIL_STAGE0}/bin/boot-gxi" \
-      -e '(let ((orig ##expand-source)) (##expand-source-set! (lambda (src) (let* ((loc (and (##source? src) (##source-locat src))) (c (and loc (##locat-container loc)))) (if (and (string? c) (string-suffix? ".scm" c)) src (orig src))))))' \
-      ./build/build-bach.ss || die
+    "${GERBIL_STAGE0}/bin/boot-gxi" ./build/build-bach.ss || die
   fi
 
   ## unset GERBIL_HOME from its bootstrap value to avoid confusing the rest of the build

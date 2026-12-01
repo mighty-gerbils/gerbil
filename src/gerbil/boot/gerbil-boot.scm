@@ -75,4 +75,21 @@
 ;; load and initialize the expander
 (load-module "gerbil/expander")
 (gerbil-load-expander!)
+
+;; Allow stage0 boot-gxi to load raw Gambit .scm files (such as uncompiled
+;; pure loader shims and freshly emitted stage1 .scm modules) without routing
+;; Gambit (declare ...) forms through Gerbil's macro expander.
+(let ((orig ##expand-source))
+  (##expand-source-set!
+   (lambda (src)
+     (let* ((loc (and (##source? src) (##source-locat src)))
+            (c (and loc (##locat-container loc)))
+            (p (and c (##container->path c))))
+       (if (and (string? p)
+                (let ((n (string-length p)))
+                  (and (>= n 4)
+                       (string=? (substring p (- n 4) n) ".scm"))))
+         src
+         (orig src))))))
+
 (eval '(define-alias ##begin begin))
