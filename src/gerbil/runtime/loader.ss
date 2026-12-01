@@ -15,11 +15,49 @@ namespace: #f
 (def __load-order (make-hash-table))
 (def __load-order-next 1)
 (def __shared-bundle-mx (make-mutex 'shared-bundle))
-(def __shared-bundles (make-hash-table)) ; normalized-dir -> #(bundle-path has-mod? load-bundle! load-disk!) | 'absent
+(def __shared-bundles (make-hash-table)) ; normalized-dir -> #(bundle-path has-mod? load-bundle! load-disk! bundle-mtime) | 'absent
 (def __shared-bundle-state 'uninitialized) ; reflects <home>/lib bundle for introspection
 (def __pending-shared-bundle #f)
 (def __bundle-file-matches? #f)
 (def __load-scheme load)
+(def __norm-dir-mx (make-mutex 'norm-dir))
+(def __norm-dir-cache (make-hash-table)) ; absolute dir -> normalized dir with trailing sep
+
+(def (__file-mtime path)
+  (time->seconds
+   (file-info-last-modification-time
+    (file-info path #t))))
+
+(def (__normalize-dir-path expanded)
+  (with-catch
+   (lambda (_) (path-expand "" expanded))
+   (lambda () (path-expand "" (path-normalize expanded)))))
+
+(def (__normalize-load-dir dir)
+  (let (expanded (path-expand dir))
+    (if (equal? dir expanded)
+      ;; Absolute load-path entry: safe to cache across cwd changes (cleared on load-path mutation).
+      (begin
+        (mutex-lock! __norm-dir-mx)
+        (let (cached (hash-get __norm-dir-cache dir))
+          (if cached
+            (begin
+              (mutex-unlock! __norm-dir-mx)
+              cached)
+            (begin
+              (mutex-unlock! __norm-dir-mx)
+              (let (norm (__normalize-dir-path expanded))
+                (mutex-lock! __norm-dir-mx)
+                (hash-put! __norm-dir-cache dir norm)
+                (mutex-unlock! __norm-dir-mx)
+                norm)))))
+      ;; Relative load-path entry: always resolve against the current working directory.
+      (__normalize-dir-path expanded))))
+
+(def (__clear-norm-dir-cache!)
+  (mutex-lock! __norm-dir-mx)
+  (hash-clear! __norm-dir-cache)
+  (mutex-unlock! __norm-dir-mx))
 
 (def (__set-bundle-file-matches?! fn)
   (set! __bundle-file-matches? fn))
@@ -35,7 +73,7 @@ namespace: #f
        (__bundle-file-matches? path hex)))
 
 (def (__register-shared-bundle! has-mod? load-bundle! load-disk!)
-  (set! __pending-shared-bundle (vector #f has-mod? load-bundle! load-disk!)))
+  (set! __pending-shared-bundle (vector #f has-mod? load-bundle! load-disk! 0.0)))
 
 (def (__shared-bundle-libdir)
   (with-catch
@@ -107,6 +145,7 @@ namespace: #f
                                  (if (vector? reg)
                                    (begin
                                      (##vector-set! reg 0 bundle)
+                                     (##vector-set! reg 4 (__file-mtime bundle))
                                      reg)
                                    'absent)))
                              'absent))
@@ -136,12 +175,14 @@ namespace: #f
 (def (add-load-path! . paths)
   (unless (andmap string? paths)
     (error "bad load path; expected list of paths" paths))
+  (__clear-norm-dir-cache!)
   (for-each (lambda (p) (set! __load-path (cons p __load-path)))
             (reverse! paths)))
 
 (def (set-load-path! (paths : :list))
   (unless (andmap string? paths)
     (error "bad load path; expected list of paths" paths))
+  (__clear-norm-dir-cache!)
   (set! __load-path paths))
 
 (def (load-module (modpath : :string))
@@ -247,9 +288,7 @@ namespace: #f
   (let lp ((rest (load-path)))
     (match rest
       ([dir . rest]
-       (let* ((dir-norm (with-catch
-                         (lambda (_) (path-expand "" (path-expand dir)))
-                         (lambda () (path-expand "" (path-normalize (path-expand dir))))))
+       (let* ((dir-norm (__normalize-load-dir dir))
               (npath (path-expand modpath dir-norm)))
          (cond
           ((find-compiled-file npath)
@@ -259,7 +298,7 @@ namespace: #f
                   ((##vector-ref entry 1) modpath)
                   (let (spath (find-source-file npath))
                     (or (not spath)
-                        (not (file-newer? spath (##vector-ref entry 0)))))
+                        (not (fl> (__file-mtime spath) (##vector-ref entry 4)))))
                   entry))
            => (lambda (entry) ['bundle dir-norm entry modpath]))
           ((find-source-file npath)

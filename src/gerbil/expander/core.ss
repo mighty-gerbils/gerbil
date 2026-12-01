@@ -635,48 +635,59 @@ namespace: gx
   (let lp ((e stx) (marks (current-expander-marks)))
     (cond
      ((symbol? e)
-      (core-resolve-binding e phi phi ctx (reverse marks)))
-     ((identifier-quote? e)
-      (core-resolve-binding (&AST-e e) phi 0
-                            (&syntax-quote-context e)
-                            (&syntax-quote-marks e)))
-     ((identifier-wrap? e)
-      (core-resolve-binding (&AST-e e) phi phi ctx
-                            (foldl apply-mark (&identifier-wrap-marks e)
-                                   marks)))
-     ((syntax-wrap? e)
-      (lp (&AST-e e) (apply-mark (&syntax-wrap-mark e) marks)))
-     ((AST? e)
-      (lp (&AST-e e) marks))
+      (core-resolve-binding
+       e phi phi ctx
+       (if (or (null? marks) (null? (cdr marks))) marks (reverse marks))))
+     ((##structure? e)
+      (case (##type-id (##structure-type e))
+        ((gx#syntax-quote::t)
+         (let (sym (&AST-e e))
+           (if (symbol? sym)
+             (core-resolve-binding sym phi 0
+                                   (&syntax-quote-context e)
+                                   (&syntax-quote-marks e))
+             (raise-syntax-error #f "Bad identifier" stx))))
+        ((gx#identifier-wrap::t)
+         (core-resolve-binding (&AST-e e) phi phi ctx
+                               (if (null? marks)
+                                 (&identifier-wrap-marks e)
+                                 (foldl apply-mark (&identifier-wrap-marks e) marks))))
+        ((gx#syntax-wrap::t)
+         (lp (&AST-e e) (apply-mark (&syntax-wrap-mark e) marks)))
+        ((gerbil#AST::t)
+         (lp (&AST-e e) marks))
+        (else
+         (if (AST? e)
+           (lp (&AST-e e) marks)
+           (raise-syntax-error #f "Bad identifier" stx)))))
      (else
       (raise-syntax-error #f "Bad identifier" stx)))))
+
+(def (core-resolve-binding-in ctx phi src-phi key)
+  (let lp ((ctx (core-context-shift ctx phi)) (dphi (fx- phi src-phi)))
+    (cond
+     ((core-context-resolve ctx key))
+     ((fxzero? dphi) #f)
+     ;; phi-displaced macro
+     ((fxpositive? dphi)
+      (lp (core-context-shift ctx -1) (fx1- dphi)))
+     (else
+      (lp (core-context-shift ctx +1) (fx1+ dphi))))))
 
 ;; identifier key:
 ;;  original source: id
 ;;  macro introduced: [id . top-mark] => subst => eid
 (def (core-resolve-binding id phi src-phi ctx marks)
-  (def (resolve ctx src-phi key)
-    (let lp ((ctx (core-context-shift ctx phi)) (dphi (fx- phi src-phi)))
-      (cond
-       ((core-context-resolve ctx key))
-       ((fxzero? dphi) #f)
-       ;; phi-displaced macro
-       ((fxpositive? dphi)
-        (lp (core-context-shift ctx -1) (fx1- dphi)))
-       (else
-        (lp (core-context-shift ctx +1) (fx1+ dphi))))))
-
   (let lp ((ctx ctx) (src-phi src-phi) (rest marks))
-    (match rest
-      ([hd . rest]
-       (with ((expander-mark subst) hd)
-         (or (let (key (and subst (hash-get subst id)))
-               (and key (resolve ctx src-phi key)))
-             (lp (&expander-mark-context hd)
-                 (&expander-mark-phi hd)
-                 rest))))
-      (else
-       (resolve ctx src-phi id)))))
+    (if (pair? rest)
+      (let* ((hd (car rest))
+             (subst (&expander-mark-subst hd)))
+        (or (let (key (and subst (hash-get subst id)))
+              (and key (core-resolve-binding-in ctx phi src-phi key)))
+            (lp (&expander-mark-context hd)
+                (&expander-mark-phi hd)
+                (cdr rest))))
+      (core-resolve-binding-in ctx phi src-phi id))))
 
 (def (core-bind! key val
                  (rebind? false)
@@ -763,45 +774,40 @@ namespace: gx
   (else
    (def &phi-context? phi-context?)))
 
-(def (core-context-shift ctx phi)
-  (def (make-phi super)
-    (make-phi-context (gensym 'phi) super))
+(def (core-context-shift-up ctx super)
+  (let (ctx+1 (make-phi-context (gensym 'phi) super))
+    (set! (&phi-context-up ctx) ctx+1)
+    (set! (&phi-context-down ctx+1) ctx)
+    ctx+1))
 
-  (def (make-phi/up ctx super)
-    (let (ctx+1 (make-phi super))
-      (set! (&phi-context-up ctx) ctx+1)
-      (set! (&phi-context-down ctx+1) ctx)
-      ctx+1))
+(def (core-context-shift-down ctx super)
+  (let (ctx-1 (make-phi-context (gensym 'phi) super))
+    (set! (&phi-context-up ctx-1) ctx)
+    (set! (&phi-context-down ctx) ctx-1)
+    ctx-1))
 
-  (def (make-phi/down ctx super)
-    (let (ctx-1 (make-phi super))
-      (set! (&phi-context-up ctx-1) ctx)
-      (set! (&phi-context-down ctx) ctx-1)
-      ctx-1))
-
-  (def (shift ctx delta make-delta-context phi K)
-    (cond
-     ((&phi-context-super ctx)
-      => (lambda (super)
-           (let* ((super (K super delta))
-                  (ctx+d (make-delta-context ctx super)))
-             (K ctx+d (fx- phi delta)))))
-     (else
+(def (core-context-shift-alloc ctx delta make-delta-context phi)
+  (let (super (&phi-context-super ctx))
+    (if super
+      (let* ((super (core-context-shift super delta))
+             (ctx+d (make-delta-context ctx super)))
+        (core-context-shift ctx+d (fx- phi delta)))
       (error "Bad context" ctx))))
 
+(def (core-context-shift ctx phi)
   (let K ((ctx ctx) (phi phi))
     (cond
      ((fxzero? phi) ctx)
      ((&phi-context? ctx)
       (if (fxpositive? phi)
-        (cond
-         ((&phi-context-up ctx) => (cut K <> (fx1- phi)))
-         (else
-          (shift ctx +1 make-phi/up phi K)))
-        (cond
-         ((&phi-context-down ctx) => (cut K <> (fx1+ phi)))
-         (else
-          (shift ctx -1 make-phi/down phi K)))))
+        (let (up (&phi-context-up ctx))
+          (if up
+            (K up (fx1- phi))
+            (core-context-shift-alloc ctx +1 core-context-shift-up phi)))
+        (let (down (&phi-context-down ctx))
+          (if down
+            (K down (fx1+ phi))
+            (core-context-shift-alloc ctx -1 core-context-shift-down phi)))))
      (else ctx))))
 
 (def (core-context-get ctx key)

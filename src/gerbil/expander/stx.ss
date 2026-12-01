@@ -47,36 +47,44 @@ namespace: gx
    (else #f)))
 
 (def (syntax-e stx)
-  (cond
-   ((syntax-wrap? stx)
-    (let lp ((e (&AST-e stx)) (marks [(&syntax-wrap-mark stx)]))
-      (cond
-       ((##structure? e)
-        (case (##type-id (##structure-type e))
-          ((gx#syntax-wrap::t)
-           (lp (&AST-e e) (apply-mark (&syntax-wrap-mark e) marks)))
-          ((gx#syntax-quote::t gx#identifier-wrap::t)
-           (&AST-e e))
-          ((gerbil#AST::t)
-           (lp (&AST-e e) marks))
-          (else e)))
-       ((null? marks) e)
-       ((pair? e)
-        (cons (stx-wrap (car e) marks)
-              (stx-wrap (cdr e) marks)))
-       ((vector? e)
-        (vector-map (cut stx-wrap <> marks) e))
-       ((box? e)
-        (box (stx-wrap (unbox e) marks)))
-       (else e))))
-   ((AST? stx)
-    (&AST-e stx))
-   (else stx)))
+  (if (##structure? stx)
+    (case (##type-id (##structure-type stx))
+      ((gx#syntax-wrap::t)
+       (let lp ((e (&AST-e stx)) (marks [(&syntax-wrap-mark stx)]))
+         (cond
+          ((##structure? e)
+           (case (##type-id (##structure-type e))
+             ((gx#syntax-wrap::t)
+              (lp (&AST-e e) (apply-mark (&syntax-wrap-mark e) marks)))
+             ((gx#syntax-quote::t gx#identifier-wrap::t)
+              (&AST-e e))
+             ((gerbil#AST::t)
+              (lp (&AST-e e) marks))
+             (else
+              (if (AST? e) (lp (&AST-e e) marks) e))))
+          ((null? marks) e)
+          ((pair? e)
+           (cons (stx-wrap (car e) marks)
+                 (stx-wrap (cdr e) marks)))
+          ((vector? e)
+           (vector-map (lambda (x) (stx-wrap x marks)) e))
+          ((box? e)
+           (box (stx-wrap (unbox e) marks)))
+          (else e))))
+      ((gerbil#AST::t gx#identifier-wrap::t gx#syntax-quote::t)
+       (&AST-e stx))
+      (else
+       (if (AST? stx) (&AST-e stx) stx)))
+    stx))
 
 (def (syntax->datum stx)
   (cond
-   ((AST? stx)
-    (syntax->datum (&AST-e stx)))
+   ((##structure? stx)
+    (case (##type-id (##structure-type stx))
+      ((gerbil#AST::t gx#syntax-wrap::t gx#identifier-wrap::t gx#syntax-quote::t)
+       (syntax->datum (&AST-e stx)))
+      (else
+       (if (AST? stx) (syntax->datum (&AST-e stx)) stx))))
    ((pair? stx)
     (cons
      (syntax->datum (car stx))
@@ -131,68 +139,90 @@ namespace: gx
 (def (stx-unwrap stx (marks []))
   (let lp ((e stx) (marks marks) (src (stx-source stx)))
     (cond
-     ((syntax-wrap? e)
-      (lp (&AST-e e)
-          (apply-mark (&syntax-wrap-mark e) marks)
-          (&AST-source e)))
-     ((identifier-wrap? e)
-      (if (null? marks) e
-          (make-identifier-wrap
-           (&AST-e e)
-           (&AST-source e)
-           (foldl apply-mark (&identifier-wrap-marks e) marks))))
-     ((syntax-quote? e) e)
-     ((AST? e)
-      (lp (&AST-e e) marks (&AST-source e)))
+     ((##structure? e)
+      (case (##type-id (##structure-type e))
+        ((gx#syntax-wrap::t)
+         (lp (&AST-e e)
+             (apply-mark (&syntax-wrap-mark e) marks)
+             (&AST-source e)))
+        ((gx#identifier-wrap::t)
+         (if (null? marks) e
+             (make-identifier-wrap
+              (&AST-e e)
+              (&AST-source e)
+              (foldl apply-mark (&identifier-wrap-marks e) marks))))
+        ((gx#syntax-quote::t) e)
+        ((gerbil#AST::t)
+         (lp (&AST-e e) marks (&AST-source e)))
+        (else
+         (if (AST? e)
+           (lp (&AST-e e) marks (&AST-source e))
+           e))))
      ((symbol? e)
-      (make-identifier-wrap e src (reverse marks)))
+      (make-identifier-wrap
+       e src
+       (if (or (null? marks) (null? (cdr marks))) marks (reverse marks))))
      ((null? marks) e)
      ((pair? e)
       (cons (stx-wrap (car e) marks)
             (stx-wrap (cdr e) marks)))
      ((vector? e)
-      (vector-map (cut stx-wrap <> marks) e))
+      (vector-map (lambda (x) (stx-wrap x marks)) e))
      ((box? e)
       (box (stx-wrap (unbox e) marks)))
      (else e))))
 
 (def (stx-wrap stx marks)
-  (foldl (lambda (mark stx) (stx-apply-mark stx mark))
-         stx marks))
+  (let lp ((rest marks) (stx stx))
+    (if (null? rest)
+      stx
+      (lp (cdr rest) (stx-apply-mark stx (car rest))))))
 
 (def (stx-rewrap stx marks)
-  (foldr (lambda (mark stx) (stx-apply-mark stx mark))
-         stx marks))
+  (let recur ((rest marks))
+    (if (null? rest)
+      stx
+      (stx-apply-mark (recur (cdr rest)) (car rest)))))
 
 (def (stx-apply-mark stx mark)
-  (cond
-   ((syntax-quote? stx) stx)
-   ((and (syntax-wrap? stx)
-         (eq? mark (&syntax-wrap-mark stx)))
-    (&AST-e stx))
-   (else
-    (make-syntax-wrap stx (stx-source stx) mark))))
+  (if (##structure? stx)
+    (case (##type-id (##structure-type stx))
+      ((gx#syntax-quote::t) stx)
+      ((gx#syntax-wrap::t)
+       (if (eq? mark (&syntax-wrap-mark stx))
+         (&AST-e stx)
+         (make-syntax-wrap stx (&AST-source stx) mark)))
+      ((gerbil#AST::t gx#identifier-wrap::t)
+       (make-syntax-wrap stx (&AST-source stx) mark))
+      (else
+       (make-syntax-wrap stx (and (AST? stx) (&AST-source stx)) mark)))
+    (make-syntax-wrap stx #f mark)))
 
 (def (apply-mark mark marks)
-  (match marks
-    ([hd . rest]
-     (if (eq? mark hd) rest
-         (cons mark marks)))
-    (else
-     (cons mark marks))))
+  (if (and (pair? marks) (eq? mark (car marks)))
+    (cdr marks)
+    (cons mark marks)))
 
 ;; utilities
 (def (stx-e stx)
-  (cond
-   ((syntax-wrap? stx)
-    (stx-e (&AST-e stx)))
-   ((AST? stx)
-    (&AST-e stx))
-   (else stx)))
+  (let lp ((e stx))
+    (if (##structure? e)
+      (case (##type-id (##structure-type e))
+        ((gx#syntax-wrap::t)
+         (lp (&AST-e e)))
+        ((gerbil#AST::t gx#identifier-wrap::t gx#syntax-quote::t)
+         (&AST-e e))
+        (else
+         (if (AST? e) (&AST-e e) e)))
+      e)))
 
 (def (stx-source stx)
-  (and (AST? stx)
-       (&AST-source stx)))
+  (and (##structure? stx)
+       (case (##type-id (##structure-type stx))
+         ((gerbil#AST::t gx#syntax-wrap::t gx#identifier-wrap::t gx#syntax-quote::t)
+          (&AST-source stx))
+         (else
+          (and (AST? stx) (&AST-source stx))))))
 
 (def (stx-wrap-source stx src)
   (if (or (AST? stx) (not src)) stx

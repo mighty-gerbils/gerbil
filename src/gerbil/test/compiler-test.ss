@@ -8,6 +8,7 @@
         :gerbil/expander
         :gerbil/runtime/syntax
         :gerbil/runtime/init
+        :gerbil/runtime/loader
         (phi: -1 (only-in :gerbil/core/contract make-dispatch-rule)))
 (export compiler-specializer-test
         compiler-safety-test
@@ -945,7 +946,53 @@
                   (lambda (_) (cons '() "")))
                  true))
               (when (file-exists? tmp)
-                (delete-file-or-directory tmp #t)))))))))
+                (delete-file-or-directory tmp #t)))))))
+    (test-case "fast syntax dispatch and loader dir-normalization cache invariants"
+      ;; 1. Fast stx-e, syntax-e, stx-apply-mark, stx-wrap, stx-rewrap, stx-unwrap, syntax->datum
+      (let* ((m1 (gx#make-expander-mark #f #f 0 #f))
+             (m2 (gx#make-expander-mark #f #f 0 #f))
+             (q  (gx#make-syntax-quote 'sealed #f #f []))
+             (w1 (gx#stx-apply-mark 'foo m1))
+             (w2 (gx#stx-apply-mark w1 m1))
+             (wp (gx#stx-wrap '(a b) [m1 m2]))
+             (wr (gx#stx-rewrap 'bar [m1 m2])))
+        ;; Identical mark cancels; syntax-quote stays sealed.
+        (check (gx#stx-e w1) => 'foo)
+        (check w2 => 'foo)
+        (check (gx#stx-apply-mark q m1) => q)
+        (check (gx#syntax->datum wp) => '(a b))
+        (check (gx#stx-e (gx#stx-car wp)) => 'a)
+        (check (gx#stx-e wr) => 'bar)
+        (check (gx#identifier-wrap? (gx#stx-unwrap wr)) => #t))
+      ;; 2. Relative load-path dirs must NEVER be cached across cwd changes;
+      ;;    absolute dirs are cached and invalidated by set-load-path!.
+      (let* ((tmp (create-temporary-directory))
+             (d1  (path-expand "dir1" tmp))
+             (d2  (path-expand "dir2" tmp))
+             (r1  (path-expand "sub" d1))
+             (r2  (path-expand "sub" d2))
+             (saved-cwd (current-directory))
+             (saved-lp (load-path)))
+        (unwind-protect
+          (begin
+            (create-directory* r1)
+            (create-directory* r2)
+            (let ((n-abs (__normalize-load-dir d1)))
+              (check (string-suffix? "/" n-abs) => #t)
+              (check (hash-key? __norm-dir-cache d1) => #t))
+            (current-directory d1)
+            (let ((n-rel1 (__normalize-load-dir "sub")))
+              (check (hash-key? __norm-dir-cache "sub") => #f)
+              (current-directory d2)
+              (let ((n-rel2 (__normalize-load-dir "sub")))
+                (check (equal? n-rel1 n-rel2) => #f)
+                (check (hash-key? __norm-dir-cache "sub") => #f)))
+            (set-load-path! saved-lp)
+            (check (hash-length __norm-dir-cache) => 0))
+          (current-directory saved-cwd)
+          (set-load-path! saved-lp)
+          (when (file-exists? tmp)
+            (delete-file-or-directory tmp #t)))))))
 
 (def compiler-builtins-test
   (test-suite "compiler builtins support"
