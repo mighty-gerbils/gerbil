@@ -30,7 +30,10 @@ static void wake_child(int signo) {
   int saved = errno;
   unsigned char byte = 0;
   (void)signo;
-  if (wake_fd >= 0) (void)write(wake_fd, &byte, 1);
+  if (wake_fd >= 0) {
+    ssize_t n = write(wake_fd, &byte, 1);
+    (void)n;
+  }
   errno = saved;
 }
 
@@ -103,7 +106,8 @@ static void close_extra(void) {
 
 static void child_error(int fd) {
   int error = errno;
-  (void)write(fd, &error, sizeof error);
+  ssize_t n = write(fd, &error, sizeof error);
+  (void)n;
   _exit(127);
 }
 
