@@ -123,6 +123,252 @@
     (unless (zero? status)
       (error "process exited abnormally" program status))))
 
+(def (bach-build-cores)
+  (let (n (string->number (getenv "GERBIL_BUILD_CORES" "1")))
+    (if (and (integer? n) (> n 0)) n 1)))
+
+(def (simple-shell-flags? str)
+  (let (len (string-length str))
+    (let loop ((i 0))
+      (if (< i len)
+        (let (c (string-ref str i))
+          (if (or (eqv? c #\") (eqv? c #\') (eqv? c #\$) (eqv? c #\`) (eqv? c #\\))
+            #f
+            (loop (+ i 1))))
+        #t))))
+
+(def (split-simple-flags str)
+  (and (string? str)
+       (simple-shell-flags? str)
+       (let ((len (string-length str)))
+         (let loop ((i 0) (start #f) (acc []))
+           (cond
+            ((= i len)
+             (reverse (if start (cons (substring str start i) acc) acc)))
+            ((let (c (string-ref str i))
+               (or (eqv? c #\space) (eqv? c #\tab) (eqv? c #\newline) (eqv? c #\return)))
+             (loop (+ i 1) #f
+                   (if start (cons (substring str start i) acc) acc)))
+            (else
+             (loop (+ i 1) (or start i) acc)))))))
+
+(def (query-gambuild-var gambuild var)
+  (let* ((proc (open-process [path: gambuild arguments: [var]
+                                    stdout-redirection: #t
+                                    stderr-redirection: #f]))
+         (out (read-line proc #f))
+         (status (process-status proc)))
+    (close-port proc)
+    (and (zero? status) (string? out) out)))
+
+;; Query gambuild-C once for direct C -> .o compilation flags (inheriting
+;; CORCXXFLAGS_GAMBUILD from the environment). Returns (cc base-flags) or #f
+;; to fall back cleanly to `gsc -obj`.
+(def (bach-obj-config gsc)
+  (cond-expand
+    (visualc #f)
+    (else
+     (let* ((gsc-abs (path-expand gsc))
+            (default-abs (path-expand default-gerbil-gsc))
+            (gambuild (path-expand "bin/gambuild-C" build-home))
+            (incdir (path-expand "include" build-home)))
+       (and (equal? gsc-abs default-abs)
+            (file-exists? gambuild)
+            (file-exists? (path-expand "gambit.h" incdir))
+            (let* ((cc-parts (split-simple-flags (query-gambuild-var gambuild "C_COMPILER")))
+                   (opt-parts (split-simple-flags (query-gambuild-var gambuild "FLAGS_OPT")))
+                   (obj-parts (split-simple-flags (query-gambuild-var gambuild "FLAGS_OBJ")))
+                   (def-parts (split-simple-flags (query-gambuild-var gambuild "DEFS_OBJ"))))
+              (and cc-parts (= (length cc-parts) 1)
+                   opt-parts obj-parts def-parts
+                   [(car cc-parts)
+                    (append opt-parts obj-parts def-parts
+                            [(string-append "-I" incdir)])])))))))
+
+;; Scan only the #ifdef ___LINKER_INFO header block of a gsc-generated .c file
+;; for cc-options meta-info; returns flag list or #f to fall back to `gsc -obj`.
+(def (extract-c-meta-cc-options c-path)
+  (call-with-input-file c-path
+    (lambda (port)
+      (let (first (read-line port))
+        (if (not (equal? first "#ifdef ___LINKER_INFO"))
+          []
+          (let ((cc-prefix " #|*/\"*/\"cc-options|#")
+                (pkg-prefix " #|*/\"*/\"pkg-config"))
+            (let loop ((acc []))
+              (let (line (read-line port))
+                (cond
+                 ((or (eof-object? line) (equal? line "#else"))
+                  (reverse acc))
+                 ((string-prefix? pkg-prefix line)
+                  #f)
+                 ((string-prefix? cc-prefix line)
+                  (let* ((rest (substring line (string-length cc-prefix) (string-length line)))
+                         (val (and (> (string-length rest) 0)
+                                   (eqv? (string-ref rest 0) #\")
+                                   (call-with-input-string rest read)))
+                         (flags (and (string? val) (split-simple-flags val))))
+                    (if flags
+                      (loop (append (reverse flags) acc))
+                      #f)))
+                 (else (loop acc)))))))))))
+
+(def (compile-bach-object gsc obj-cfg obj-cc-flags obj-opts path-c)
+  (let (meta-flags (and obj-cfg (extract-c-meta-cc-options path-c)))
+    (if (and obj-cfg meta-flags)
+      (let ((cc (car obj-cfg))
+            (base-flags (cadr obj-cfg))
+            (path-o (replace-extension-with-object path-c)))
+        (invoke cc
+                [base-flags ... "-c" "-o" path-o
+                 obj-cc-flags ... meta-flags ... path-c]))
+      (invoke gsc ["-obj" obj-opts ... path-c]))))
+
+;; Persistent gsc -i worker loop: resets Gambit compiler state around every
+;; compile-file-to-target call and reports (bach-result seq status diag).
+(def bach-worker-loop-expr
+  (string-append
+   "(let ((proto-in (current-input-port))"
+   "      (proto-out (current-output-port))"
+   "      (saved-cte ##interaction-cte)"
+   "      (saved-features (##cond-expand-features))"
+   "      (saved-rt (##readtable-copy (current-readtable)))"
+   "      (saved-dir (current-directory)))"
+   "  (let loop ()"
+   "    (let ((req (read proto-in)))"
+   "      (if (pair? req)"
+   "        (let* ((seq (car req))"
+   "               (modf (cadr req))"
+   "               (out-c (caddr req))"
+   "               (diag-port (open-output-string))"
+   "               (status"
+   "                (dynamic-wind"
+   "                  (lambda () #f)"
+   "                  (lambda ()"
+   "                    (set! ##interaction-cte saved-cte)"
+   "                    (##cond-expand-features saved-features)"
+   "                    (current-readtable (##readtable-copy saved-rt))"
+   "                    (current-directory saved-dir)"
+   "                    (with-exception-catcher"
+   "                      (lambda (exn)"
+   "                        (display-exception exn diag-port)"
+   "                        (quote err))"
+   "                      (lambda ()"
+   "                        (parameterize ((current-output-port diag-port))"
+   "                          (if (compile-file-to-target modf output: out-c options: (quote (track-scheme)))"
+   "                            (quote ok)"
+   "                            (quote err))))))"
+   "                  (lambda ()"
+   "                    (set! ##interaction-cte saved-cte)"
+   "                    (##cond-expand-features saved-features)"
+   "                    (current-readtable (##readtable-copy saved-rt))"
+   "                    (current-directory saved-dir)))))"
+   "          (write (list (quote bach-result) seq status (get-output-string diag-port)) proto-out)"
+   "          (newline proto-out)"
+   "          (force-output proto-out)"
+   "          (if (eq? status (quote ok))"
+   "            (loop)"
+   "            (exit 1)))))))"))
+
+;; Compile LPT-ordered bach .scm modules to .c (via persistent gsc -i workers)
+;; and immediately to .o (via direct cc), stopping dispatch on first error and
+;; always reaping every worker process cleanly.
+(def (parallel-compile-bach gsc gsc-gx-macros obj-cfg obj-cc-flags obj-opts queue)
+  (let* ((max-workers (min (bach-build-cores) (length queue)))
+         (mu (make-mutex 'bach-queue))
+         (pending queue)
+         (next-seq 0)
+         (first-error #f))
+    (def (pop-next!)
+      (mutex-lock! mu)
+      (let (item (if (or first-error (null? pending))
+                   #f
+                   (let (hd (car pending))
+                     (set! pending (cdr pending))
+                     (set! next-seq (+ next-seq 1))
+                     (cons next-seq hd))))
+        (mutex-unlock! mu)
+        item))
+    (def (record-error! err)
+      (mutex-lock! mu)
+      (unless first-error
+        (set! first-error err))
+      (mutex-unlock! mu))
+    (def (run-worker)
+      (let (proc (open-process
+                  [path: gsc
+                   arguments: ["-i" gsc-gx-macros ... "-e" bach-worker-loop-expr]
+                   stdin-redirection: #t
+                   stdout-redirection: #t
+                   stderr-redirection: #f]))
+        (dynamic-wind
+          (lambda () #f)
+          (lambda ()
+            (let loop ()
+              (let (job (pop-next!))
+                (when job
+                  (let* ((seq (car job))
+                         (path-scm (cdr job))
+                         (path-c (replace-extension-with-c path-scm)))
+                    (write (list seq path-scm path-c) proc)
+                    (newline proc)
+                    (force-output proc)
+                    (let (reply
+                          (let read-loop ()
+                            (let (line (read-line proc))
+                              (cond
+                               ((eof-object? line) line)
+                               ((and (>= (string-length line) 13)
+                                     (string=? (substring line 0 13) "(bach-result "))
+                                (call-with-input-string line read))
+                               (else
+                                (mutex-lock! mu)
+                                (display line (current-error-port))
+                                (newline (current-error-port))
+                                (force-output (current-error-port))
+                                (mutex-unlock! mu)
+                                (read-loop))))))
+                      (if (and (pair? reply)
+                               (eq? (car reply) 'bach-result)
+                               (eqv? (cadr reply) seq))
+                        (let ((status (caddr reply))
+                              (diag (cadddr reply)))
+                          (when (and (string? diag) (> (string-length diag) 0))
+                            (mutex-lock! mu)
+                            (display diag (current-error-port))
+                            (force-output (current-error-port))
+                            (mutex-unlock! mu))
+                          (if (eq? status 'ok)
+                            (let (cc-err (with-catch
+                                          (lambda (exn) exn)
+                                          (lambda ()
+                                            (compile-bach-object gsc obj-cfg obj-cc-flags obj-opts path-c)
+                                            #f)))
+                              (if cc-err
+                                (record-error! cc-err)
+                                (loop)))
+                            (record-error! (list "Compilation error; gsc failed" path-scm))))
+                        (record-error! (list "Compilation error; unexpected gsc worker reply" path-scm reply)))))))))
+          (lambda ()
+            (close-output-port proc)
+            (let (status (process-status proc))
+              (close-input-port proc)
+              (when (and (not (zero? status)) (not first-error))
+                (record-error! (list "Compilation error; gsc worker exited nonzero" status))))))))
+    (when (> max-workers 0)
+      (let (threads
+            (let loop ((i 0) (acc []))
+              (if (= i max-workers)
+                acc
+                (let (th (make-thread run-worker (list 'bach-worker i)))
+                  (thread-start! th)
+                  (loop (+ i 1) (cons th acc))))))
+        (for-each thread-join! threads)
+        (when first-error
+          (if (pair? first-error)
+            (apply error first-error)
+            (raise first-error)))))))
+
 (def (static-file-name mod)
   (path-expand (string-append (string-join (string-split mod #\/) "__") ".scm")
                (path-expand "static" gerbil-libdir)))
@@ -171,7 +417,10 @@
           [])))
   (let* ((debug? (getenv "GERBIL_BUILD_DEBUG" #f))
          (obj-opts (if debug? ["-cc-options" compiler-debug-option] []))
-         ;; Pipeline each module's .scm -> .c -> .o in one job sorted largest
+         (obj-cc-flags (if debug? [compiler-debug-option] []))
+         (gsc (gerbil-gsc))
+         (obj-cfg (bach-obj-config gsc))
+         ;; Pipeline each module's .scm -> .c -> .o in one worker sorted largest
          ;; .scm first (LPT) to avoid the cross-phase barrier and tail stragglers;
          ;; builtin-modules-{c,o} remain in exact topological order for linking.
          (ordered-scms
@@ -182,26 +431,13 @@
                                        (file-info-size (file-info path-scm))))
                                [builtin-modules-scm ... bach-main-scm])))))
     (displayln "... compile " output-bin " modules")
-    (for-each (lambda (path-scm)
-                (let (path-c (replace-extension-with-c path-scm))
-                  (add-compile-job!
-                   (lambda ()
-                     (invoke (gerbil-gsc)
-                             ["-c" "-track-scheme"
-                              gsc-gx-macros ...
-                              path-scm])
-                     (invoke (gerbil-gsc)
-                             ["-obj" obj-opts ... path-c]))
-                   `(compile ,path-scm))))
-              ordered-scms)
-    (execute-pending-compile-jobs!)
+    (parallel-compile-bach gsc gsc-gx-macros obj-cfg obj-cc-flags obj-opts ordered-scms)
     (displayln "... link " output-bin)
-    (invoke (gerbil-gsc)
+    (invoke gsc
             ["-link" "-o" bach-link-c
              builtin-modules-c ...
              bach-main-c])
-    (invoke (gerbil-gsc)
-            ["-obj" obj-opts ... bach-link-c]))
+    (compile-bach-object gsc obj-cfg obj-cc-flags obj-opts bach-link-c))
   (displayln "... build " output-bin)
   (invoke (gerbil-gcc)
           [(link-output-options output-bin) ...
