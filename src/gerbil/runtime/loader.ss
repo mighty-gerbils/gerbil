@@ -49,6 +49,24 @@ namespace: #f
       (let (pkg-bundle (path-expand "libgerbil-bundle.o1" dir))
         (and (##file-exists? pkg-bundle) pkg-bundle)))))
 
+;; Register only bundle module descriptors not already registered in Gambit
+;; (for example by libgerbil.{dylib,so} or static executable linkage), avoiding
+;; descriptor replacement, double initialization, and broken type identity.
+(def (__register-unregistered-module-descrs! descrs)
+  (let (n (##vector-length descrs))
+    (let loop1 ((i 0))
+      (when (##fx< i n)
+        (let* ((descr (##vector-ref descrs i))
+               (refs (##vector-ref descr 0))
+               (m (##vector-length refs)))
+          (let loop2 ((j 0))
+            (when (##fx< j m)
+              (let (ref (##vector-ref refs j))
+                (unless (##lookup-registered-module ref)
+                  (##register-module-descr! ref descr)))
+              (loop2 (##fx+ j 1)))))
+        (loop1 (##fx+ i 1))))))
+
 ;; Lazily map a directory's shared multi-module Gambit bundle (libgerbil-std.o1
 ;; or libgerbil-bundle.o1) once on first demand, registering all bundled modules
 ;; without initializing them until individually requested via ##load-module.
@@ -78,7 +96,7 @@ namespace: #f
                                                    (##vector-ref refs 0))))
                            (if manifest-sym
                              (begin
-                               (##register-module-descrs descrs)
+                               (__register-unregistered-module-descrs! descrs)
                                (##load-module manifest-sym)
                                (let (reg __pending-shared-bundle)
                                  (set! __pending-shared-bundle #f)

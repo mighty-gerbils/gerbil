@@ -12,7 +12,7 @@ namespace: gxc
         "optimize")
 (export compile-module compile-exe gsc-compile-object
         gsc-compile-to-c gsc-compile-dynamic-file gsc-worker-pool-shutdown!
-        extract-pure-loader-deps
+        extract-pure-loader-deps shared-static-std0-name
         call-with-compilation-output read-compilation-output execute-compilation-output)
 
 (extern namespace: #f gerbil-path create-temporary-directory) ;; needed until bootstrap re-generated
@@ -917,16 +917,15 @@ namespace: gxc
            (scm0 (compile-output-file ctx 0 ".scm"))
            (scmrt (compile-output-file ctx #f ".scm"))
            (scms (compile-static-output-file ctx)))
-      (when runtime-code?
-        (compile-scm-file scm0 runtime-code #f scms))
-      (parameterize ((current-compile-gsc-options #f))
-        (compile-scm-file scmrt loader-code))
-      (when (file-exists? scms)
-        (delete-file scms))
       (if runtime-code?
-        (copy-file scm0 scms)
-        (call-with-output-file scms void))
-      (record-compilation-file! scms)))
+        (compile-scm-file scm0 runtime-code #f scms)
+        (begin
+          (when (file-exists? scms)
+            (delete-file scms))
+          (call-with-output-file scms void)
+          (record-compilation-file! scms)))
+      (parameterize ((current-compile-gsc-options #f))
+        (compile-scm-file scmrt loader-code))))
 
   (let (all-modules (cons ctx (lift-nested-modules ctx)))
     (for-each
@@ -1039,6 +1038,11 @@ namespace: gxc
                   (else #f)))
         (pretty-print '(##meta-info cc-options "-D___SINGLE_HOST_LIMIT=8192")))
       (pretty-print code)))
+  (when static-path
+    (when (file-exists? static-path)
+      (delete-file static-path))
+    (copy-file path static-path)
+    (record-compilation-file! static-path))
   (cond
    ((and (current-compile-invoke-gsc) (current-compilation-output))
     => (lambda (output)
@@ -1783,10 +1787,22 @@ namespace: gxc
                (when fallback?
                  (invoke program args environment: environment))))))))))
 
+;; Map a bundle-only std/<mod>~0 relative path to its canonical static module
+;; stem (std__<mod>) so stdlib, libgerbil-std.o1, and libgerbil.{dylib,so}
+;; compile and link one shared -D___DYNAMIC -fPIC object instead of compiling
+;; the same Scheme/C module twice.
+(def (shared-static-std0-name rel)
+  (and (string-prefix? "std/" rel)
+       (string-suffix? "~0" rel)
+       (not (bundle-excluded-std? rel))
+       (string-join
+        (string-split (substring rel 0 (fx- (string-length rel) 2)) #\/)
+        "__")))
+
 ;; Compile each dynamic library .scm once into a relocatable -D___DYNAMIC -fPIC
-;; object under .bundle-obj so build-bundle.ss (for Gerbil's stdlib) and
-;; std/make (for third-party packages) can link a single multi-module shared
-;; bundle without compiling C sources a second time.
+;; object under .bundle-obj (or lib/static for shared std/*~0 modules) so
+;; build-bundle.ss, build-libgerbil.ss, and std/make link without compiling C
+;; sources a second time.
 ;; For Gerbil's own std/* modules (loaders, ~0 runtime, and ~1+ expander phases),
 ;; skip linking redundant standalone .o1 images; loader.ss resolves them directly
 ;; from libgerbil-std.o1 with zero disk SHA-256 reads while still honoring any
@@ -1823,19 +1839,32 @@ namespace: gxc
              (stage-c (path-expand (string-append rel ".c") stage-dir))
              (stage-o (replace-extension-with-object stage-c))
              (stage-ldd (string-append (path-strip-extension stage-c) ".ldd"))
-              (skip-standalone? (and std-build?
-                                     (string-prefix? "std/" rel)
-                                     (not (bundle-excluded-std? rel))))
-              (pure-loader? (and skip-standalone?
-                                 (extract-pure-loader-deps norm-input)
-                                 #t))
-              (out-o1 (string-append (path-strip-extension norm-input) ".o1"))
-              (stub-c (string-append (path-strip-extension stage-c) ".o1_.c"))
-              (stub-o (replace-extension-with-object stub-c))
-              (rpath-dir (path-expand "lib" (or (getenv "GERBIL_PREFIX" #f)
-                                                build-home
-                                                (gerbil-home))))
-              (gambit-libdir (path-expand "lib" (or build-home (gerbil-home)))))
+             (skip-standalone? (and std-build?
+                                    (string-prefix? "std/" rel)
+                                    (not (bundle-excluded-std? rel))))
+             (static-name (and skip-standalone? (shared-static-std0-name rel)))
+             (static-scm (and static-name
+                              (path-expand (string-append "static/" static-name ".scm") libdir)))
+             (shared-static? (and static-scm (file-exists? static-scm)))
+             (compile-scm (if shared-static? static-scm norm-input))
+             (out-c (if shared-static?
+                      (replace-extension-with-c static-scm)
+                      stage-c))
+             (out-o (replace-extension-with-object out-c))
+             (mod-ref (if shared-static?
+                        static-name
+                        (string-append mod-prefix rel)))
+             (pure-loader? (and skip-standalone?
+                                (not shared-static?)
+                                (extract-pure-loader-deps norm-input)
+                                #t))
+             (out-o1 (string-append (path-strip-extension norm-input) ".o1"))
+             (stub-c (string-append (path-strip-extension stage-c) ".o1_.c"))
+             (stub-o (replace-extension-with-object stub-c))
+             (rpath-dir (path-expand "lib" (or (getenv "GERBIL_PREFIX" #f)
+                                               build-home
+                                               (gerbil-home))))
+             (gambit-libdir (path-expand "lib" (or build-home (gerbil-home)))))
         (if pure-loader?
           ;; Pure std/* module loaders are executed directly from the bundle
           ;; manifest via (for-each load-module deps), skipping gsc/gcc and
@@ -1843,7 +1872,10 @@ namespace: gxc
           (for-each (lambda (p) (when (file-exists? p) (delete-file p)))
                     [out-o1 stage-c stage-o stage-ldd])
           (begin
-            (with-driver-mutex (create-directory* (path-directory stage-c)))
+            (with-driver-mutex
+             (begin
+               (create-directory* (path-directory out-c))
+               (create-directory* (path-directory stage-ldd))))
             (let-values (((cc-opts ld-opts link-opts) (split-gsc-compile-args args)))
               (let (dyn-cc-opts (cond-expand
                                   (visualc "-D___DYNAMIC")
@@ -1851,13 +1883,16 @@ namespace: gxc
                 (unwind-protect
                   (begin
                     (gsc-compile-to-c program
-                                      ["-c" "-o" stage-c
-                                       "-module-ref" (string-append mod-prefix rel)
-                                       link-opts ... norm-input]
+                                      ["-c" "-o" out-c
+                                       "-module-ref" mod-ref
+                                       link-opts ... compile-scm]
                                       environment)
-                    (gsc-compile-object program stage-c
+                    (gsc-compile-object program out-c
                                         ["-cc-options" dyn-cc-opts cc-opts ...]
                                         environment)
+                    (when shared-static?
+                      (for-each (lambda (p) (when (file-exists? p) (delete-file p)))
+                                [stage-c stage-o]))
                     (if (pair? ld-opts)
                       (call-with-output-file stage-ldd (cut write ld-opts <>))
                       (when (file-exists? stage-ldd)
@@ -1871,7 +1906,7 @@ namespace: gxc
                         (invoke program
                                 ["-link" "-flat" "-o" stub-c
                                  "-linker-name" (path-strip-directory out-o1)
-                                 stage-c]
+                                 out-c]
                                 environment: environment)
                         (gsc-compile-object program stub-c
                                             ["-cc-options" dyn-cc-opts]
@@ -1882,7 +1917,7 @@ namespace: gxc
                                    [(gerbil-rpath rpath-dir) "-L" gambit-libdir]
                                    (cond-expand (darwin ["-undefined" "dynamic_lookup"]) (else []))) ...
                                  "-o" out-o1
-                                 stage-o stub-o
+                                 out-o stub-o
                                  ld-opts ...]
                                 environment: environment))))
                   (when (file-exists? stub-c) (delete-file stub-c))

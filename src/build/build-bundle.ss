@@ -193,11 +193,28 @@
           (lp next (+ n 1))
           current)))))
 
+;; Resolve canonical (src-scm obj-c obj-o mod-ref) for a bundle entry.
+;; In std-mode?, non-excluded std/<mod>~0 modules share lib/static/std__<mod>.{c,o}
+;; with libgerbil.{dylib,so} so each module is compiled once.
+(def (bundle-entry-targets libdir stage-dir mod-prefix rel std-mode?)
+  (let* ((static-name (and std-mode? (shared-static-std0-name rel)))
+         (static-scm (and static-name
+                          (path-expand (string-append "static/" static-name ".scm") libdir))))
+    (if (and static-scm (file-exists? static-scm))
+      (values static-scm
+              (path-expand (string-append "static/" static-name ".c") libdir)
+              (path-expand (string-append "static/" static-name ".o") libdir)
+              static-name)
+      (values (path-expand (string-append rel ".scm") libdir)
+              (path-expand (string-append rel ".c") stage-dir)
+              (path-expand (string-append rel ".o") stage-dir)
+              (string-append mod-prefix rel)))))
+
 ;; Collect all bundleable modules under root/subdir.
 ;; Each entry is #(rel disk-o-or-#f pure-deps-or-#f):
 ;;   - compiled entry: #(rel disk-o-or-#f #f)
 ;;   - pure manifest loader (bundle-only std/* with no disk .oN): #(rel #f (dep ...))
-(def (collect-bundle-entries root stage-dir subdir std-mode?)
+(def (collect-bundle-entries root stage-dir mod-prefix subdir std-mode?)
   (let ((dir (path-expand subdir root))
         (prefix (path-expand "" (path-normalize root))))
     (def results [])
@@ -216,20 +233,20 @@
                      (rel-scm (substring norm (string-length prefix) (string-length norm)))
                      (rel (path-strip-extension rel-scm))
                      (base-noext (path-strip-extension norm))
-                     (disk-o (latest-compiled-object base-noext))
-                     (stage-c (path-expand (string-append rel ".c") stage-dir))
-                     (stage-o (path-expand (string-append rel ".o") stage-dir)))
+                     (disk-o (latest-compiled-object base-noext)))
                 (when (not (excluded-bundle-rel? rel))
-                  (let (pure-deps (and std-mode?
-                                       (not disk-o)
-                                       (string-prefix? "std/" rel)
-                                       (extract-pure-loader-deps norm)))
-                    (cond
-                     (pure-deps
-                      (set! results (cons (vector rel #f pure-deps) results)))
-                     ((or disk-o
-                          (and (file-exists? stage-c) (file-exists? stage-o)))
-                      (set! results (cons (vector rel disk-o #f) results)))))))))))))
+                  (let-values (((src-scm obj-c obj-o mod-ref)
+                                (bundle-entry-targets prefix stage-dir mod-prefix rel std-mode?)))
+                    (let (pure-deps (and std-mode?
+                                         (not disk-o)
+                                         (string-prefix? "std/" rel)
+                                         (extract-pure-loader-deps norm)))
+                      (cond
+                       (pure-deps
+                        (set! results (cons (vector rel #f pure-deps) results)))
+                       ((or disk-o
+                            (and (file-exists? obj-c) (file-exists? obj-o)))
+                        (set! results (cons (vector rel disk-o #f) results))))))))))))))
     (walk dir)
     (reverse results)))
 
@@ -509,9 +526,9 @@ END
              "-e" include-sharp]
             ["-e" include-sharp]))
          (entries (if std-mode?
-                    (append (collect-bundle-entries libdir stage-dir "gerbil" #t)
-                            (collect-bundle-entries libdir stage-dir "std" #t))
-                    (collect-bundle-entries libdir stage-dir "." #f)))
+                    (append (collect-bundle-entries libdir stage-dir mod-prefix "gerbil" #t)
+                            (collect-bundle-entries libdir stage-dir mod-prefix "std" #t))
+                    (collect-bundle-entries libdir stage-dir mod-prefix "." #f)))
          (compiled-entries (filter (lambda (e) (not (vector-ref e 2))) entries))
          (pure-entries (filter (lambda (e) (vector-ref e 2)) entries))
          (cc-opts #f)
@@ -524,23 +541,23 @@ END
                (length compiled-entries) " compiled, " (length pure-entries) " manifest loaders)")
     (for-each
       (lambda (entry)
-        (let* ((rel (vector-ref entry 0))
-               (scm (path-expand (string-append rel ".scm") libdir))
-               (stage-c (path-expand (string-append rel ".c") stage-dir))
-               (stage-o (path-expand (string-append rel ".o") stage-dir)))
-          (if (and (file-exists? stage-c)
-                   (file-exists? stage-o)
-                   (not (file-newer? scm stage-o)))
-            (set! reused (+ reused 1))
-            (begin
-              (unless cc-opts
-                (set! cc-opts (bundle-cc-options libdir #f))
-                (set! phi-cc-opts (bundle-cc-options libdir #t)))
-              (set! compiled (+ compiled 1))
-              (create-directory* (path-directory stage-c))
-              (let (sz (with-catch (lambda (_) 0)
-                         (lambda () (file-info-size (file-info scm)))))
-                (set! to-compile (cons (vector sz rel scm stage-c (phi-rel? rel)) to-compile)))))))
+        (let (rel (vector-ref entry 0))
+          (let-values (((src-scm obj-c obj-o mod-ref)
+                        (bundle-entry-targets libdir stage-dir mod-prefix rel std-mode?)))
+            (if (and (file-exists? obj-c)
+                     (file-exists? obj-o)
+                     (not (file-newer? src-scm obj-o)))
+              (set! reused (+ reused 1))
+              (begin
+                (unless cc-opts
+                  (set! cc-opts (bundle-cc-options libdir #f))
+                  (set! phi-cc-opts (bundle-cc-options libdir #t)))
+                (set! compiled (+ compiled 1))
+                (create-directory* (path-directory obj-c))
+                (let (sz (with-catch (lambda (_) 0)
+                           (lambda () (file-info-size (file-info src-scm)))))
+                  (set! to-compile
+                    (cons (vector sz rel src-scm obj-c mod-ref (phi-rel? rel)) to-compile))))))))
       compiled-entries)
     ;; Schedule largest .scm files first (LPT) so heavy core/expander modules
     ;; start immediately rather than forming a straggler tail.
@@ -548,17 +565,18 @@ END
       (lambda (item)
         (let ((rel (vector-ref item 1))
               (scm (vector-ref item 2))
-              (stage-c (vector-ref item 3))
-              (phi? (vector-ref item 4)))
+              (obj-c (vector-ref item 3))
+              (mod-ref (vector-ref item 4))
+              (phi? (vector-ref item 5)))
           (add-compile-job!
            (lambda ()
              (gsc-compile-to-c gsc
-                               ["-c" "-o" stage-c
-                                "-module-ref" (string-append mod-prefix rel)
+                               ["-c" "-o" obj-c
+                                "-module-ref" mod-ref
                                 "-target" "C"
                                 gsc-gx-macros ...
                                 scm])
-             (gsc-compile-object gsc stage-c ["-cc-options" (if phi? phi-cc-opts cc-opts)]))
+             (gsc-compile-object gsc obj-c ["-cc-options" (if phi? phi-cc-opts cc-opts)]))
            `(bundle-compile ,rel))))
       (list-sort (lambda (a b) (> (vector-ref a 0) (vector-ref b 0))) to-compile))
     (unwind-protect
@@ -578,16 +596,26 @@ END
                               (pure-deps (vector-ref entry 2)))
                           (if pure-deps
                             [rel #f pure-deps]
-                            [rel (string->symbol (string-append mod-prefix rel))
-                                 (hash-get digest-tbl rel)])))
+                            (let-values (((src-scm obj-c obj-o mod-ref)
+                                          (bundle-entry-targets libdir stage-dir mod-prefix rel std-mode?)))
+                              [rel (string->symbol mod-ref)
+                                   (hash-get digest-tbl rel)]))))
                       entries))
            (manifest-scm (path-expand "__bundle_manifest.scm" stage-dir))
            (manifest-c (path-expand "__bundle_manifest.c" stage-dir))
            (link-c (path-expand (string-append bundle-name "_.c") stage-dir))
            (rsp-file (path-expand "objects.rsp" stage-dir))
-           (rel-cs (append (map (lambda (rel) (string-append rel ".c")) rels)
+           (rel-cs (append (map (lambda (rel)
+                                  (let-values (((src-scm obj-c obj-o mod-ref)
+                                                (bundle-entry-targets libdir stage-dir mod-prefix rel std-mode?)))
+                                    obj-c))
+                                rels)
                            ["__bundle_manifest.c"]))
-           (rel-os (append (map (lambda (rel) (string-append rel ".o")) rels)
+           (rel-os (append (map (lambda (rel)
+                                  (let-values (((src-scm obj-c obj-o mod-ref)
+                                                (bundle-entry-targets libdir stage-dir mod-prefix rel std-mode?)))
+                                    obj-o))
+                                rels)
                            ["__bundle_manifest.o" (string-append bundle-name "_.o")]))
            (ldd-path (path-expand "libgerbil.ldd" gerbil-libdir))
            (libgerbil-ld-opts (if (and std-mode? (file-exists? ldd-path))

@@ -374,9 +374,17 @@
                                         scm-path]))
                    (when need-o?
                      (displayln "... compile " c-path)
-                     (gsc-compile-object gsc
-                                         c-path
-                                         ["-cc-options" cc-options])))))))
+                     (let ((obj-cc-opts
+                            (if (string-prefix? "std__" (path-strip-directory c-path))
+                              (string-append
+                               (cond-expand
+                                 (visualc "-D___DYNAMIC ")
+                                 (else "-D___DYNAMIC -fPIC "))
+                               cc-options)
+                              cc-options)))
+                       (gsc-compile-object gsc
+                                           c-path
+                                           ["-cc-options" obj-cc-opts]))))))))
           (wg-wait! wg))
         (gsc-worker-pool-shutdown!)))
 

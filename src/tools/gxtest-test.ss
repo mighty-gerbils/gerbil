@@ -356,9 +356,17 @@
                   (check status => 0)
                   (check (and (pregexp-match "ready \\{\"ok\":true\\}" output) #t) => #t)
                   ;; Verify all std/* phases load directly from libgerbil-std.o1
-                  ;; without needing redundant standalone .o1 images on disk.
-                  (check (file-exists? (path-expand "~~lib/std/encoding/json~0.o1")) => #f)
-                  (check (file-exists? (path-expand "~~lib/std/encoding/json.o1")) => #f))
+                  ;; without needing redundant standalone .o1 images on disk, and
+                  ;; share static/std__*.o with libgerbil without double-registration.
+                  (check (file-exists? (path-expand "~~lib/std/make~0.o1")) => #f)
+                  (check (file-exists? (path-expand "~~lib/std/make.o1")) => #f)
+                  (check (file-exists? (path-expand "~~lib/static/std__make.o")) => #t)
+                  (let* ((prev-mod (##lookup-registered-module 'std__make))
+                         (_ (load-module "std/make~0"))
+                         (after-mod (##lookup-registered-module 'std__make)))
+                    (check (not (not after-mod)) => #t)
+                    (when prev-mod
+                      (check (eq? prev-mod after-mod) => #t))))
                 ;; Verify third-party packages built with std/make emit and load
                 ;; their own libgerbil-bundle.o1 alongside libgerbil-std.o1.
                 (let* ((pkg-src (path-expand "pkg-src" directory))
