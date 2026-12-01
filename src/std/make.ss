@@ -283,10 +283,12 @@ TODO:
         obj))))
 
 ;; Ensure every emitted Scheme phase for a C-target module has an up-to-date
-;; compiled .oN image (or staged .bundle-obj/.o object for Gerbil's own std/*)
+;; compiled .oN image, staged .bundle-obj/.o object, or pure manifest loader
 ;; so retries after an interrupted gsc build do not succeed with missing native
 ;; phase products.
-(def (gxc-native-outputs-ready? mod settings)
+(def (gxc-native-outputs-ready? mod settings
+                                (pkg-bundle-dir #f)
+                                (on-bundle-stale! #f))
   (if (eq? (settings-target settings) 'C)
     (let* ((ssi (library-path mod ".ssi" settings))
            (dir (path-directory ssi))
@@ -299,10 +301,13 @@ TODO:
            (build-home (getenv "GERBIL_BUILD_PREFIX" #f))
            (build-lib (and build-home
                            (path-expand "" (path-normalize (path-expand "lib" build-home)))))
-           (norm-dir (and build-lib (file-exists? dir) (path-normalize dir)))
+           (norm-dir (and (file-exists? dir) (path-normalize dir)))
+           (pkg-bundle (and pkg-bundle-dir
+                            (path-expand "libgerbil-bundle.o1" pkg-bundle-dir)))
+           (pkg-bundle-exists? (and pkg-bundle (file-exists? pkg-bundle)))
            (std-stage-obj
             (lambda (base-name)
-              (and norm-dir
+              (and build-lib norm-dir
                    (let (norm-base (path-expand base-name norm-dir))
                      (and (string-prefix? (string-append build-lib "std/") norm-base)
                           (let* ((rel (substring norm-base
@@ -311,37 +316,79 @@ TODO:
                                  (obj (path-expand (string-append rel ".o")
                                                    (path-expand ".bundle-obj" build-home))))
                             (and (file-exists? obj) obj)))))))
-           (loader-obj (or (latest-compiled-object loader-base)
-                           (std-stage-obj stem)))
-           (effective-runtime-obj (or (latest-compiled-object runtime-base)
-                                      (std-stage-obj (string-append stem "~0"))))
+           (pkg-stage-obj
+            (lambda (base-name)
+              (and pkg-bundle-dir norm-dir
+                   (let (norm-base (path-expand base-name norm-dir))
+                     (and (string-prefix? pkg-bundle-dir norm-base)
+                          (let* ((rel (substring norm-base
+                                                 (string-length pkg-bundle-dir)
+                                                 (string-length norm-base)))
+                                 (obj (path-expand (string-append rel ".o")
+                                                   (path-expand ".bundle-obj" pkg-bundle-dir))))
+                            (and (file-exists? obj) obj)))))))
+           (phase-ready?
+            (lambda (scm)
+              (let* ((base-path (path-strip-extension scm))
+                     (base-name (path-strip-directory base-path))
+                     (disk-obj (latest-compiled-object base-path)))
+                (cond
+                 (disk-obj
+                  (not (file-newer? scm disk-obj)))
+                 ((std-stage-obj base-name)
+                  => (lambda (obj) (not (file-newer? scm obj))))
+                 ((pkg-stage-obj base-name)
+                  => (lambda (obj)
+                       (and (not (file-newer? scm obj))
+                            (begin
+                              (when (and on-bundle-stale!
+                                         pkg-bundle-exists?
+                                         (file-newer? obj pkg-bundle))
+                                (on-bundle-stale!))
+                              #t))))
+                 ((and (or pkg-bundle-dir
+                           (and build-lib norm-dir
+                                (string-prefix? (string-append build-lib "std/") norm-dir)))
+                       (extract-pure-loader-deps scm))
+                  (when (and on-bundle-stale!
+                             pkg-bundle-exists?
+                             (file-newer? scm pkg-bundle))
+                    (on-bundle-stale!))
+                  #t)
+                 (else #f)))))
            (phase-prefix (string-append stem "~")))
       (and (file-exists? dir)
-           loader-obj
-           (or (not (file-exists? loader-scm))
-               (not (file-newer? loader-scm loader-obj)))
+           (if (file-exists? loader-scm)
+             (phase-ready? loader-scm)
+             (and (or (latest-compiled-object loader-base)
+                      (std-stage-obj stem)
+                      (pkg-stage-obj stem))
+                  #t))
            (or (not (file-exists? static-scm))
                (zero? (file-info-size (file-info static-scm)))
-               (and effective-runtime-obj
-                    (or (not (file-exists? runtime-scm))
-                        (not (file-newer? runtime-scm effective-runtime-obj)))))
+               (if (file-exists? runtime-scm)
+                 (phase-ready? runtime-scm)
+                 (and (or (latest-compiled-object runtime-base)
+                          (std-stage-obj (string-append stem "~0"))
+                          (pkg-stage-obj (string-append stem "~0")))
+                      #t)))
            (andmap
             (lambda (name)
               (if (and (string-prefix? phase-prefix name)
                        (string-suffix? ".scm" name))
-                (let* ((scm (path-expand name dir))
-                       (base (path-strip-extension name))
-                       (obj (or (latest-compiled-object (path-strip-extension scm))
-                                (std-stage-obj base))))
-                  (and obj (not (file-newer? scm obj))))
+                (phase-ready? (path-expand name dir))
                 #t))
             (directory-files dir))))
     #t))
 
-(def (spec-outputs-complete? spec settings)
+(def (spec-outputs-complete? spec settings
+                             (pkg-bundle-dir #f)
+                             (on-bundle-stale! #f))
   (match spec
-    ((? string? modf) (gxc-native-outputs-ready? modf settings))
-    ([gxc: modf . _] (gxc-native-outputs-ready? modf settings))
+    ((? string? modf)
+     (gxc-native-outputs-ready? modf settings pkg-bundle-dir on-bundle-stale!))
+    ([gxc: modf . _]
+     (gxc-native-outputs-ready? modf settings pkg-bundle-dir on-bundle-stale!))
     (else #t)))
 
 (def (make-build buildspec-in settings)
@@ -401,9 +448,14 @@ TODO:
            (string->symbol file)))))
 
     ;; does the spec need building?
+    (def bundle-stale? #f)
+    (def pkg-bundle-path
+      (and pkg-bundle-dir (path-expand "libgerbil-bundle.o1" pkg-bundle-dir)))
+    (def (mark-bundle-stale!)
+      (set! bundle-stale? #t))
     (def (build? spec)
       (or (settings-force settings)
-          (not (spec-outputs-complete? spec settings))
+          (not (spec-outputs-complete? spec settings pkg-bundle-dir mark-bundle-stale!))
           (let ((inputs (spec-inputs spec settings))
                 (outputs (spec-outputs spec settings)))
             (or (ormap (lambda (f) (not (and f (file-exists? f))))
@@ -548,20 +600,21 @@ TODO:
       ;; and wait for the workers to complete
       (for-each thread-join! workers)
       ;; Drain parallel gsc compile jobs before linking the shared package bundle
-      ;; so all staged .c/.o/.ldd objects and .o1 images exist on disk.
-      (when (> (settings-parallelize settings) 1)
-        (execute-pending-compile-jobs!))
-      ;; If third-party dynamic objects were staged, link a shared package bundle
-      ;; only when at least one spec was rebuilt or the bundle does not exist yet.
-      (when (and pkg-bundle-dir
-                 (or rebuilt-any?
-                     (not (file-exists? (path-expand "libgerbil-bundle.o1" pkg-bundle-dir)))))
-        (with-catch
-         (lambda (exn)
-           (displayln "*** WARNING failed to link shared package bundle in "
-                      pkg-bundle-dir ": " exn))
-         (lambda ()
-           (build-directory-bundle! pkg-bundle-dir))))))))
+      ;; so all staged .c/.o/.ldd objects exist on disk.
+      (unwind-protect
+        (begin
+          (when (> (settings-parallelize settings) 1)
+            (execute-pending-compile-jobs!))
+          ;; Link the shared package bundle when any spec was rebuilt, any
+          ;; staged object / pure loader is newer than the existing bundle, or
+          ;; the bundle does not exist yet.
+          (when (and pkg-bundle-dir
+                     (or rebuilt-any?
+                         bundle-stale?
+                         (not (file-exists? pkg-bundle-path))))
+            (build-directory-bundle! pkg-bundle-dir)))
+        (when pkg-bundle-dir
+          (gsc-worker-pool-shutdown!)))))))
 
 (def (bundle-find-executable name)
   (let loop ((dirs (string-split (getenv "PATH" "") #\:)))
@@ -624,129 +677,153 @@ TODO:
            (loop tail seen (cons flag acc)))))
       (else (reverse acc)))))
 
-;; Link staged dynamic objects under <libdir>/.bundle-obj into
-;; <libdir>/libgerbil-bundle.o1 when at least two modules are present.
+;; Link staged dynamic objects and pure manifest loaders under <libdir> into
+;; <libdir>/libgerbil-bundle.o1 whenever at least one bundleable module exists.
 (def (build-directory-bundle! libdir-in)
   (let* ((libdir (path-expand "" (path-normalize (path-expand libdir-in))))
          (stage-dir (path-expand ".bundle-obj" libdir)))
-    (when (file-exists? stage-dir)
-      (let ((entries [])
-            (ld-opts [])
-            (stage-prefix (path-expand "" (path-normalize stage-dir))))
-        (def (walk path)
-          (when (file-exists? path)
-            (let (base (path-strip-directory path))
+    (let ((entries [])
+          (ld-opts []))
+      (def (walk path)
+        (when (file-exists? path)
+          (let (base (path-strip-directory path))
+            (unless (or (string-prefix? "." base)
+                        (string-suffix? ".dSYM" base)
+                        (equal? base "static"))
               (cond
                ((eq? (file-type path) 'directory)
                 (for-each (lambda (n) (walk (path-expand n path)))
                           (list-sort string<? (directory-files path))))
-               ((and (string-suffix? ".o" base)
-                     (not (string-prefix? "__bundle_" base))
-                     (not (string-suffix? ".o1_.o" base))
-                     (not (string-suffix? "libgerbil-bundle.o1_.o" base)))
+               ((string-suffix? ".scm" base)
                 (let* ((norm (path-normalize path))
-                       (rel-o (substring norm (string-length stage-prefix) (string-length norm)))
-                       (rel (path-strip-extension rel-o))
-                       (c-file (string-append (path-strip-extension norm) ".c"))
-                       (ldd-file (string-append (path-strip-extension norm) ".ldd"))
-                       (disk-o (latest-compiled-object (path-expand rel libdir))))
-                  (when (and (file-exists? c-file) disk-o)
-                    (set! entries (cons (cons rel disk-o) entries))
+                       (rel-scm (substring norm (string-length libdir) (string-length norm)))
+                       (rel (path-strip-extension rel-scm))
+                       (disk-o (latest-compiled-object (path-strip-extension norm)))
+                       (stage-c (path-expand (string-append rel ".c") stage-dir))
+                       (stage-o (path-expand (string-append rel ".o") stage-dir))
+                       (ldd-file (path-expand (string-append rel ".ldd") stage-dir))
+                       (pure-deps (and (not disk-o) (extract-pure-loader-deps norm))))
+                  (cond
+                   (pure-deps
+                    (set! entries (cons (vector rel #f pure-deps) entries)))
+                   ((and (file-exists? stage-c) (file-exists? stage-o))
+                    (set! entries (cons (vector rel disk-o #f) entries))
                     (when (file-exists? ldd-file)
                       (let (flags (call-with-input-file ldd-file read))
                         (when (list? flags)
-                          (set! ld-opts (append (reverse flags) ld-opts))))))))))))
-        (walk stage-dir)
-        (let ((entries (reverse entries)))
-          (when (>= (length entries) 2)
-            (let* ((pkg-tag (number->string (equal?-hash libdir) 16))
-                   (mod-prefix (string-append "gerbil-pkg:" pkg-tag ":"))
-                   (manifest-ref (string-append "gerbil-pkg:" pkg-tag ":manifest"))
-                   (bundle-name "libgerbil-bundle.o1")
-                   (gsc (or (getenv "GERBIL_GSC" #f) default-gambit-gsc))
-                   (gcc (or (getenv "GERBIL_GCC" #f)
-                            (getenv "CC" #f)
-                            (cond-expand (visualc "cl") (else "gcc"))))
-                   (gambit-libdir (path-expand "lib" (gerbil-home)))
-                   (gambit-sharp (path-expand "_gambit#.scm" gambit-libdir))
-                   (include-sharp (string-append "(include " (object->string gambit-sharp) ")"))
-                   (gsc-gx-macros
-                    (if (gerbil-runtime-smp?)
-                      ["-e" "(define-cond-expand-feature|enable-smp|)" "-e" include-sharp]
-                      ["-e" include-sharp]))
-                   (dyn-cc-opts (cond-expand (visualc "-D___DYNAMIC") (else "-D___DYNAMIC -fPIC")))
-                   (rels (map car entries))
-                   (digests (bundle-file-digests (map cdr entries)))
-                   (rows (map (lambda (entry digest)
-                                (let ((rel (car entry)))
-                                  [rel (string->symbol (string-append mod-prefix rel)) digest]))
-                              entries digests))
-                   (manifest-scm (path-expand "__bundle_manifest.scm" stage-dir))
-                   (manifest-c (path-expand "__bundle_manifest.c" stage-dir))
-                   (rsp-file (path-expand "objects.rsp" stage-dir))
-                   (rel-cs (append (map (lambda (r) (string-append r ".c")) rels)
-                                   ["__bundle_manifest.c"]))
-                   (rel-os (append (map (lambda (r) (string-append r ".o")) rels)
-                                   ["__bundle_manifest.o" (string-append bundle-name "_.o")]))
-                   (shared? (enable-shared?))
-                   (final-ld-opts
-                    (bundle-dedupe-flags
-                     (if shared?
-                       (append (reverse ld-opts) ["-lgambit"])
-                       (filter (lambda (f) (not (equal? f "-lgambit")))
-                               (reverse ld-opts)))))
-                   (tmp-out (path-expand (string-append bundle-name ".tmp") stage-dir))
-                   (final-out (path-expand bundle-name libdir)))
-              (call-with-output-file manifest-scm
-                (lambda (port)
-                  (write
-                   `(let ((entries (make-table test: equal?)))
-                      (for-each (lambda (row)
-                                  (table-set! entries (car row) (cdr row)))
-                                ',rows)
-                      (__register-shared-bundle!
-                       (lambda (modpath)
-                         (and (table-ref entries modpath #f) #t))
-                       (lambda (modpath)
-                         (let ((row (table-ref entries modpath #f)))
-                           (and row (begin (##load-module (car row)) #t))))
-                       (lambda (modpath disk-path)
-                         (let ((row (table-ref entries modpath #f)))
-                           (and row
-                                (cadr row)
-                                (__shared-bundle-file-matches? disk-path (cadr row))
-                                (begin (##load-module (car row)) disk-path))))))
-                   port)
-                  (newline port)))
-              (bundle-invoke gsc ["-c" "-o" manifest-c
-                                  "-module-ref" manifest-ref
-                                  "-target" "C"
-                                  gsc-gx-macros ...
-                                  manifest-scm])
-              (gsc-compile-object gsc manifest-c ["-cc-options" dyn-cc-opts])
-              (parameterize ((current-directory stage-dir))
-                (bundle-invoke gsc ["-link" "-flat"
-                                    "-o" (string-append bundle-name "_.c")
-                                    "-linker-name" bundle-name
-                                    rel-cs ...])
-                (gsc-compile-object gsc (string-append bundle-name "_.c")
-                                    ["-cc-options" dyn-cc-opts])
-                (call-with-output-file rsp-file
-                  (lambda (port)
-                    (for-each (lambda (o) (display o port) (newline port)) rel-os)))
-                (bundle-invoke gcc
-                               [(cond-expand (darwin ["-bundle" "-Wl,-S"])
-                                             (linux ["-shared" "-Wl,--strip-debug"])
-                                             (else ["-shared"])) ...
-                                (if shared?
-                                  [(string-append (cond-expand (darwin "-Wl,-rpath,") (else "-Wl,-rpath="))
-                                                  gambit-libdir)
-                                   "-L" gambit-libdir]
-                                  (cond-expand (darwin ["-undefined" "dynamic_lookup"]) (else []))) ...
-                                "-o" tmp-out
-                                (string-append "@" rsp-file)
-                                final-ld-opts ...]))
-              (rename-file tmp-out final-out #t))))))))
+                          (set! ld-opts (append (reverse flags) ld-opts))))))))))))))
+      (walk libdir)
+      (let* ((entries (reverse entries))
+             (compiled-entries (filter (lambda (e) (not (vector-ref e 2))) entries))
+             (pure-entries (filter (lambda (e) (vector-ref e 2)) entries)))
+        (when (or (pair? compiled-entries) (pair? pure-entries))
+          (create-directory* stage-dir)
+          (let* ((pkg-tag (number->string (equal?-hash libdir) 16))
+                 (mod-prefix (string-append "gerbil-pkg:" pkg-tag ":"))
+                 (manifest-ref (string-append "gerbil-pkg:" pkg-tag ":manifest"))
+                 (bundle-name "libgerbil-bundle.o1")
+                 (gsc (or (getenv "GERBIL_GSC" #f) default-gambit-gsc))
+                 (gcc (or (getenv "GERBIL_GCC" #f)
+                          (getenv "CC" #f)
+                          (cond-expand (visualc "cl") (else "gcc"))))
+                 (gambit-libdir (path-expand "lib" (gerbil-home)))
+                 (gambit-sharp (path-expand "_gambit#.scm" gambit-libdir))
+                 (include-sharp (string-append "(include " (object->string gambit-sharp) ")"))
+                 (gsc-gx-macros
+                  (if (gerbil-runtime-smp?)
+                    ["-e" "(define-cond-expand-feature|enable-smp|)" "-e" include-sharp]
+                    ["-e" include-sharp]))
+                 (dyn-cc-opts (cond-expand (visualc "-D___DYNAMIC") (else "-D___DYNAMIC -fPIC")))
+                 (rels (map (lambda (e) (vector-ref e 0)) compiled-entries))
+                 (disk-entries (filter (lambda (e) (vector-ref e 1)) compiled-entries))
+                 (digest-tbl (make-hash-table))
+                 (_ (when (pair? disk-entries)
+                      (for-each (lambda (entry digest)
+                                  (hash-put! digest-tbl (vector-ref entry 0) digest))
+                                disk-entries
+                                (bundle-file-digests
+                                 (map (lambda (e) (vector-ref e 1)) disk-entries)))))
+                 (rows (map (lambda (entry)
+                              (let ((rel (vector-ref entry 0))
+                                    (pure-deps (vector-ref entry 2)))
+                                (if pure-deps
+                                  [rel #f pure-deps]
+                                  [rel (string->symbol (string-append mod-prefix rel))
+                                       (hash-get digest-tbl rel)])))
+                            entries))
+                 (manifest-scm (path-expand "__bundle_manifest.scm" stage-dir))
+                 (manifest-c (path-expand "__bundle_manifest.c" stage-dir))
+                 (rsp-file (path-expand "objects.rsp" stage-dir))
+                 (rel-cs (append (map (lambda (r) (string-append r ".c")) rels)
+                                 ["__bundle_manifest.c"]))
+                 (rel-os (append (map (lambda (r) (string-append r ".o")) rels)
+                                 ["__bundle_manifest.o" (string-append bundle-name "_.o")]))
+                 (shared? (enable-shared?))
+                 (final-ld-opts
+                  (bundle-dedupe-flags
+                   (if shared?
+                     (append (reverse ld-opts) ["-lgambit"])
+                     (filter (lambda (f) (not (equal? f "-lgambit")))
+                             (reverse ld-opts)))))
+                 (tmp-out (path-expand (string-append bundle-name ".tmp") stage-dir))
+                 (final-out (path-expand bundle-name libdir)))
+            (call-with-output-file manifest-scm
+              (lambda (port)
+                (write
+                 `(let ((entries (make-table test: equal?)))
+                    (for-each (lambda (row)
+                                (table-set! entries (car row) (cdr row)))
+                              ',rows)
+                    (__register-shared-bundle!
+                     (lambda (modpath)
+                       (and (table-ref entries modpath #f) #t))
+                     (lambda (modpath)
+                       (let ((row (table-ref entries modpath #f)))
+                         (and row
+                              (if (car row)
+                                (begin (##load-module (car row)) #t)
+                                (begin (for-each load-module (cadr row)) #t)))))
+                     (lambda (modpath disk-path)
+                       (let ((row (table-ref entries modpath #f)))
+                         (and row
+                              (car row)
+                              (cadr row)
+                              (__shared-bundle-file-matches? disk-path (cadr row))
+                              (begin (##load-module (car row)) disk-path))))))
+                 port)
+                (newline port)))
+            (unwind-protect
+              (begin
+                (gsc-compile-to-c gsc ["-c" "-o" manifest-c
+                                       "-module-ref" manifest-ref
+                                       "-target" "C"
+                                       gsc-gx-macros ...
+                                       manifest-scm])
+                (gsc-compile-object gsc manifest-c ["-cc-options" dyn-cc-opts])
+                (parameterize ((current-directory stage-dir))
+                  (bundle-invoke gsc ["-link" "-flat"
+                                      "-o" (string-append bundle-name "_.c")
+                                      "-linker-name" bundle-name
+                                      rel-cs ...])
+                  (gsc-compile-object gsc (string-append bundle-name "_.c")
+                                      ["-cc-options" dyn-cc-opts])
+                  (call-with-output-file rsp-file
+                    (lambda (port)
+                      (for-each (lambda (o) (display o port) (newline port)) rel-os)))
+                  (bundle-invoke gcc
+                                 [(cond-expand (darwin ["-bundle" "-Wl,-S"])
+                                               (linux ["-shared" "-Wl,--strip-debug"])
+                                               (else ["-shared"])) ...
+                                  (if shared?
+                                    [(string-append (cond-expand (darwin "-Wl,-rpath,") (else "-Wl,-rpath="))
+                                                    gambit-libdir)
+                                     "-L" gambit-libdir]
+                                    (cond-expand (darwin ["-undefined" "dynamic_lookup"]) (else []))) ...
+                                  "-o" tmp-out
+                                  (string-append "@" rsp-file)
+                                  final-ld-opts ...]))
+                (rename-file tmp-out final-out #t))
+              (gsc-worker-pool-shutdown!))))))))
 
 ;; Dependencies may have been rebuilt since an earlier freshness check, including
 ;; in this invocation. Always observe the current file and library timestamps.

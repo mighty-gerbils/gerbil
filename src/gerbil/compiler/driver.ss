@@ -1717,6 +1717,14 @@ namespace: gxc
           (lp (fx1+ n))
           candidate)))))
 
+(def (delete-compiled-objects! base)
+  (let (prefix (string-append base ".o"))
+    (let lp ((n 1))
+      (let (candidate (string-append prefix (number->string n)))
+        (when (file-exists? candidate)
+          (delete-file candidate)
+          (lp (fx1+ n)))))))
+
 (def (split-gsc-standalone-args args)
   (let loop ((rest args) (cc []) (ld []) (link []))
     (match rest
@@ -1833,10 +1841,11 @@ namespace: gxc
 ;; object under .bundle-obj (or lib/static for shared std/*~0 modules) so
 ;; build-bundle.ss, build-libgerbil.ss, and std/make link without compiling C
 ;; sources a second time.
-;; For Gerbil's own std/* modules (loaders, ~0 runtime, and ~1+ expander phases),
+;; For bundle-managed libraries (Gerbil's own std/*, core/base, and downstream
+;; std/make packages under pkg-libdir), skip compiling pure loader shims and
 ;; skip linking redundant standalone .o1 images; loader.ss resolves them directly
-;; from libgerbil-std.o1 with zero disk SHA-256 reads while still honoring any
-;; manual disk .o1 override.
+;; from libgerbil-std.o1 / libgerbil-bundle.o1 with zero disk SHA-256 reads while
+;; still honoring any manual standalone gxc disk .oN override.
 (def (gsc-compile-dynamic-file program input phi? args (environment #f))
   (let* ((build-home (getenv "GERBIL_BUILD_PREFIX" #f))
          (pkg-libdir (current-compile-bundle-libdir))
@@ -1874,11 +1883,12 @@ namespace: gxc
              (stage-c (path-expand (string-append rel ".c") stage-dir))
              (stage-o (replace-extension-with-object stage-c))
              (stage-ldd (string-append (path-strip-extension stage-c) ".ldd"))
-             (skip-standalone? (and std-build?
-                                    (or (and (string-prefix? "std/" rel)
-                                             (not (bundle-excluded-std? rel)))
-                                        (bundle-only-gerbil-rel? rel phi?))))
-             (static-name (and skip-standalone? (shared-static-std0-name rel)))
+             (skip-standalone? (or (and pkg-libdir #t)
+                                   (and std-build?
+                                        (or (and (string-prefix? "std/" rel)
+                                                 (not (bundle-excluded-std? rel)))
+                                            (bundle-only-gerbil-rel? rel phi?)))))
+             (static-name (and std-build? skip-standalone? (shared-static-std0-name rel)))
              (static-scm (and static-name
                               (path-expand (string-append "static/" static-name ".scm") libdir)))
              (shared-static? (and static-scm (file-exists? static-scm)))
@@ -1894,7 +1904,8 @@ namespace: gxc
                                 (not shared-static?)
                                 (extract-pure-loader-deps norm-input)
                                 #t))
-             (out-o1 (string-append (path-strip-extension norm-input) ".o1"))
+             (out-base (path-strip-extension norm-input))
+             (out-o1 (string-append out-base ".o1"))
              (stub-c (string-append (path-strip-extension stage-c) ".o1_.c"))
              (stub-o (replace-extension-with-object stub-c))
              (rpath-dir (path-expand "lib" (or (getenv "GERBIL_PREFIX" #f)
@@ -1902,11 +1913,13 @@ namespace: gxc
                                                (gerbil-home))))
              (gambit-libdir (path-expand "lib" (or build-home (gerbil-home)))))
         (if pure-loader?
-          ;; Pure std/* module loaders are executed directly from the bundle
-          ;; manifest via (for-each load-module deps), skipping gsc/gcc and
-          ;; removing any stale compiled artifacts.
-          (for-each (lambda (p) (when (file-exists? p) (delete-file p)))
-                    [out-o1 stage-c stage-o stage-ldd])
+          ;; Pure module loaders are executed directly from the bundle manifest
+          ;; via (for-each load-module deps), skipping gsc/gcc and removing any
+          ;; stale compiled artifacts (including standalone .o1/.o2... images).
+          (begin
+            (delete-compiled-objects! out-base)
+            (for-each (lambda (p) (when (file-exists? p) (delete-file p)))
+                      [stage-c stage-o stage-ldd]))
           (begin
             (with-driver-mutex
              (begin
@@ -1934,10 +1947,9 @@ namespace: gxc
                       (when (file-exists? stage-ldd)
                         (delete-file stage-ldd)))
                     (if skip-standalone?
-                      ;; Remove any stale standalone .o1 from an earlier build so
-                      ;; loader.ss hits libgerbil-std.o1 directly without SHA-256.
-                      (when (file-exists? out-o1)
-                        (delete-file out-o1))
+                      ;; Remove any stale standalone .oN from an earlier build or
+                      ;; manual gxc override so loader.ss hits the bundle directly.
+                      (delete-compiled-objects! out-base)
                       (begin
                         (invoke program
                                 ["-link" "-flat" "-o" stub-c

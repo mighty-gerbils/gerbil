@@ -402,7 +402,14 @@
                     (check status => 0)
                     (unless (file-exists? (path-expand "libgerbil-bundle.o1" pkg-lib))
                       (display build-out))
-                    (check (file-exists? (path-expand "libgerbil-bundle.o1" pkg-lib)) => #t))
+                    (check (file-exists? (path-expand "libgerbil-bundle.o1" pkg-lib)) => #t)
+                    ;; Bundle-only package compilation skips standalone .o1 images
+                    ;; and pure loader .o objects.
+                    (check (file-exists? (path-expand "bundle-pkg/a.o1" pkg-lib)) => #f)
+                    (check (file-exists? (path-expand "bundle-pkg/a~0.o1" pkg-lib)) => #f)
+                    (check (file-exists? (path-expand "bundle-pkg/b.o1" pkg-lib)) => #f)
+                    (check (file-exists? (path-expand ".bundle-obj/bundle-pkg/a.o" pkg-lib)) => #f)
+                    (check (file-exists? (path-expand ".bundle-obj/bundle-pkg/b.o" pkg-lib)) => #f))
                   (let* ((existing (getenv "GERBIL_LOADPATH" #f))
                          (loadpath (if (and existing (not (string-empty? existing)))
                                      (string-append pkg-lib ":" existing)
@@ -435,12 +442,12 @@
                                   check-status: (lambda (value _) (set! status value))))
                       (check status => 0)
                       (check (and (pregexp-match "\\(concurrent-ok 8 ready\\)" conc-out) #t) => #t))
-                    ;; Disk override precedence: recompiling a.ss to a newer .o1
+                    ;; Disk override precedence: recompiling a.ss twice to .o1/.o2
                     ;; without rebuilding libgerbil-bundle.o1 must serve the new
                     ;; disk image (200) instead of stale bundled code (42).
                     (write-fixture pkg-src "a.ss"
                       '((export pkg-a)
-                        (def (pkg-a) 100)))
+                        (def (pkg-a) 50)))
                     (let (gxc (path-expand "~~bin/gxc"))
                       (invoke gxc ["-d" pkg-lib (path-expand "a.ss" pkg-src)]
                               directory: pkg-src
@@ -448,7 +455,18 @@
                               coprocess: read-all-as-string
                               stdout-redirection: #t stderr-redirection: #t
                               check-status: (lambda (value _) (set! status value)))
+                      (check status => 0)
+                      (write-fixture pkg-src "a.ss"
+                        '((export pkg-a)
+                          (def (pkg-a) 100)))
+                      (invoke gxc ["-d" pkg-lib (path-expand "a.ss" pkg-src)]
+                              directory: pkg-src
+                              environment: env
+                              coprocess: read-all-as-string
+                              stdout-redirection: #t stderr-redirection: #t
+                              check-status: (lambda (value _) (set! status value)))
                       (check status => 0))
+                    (check (file-exists? (path-expand "bundle-pkg/a~0.o2" pkg-lib)) => #t)
                     (let (override-out
                           (invoke gxi
                                   ["-e" "(import :bundle-pkg/b)"
@@ -459,7 +477,41 @@
                                   stdout-redirection: #t stderr-redirection: #t
                                   check-status: (lambda (value _) (set! status value))))
                       (check status => 0)
-                      (check (and (pregexp-match "\\(override 200\\)" override-out) #t) => #t))))))))))
+                      (check (and (pregexp-match "\\(override 200\\)" override-out) #t) => #t))
+                    ;; Subsequent std/make rebuild must clean ALL stale .o1/.o2
+                    ;; disk overrides and serve the updated value (600) from the
+                    ;; relinked libgerbil-bundle.o1.
+                    (write-fixture pkg-src "a.ss"
+                      '((export pkg-a)
+                        (def (pkg-a) 300)))
+                    (invoke gxi
+                            ["-e"
+                             (string-append
+                              "(import :std/make)"
+                              "(make '(\"a\" \"b\")"
+                              " srcdir: " (object->string pkg-src)
+                              " libdir: " (object->string pkg-lib)
+                              " bindir: " (object->string pkg-bin)
+                              " parallelize: 4"
+                              " force: #t)")]
+                            directory: pkg-src
+                            coprocess: read-all-as-string
+                            stdout-redirection: #t stderr-redirection: #t
+                            check-status: (lambda (value _) (set! status value)))
+                    (check status => 0)
+                    (check (file-exists? (path-expand "bundle-pkg/a~0.o1" pkg-lib)) => #f)
+                    (check (file-exists? (path-expand "bundle-pkg/a~0.o2" pkg-lib)) => #f)
+                    (let (restored-out
+                          (invoke gxi
+                                  ["-e" "(import :bundle-pkg/b)"
+                                   "-e" "(displayln (list 'restored (pkg-b)))"]
+                                  directory: directory
+                                  environment: env
+                                  coprocess: read-all-as-string
+                                  stdout-redirection: #t stderr-redirection: #t
+                                  check-status: (lambda (value _) (set! status value))))
+                      (check status => 0)
+                      (check (and (pregexp-match "\\(restored 600\\)" restored-out) #t) => #t))))))))))
 
     (test-case "parallel worker pool reuses workers while --isolate --parallel forces fresh processes"
       (call-with-temporary-directory "gxtest-pool-reuse-"
