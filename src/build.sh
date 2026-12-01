@@ -242,7 +242,11 @@ build_stage1 () {
   "${GERBIL_STAGE0}/bin/boot-gxi" ./build/build1.ss || die
 
   feedback_mid "compiling gerbil bach"
-  "${GERBIL_STAGE0}/bin/boot-gxi" ./build/build-bach.ss || die
+  # Stage0's bootstrap loader calls (load path) on uncompiled .scm modules; bypass
+  # Gerbil expansion for .scm containers while build-bach runs before native stage1.
+  "${GERBIL_STAGE0}/bin/boot-gxi" \
+    -e '(let ((orig ##expand-source)) (##expand-source-set! (lambda (src) (let* ((loc (and (##source? src) (##source-locat src))) (c (and loc (##locat-container loc)))) (if (and (string? c) (string-suffix? ".scm" c)) src (orig src))))))' \
+    ./build/build-bach.ss || die
 
   ## unset GERBIL_HOME from its bootstrap value to avoid confusing the rest of the build
   unset GERBIL_HOME
@@ -250,6 +254,12 @@ build_stage1 () {
   ## finalize build
   feedback_mid "finalizing build ${final:+${final_string}}"
   finalize_stage1 "${target_lib}" "${target_bin}"
+
+  feedback_mid "compiling gerbil core native modules"
+  "${target_bin}/gxi" -e '(parameterize ((__scheme-source #t)) (load "./build/build1-native.scm"))' || die
+
+  feedback_mid "building gerbil core bundle"
+  "${target_bin}/gxi" ./build/build-bundle.ss || die
 }
 
 build_stage1_bach () {
@@ -264,7 +274,14 @@ build_stage1_bach () {
   export GERBIL_HOME
 
   feedback_mid "compiling gerbil bach"
-  "${GERBIL_STAGE0}/bin/boot-gxi" ./build/build-bach.ss || die
+  if [ -x "${target_bin}/gxi" ]; then
+    unset GERBIL_HOME
+    "${target_bin}/gxi" ./build/build-bach.ss || die
+  else
+    "${GERBIL_STAGE0}/bin/boot-gxi" \
+      -e '(let ((orig ##expand-source)) (##expand-source-set! (lambda (src) (let* ((loc (and (##source? src) (##source-locat src))) (c (and loc (##locat-container loc)))) (if (and (string? c) (string-suffix? ".scm" c)) src (orig src))))))' \
+      ./build/build-bach.ss || die
+  fi
 
   ## unset GERBIL_HOME from its bootstrap value to avoid confusing the rest of the build
   unset GERBIL_HOME

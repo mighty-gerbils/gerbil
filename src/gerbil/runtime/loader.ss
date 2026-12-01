@@ -19,9 +19,13 @@ namespace: #f
 (def __shared-bundle-state 'uninitialized) ; reflects <home>/lib bundle for introspection
 (def __pending-shared-bundle #f)
 (def __bundle-file-matches? #f)
+(def __load-scheme load)
 
 (def (__set-bundle-file-matches?! fn)
   (set! __bundle-file-matches? fn))
+
+(def (__set-load-scheme! fn)
+  (set! __load-scheme fn))
 
 (def (__shared-bundle-file-matches? path hex)
   (unless __bundle-file-matches?
@@ -124,7 +128,7 @@ namespace: #f
      ((##vector-ref entry 2) modpath)
      (##string-append dir modpath ".bundle"))
     (['source path]
-     (load path))))
+     (__load-scheme path))))
 
 (def (load-path) => :list
   __load-path)

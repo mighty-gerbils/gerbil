@@ -13,6 +13,7 @@ namespace: gxc
 (export compile-module compile-exe gsc-compile-object
         gsc-compile-to-c gsc-compile-dynamic-file gsc-worker-pool-shutdown!
         extract-pure-loader-deps shared-static-std0-name
+        builtin-static-rel? bundle-only-gerbil-rel?
         call-with-compilation-output read-compilation-output execute-compilation-output)
 
 (extern namespace: #f gerbil-path create-temporary-directory) ;; needed until bootstrap re-generated
@@ -1787,6 +1788,35 @@ namespace: gxc
                (when fallback?
                  (invoke program args environment: environment))))))))))
 
+(def (rel-matches-prefix? rel pfx)
+  (let ((n (string-length rel))
+        (plen (string-length pfx)))
+    (and (string-prefix? pfx rel)
+         (or (fx= n plen)
+             (eqv? (string-ref rel plen) #\/)
+             (eqv? (string-ref rel plen) #\~)))))
+
+;; Phase-0 runtime, expander, and compiler modules statically linked into
+;; bin/gerbil (gxi/gxc) and libgerbil (excluded from libgerbil-std.o1).
+;; Keeping gerbil/core/* and all ~1+ phi phases in libgerbil-std.o1 preserves
+;; single-dlopen macro expansion without duplicating builtin ~0 C code.
+(def (builtin-static-rel? rel (phi? #f))
+  (and (not phi?)
+       (or (rel-matches-prefix? rel "gerbil/runtime")
+           (rel-matches-prefix? rel "gerbil/expander")
+           (rel-matches-prefix? rel "gerbil/compiler"))))
+
+;; Stage1 core/base modules and phi>0 syntax phases bundled into libgerbil-std.o1.
+;; Excludes lang (gerbil/polydactyl) and tools (gerbil/tools/*) so standalone
+;; ./build.sh lang and ./build.sh tools keep working independently.
+(def (bundle-only-gerbil-rel? rel (phi? #f))
+  (or (rel-matches-prefix? rel "gerbil/core")
+      (rel-matches-prefix? rel "gerbil/base")
+      (and phi?
+           (or (rel-matches-prefix? rel "gerbil/runtime")
+               (rel-matches-prefix? rel "gerbil/expander")
+               (rel-matches-prefix? rel "gerbil/compiler")))))
+
 ;; Map a bundle-only std/<mod>~0 relative path to its canonical static module
 ;; stem (std__<mod>) so stdlib, libgerbil-std.o1, and libgerbil.{dylib,so}
 ;; compile and link one shared -D___DYNAMIC -fPIC object instead of compiling
@@ -1826,7 +1856,12 @@ namespace: gxc
              (string-prefix? libdir norm-input)
              (equal? (path-extension norm-input) ".scm")
              (let (t (member "-target" args))
-               (or (not t) (and (pair? (cdr t)) (equal? (cadr t) "C")))))
+               (or (not t) (and (pair? (cdr t)) (equal? (cadr t) "C"))))
+             (not (and std-build?
+                       (builtin-static-rel?
+                        (path-strip-extension
+                         (substring norm-input (string-length libdir) (string-length norm-input)))
+                        phi?))))
       (let* ((rel (path-strip-extension
                    (substring norm-input (string-length libdir) (string-length norm-input))))
              (_ (when (string-prefix? "static/" rel)
@@ -1840,8 +1875,9 @@ namespace: gxc
              (stage-o (replace-extension-with-object stage-c))
              (stage-ldd (string-append (path-strip-extension stage-c) ".ldd"))
              (skip-standalone? (and std-build?
-                                    (string-prefix? "std/" rel)
-                                    (not (bundle-excluded-std? rel))))
+                                    (or (and (string-prefix? "std/" rel)
+                                             (not (bundle-excluded-std? rel)))
+                                        (bundle-only-gerbil-rel? rel phi?))))
              (static-name (and skip-standalone? (shared-static-std0-name rel)))
              (static-scm (and static-name
                               (path-expand (string-append "static/" static-name ".scm") libdir)))

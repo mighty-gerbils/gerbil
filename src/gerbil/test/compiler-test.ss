@@ -713,7 +713,7 @@
                                             arguments: ["-O" "-exe" "-o" goodbin "-d" libdir mdef muse]
                                             environment: env
                                             stdout-redirection: #t
-                                            stderr-redirection: #t]))
+                                            stderr-redirection: #f]))
                        (gxc-out (read-line proc #f))
                        (st (process-status proc)))
                   (close-port proc)
@@ -820,6 +820,33 @@
                   (set-box! changed? #f)
                   (gxc#optimizer-declare-type! 'test#local-x t2 #t)
                   (check (unbox changed?) => #f)))))
+          (when (file-exists? tmp)
+            (delete-file-or-directory tmp #t)))))
+    (test-case "stage1 builtin-static and bundle-only classification"
+      (check (builtin-static-rel? "gerbil/runtime" #f) => #t)
+      (check (builtin-static-rel? "gerbil/runtime/mop~0" #f) => #t)
+      (check (builtin-static-rel? "gerbil/compiler/driver~0" #f) => #t)
+      (check (builtin-static-rel? "gerbil/runtime/util~1" #t) => #f)
+      (check (builtin-static-rel? "gerbil/runtime-extra" #f) => #f)
+      (check (builtin-static-rel? "gerbil/core/sugar~0" #f) => #f)
+      (check (bundle-only-gerbil-rel? "gerbil/core" #f) => #t)
+      (check (bundle-only-gerbil-rel? "gerbil/core/contract~10" #t) => #t)
+      (check (bundle-only-gerbil-rel? "gerbil/base" #f) => #t)
+      (check (bundle-only-gerbil-rel? "gerbil/compiler/ssxi~1" #t) => #t)
+      (check (bundle-only-gerbil-rel? "gerbil/compiler/driver~0" #f) => #f)
+      (check (bundle-only-gerbil-rel? "gerbil/polydactyl" #f) => #f)
+      (check (bundle-only-gerbil-rel? "gerbil/tools/gxtest~0" #f) => #f)
+      ;; load-scheme and load-module on raw Gambit .scm containing (declare ...)
+      ;; must bypass Gerbil expansion cleanly even when the expander is hooked.
+      (let* ((tmp (create-temporary-directory))
+             (scm (path-expand "raw_scheme_mod.scm" tmp)))
+        (unwind-protect
+          (begin
+            (call-with-output-file scm
+              (lambda (p)
+                (display "(declare (block) (standard-bindings))\n(define __gerbil_test_raw_scm_val 4242)\n" p)))
+            (check (string? (load-scheme scm)) => #t)
+            (check (eval '__gerbil_test_raw_scm_val) => 4242))
           (when (file-exists? tmp)
             (delete-file-or-directory tmp #t)))))))
 

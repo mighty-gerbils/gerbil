@@ -92,98 +92,10 @@
   '("std/foreign-test-support"
     "std/gambit-sharp"))
 
-;; Phase-0 runtime, expander, and compiler modules statically linked into
-;; bin/gerbil (gxi/gxc) and libgerbil (and installed as disk .o1 by stage1).
-;; Keeping gerbil/core/* and all ~1+ phi phases in libgerbil-std.o1 preserves
-;; single-dlopen macro expansion without duplicating 21 MB of builtin ~0 C code.
-(def builtin-static-rels
-  '("gerbil/runtime"
-    "gerbil/runtime~0"
-    "gerbil/runtime/gambit"
-    "gerbil/runtime/gambit~0"
-    "gerbil/runtime/util"
-    "gerbil/runtime/util~0"
-    "gerbil/runtime/table"
-    "gerbil/runtime/table~0"
-    "gerbil/runtime/control"
-    "gerbil/runtime/control~0"
-    "gerbil/runtime/system"
-    "gerbil/runtime/system~0"
-    "gerbil/runtime/c3"
-    "gerbil/runtime/c3~0"
-    "gerbil/runtime/mop"
-    "gerbil/runtime/mop~0"
-    "gerbil/runtime/mop-system-classes"
-    "gerbil/runtime/mop-system-classes~0"
-    "gerbil/runtime/error"
-    "gerbil/runtime/error~0"
-    "gerbil/runtime/interface"
-    "gerbil/runtime/interface~0"
-    "gerbil/runtime/hash"
-    "gerbil/runtime/hash~0"
-    "gerbil/runtime/thread"
-    "gerbil/runtime/thread~0"
-    "gerbil/runtime/syntax"
-    "gerbil/runtime/syntax~0"
-    "gerbil/runtime/eval"
-    "gerbil/runtime/eval~0"
-    "gerbil/runtime/repl"
-    "gerbil/runtime/repl~0"
-    "gerbil/runtime/loader"
-    "gerbil/runtime/loader~0"
-    "gerbil/runtime/init"
-    "gerbil/runtime/init~0"
-    "gerbil/expander"
-    "gerbil/expander~0"
-    "gerbil/expander/common"
-    "gerbil/expander/common~0"
-    "gerbil/expander/stx"
-    "gerbil/expander/stx~0"
-    "gerbil/expander/core"
-    "gerbil/expander/core~0"
-    "gerbil/expander/top"
-    "gerbil/expander/top~0"
-    "gerbil/expander/module"
-    "gerbil/expander/module~0"
-    "gerbil/expander/compile"
-    "gerbil/expander/compile~0"
-    "gerbil/expander/root"
-    "gerbil/expander/root~0"
-    "gerbil/expander/stxcase"
-    "gerbil/expander/stxcase~0"
-    "gerbil/expander/init"
-    "gerbil/expander/init~0"
-    "gerbil/compiler"
-    "gerbil/compiler~0"
-    "gerbil/compiler/base"
-    "gerbil/compiler/base~0"
-    "gerbil/compiler/method"
-    "gerbil/compiler/method~0"
-    "gerbil/compiler/compile"
-    "gerbil/compiler/compile~0"
-    "gerbil/compiler/optimize-base"
-    "gerbil/compiler/optimize-base~0"
-    "gerbil/compiler/optimize-xform"
-    "gerbil/compiler/optimize-xform~0"
-    "gerbil/compiler/optimize-top"
-    "gerbil/compiler/optimize-top~0"
-    "gerbil/compiler/optimize-spec"
-    "gerbil/compiler/optimize-spec~0"
-    "gerbil/compiler/optimize-ann"
-    "gerbil/compiler/optimize-ann~0"
-    "gerbil/compiler/optimize-call"
-    "gerbil/compiler/optimize-call~0"
-    "gerbil/compiler/optimize"
-    "gerbil/compiler/optimize~0"
-    "gerbil/compiler/driver"
-    "gerbil/compiler/driver~0"
-    "gerbil/compiler/ssxi"
-    "gerbil/compiler/ssxi~0"))
-
 (def (excluded-bundle-rel? rel)
   (or (ormap (lambda (prefix) (string-prefix? prefix rel))
              bundle-exclude-prefixes)
-      (and (member rel builtin-static-rels) #t)))
+      (builtin-static-rel? rel (phi-rel? rel))))
 
 (def (latest-compiled-object base)
   (let (prefix (string-append base ".o"))
@@ -239,7 +151,8 @@
                                 (bundle-entry-targets prefix stage-dir mod-prefix rel std-mode?)))
                     (let (pure-deps (and std-mode?
                                          (not disk-o)
-                                         (string-prefix? "std/" rel)
+                                         (or (string-prefix? "std/" rel)
+                                             (bundle-only-gerbil-rel? rel (phi-rel? rel)))
                                          (extract-pure-loader-deps norm)))
                       (cond
                        (pure-deps
