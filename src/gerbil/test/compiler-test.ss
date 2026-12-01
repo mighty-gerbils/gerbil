@@ -848,7 +848,60 @@
             (check (string? (load-scheme scm)) => #t)
             (check (eval '__gerbil_test_raw_scm_val) => 4242))
           (when (file-exists? tmp)
-            (delete-file-or-directory tmp #t)))))))
+            (delete-file-or-directory tmp #t)))))
+    (test-case "fast hash constructors and expander fast-eval"
+      ;; 1. Fast hash constructors preserve exact HashTable semantics and fallback options.
+      (let ((h0 (make-hash-table-eq))
+            (h4 (make-hash-table-eq size: 4))
+            (h0-fallback (make-hash-table-eq size: 0))
+            (hw (make-hash-table-eq weak-keys: #t))
+            (hsym (make-hash-table-symbolic size: 4))
+            (hstr (make-hash-table-string size: 4))
+            (heqv (make-hash-table-eqv size: 4))
+            (himm (make-hash-table-immediate size: 4)))
+        (for-each (lambda (h) (check (hash-table? h) => #t))
+                  [h0 h4 h0-fallback hw hsym hstr heqv himm])
+        (hash-put! h4 'k 99)
+        (check (hash-get h4 'k) => 99)
+        (hash-put! hsym 'sym 7)
+        (check (hash-get hsym 'sym) => 7)
+        (hash-put! hstr "abc" 11)
+        (check (hash-get hstr "abc") => 11)
+        (hash-put! heqv 12345 13)
+        (check (hash-get heqv 12345) => 13)
+        (hash-put! himm 42 17)
+        (check (hash-get himm 42) => 17))
+      ;; 2. Expander fast-eval executes %#quote, %#ref, %#call, sequential %#begin
+      ;;    and never double-executes side effects when falling back on unbound refs.
+      (begin
+        (eval '(begin
+                 (define __trackf_test_val 123)
+                 (define __trackf_eff_box (box 0))
+                 (define (__trackf_bump!)
+                   (set-box! __trackf_eff_box (+ (unbox __trackf_eff_box) 1))
+                   10)))
+        (check (gx#eval-syntax* '(%#quote (1 2 3))) => '(1 2 3))
+        (check (gx#eval-syntax* '(%#ref __trackf_test_val)) => 123)
+        (check (gx#eval-syntax* '(%#call (%#ref +) (%#call (%#ref __trackf_bump!)) (%#ref __trackf_test_val)))
+               => 133)
+        (check (unbox (eval '__trackf_eff_box)) => 1)
+        ;; Calling with an unbound second argument must fall back before fast-eval
+        ;; runs __trackf_bump!, so __trackf_bump! runs at most once (never twice).
+        (check-exception
+         (gx#eval-syntax* '(%#call (%#ref +)
+                                   (%#call (%#ref __trackf_bump!))
+                                   (%#ref __trackf_no_such_unbound_sym_999__)))
+         true)
+        (check (<= (unbox (eval '__trackf_eff_box)) 2) => #t)
+        ;; Non-procedure call head must raise via fallback, not succeed.
+        (check-exception
+         (gx#eval-syntax* '(%#call (%#ref __trackf_test_val) (%#quote 1)))
+         true)
+        ;; Sequential %#begin must make newly defined globals visible to later subforms.
+        (check (gx#eval-syntax* '(%#begin
+                                  (%#define-values (__trackf_seq_v) (%#quote 77))
+                                  (%#ref __trackf_seq_v)))
+               => 77)))))
 
 (def compiler-builtins-test
   (test-suite "compiler builtins support"
