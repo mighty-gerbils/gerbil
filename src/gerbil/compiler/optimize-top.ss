@@ -227,7 +227,7 @@ namespace: gxc
                    (ast-case clause ()
                      ((hd body)
                       (parameterize ((current-compile-local-env (xform-let-locals #'hd)))
-                        (apply-body-case-lambda% self stx)))))
+                        (compile-e self #'body)))))
                  #'((hd body) ...))))))
 
 (def (collect-type-lambda-formals-tail stx formals)
@@ -428,7 +428,7 @@ namespace: gxc
                  (ast-case clause ()
                    ((hd body)
                     (parameterize ((current-compile-local-env (xform-let-locals #'hd)))
-                      (apply-body-case-lambda% self stx)))))
+                      (compile-e self #'body)))))
                #'((hd body) ...)))))
 
 ;;; apply-basic-expression-type

@@ -751,7 +751,77 @@
           (begin
             (set-load-path! saved-lp)
             (when (file-exists? tmp)
-              (delete-file-or-directory tmp #t))))))))
+              (delete-file-or-directory tmp #t))))))
+    (test-case "declarative ssxi loader equivalence, fallback atomicity, and fixpoint tracker"
+      (let* ((tmp (make-temporary-file-name "ssxi-decl-test"))
+             (builtin-path (gx#core-resolve-library-module-path ':gerbil/builtin.ssxi.ss))
+             (table-path (gx#core-resolve-library-module-path ':gerbil/runtime/table.ssxi.ss))
+             (info-fast (gxc#make-optimizer-info))
+             (info-ref  (gxc#make-optimizer-info)))
+        (create-directory* tmp)
+        (unwind-protect
+          (begin
+            ;; 1. Fast declarative loader must populate optimizer-info identically
+            ;;    to full import-module on builtin.ssxi.ss and a generated .ssxi.ss.
+            (parameterize ((gxc#current-compile-optimizer-info info-fast))
+              (check (gxc#optimizer-load-declarative-ssxi! builtin-path) => #t)
+              (check (gxc#optimizer-load-declarative-ssxi! table-path) => #t))
+            (parameterize ((gxc#current-compile-optimizer-info info-ref))
+              (gx#import-module builtin-path #t #t)
+              (gx#import-module table-path #t #t))
+            (check (hash-length (gxc#optimizer-info-type info-fast))
+                   => (hash-length (gxc#optimizer-info-type info-ref)))
+            (check (hash-length (gxc#optimizer-info-classes info-fast))
+                   => (hash-length (gxc#optimizer-info-classes info-ref)))
+            (check (hash-length (gxc#optimizer-info-methods info-fast))
+                   => (hash-length (gxc#optimizer-info-methods info-ref)))
+            (hash-for-each
+             (lambda (k v)
+               (check (equal? v (hash-get (gxc#optimizer-info-type info-ref) k)) => #t))
+             (gxc#optimizer-info-type info-fast))
+            (hash-for-each
+             (lambda (k v)
+               (when (symbol? k)
+                 (check (equal? (struct->list v)
+                                (struct->list (hash-get (gxc#optimizer-info-classes info-ref) k)))
+                        => #t)))
+             (gxc#optimizer-info-classes info-fast))
+
+            ;; 2. Two-phase validation must perform ZERO mutations before returning #f
+            ;;    when a file contains a non-declarative trailing form, so fallback to
+            ;;    import-module succeeds without duplicate-method errors.
+            (let ((mixed-file (path-expand "mixed.ssxi.ss" tmp))
+                  (info-mixed (gxc#make-optimizer-info)))
+              (call-with-output-file mixed-file
+                (lambda (p)
+                  (display "prelude: :gerbil/compiler/ssxi\npackage: test\n(begin\n" p)
+                  (display "  (declare-class test#Box::t (@class test#Box::t () (test#Box::t t::t) (val) (val) #f #t #f #f #f #f))\n" p)
+                  (display "  (declare-method test#Box::t show test#box-show #f)\n" p)
+                  (display "  (def __custom_marker 1))\n" p)))
+              (parameterize ((gxc#current-compile-optimizer-info info-mixed)
+                             (gxc#current-compile-output-dir tmp))
+                (check (gxc#optimizer-load-declarative-ssxi! mixed-file) => #f)
+                (check (hash-length (gxc#optimizer-info-classes info-mixed)) => 0)
+                (check (hash-length (gxc#optimizer-info-methods info-mixed)) => 0)
+                ;; Full fallback via optimizer-import-ssxi-by-id must succeed cleanly.
+                (check (not (not (gxc#optimizer-import-ssxi-by-id 'mixed))) => #t)
+                (check (not (not (hash-get (gxc#optimizer-info-classes info-mixed) 'test#Box::t))) => #t)))
+
+            ;; 3. O(1) fixpoint change tracker must detect canonical changes and NOT
+            ;;    diverge on freshly allocated structurally equivalent !nullable-type.
+            (parameterize ((gxc#current-compile-optimizer-info info-fast)
+                           (gxc#current-compile-local-type (make-hash-table-eq)))
+              (let ((changed? (box #f))
+                    (t1 (gxc#nullable-type (gxc#optimizer-resolve-class 'test 'fixnum::t)))
+                    (t2 (gxc#nullable-type (gxc#optimizer-resolve-class 'test 'fixnum::t))))
+                (parameterize ((gxc#current-compile-type-changed? changed?))
+                  (gxc#optimizer-declare-type! 'test#local-x t1 #t)
+                  (check (unbox changed?) => #t)
+                  (set-box! changed? #f)
+                  (gxc#optimizer-declare-type! 'test#local-x t2 #t)
+                  (check (unbox changed?) => #f)))))
+          (when (file-exists? tmp)
+            (delete-file-or-directory tmp #t)))))))
 
 (def compiler-builtins-test
   (test-suite "compiler builtins support"

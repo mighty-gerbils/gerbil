@@ -132,6 +132,311 @@ namespace: gxc
   (and (expander-context-id ctx)
        (optimizer-import-ssxi-by-id (expander-context-id ctx))))
 
+(def (ssxi-runtime-ref sym)
+  (and (symbol? sym)
+       (let (v (##global-var-ref (##make-global-var sym)))
+         (and (not (##unbound? v)) v))))
+
+(def (ssxi-symbol-list? x)
+  (and (list? x) (andmap symbol? x)))
+
+(def (ssxi-type-datum? expr)
+  (match expr
+    (#f #t)
+    (['nullable base] (ssxi-type-datum? base))
+    (else (symbol? expr))))
+
+(def (ssxi-lambda-clause? clause)
+  (match clause
+    ([arity] #t)
+    ([arity dispatch] (not (keyword? dispatch)))
+    ([arity signature: sig] (list? sig))
+    ([arity dispatch signature: sig]
+     (and (not (keyword? dispatch)) (list? sig)))
+    (else #f)))
+
+(def (ssxi-eval-lambda-clause clause)
+  (match clause
+    ([arity]
+     (make-!lambda arity #f))
+    ([arity dispatch]
+     (make-!lambda arity dispatch))
+    ([arity signature: sig]
+     (make-!lambda arity #f signature: (apply make-!signature sig)))
+    ([arity dispatch signature: sig]
+     (make-!lambda arity dispatch signature: (apply make-!signature sig)))))
+
+(def (ssxi-type-expr? expr)
+  (match expr
+    (['optimizer-resolve-class ['quote ['typedecl sym]] ['quote cls]]
+     (and (symbol? sym) (symbol? cls)))
+    (['optimizer-resolve-type-expression ['quote 'typedecl] ['quote datum]]
+     (ssxi-type-datum? datum))
+    (['@alias id] (symbol? id))
+    (['@class id super prec slots fields ctor struct? final? system? meta methods]
+     (and (boolean? struct?) (boolean? final?) (boolean? system?)))
+    (['@predicate id] (symbol? id))
+    (['@constructor id] (symbol? id))
+    (['@accessor id slot checked?] (and (symbol? id) (boolean? checked?)))
+    (['@mutator id slot checked?] (and (symbol? id) (boolean? checked?)))
+    (['@primitive-predicate id] (symbol? id))
+    (['@interface id methods] (symbol? id))
+    (['@lambda . clause] (ssxi-lambda-clause? clause))
+    (['@case-lambda . clauses] (andmap ssxi-lambda-clause? clauses))
+    (['@kw-lambda tab dispatch] #t)
+    (['@kw-lambda-dispatch keys main] #t)
+    (else #f)))
+
+(def (ssxi-eval-type-expr expr)
+  (match expr
+    (['optimizer-resolve-class ['quote ['typedecl sym]] ['quote cls]]
+     (optimizer-resolve-class ['typedecl sym] cls))
+    (['optimizer-resolve-type-expression ['quote 'typedecl] ['quote datum]]
+     (optimizer-resolve-type-expression 'typedecl datum))
+    (['@alias id]
+     (make-!alias id))
+    (['@class id super prec slots fields ctor struct? final? system? meta methods]
+     (make-!class id super prec slots fields ctor struct? final? system? meta methods))
+    (['@predicate id]
+     (make-!predicate id))
+    (['@constructor id]
+     (make-!constructor id))
+    (['@accessor id slot checked?]
+     (make-!accessor id slot checked?))
+    (['@mutator id slot checked?]
+     (make-!mutator id slot checked?))
+    (['@primitive-predicate id]
+     (make-!primitive-predicate id))
+    (['@interface id methods]
+     (make-!interface id methods))
+    (['@lambda . clause]
+     (ssxi-eval-lambda-clause clause))
+    (['@case-lambda . clauses]
+     (make-!case-lambda (map ssxi-eval-lambda-clause clauses)))
+    (['@kw-lambda tab dispatch]
+     (make-!kw-lambda tab dispatch))
+    (['@kw-lambda-dispatch keys main]
+     (make-!kw-lambda-primary keys main))))
+
+(def (ssxi-parse-primitive-sig proc sig)
+  (def (valid-args? args)
+    (let loop ((rest args) (count 0))
+      (match rest
+        ([hd . tl]
+         (and (class-type? (ssxi-runtime-ref hd))
+              (loop tl (fx1+ count))))
+        ([] count)
+        (tail
+         (and (class-type? (ssxi-runtime-ref tail))
+              [count])))))
+
+  (def (build args return effect unchecked)
+    (let (arity (valid-args? args))
+      (and arity
+           (class-type? (ssxi-runtime-ref return))
+           (or (not effect) (ssxi-symbol-list? effect))
+           (or (not unchecked) (procedure? (ssxi-runtime-ref unchecked)))
+           (list arity
+                 (make-!signature arguments: args
+                                  return: return
+                                  effect: effect
+                                  unchecked: unchecked
+                                  origin: 'builtin)
+                 return
+                 unchecked))))
+
+  (match sig
+    ([args return]
+     (build args return #f #f))
+    ([args return effect: effect]
+     (build args return effect #f))
+    ([args return effect: effect unchecked:]
+     (build args return effect (make-symbol "##" proc)))
+    ([args return effect: effect unchecked: unchecked-proc]
+     (build args return #f unchecked-proc))
+    ([args return unchecked:]
+     (build args return #f (make-symbol "##" proc)))
+    ([args return unchecked: unchecked-proc]
+     (build args return #f unchecked-proc))
+    (else #f)))
+
+(def (ssxi-valid-builtin-class? decl)
+  (match decl
+    ([system: id super]
+     (and (class-type? (ssxi-runtime-ref id)) (ssxi-symbol-list? super)))
+    ([struct: id super slots]
+     (and (class-type? (ssxi-runtime-ref id))
+          (ssxi-symbol-list? super)
+          (ssxi-symbol-list? slots)))
+    ([class: id super slots]
+     (and (class-type? (ssxi-runtime-ref id))
+          (ssxi-symbol-list? super)
+          (ssxi-symbol-list? slots)))
+    (else #f)))
+
+(def (ssxi-valid-primitive-proc? decl)
+  (match decl
+    ([id ['@list . sigs]]
+     (and (procedure? (ssxi-runtime-ref id))
+          (pair? sigs)
+          (andmap (cut ssxi-parse-primitive-sig id <>) sigs)))
+    ([id . sig]
+     (and (procedure? (ssxi-runtime-ref id))
+          (ssxi-parse-primitive-sig id sig)
+          #t))
+    (else #f)))
+
+;; Phase 1 (pure validation, zero side effects): return #t iff form belongs
+;; strictly to the declarative ssxi grammar so Phase 2 can apply it directly.
+(def (ssxi-valid-form? form)
+  (match form
+    (['begin . forms]
+     (andmap ssxi-valid-form? forms))
+    (['declare-class sym type-expr]
+     (and (symbol? sym) (ssxi-type-expr? type-expr)))
+    (['declare-type sym type-expr]
+     (and (symbol? sym) (ssxi-type-expr? type-expr)))
+    (['declare-type* . decls]
+     (andmap (lambda (d)
+               (match d
+                 ([sym type-expr]
+                  (and (symbol? sym) (ssxi-type-expr? type-expr)))
+                 (else #f)))
+             decls))
+    (['declare-method type-t method sym rebind?]
+     (and (symbol? type-t) (symbol? method) (symbol? sym) (boolean? rebind?)))
+    (['declare-builtin-class . decl]
+     (ssxi-valid-builtin-class? decl))
+    (['declare-builtin-classes . decls]
+     (andmap ssxi-valid-builtin-class? decls))
+    (['declare-primitive-predicate proc klass]
+     (and (procedure? (ssxi-runtime-ref proc))
+          (class-type? (ssxi-runtime-ref klass))))
+    (['declare-primitive-predicates . decls]
+     (andmap (lambda (d)
+               (match d
+                 ([proc klass]
+                  (and (procedure? (ssxi-runtime-ref proc))
+                       (class-type? (ssxi-runtime-ref klass))))
+                 (else #f)))
+             decls))
+    (['declare-primitive-procedure . decl]
+     (ssxi-valid-primitive-proc? decl))
+    (['declare-primitive-procedures . decls]
+     (andmap ssxi-valid-primitive-proc? decls))
+    (else #f)))
+
+;; Phase 2 (apply): execute validated declarative ssxi forms directly into
+;; current-compile-optimizer-info without invoking the full macro expander.
+(def (ssxi-eval-builtin-class! decl)
+  (match decl
+    ([system: id super]
+     (optimizer-declare-builtin-class!
+      id (make-!class (class-type-id (ssxi-runtime-ref id)) super [] #f #f #f #t #f)))
+    ([struct: id super slots]
+     (optimizer-declare-builtin-class!
+      id (make-!class (class-type-id (ssxi-runtime-ref id)) super slots #f #f #f #f #f)))
+    ([class: id super slots]
+     (optimizer-declare-builtin-class!
+      id (make-!class (class-type-id (ssxi-runtime-ref id)) super slots #f #t #f #f #f)))))
+
+(def (ssxi-eval-primitive-proc! decl)
+  (match decl
+    ([id ['@list . sigs]]
+     (let* ((parsed (map (cut ssxi-parse-primitive-sig id <>) sigs))
+            (clauses (map (lambda (p)
+                            (make-!primitive-lambda (car p) #f signature: (cadr p)))
+                          parsed)))
+       (optimizer-declare-type! id (make-!primitive-case-lambda clauses))
+       (let loop ((rest parsed) (unchecked-proc #f) (uclauses []))
+         (match rest
+           ([[arity _ ret unchecked] . tl]
+            (loop tl
+                  (or unchecked unchecked-proc)
+                  (cons (make-!primitive-lambda
+                         arity #f
+                         signature: (make-!signature return: ret origin: 'builtin))
+                        uclauses)))
+           (else
+            (when unchecked-proc
+              (optimizer-declare-type!
+               unchecked-proc
+               (make-!primitive-case-lambda (reverse! uclauses)))))))))
+    ([id . sig]
+     (with ([arity sig-obj ret unchecked] (ssxi-parse-primitive-sig id sig))
+       (optimizer-declare-type!
+        id (make-!primitive-lambda arity #f signature: sig-obj))
+       (when unchecked
+         (optimizer-declare-type!
+          unchecked
+          (make-!primitive-lambda
+           arity #f
+           signature: (make-!signature return: ret origin: 'builtin))))))))
+
+(def (ssxi-eval-form! form)
+  (match form
+    (['begin . forms]
+     (for-each ssxi-eval-form! forms))
+    (['declare-class sym type-expr]
+     (optimizer-declare-class! sym (ssxi-eval-type-expr type-expr)))
+    (['declare-type sym type-expr]
+     (optimizer-declare-type! sym (ssxi-eval-type-expr type-expr)))
+    (['declare-type* . decls]
+     (for-each (lambda (d)
+                 (with ([sym type-expr] d)
+                   (optimizer-declare-type! sym (ssxi-eval-type-expr type-expr))))
+               decls))
+    (['declare-method type-t method sym rebind?]
+     (optimizer-declare-method! type-t method sym rebind?))
+    (['declare-builtin-class . decl]
+     (ssxi-eval-builtin-class! decl))
+    (['declare-builtin-classes . decls]
+     (for-each ssxi-eval-builtin-class! decls))
+    (['declare-primitive-predicate proc klass]
+     (optimizer-declare-type! proc (make-!primitive-predicate klass)))
+    (['declare-primitive-predicates . decls]
+     (for-each (lambda (d)
+                 (with ([proc klass] d)
+                   (optimizer-declare-type! proc (make-!primitive-predicate klass))))
+               decls))
+    (['declare-primitive-procedure . decl]
+     (ssxi-eval-primitive-proc! decl))
+    (['declare-primitive-procedures . decls]
+     (for-each ssxi-eval-primitive-proc! decls))))
+
+(def (ssxi-strip-header forms)
+  (let lp ((rest forms) (has-prelude? #f))
+    (match rest
+      ([prelude: pre . tl]
+       (and (eq? pre ':gerbil/compiler/ssxi)
+            (lp tl #t)))
+      ([package: pkg . tl]
+       (and (or (symbol? pkg) (string? pkg) (not pkg))
+            (lp tl has-prelude?)))
+      ([namespace: ns . tl]
+       (and (or (symbol? ns) (string? ns) (not ns))
+            (lp tl has-prelude?)))
+      (else
+       (and has-prelude? rest)))))
+
+;; Fast two-phase loader for pure declarative .ssxi.ss files. Returns #t when
+;; loaded directly, or #f (with zero side effects) to fall back to import-module.
+(def (optimizer-load-declarative-ssxi! file-path)
+  (let (forms
+        (with-catch
+         (lambda (exn)
+           (if (datum-parsing-exception? exn) #f (raise exn)))
+         (lambda ()
+           (call-with-input-file
+               [path: file-path char-encoding: 'UTF-8 eol-encoding: 'lf]
+             read-all))))
+    (let (body (and forms (ssxi-strip-header forms)))
+      (and body
+           (andmap ssxi-valid-form? body)
+           (begin
+             (for-each ssxi-eval-form! body)
+             #t)))))
+
 (def (optimizer-import-ssxi-by-id id)
   ;; check output-dir/id.ssxi.ss for existence; this is a current compilation
   ;; artefact; else check and :id.ssxi library path
@@ -150,12 +455,14 @@ namespace: gxc
            (library-path
             (string->symbol
              (string-append ":" str-id ".ss")))
-           (ssxi-path
-            (if (and artefact-path (file-exists? artefact-path))
-              artefact-path
-              library-path)))
+           (artefact? (and artefact-path (file-exists? artefact-path)))
+           (ssxi-path (if artefact? artefact-path library-path))
+           (file-path (if artefact?
+                        artefact-path
+                        (core-resolve-library-module-path library-path))))
       (verbose "Loading ssxi module " ssxi-path)
-      (import-module ssxi-path #t #t)))
+      (or (optimizer-load-declarative-ssxi! file-path)
+          (import-module ssxi-path #t #t))))
 
   (with-catch catch-e import-e))
 
@@ -171,11 +478,13 @@ namespace: gxc
     ;; full type collection for type directed optimizations
     (apply-collect-type-info stx)
     (apply-collect-mutable-type-info stx)
-    (let fixpoint ((current (optimizer-current-types)))
-      (apply-refine-type-info stx)
-      (let (refined (optimizer-current-types))
-        (unless (equal? current refined)
-          (fixpoint refined))))
+    (let (changed? (box #f))
+      (parameterize ((current-compile-type-changed? changed?))
+        (let fixpoint ()
+          (set-box! changed? #f)
+          (apply-refine-type-info stx)
+          (when (unbox changed?)
+            (fixpoint)))))
     ;; check declared procedure return types
     (apply-check-return-type stx)
     ;; process user declarations
