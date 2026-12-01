@@ -26,6 +26,15 @@
   => RequestHandler
   (TODO new-directory-listing-handler))
 
+(def +enotdir-message+ (strerror ENOTDIR))
+
+(def (not-found-os-error? e)
+  (or (no-such-file-or-directory-exception? e)
+      (and (os-exception? e)
+           (let ((code (os-exception-code e)))
+             (and (fixnum? code)
+                  (equal? (err-code->string code) +enotdir-message+))))))
+
 (implement RequestHandler
   (directory-handler
    (handle-request!
@@ -55,8 +64,7 @@
             (let (info (and target
                             (with-catch
                              (lambda (e)
-                               (if (or (no-such-file-or-directory-exception? e)
-                                       (os-exception? e))
+                               (if (not-found-os-error? e)
                                  #f
                                  (raise e)))
                              (lambda () (file-info target)))))

@@ -280,8 +280,8 @@
 (defrules __bio-close-input ()
   ((_ input-buffer __close)
    (using (bio input-buffer :- basic-input-buffer)
-     (when (%bio-try-claim-close! bio)
-       (let ((buf (%bio-take-slot1! bio)))
+     (when (%bio-try-claim-close! basic-buffer bio)
+       (let ((buf (%bio-take-field! basic-buffer bio buf)))
          (unwind-protect
            (when (and buf bio.cached?)
              (buffer-cache.put! buf))

@@ -37,13 +37,18 @@
   => :pair
   (cons "Content-Type" (mime-file-type path)))
 
+(def +enotdir-message+ (strerror ENOTDIR))
+
 (def (file-not-found-error? e)
   (or (no-such-file-or-directory-exception? e)
       (and (OSError? e)
            (let ((errno (OSError-errno e)))
              (or (eqv? errno ENOENT)
                  (eqv? errno ENOTDIR))))
-      (os-exception? e)))
+      (and (os-exception? e)
+           (let ((code (os-exception-code e)))
+             (and (fixnum? code)
+                  (equal? (err-code->string code) +enotdir-message+))))))
 
 (def (try-file-info (path : :string))
   (with-catch
@@ -77,7 +82,7 @@
 
 (def (try-read-file-u8vector (path : :string))
   (with-catch
-   (lambda (e) (if (file-not-found-error? e) #f (raise e)))
+   (lambda (e) (if (no-such-file-or-directory-exception? e) #f (raise e)))
    (lambda () (read-file-u8vector path))))
 
 ;; TODO handle ranges

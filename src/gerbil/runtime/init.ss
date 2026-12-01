@@ -8,13 +8,6 @@ namespace: #f
 (export #t)
 (import "gambit" "system" "util" "loader" "control" "mop" "mop-system-classes" "error" "interface" "hash" "thread" "syntax" "eval"  "repl")
 
-(cond-expand
- (gerbil-smp
-  (extern namespace: #f
-    ##mutex-signal-and-condvar-wait!
-    ##condvar-signal-no-reschedule!))
- (else (void)))
-
 (def __scheme-source
   (make-parameter #f))
 
@@ -171,9 +164,7 @@ namespace: #f
                          (let ((cur (hash-get __modstate ctx)))
                            (when (and (pair? cur) (eq? (car cur) 'forcing))
                              (hash-put! __modstate ctx (list 'error exn))
-                             (cond-expand
-                              (gerbil-smp (##condvar-signal-no-reschedule! __modstate-cv #t))
-                              (else (condition-variable-broadcast! __modstate-cv)))))))))
+                             (__runtime-cv-broadcast! __modstate-cv)))))))
                   (eh exn))
                 (lambda ()
                   (let ((decision
@@ -195,9 +186,7 @@ namespace: #f
                                         (let ()
                                           (declare (not interrupts-enabled))
                                           (##vector-set! state 0 3)
-                                          (cond-expand
-                                           (gerbil-smp (##mutex-signal-and-condvar-wait! __modstate-mx __modstate-cv #t))
-                                           (else (mutex-unlock! __modstate-mx __modstate-cv))))
+                                          (__runtime-cv-wait! __modstate-mx __modstate-cv))
                                         '(retry))
                                        ((ready)
                                         (__runtime-mx-unlock-if-held! __modstate-mx self state)
@@ -222,9 +211,7 @@ namespace: #f
                          (lambda ()
                            (hash-put! __modstate ctx (list 'ready result))
                            (##vector-set! claimed 0 #f)
-                           (cond-expand
-                            (gerbil-smp (##condvar-signal-no-reschedule! __modstate-cv #t))
-                            (else (condition-variable-broadcast! __modstate-cv)))))
+                           (__runtime-cv-broadcast! __modstate-cv)))
                         (cons 'ready result))
                       decision))))))
           (case (car res)

@@ -6,8 +6,8 @@
         :std/interface
         :std/io/interface
         :std/iter
+        :std/sync/atomic
         :std/sync/rwlock
-        :gerbil/runtime/util
         ./interface
         ./query
         ./sqlite-driver)
@@ -157,7 +157,7 @@
 
 (def (sqlite-query-close (self : sqlite-query))
   => :void
-  (let ((stmt (__atomic-struct-set! self 1 #f 3)))
+  (let ((stmt (struct-atomic-swap! sqlite-query self stmt #f acquire-release)))
     (when stmt
       (ignore-errors (sqlite-statement-reset! stmt)))))
 
@@ -165,7 +165,7 @@
   #!void)
 
 (def (sqlite-query-fetch! (self : sqlite-query))
-  (let ((stmt (__atomic-struct-ref self 1 1)))
+  (let ((stmt (struct-atomic-ref sqlite-query self stmt acquire)))
     (if stmt
       (using (stmt stmt :- sqlite-statement)
         (do-with-lock stmt.mx
@@ -198,7 +198,7 @@
        (else
         (BUG sqlite-query-row "Unexpected column type" t)))))
 
-  (let ((stmt (__atomic-struct-ref self 1 1)))
+  (let ((stmt (struct-atomic-ref sqlite-query self stmt acquire)))
     (if stmt
       (using (stmt stmt :- sqlite-statement)
         (do-with-lock stmt.mx
@@ -216,7 +216,7 @@
       (raise-contract-violation sqlite-query-row "query has been closed"))))
 
 (def (sqlite-query-columns (self : sqlite-query))
-  (let ((stmt (__atomic-struct-ref self 1 1)))
+  (let ((stmt (struct-atomic-ref sqlite-query self stmt acquire)))
     (if stmt
       (using (stmt stmt :- sqlite-statement)
         (do-with-lock stmt.mx
@@ -235,7 +235,7 @@
 
 (def (sqlite-query-iter (self : sqlite-query))
   => Iterator
-  (if (__atomic-struct-ref self 1 1)
+  (if (struct-atomic-ref sqlite-query self stmt acquire)
     (new-query-iterator self.this)
     (raise-contract-violation sqlite-query-iter "query has been closed")))
 

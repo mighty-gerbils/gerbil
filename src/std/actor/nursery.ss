@@ -65,9 +65,6 @@
 (cond-expand
  (gerbil-smp
   (extern namespace: #f
-    macro-mutex-unlock!
-    ##mutex-signal-and-condvar-wait!
-    ##condvar-signal-no-reschedule!
     macro-lock-tgroup!
     macro-unlock-tgroup!
     macro-tgroup-tgroups-deq-next
@@ -113,59 +110,40 @@
 (defalias actor-nursery? ActorNursery?)
 
 (def (%actor-nursery-ensure-sync! (n :- ActorNursery))
-  (let ((s (__atomic-struct-ref n 4 1)))
+  (let ((s (struct-atomic-ref ActorNursery n sync acquire)))
     (if s
       s
       (let* ((cand (cons (make-mutex 'actor-nursery)
                          (make-condition-variable 'actor-nursery)))
-             (prev (__atomic-struct-cas! n 4 #f cand 3)))
+             (prev (struct-atomic-cas! ActorNursery n sync #f cand acquire-release)))
         (if prev prev cand)))))
 
 (def (%actor-nursery-wake! (n :- ActorNursery))
-  (let ((sync (__atomic-struct-ref n 4 1)))
+  (let ((sync (struct-atomic-ref ActorNursery n sync acquire)))
     (when sync
       (let ((mx (##car sync))
             (cv (##cdr sync)))
-        (cond-expand
-         (gerbil-smp
-          (with-internal-mutex-uninterruptible! mx
-            (macro-mutex-unlock! mx)
-            (##condvar-signal-no-reschedule! cv #t)))
-         (else
-          (mutex-lock! mx)
-          (condition-variable-broadcast! cv)
-          (mutex-unlock! mx)))))))
+        (with-internal-mutex-uninterruptible! mx
+          (%mx-unlock! mx)
+          (%cv-broadcast! cv))))))
 
 (def (%actor-nursery-park-step! (n :- ActorNursery) mx cv)
-  (cond-expand
-   (gerbil-smp
-    (with-internal-mutex-cancellable! mx
-      (if (or (##fx> (:- (__atomic-struct-ref n 3 4) :fixnum) 0)
-              (##fx> (:- (__atomic-struct-ref n 6 4) :fixnum) 0)
-              (##fx<= (:- (__atomic-struct-ref n 2 4) :fixnum) 0))
-        (begin
-          (macro-mutex-unlock! mx)
-          #t)
-        (begin
-          (##mutex-signal-and-condvar-wait! mx cv #t)
-          #f))))
-   (else
-    (mutex-lock! mx)
-    (if (or (fx> (:- (__atomic-struct-ref n 3 4) :fixnum) 0)
-            (fx> (:- (__atomic-struct-ref n 6 4) :fixnum) 0)
-            (fx<= (:- (__atomic-struct-ref n 2 4) :fixnum) 0))
+  (with-internal-mutex-cancellable! mx
+    (if (or (##fx> (:- (struct-atomic-ref ActorNursery n cancelled sequentially-consistent) :fixnum) 0)
+            (##fx> (:- (struct-atomic-ref ActorNursery n err-state sequentially-consistent) :fixnum) 0)
+            (##fx<= (:- (struct-atomic-ref ActorNursery n active sequentially-consistent) :fixnum) 0))
       (begin
-        (mutex-unlock! mx)
+        (%mx-unlock! mx)
         #t)
       (begin
-        (mutex-unlock! mx cv)
-        #f)))))
+        (%cv-wait! mx cv)
+        #f))))
 
 (def (%actor-nursery-active-add! (n :- ActorNursery) (delta :- :fixnum))
   => :fixnum
   (let loop ()
-    (let ((cur (:- (__atomic-struct-ref n 2 4) :fixnum)))
-      (if (fx= (:- (__atomic-struct-cas! n 2 cur (fx+ cur delta) 4) :fixnum) cur)
+    (let ((cur (:- (struct-atomic-ref ActorNursery n active sequentially-consistent) :fixnum)))
+      (if (fx= (:- (struct-atomic-cas! ActorNursery n active cur (fx+ cur delta) sequentially-consistent) :fixnum) cur)
         cur
         (begin
           (__cpu-relax!)
@@ -173,30 +151,30 @@
 
 (def (actor-nursery-cancelled? (n : ActorNursery))
   => :boolean
-  (fx> (:- (__atomic-struct-ref n 3 1) :fixnum) 0))
+  (fx> (:- (struct-atomic-ref ActorNursery n cancelled acquire) :fixnum) 0))
 
 (def (%actor-nursery-record-error! (n :- ActorNursery) exc)
   (let ()
     (declare (not interrupts-enabled))
-    (when (##fx= (:- (__atomic-struct-cas! n 6 0 1 3) :fixnum) 0)
+    (when (##fx= (:- (struct-atomic-cas! ActorNursery n err-state 0 1 acquire-release) :fixnum) 0)
       (set! n.first-err exc)
-      (__atomic-struct-set! n 6 2 4)))
-  (__atomic-struct-set! n 3 1 4)
-  (when (fx> (:- (__atomic-struct-ref n 5 4) :fixnum) 0)
+      (struct-atomic-set! ActorNursery n err-state 2 sequentially-consistent)))
+  (struct-atomic-set! ActorNursery n cancelled 1 sequentially-consistent)
+  (when (fx> (:- (struct-atomic-ref ActorNursery n waiters sequentially-consistent) :fixnum) 0)
     (%actor-nursery-wake! n)))
 
 (def (actor-nursery-cancel! (n : ActorNursery))
   => :void
-  (__atomic-struct-set! n 3 1 4)
-  (when (fx> (:- (__atomic-struct-ref n 5 4) :fixnum) 0)
+  (struct-atomic-set! ActorNursery n cancelled 1 sequentially-consistent)
+  (when (fx> (:- (struct-atomic-ref ActorNursery n waiters sequentially-consistent) :fixnum) 0)
     (%actor-nursery-wake! n))
   (void))
 
 (def (%actor-nursery-active-inc-into! (n :- ActorNursery) (done-box :- :vector))
   (declare (not safe) (not interrupts-enabled))
   (let loop ()
-    (let ((cur (:- (__atomic-struct-ref n 2 4) :fixnum)))
-      (if (##fx= (:- (__atomic-struct-cas! n 2 cur (##fx+ cur 1) 4) :fixnum) cur)
+    (let ((cur (:- (struct-atomic-ref ActorNursery n active sequentially-consistent) :fixnum)))
+      (if (##fx= (:- (struct-atomic-cas! ActorNursery n active cur (##fx+ cur 1) sequentially-consistent) :fixnum) cur)
         (__atomic-fx-store! done-box 0 0 2)
         (begin
           (__cpu-relax!)
@@ -205,7 +183,7 @@
 (def (%actor-nursery-child-done! (n :- ActorNursery))
   (let ((prev (%actor-nursery-active-add! n -1)))
     (when (and (fx= prev 1)
-               (fx> (:- (__atomic-struct-ref n 5 4) :fixnum) 0))
+               (fx> (:- (struct-atomic-ref ActorNursery n waiters sequentially-consistent) :fixnum) 0))
       (%actor-nursery-wake! n))))
 
 ;; Atomic exactly-once completion token: done-box[0] transitions 1 (not added) ->
@@ -266,9 +244,9 @@
         (%actor-nursery-active-add! n -1)
         (let spin ((k 32))
           (cond
-           ((or (fx> (:- (__atomic-struct-ref n 3 4) :fixnum) 0)
-                (fx> (:- (__atomic-struct-ref n 6 4) :fixnum) 0)
-                (fx<= (:- (__atomic-struct-ref n 2 4) :fixnum) 0))
+           ((or (fx> (:- (struct-atomic-ref ActorNursery n cancelled sequentially-consistent) :fixnum) 0)
+                (fx> (:- (struct-atomic-ref ActorNursery n err-state sequentially-consistent) :fixnum) 0)
+                (fx<= (:- (struct-atomic-ref ActorNursery n active sequentially-consistent) :fixnum) 0))
             (void))
            ((fx> k 0)
             (__cpu-relax!)
@@ -277,19 +255,19 @@
             (let* ((sync (%actor-nursery-ensure-sync! n))
                    (mx (##car sync))
                    (cv (##cdr sync)))
-              (__atomic-struct-set! n 5 1 4)
+              (struct-atomic-set! ActorNursery n waiters 1 sequentially-consistent)
               (let wait-loop ()
                 (unless (%actor-nursery-park-step! n mx cv)
                   (wait-loop)))
-              (__atomic-struct-set! n 5 0 2))))))
+              (struct-atomic-set! ActorNursery n waiters 0 release))))))
       (unwind-protect
         (thread-group-kill! tgroup)
         (%actor-tgroup-detach-from-parent! tgroup parent-tg)))
     (let spin-err ()
-      (when (fx= (:- (__atomic-struct-ref n 6 1) :fixnum) 1)
+      (when (fx= (:- (struct-atomic-ref ActorNursery n err-state acquire) :fixnum) 1)
         (__cpu-relax!)
         (spin-err)))
-    (if (fx= (:- (__atomic-struct-ref n 6 1) :fixnum) 2)
+    (if (fx= (:- (struct-atomic-ref ActorNursery n err-state acquire) :fixnum) 2)
       (raise (&ActorNursery-first-err n))
       parent-res)))
 

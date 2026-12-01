@@ -2,7 +2,8 @@
 ;;; © vyzo
 ;;; spin locks (TTAS acquire/release with CPU relax backoff & SRFI-226 barrier)
 (import :gerbil/runtime/util
-        :gerbil/runtime/control)
+        :gerbil/runtime/control
+        ./atomic)
 (export SpinLock SpinLock?
         spin-lock!
         spin-unlock!
@@ -36,7 +37,7 @@
 ;; non-interruptible region so async `##thread-intr!` can never leak the spinlock.
 (def (%spin-trylock-into! lock self held-box)
   (declare (not safe) (not interrupts-enabled))
-  (if (##not (__atomic-struct-cas! lock 1 #f self 1))
+  (if (##not (struct-atomic-cas! SpinLock lock lk #f self acquire))
     (begin
       (when held-box
         (##vector-set! held-box 0 #t))
@@ -48,10 +49,10 @@
 (def (%spin-burst-into! lock self held-box max-spin)
   (declare (not safe) (not interrupts-enabled))
   (let again ((spin 0))
-    (let ((cur (__atomic-struct-ref lock 1 1)))
+    (let ((cur (struct-atomic-ref SpinLock lock lk acquire)))
       (cond
        ((##not cur)
-        (let ((owner (__atomic-struct-cas! lock 1 #f self 1)))
+        (let ((owner (struct-atomic-cas! SpinLock lock lk #f self acquire)))
           (if (##not owner)
             (begin
               (when held-box
@@ -74,7 +75,7 @@
 ;; and `%spin-safepoint!` (___POLL + ##thread-yield!) ONLY while the lock is NOT held.
 (def (%spin-lock-slow! lock self held-box)
   (declare (not safe) (not interrupts-enabled) (not inline))
-  (let ((max-spin (##unchecked-structure-ref lock 2 SpinLock::t '%spin-lock-slow!)))
+  (let ((max-spin (&SpinLock-max lock)))
     (let retry ()
       (let ((res (%spin-burst-into! lock self held-box max-spin)))
         (unless (##eq? res #t)
@@ -88,7 +89,7 @@
   (declare (not safe) (not interrupts-enabled))
   (when (##vector-ref held-box 0)
     (##vector-set! held-box 0 #f)
-    (__atomic-struct-cas! lock 1 (##current-thread) #f 2)))
+    (struct-atomic-cas! SpinLock lock lk (##current-thread) #f release)))
 
 (definline (%spin-lock-into! (lock : SpinLock) held-box)
   (let ((self (##current-thread)))
@@ -108,16 +109,16 @@
     (cond
      ((eq? owner self)
       (##thread-deadlock-action!))
-     ;; Re-verify slot 1 == owner via atomic RMW after observing termination
+     ;; Re-verify lk == owner via atomic RMW after observing termination
      ;; so a thread that unlocked cleanly before exiting cannot trigger a
      ;; false abandoned-mutex exception under SMP.
      ((and (thread-dead? owner)
-           (eq? (__atomic-struct-cas! lock 1 owner owner 3) owner))
+           (eq? (struct-atomic-cas! SpinLock lock lk owner owner acquire-release) owner))
       (##thread-abandoned-mutex-action!)))))
 
 (definline (spin-unlock! (lock : SpinLock))
   (declare (not interrupts-enabled))
-  (__atomic-struct-cas! lock 1 (##current-thread) #f 2))
+  (struct-atomic-cas! SpinLock lock lk (##current-thread) #f release))
 
 (defrules do-with-spin-lock ()
   ((_ lock-expr ~ klass body rest ...)

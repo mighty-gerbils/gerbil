@@ -1,11 +1,11 @@
 ;;; -*- Gerbil -*-
 ;;; © vyzo
 ;;; address resolution
-(import :gerbil/runtime/util
-        :std/interface
+(import :std/interface
         :std/error
         :std/list/random
         :std/string/stringer
+        :std/sync/atomic
         ./types
         ./stringer)
 (export #t)
@@ -37,9 +37,8 @@
   (DNSAddress
    (resolve
     (lambda (self)
-      ;; DNSAddress slot 4 = resolved (Address: 1=domain, DNSAddress: 2=host, 3=port, 4=resolved).
       ;; Acquire-load / release-store so concurrent resolve calls sharing a DNSAddress never observe torn state.
-      (let ((cached (__atomic-struct-ref self 4 1)))
+      (let ((cached (struct-atomic-ref DNSAddress self resolved acquire)))
         (if (pair? cached)
           (:- (list-random-ref cached) EndpointAddress)
           (let* ((info
@@ -56,7 +55,7 @@
                        ips)))
             (when (null? resolved)
               (raise-resolver-error DNSAddress::resolve "no inet addresses" host: self.host))
-            (__atomic-struct-set! self 4 resolved 2)
+            (struct-atomic-set! DNSAddress self resolved resolved release)
             (:- (list-random-ref resolved) EndpointAddress))))))))
 
 (implement HostAddressResolver

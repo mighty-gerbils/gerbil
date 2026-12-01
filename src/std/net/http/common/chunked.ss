@@ -3,12 +3,12 @@
 ;;; HTTP chunked reader and writer
 (export open-chunked-reader
         open-chunked-writer)
-(import :gerbil/runtime/util
-        :std/error
+(import :std/error
         :std/interface
         :std/io
         :std/io/bio/buffer
         :std/iter
+        :std/sync/atomic
         ./ioutil)
 (declare (mostly-fixnum))
 
@@ -37,7 +37,7 @@
                           (start  : :fixnum)
                           (end    : :fixnum)
                           (need   : :fixnum))
-  (let ((reader (__atomic-struct-ref self 1 1)))
+  (let ((reader (struct-atomic-ref chunked-reader self reader acquire)))
     (unless reader
       (if (and self.last (fx= need 0))
         (set! end start)
@@ -82,7 +82,7 @@
 
 (def (chunked-reader-close (self : chunked-reader))
   => :void
-  (let ((reader (__atomic-struct-set! self 1 #f 3)))
+  (let ((reader (struct-atomic-swap! chunked-reader self reader #f acquire-release)))
     (set! self.last #t)
     (when reader
       (BufferedReader-close reader)))
@@ -90,7 +90,7 @@
 
 (def (chunked-reader-detach! (self : chunked-reader))
   => :void
-  (let ((reader (__atomic-struct-set! self 1 #f 3)))
+  (let ((reader (struct-atomic-swap! chunked-reader self reader #f acquire-release)))
     (when reader
       (unwind-protect
         (let loop ()
@@ -107,7 +107,7 @@
                            (buffer : :u8vector)
                            (start  : :fixnum)
                            (end    : :fixnum))
-  (let ((w (__atomic-struct-ref self 1 1)))
+  (let ((w (struct-atomic-ref chunked-writer self writer acquire)))
     (when (or self.last (not w))
       (raise-io-closed chunked-writer-write "last chunk has been written"))
     (using (writer w :- BufferedWriter)
@@ -122,7 +122,7 @@
 
 (def (chunked-writer-close (self : chunked-writer))
   => :void
-  (let ((w (__atomic-struct-set! self 1 #f 3)))
+  (let ((w (struct-atomic-swap! chunked-writer self writer #f acquire-release)))
     (set! self.last #t)
     (when w
       (using (writer w :- BufferedWriter)
@@ -136,7 +136,7 @@
 
 (def (chunked-writer-detach! (self : chunked-writer))
   => :void
-  (let ((w (__atomic-struct-set! self 1 #f 3)))
+  (let ((w (struct-atomic-swap! chunked-writer self writer #f acquire-release)))
     (set! self.last #t)
     (when w
       (using (writer w :- BufferedWriter)

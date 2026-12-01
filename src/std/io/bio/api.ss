@@ -149,8 +149,8 @@
     (if done?
       ;; Take ownership of the buffer directly rather than copying + caching.
       ;; Claim close atomically so concurrent mem-close-output cannot double-put.
-      (if (%bio-try-claim-close! mem)
-        (let ((buf (%bio-take-slot1! mem))
+      (if (%bio-try-claim-close! memory-output-buffer mem)
+        (let ((buf (%bio-take-field! memory-output-buffer mem buf))
               (whi mem.whi))
           (set! mem.cached? #f)
           (unless buf

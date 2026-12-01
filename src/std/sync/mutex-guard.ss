@@ -24,6 +24,11 @@
 (export %mx-trylock-owned!
         %mx-owned-by?
         %mx-unlock-if-owned!
+        %mx-unlock!
+        %cv-wait!
+        %cv-signal!
+        %cv-broadcast!
+        %cv-notify!
         %mx-call-uninterruptible!
         %mx-call-cancellable!
         with-internal-mutex-uninterruptible!
@@ -41,6 +46,8 @@
     macro-mutex-state-not-abandoned
     macro-mutex-lock!
     macro-mutex-unlock!
+    ##mutex-signal-and-condvar-wait!
+    ##condvar-signal-no-reschedule!
     ##thread-abandoned-mutex-action!)
 
   ;; Capture the runtime type descriptor of Gambit's abandoned-mutex-exception
@@ -166,7 +173,7 @@
   ;; interrupts on contention until `body ...` has unlocked `mx` and signaled.
   ;; Zero closure allocation on the uncontended fast path, and zero ___POLL
   ;; between caller state mutation and mutex acquisition.
-  ;; Contract: `body ...` MUST release `mx` via `(macro-mutex-unlock! mx)`.
+  ;; Contract: `body ...` MUST release `mx` via `(%mx-unlock! mx)`.
   (defrule (with-internal-mutex-uninterruptible! mx-expr body ...)
     (let ((__mx mx-expr)
           (__self (##current-thread)))
@@ -179,11 +186,32 @@
            (declare (not interrupts-enabled))
            body ...)))))
 
+  ;; Inline SMP mutex unlock and condvar wait/signal primitives.
+  ;; Centralizes `##mutex-signal-and-condvar-wait!` and `##condvar-signal-no-reschedule!`
+  ;; so stdlib synchronization modules never duplicate externs or cond-expand boilerplate.
+  (defrule (%mx-unlock! mx)
+    (macro-mutex-unlock! mx))
+
+  (defrules %cv-wait! ()
+    ((_ mx cv)
+     (##mutex-signal-and-condvar-wait! mx cv #t))
+    ((_ mx cv tm)
+     (##mutex-signal-and-condvar-wait! mx cv tm)))
+
+  (defrule (%cv-signal! cv)
+    (##condvar-signal-no-reschedule! cv #f))
+
+  (defrule (%cv-broadcast! cv)
+    (##condvar-signal-no-reschedule! cv #t))
+
+  (defrule (%cv-notify! cv broadcast?)
+    (##condvar-signal-no-reschedule! cv broadcast?))
+
   ;; Execute `body ...` under owned internal mutex `mx`, releasing `mx` cleanly
   ;; if an async interrupt cancels a contended wait or handoff.
   ;; Zero closure allocation on the uncontended fast path.
-  ;; Contract: `body ...` MUST release `mx` via `(macro-mutex-unlock! mx)` or
-  ;; `(##mutex-signal-and-condvar-wait! mx cv tm)`.
+  ;; Contract: `body ...` MUST release `mx` via `(%mx-unlock! mx)` or
+  ;; `(%cv-wait! mx cv [tm])`.
   (defrule (with-internal-mutex-cancellable! mx-expr body ...)
     (let ((__mx mx-expr)
           (__self (##current-thread)))
@@ -202,6 +230,25 @@
   (def (%mx-unlock-if-owned! mx self)
     (when (eq? (mutex-state mx) self)
       (mutex-unlock! mx)))
+  (defrule (%mx-unlock! mx)
+    (mutex-unlock! mx))
+  (defrules %cv-wait! ()
+    ((_ mx cv)
+     (mutex-unlock! mx cv))
+    ((_ mx cv tm)
+     (let ((__tm tm))
+       (cond
+        ((eq? __tm #t) (mutex-unlock! mx cv))
+        ((flonum? __tm) (mutex-unlock! mx cv (seconds->time __tm)))
+        (else (mutex-unlock! mx cv __tm))))))
+  (defrule (%cv-signal! cv)
+    (condition-variable-signal! cv))
+  (defrule (%cv-broadcast! cv)
+    (condition-variable-broadcast! cv))
+  (defrule (%cv-notify! cv broadcast?)
+    (if broadcast?
+      (condition-variable-broadcast! cv)
+      (condition-variable-signal! cv)))
   (def (%mx-call-uninterruptible! mx self thunk)
     (mutex-lock! mx)
     (thunk))

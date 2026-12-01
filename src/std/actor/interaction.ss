@@ -3,10 +3,10 @@
 ;;; actor interaction primitives
 (import :std/error
         :std/stxparam
+        :std/sync/atomic
         :std/sync/mutex-guard
         :std/time/time
         :std/time/precise
-        :gerbil/runtime/util
         ./message
         ./host
         ./state)
@@ -436,9 +436,6 @@
     macro-fifo-link-tail-cell!
     macro-condvar-name
     macro-condvar-name-set!
-    macro-mutex-unlock!
-    ##condvar-signal-no-reschedule!
-    ##mutex-signal-and-condvar-wait!
     ##absrel-timeout->timeout)
 
   ;; Acquire-fenced fast mailbox lookup: once a thread's mailbox is allocated it
@@ -448,7 +445,7 @@
     (let ((mb (macro-thread-mailbox thread)))
       (if mb
         (begin
-          (__atomic-fence! 1)
+          (atomic-fence! acquire)
           mb)
         (##thread-mailbox-get! thread))))
 
@@ -479,9 +476,9 @@
         (let ((need-signal? (macro-condvar-name cv)))
           (when need-signal?
             (macro-condvar-name-set! cv #f))
-          (macro-mutex-unlock! mutex)
+          (%mx-unlock! mutex)
           (when need-signal?
-            (##condvar-signal-no-reschedule! cv #f))))
+            (%cv-signal! cv))))
       (##void)))
 
   ;; All mailbox-mutex operations (both sender `thread-send-fast!` and receiver
@@ -495,7 +492,7 @@
            (mutex (macro-mailbox-mutex mb)))
       (with-internal-mutex-uninterruptible! mutex
         (macro-mailbox-cursor-set! mb #f)
-        (macro-mutex-unlock! mutex))
+        (%mx-unlock! mutex))
       (void)))
 
   (def (mailbox-extract-and-rewind-fast!)
@@ -511,7 +508,7 @@
               (when (##not (##pair? next2))
                 (macro-fifo-tail-set! (macro-mailbox-fifo mb) cursor))
               (macro-mailbox-cursor-set! mb #f))))
-        (macro-mutex-unlock! mutex))
+        (%mx-unlock! mutex))
       (void)))
 
   ;; Unconditional single-lock FIFO pop for routers/consumers that consume every message.
@@ -531,10 +528,10 @@
                      (when (##not (##pair? nxt))
                        (macro-fifo-tail-set! fifo fifo))
                      (macro-mailbox-cursor-set! mb #f)
-                     (macro-mutex-unlock! mutex)
+                     (%mx-unlock! mutex)
                      elem)
                    (begin
-                     (macro-mutex-unlock! mutex)
+                     (%mx-unlock! mutex)
                      empty))))))
         (if (##eq? res empty)
           empty
@@ -567,11 +564,11 @@
                        (when (##not (##pair? nxt))
                          (macro-fifo-tail-set! fifo fifo))
                        (macro-mailbox-cursor-set! mb #f)
-                       (macro-mutex-unlock! mutex)
+                       (%mx-unlock! mutex)
                        elem)
                      (begin
                        (macro-condvar-name-set! cv #t)
-                       (if (##mutex-signal-and-condvar-wait! mutex cv tm)
+                       (if (%cv-wait! mutex cv tm)
                          retry
                          tmout)))))))
           (cond
@@ -610,11 +607,11 @@
                        (when (##not (##pair? nxt))
                          (macro-fifo-tail-set! fifo fifo))
                        (macro-mailbox-cursor-set! mb #f)
-                       (macro-mutex-unlock! mutex)
+                       (%mx-unlock! mutex)
                        elem)
                      (begin
                        (macro-condvar-name-set! cv #t)
-                       (if (##mutex-signal-and-condvar-wait! mutex cv tm)
+                       (if (%cv-wait! mutex cv tm)
                          retry
                          tmout)))))))
           (cond
@@ -644,13 +641,11 @@
                    (if (##pair? next2)
                      (let ((result (macro-fifo-elem next2)))
                        (macro-mailbox-cursor-set! mb next)
-                       (macro-mutex-unlock! mutex)
+                       (%mx-unlock! mutex)
                        result)
                      (begin
-                       ;; In Gambit's ##mutex-signal-and-condvar-wait!, #t means infinite wait
-                       ;; (returned by (##absrel-timeout->timeout #f)), while #f means expired!
                        (macro-condvar-name-set! cv #t)
-                       (##mutex-signal-and-condvar-wait! mutex cv #t)
+                       (%cv-wait! mutex cv)
                        retry))))))
           (if (##eq? res retry)
             (loop)
@@ -680,11 +675,11 @@
                    (if (##pair? next2)
                      (let ((result (macro-fifo-elem next2)))
                        (macro-mailbox-cursor-set! mb next)
-                       (macro-mutex-unlock! mutex)
+                       (%mx-unlock! mutex)
                        result)
                      (begin
                        (macro-condvar-name-set! cv #t)
-                       (if (##mutex-signal-and-condvar-wait! mutex cv tm)
+                       (if (%cv-wait! mutex cv tm)
                          retry
                          tmout)))))))
           (cond
@@ -720,11 +715,11 @@
                    (if (##pair? next2)
                      (let ((result (macro-fifo-elem next2)))
                        (macro-mailbox-cursor-set! mb next)
-                       (macro-mutex-unlock! mutex)
+                       (%mx-unlock! mutex)
                        result)
                      (begin
                        (macro-condvar-name-set! cv #t)
-                       (if (##mutex-signal-and-condvar-wait! mutex cv tm)
+                       (if (%cv-wait! mutex cv tm)
                          retry
                          tmout)))))))
           (cond
@@ -741,7 +736,7 @@
 
   ;; Dedicated single-lock SMP reply receiver for `->>>` / `->>`:
   ;; Keeps the entire scan+wait loop inside (declare (not interrupts-enabled)),
-  ;; passes raw flonum deadline directly to ##mutex-signal-and-condvar-wait!,
+  ;; passes raw flonum deadline directly to %cv-wait!,
   ;; and skips clock/floor/exact syscalls on condvar wakeup when the reply is ready.
   (def (mailbox-receive-reply! (seqno : :integer)
                                (protocol : :string)
@@ -803,7 +798,7 @@
                                                    (when (##not (##pair? nxt))
                                                      (macro-fifo-tail-set! fifo prev))
                                                    (macro-mailbox-cursor-set! mb #f)
-                                                   (macro-mutex-unlock! mutex)
+                                                   (%mx-unlock! mutex)
                                                    elem)
                                                  (scan cur nxt ns #t))))
                                            (if (and (##eqv? (&Envelope-continue elem) seqno)
@@ -814,7 +809,7 @@
                                                (when (##not (##pair? nxt))
                                                  (macro-fifo-tail-set! fifo prev))
                                                (macro-mailbox-cursor-set! mb #f)
-                                               (macro-mutex-unlock! mutex)
+                                               (%mx-unlock! mutex)
                                                elem)
                                              (scan cur nxt csec refreshed?)))))
                                      ;; No expire option on this envelope: direct match check
@@ -826,7 +821,7 @@
                                          (when (##not (##pair? nxt))
                                            (macro-fifo-tail-set! fifo prev))
                                          (macro-mailbox-cursor-set! mb #f)
-                                         (macro-mutex-unlock! mutex)
+                                         (%mx-unlock! mutex)
                                          elem)
                                        (scan cur nxt csec refreshed?))))
                                  (scan cur nxt csec refreshed?)))
@@ -835,7 +830,7 @@
                                               (if (##fl< (##current-time-point) dl-fl) dl-fl #f)
                                               tm)))
                                (macro-condvar-name-set! cv #t)
-                               (if (##mutex-signal-and-condvar-wait! mutex cv wait-tm)
+                               (if (%cv-wait! mutex cv wait-tm)
                                  retry
                                  tmout)))))))
                   (cond
@@ -844,7 +839,7 @@
                    ((##eq? res tmout)
                     (with-internal-mutex-uninterruptible! mutex
                       (macro-mailbox-cursor-set! mb #f)
-                      (macro-mutex-unlock! mutex))
+                      (%mx-unlock! mutex))
                     tmout)
                    (else res)))))))
       (if (##eq? found tmout)
@@ -869,10 +864,10 @@
           (if (##pair? next2)
             (let ((result (macro-fifo-elem next2)))
               (macro-mailbox-cursor-set! mb next)
-              (macro-mutex-unlock! mutex)
+              (%mx-unlock! mutex)
               result)
             (begin
-              (macro-mutex-unlock! mutex)
+              (%mx-unlock! mutex)
               empty))))))
 
   ;; Removes the current message and returns the next without rewinding the cursor.
@@ -900,7 +895,7 @@
                         (macro-mailbox-cursor-set! mb current)
                         empty)))
                   empty)))
-          (macro-mutex-unlock! mutex)
+          (%mx-unlock! mutex)
           result)))))
  (else
   (def (thread-send-fast! thread obj)

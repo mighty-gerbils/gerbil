@@ -89,8 +89,8 @@
   (unless src.closed?
     (when (fx< src.rlo src.rhi)
       (raise-io-error source-detach! "cannot detach source; buffer contains residual data" (fx- src.rlo src.rhi)))
-    (when (%bio-try-claim-close! src)
-      (let ((buf (%bio-take-slot1! src)))
+    (when (%bio-try-claim-close! source-input-buffer src)
+      (let ((buf (%bio-take-field! source-input-buffer src buf)))
         (set! src.reader #f)
         (when (and buf src.cached?)
           (buffer-cache.put! buf))))))
@@ -134,8 +134,8 @@
 
 (def (sink-detach! (snk : sink-output-buffer))
   => :void
-  (when (%bio-try-claim-close! snk)
-    (let ((buf (%bio-take-slot1! snk))
+  (when (%bio-try-claim-close! sink-output-buffer snk)
+    (let ((buf (%bio-take-field! sink-output-buffer snk buf))
           (whi snk.whi))
       (unwind-protect
         (when (and buf (fx> whi 0))

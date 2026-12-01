@@ -2,25 +2,20 @@
 ;;; © vyzo
 ;;; utility macros
 (import :std/error
-        :gerbil/runtime/util
+        :std/sync/atomic
         ../interface
         ./types)
 (export #t)
 
-;; Lock-free single-winner close claim for basic-buffer & basic-port-buffer
-;; (both store `closed?` at structure slot 2). Prevents concurrent close/detach
-;; from double-returning cached u8vectors into the global lock-free buffer-cache.
-(def (%bio-try-claim-close! obj)
-  => :boolean
-  (eq? (__atomic-struct-cas! obj 2 #f #t 3) #f))
+;; Lock-free single-winner close claim using compile-time MOP slot resolution.
+;; Prevents concurrent close/detach from double-returning cached u8vectors into
+;; the global lock-free buffer-cache.
+(defrule (%bio-try-claim-close! type obj)
+  (eq? (struct-atomic-cas! type obj closed? #f #t acquire-release) #f))
 
-;; Atomically extract and clear slot 1 (`buf` on basic-buffer, `port` on basic-port-buffer).
-(def (%bio-take-slot1! obj)
-  (__atomic-struct-set! obj 1 #f 3))
-
-;; Atomically extract and clear slot 3 (`putback` on port-input-buffer).
-(def (%bio-take-putback! obj)
-  (__atomic-struct-set! obj 3 #f 3))
+;; Atomically extract and clear a resource field (`buf`, `port`, `putback`) to #f.
+(defrule (%bio-take-field! type obj field)
+  (struct-atomic-swap! type obj field #f acquire-release))
 
 (defrule (__zero arg ...) 0)
 (defrule (__fail-output! where arg ...)

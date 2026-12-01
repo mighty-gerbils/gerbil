@@ -2,9 +2,9 @@
 ;;; © gerbil-mcp contributors
 ;;; Network debug REPL — remote introspection over TCP.
 
-(import :gerbil/runtime/util
-        :std/error
+(import :std/error
         :std/log
+        :std/sync/atomic
         :std/sync/threads)
 (export start-repl-server!
         stop-repl-server!
@@ -183,7 +183,7 @@
     (let (c (read-char in))
       (if (eof-object? c)
         (begin
-          (__atomic-struct-set! state 4 #t 2)
+          (struct-atomic-set! repl-state state eof #t release)
           (ignore-errors (close-output-port out)))
         (case telnet-state
           ((input)
@@ -220,10 +220,10 @@
   (try
    (loop 'input)
    (catch (e)
-     (unless (__atomic-struct-ref state 4 1)
+     (unless (struct-atomic-ref repl-state state eof acquire)
        (log.debug "REPL reader error"
                   exception: (exception->string e)))
-     (__atomic-struct-set! state 4 #t 2)
+     (struct-atomic-set! repl-state state eof #t release)
      (ignore-errors (close-output-port out)))))
 
 (def (make-repl-client-state (client : :port)
@@ -279,7 +279,7 @@
      ((repl-client-state)
       => (lambda (state)
            (using (state : repl-state)
-             (if (__atomic-struct-ref state 4 1)
+             (if (struct-atomic-ref repl-state state eof acquire)
                (##repl-context-return repl-context (void))
                (begin
                  (##repl-channel-newline)

@@ -3,6 +3,7 @@
 ;;; thread barriers
 (import :std/error
         :gerbil/runtime/util
+        ./atomic
         ./mutex-guard)
 (export Barrier? Barrier
         (rename: make-Barrier make-barrier)
@@ -11,22 +12,15 @@
         barrier-error!
         with-barrier-error)
 
-(cond-expand
- (gerbil-smp
-  (extern namespace: #f
-    macro-mutex-unlock!
-    ##mutex-signal-and-condvar-wait!
-    ##condvar-signal-no-reschedule!)))
-
 ;; Scheme can raise #f; failure presence must not depend on payload truth.
 ;; Inline atomic layout (zero mutex/condvar allocation on uncontended trips):
-;;   slot 1 = sync    (#f until slow path / error needed, lazily CAS-installed (mx . cv))
-;;   slot 2 = tripped (0=open, 1=passed, 2=failed)
-;;   slot 3 = count   (atomic posted count)
-;;   slot 4 = limit   (target post count)
-;;   slot 5 = exn     (first failure payload)
-;;   slot 6 = failed? (boolean guarded by sync mx)
-;;   slot 7 = waiters (Dekker SeqCst parked waiter count)
+;;   sync    = #f until slow path / error needed, lazily CAS-installed (mx . cv)
+;;   tripped = 0=open, 1=passed, 2=failed
+;;   count   = atomic posted count
+;;   limit   = target post count
+;;   exn     = first failure payload
+;;   failed? = boolean guarded by sync mx
+;;   waiters = Dekker SeqCst parked waiter count
 (defstruct Barrier ((sync    :- :t)
                     (tripped :- :fixnum)
                     (count   :- :fixnum)
@@ -46,18 +40,18 @@
     (set! self.waiters 0)))
 
 (def (%barrier-ensure-sync! (b :- Barrier))
-  (let ((cur (__atomic-struct-ref b 1 1)))
+  (let ((cur (struct-atomic-ref Barrier b sync acquire)))
     (if cur
       cur
       (let* ((cand (cons (make-mutex 'barrier) (make-condition-variable 'barrier)))
-             (prev (__atomic-struct-cas! b 1 #f cand 3)))
+             (prev (struct-atomic-cas! Barrier b sync #f cand acquire-release)))
         (if prev prev cand)))))
 
 (def (%barrier-waiters-add! (b :- Barrier) (delta :- :fixnum))
   (declare (not interrupts-enabled))
   (let loop ()
-    (let ((cur (:- (__atomic-struct-ref b 7 4) :fixnum)))
-      (unless (##fx= (:- (__atomic-struct-cas! b 7 cur (##fx+ cur delta) 4) :fixnum) cur)
+    (let ((cur (:- (struct-atomic-ref Barrier b waiters sequentially-consistent) :fixnum)))
+      (unless (##fx= (:- (struct-atomic-cas! Barrier b waiters cur (##fx+ cur delta) sequentially-consistent) :fixnum) cur)
         (__cpu-relax!)
         (loop)))))
 
@@ -74,50 +68,32 @@
     (%barrier-waiters-add! b -1)))
 
 (def (%barrier-broadcast! (b :- Barrier))
-  (let ((sync (__atomic-struct-ref b 1 1)))
+  (let ((sync (struct-atomic-ref Barrier b sync acquire)))
     (when sync
       (let ((mx (##car sync))
             (cv (##cdr sync)))
-        (cond-expand
-         (gerbil-smp
-          (with-internal-mutex-uninterruptible! mx
-            (macro-mutex-unlock! mx)
-            (##condvar-signal-no-reschedule! cv #t)))
-         (else
-          (mutex-lock! mx)
-          (condition-variable-broadcast! cv)
-          (mutex-unlock! mx)))))))
+        (with-internal-mutex-uninterruptible! mx
+          (%mx-unlock! mx)
+          (%cv-broadcast! cv))))))
 
 ;; Single slow-path park step: returns tripped state (0=spurious/retry, 1=passed, 2=failed).
 (def (%barrier-park-step! (b :- Barrier) mx cv)
   => :fixnum
-  (cond-expand
-   (gerbil-smp
-    (with-internal-mutex-cancellable! mx
-      (let ((st (:- (__atomic-struct-ref b 2 4) :fixnum)))
-        (if (##fx= st 0)
-          (begin
-            (##mutex-signal-and-condvar-wait! mx cv #t)
-            (:- (__atomic-struct-ref b 2 4) :fixnum))
-          (begin
-            (macro-mutex-unlock! mx)
-            st)))))
-   (else
-    (mutex-lock! mx)
-    (let ((st (:- (__atomic-struct-ref b 2 4) :fixnum)))
-      (if (fx= st 0)
+  (with-internal-mutex-cancellable! mx
+    (let ((st (:- (struct-atomic-ref Barrier b tripped sequentially-consistent) :fixnum)))
+      (if (##fx= st 0)
         (begin
-          (mutex-unlock! mx cv)
-          (:- (__atomic-struct-ref b 2 4) :fixnum))
+          (%cv-wait! mx cv)
+          (:- (struct-atomic-ref Barrier b tripped sequentially-consistent) :fixnum))
         (begin
-          (mutex-unlock! mx)
-          st))))))
+          (%mx-unlock! mx)
+          st)))))
 
 (def (barrier-wait! (b : Barrier))
   => :void
   ;; Brief adaptive spin catches near-simultaneous arrivals without allocating sync or parking
   (let poll ((k 16))
-    (let ((st (:- (__atomic-struct-ref b 2 1) :fixnum)))
+    (let ((st (:- (struct-atomic-ref Barrier b tripped acquire) :fixnum)))
       (cond
        ((fx= st 1) (void))
        ((fx= st 2) (abort! (raise b.exn)))
@@ -145,17 +121,17 @@
   => :void
   (let ((next
          (let loop ()
-           (let* ((cur (:- (__atomic-struct-ref b 3 1) :fixnum))
+           (let* ((cur (:- (struct-atomic-ref Barrier b count acquire) :fixnum))
                   (nxt (fx+ cur 1)))
-             (if (eq? (__atomic-struct-cas! b 3 cur nxt 3) cur)
+             (if (eq? (struct-atomic-cas! Barrier b count cur nxt acquire-release) cur)
                nxt
                (begin
                  (__cpu-relax!)
                  (loop)))))))
     (unless (fx< next b.limit)
       ;; Publish tripped=1 via SeqCst CAS (preserving failed=2) before Dekker waiters load.
-      (__atomic-struct-cas! b 2 0 1 4)
-      (when (fx> (:- (__atomic-struct-ref b 7 4) :fixnum) 0)
+      (struct-atomic-cas! Barrier b tripped 0 1 sequentially-consistent)
+      (when (fx> (:- (struct-atomic-ref Barrier b waiters sequentially-consistent) :fixnum) 0)
         (%barrier-broadcast! b)))
     (void)))
 
@@ -165,26 +141,15 @@
   (let* ((sync (%barrier-ensure-sync! b))
          (mx (##car sync))
          (cv (##cdr sync)))
-    (cond-expand
-     (gerbil-smp
-      (with-internal-mutex-uninterruptible! mx
-        (unless b.failed?
-          (set! b.failed? #t)
-          (set! b.exn exn)
-          (__atomic-struct-set! b 2 2 4))
-        (let ((wake? (##fx> (:- (__atomic-struct-ref b 7 4) :fixnum) 0)))
-          (macro-mutex-unlock! mx)
-          (when wake?
-            (##condvar-signal-no-reschedule! cv #t)))))
-     (else
-      (mutex-lock! mx)
+    (with-internal-mutex-uninterruptible! mx
       (unless b.failed?
         (set! b.failed? #t)
         (set! b.exn exn)
-        (__atomic-struct-set! b 2 2 4))
-      (when (fx> (:- (__atomic-struct-ref b 7 4) :fixnum) 0)
-        (condition-variable-broadcast! cv))
-      (mutex-unlock! mx))))
+        (struct-atomic-set! Barrier b tripped 2 sequentially-consistent))
+      (let ((wake? (##fx> (:- (struct-atomic-ref Barrier b waiters sequentially-consistent) :fixnum) 0)))
+        (%mx-unlock! mx)
+        (when wake?
+          (%cv-broadcast! cv)))))
   (void))
 
 (defrules with-barrier-error ()

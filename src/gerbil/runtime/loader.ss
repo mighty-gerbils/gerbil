@@ -8,24 +8,6 @@ namespace: #f
 (export #t)
 (import "gambit" "util" "hash" "thread")
 
-(cond-expand
- (gerbil-smp
-  (extern namespace: #f
-    ##mutex-signal-and-condvar-wait!
-    ##condvar-signal-no-reschedule!))
- (else (void)))
-
-(def (__loader-broadcast-cv! cv)
-  (cond-expand
-   (gerbil-smp (##condvar-signal-no-reschedule! cv #t))
-   (else (condition-variable-broadcast! cv))))
-
-(def (__loader-wait-cv! mx cv)
-  (declare (not interrupts-enabled))
-  (cond-expand
-   (gerbil-smp (##mutex-signal-and-condvar-wait! mx cv #t))
-   (else (mutex-unlock! mx cv))))
-
 (def __modules (make-hash-table))
 (def __load-mx (make-mutex 'loader))
 (def __load-cv (make-condition-variable 'loader))
@@ -76,7 +58,7 @@ namespace: #f
                        (##vector-set! claimed 0 #f)
                        (when (eq? (hash-get __modules modpath) 'loading)
                          (hash-put! __modules modpath (list 'error exn))
-                         (__loader-broadcast-cv! __load-cv))))))
+                         (__runtime-cv-broadcast! __load-cv))))))
                 (eh exn))
               (lambda ()
                 (let ((decision
@@ -101,7 +83,7 @@ namespace: #f
                                      (let ()
                                        (declare (not interrupts-enabled))
                                        (##vector-set! state 0 3)
-                                       (__loader-wait-cv! __load-mx __load-cv))
+                                       (__runtime-cv-wait! __load-mx __load-cv))
                                      '(retry))
                                     ((and (pair? st) (eq? (car st) 'error))
                                      (__runtime-mx-unlock-if-held! __load-mx self state)
@@ -135,7 +117,7 @@ namespace: #f
                            (hash-put! __load-order modpath __load-order-next)
                            (set! __load-order-next (1+ __load-order-next)))
                          (##vector-set! claimed 0 #f)
-                         (__loader-broadcast-cv! __load-cv)))
+                         (__runtime-cv-broadcast! __load-cv)))
                       (cons 'done loaded-path))
                     decision))))))
         (case (car res)
@@ -168,7 +150,7 @@ namespace: #f
                        (let ()
                          (declare (not interrupts-enabled))
                          (##vector-set! state 0 3)
-                         (__loader-wait-cv! __load-mx __load-cv))
+                         (__runtime-cv-wait! __load-mx __load-cv))
                        '(still-loading))
                       ((string? st)
                        (let (latest-path (__find-library-module modpath))

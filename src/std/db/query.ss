@@ -1,11 +1,11 @@
 ;;; -*- Gerbil -*-
 ;;; © vyzo
 ;;; DB query iteration
-(import :gerbil/runtime/util
-        :std/error
+(import :std/error
         :std/interface
         :std/io/interface
         :std/iter
+        :std/sync/atomic
         ./interface)
 (export new-query-iterator)
 
@@ -19,11 +19,11 @@
 (implement Iterator query-iterator
   (next!
    (lambda (self)
-     (let ((q (__atomic-struct-ref self 1 1)))
+     (let ((q (struct-atomic-ref query-iterator self query acquire)))
        (if q
          (let (result (Query-fetch! q))
            (if (eof-object? result)
-             (let ((claimed (__atomic-struct-set! self 1 #f 3)))
+             (let ((claimed (struct-atomic-swap! query-iterator self query #f acquire-release)))
                (when claimed
                  (Query-close claimed))
                #!eof)

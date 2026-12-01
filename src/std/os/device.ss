@@ -1,9 +1,10 @@
 ;;; -*- Gerbil -*-
 ;;; © vyzo
 ;;; OS Devices
-(import :gerbil/runtime/util
-        :std/error
+(import :std/error
         :std/ffi
+        :std/sync/atomic
+        :std/sync/mutex-guard
         :std/time/timeout
         ./error)
 (export #t)
@@ -18,11 +19,6 @@
   macro-raw-device-port-specific
   macro-raw-device-port-id
   macro-raw-device-port-type)
-
-(cond-expand
- (gerbil-smp
-  (extern namespace: #f
-    ##condvar-signal-no-reschedule!)))
 
 (def DIRECTION-IN    #b01)
 (def DIRECTION-OUT   #b10)
@@ -53,11 +49,10 @@
             (##make-raw-device-port direction device id [id fd] fd)))))
      :raw-device-port))
 
-;; OSDevice struct slots: 1 = raw, 2 = fd, 3 = dir.
 ;; Acquire-load dev.dir so concurrent device-close on another VP is immediately visible.
 (def (__device-dir (dev :- OSDevice))
   => :fixnum
-  (:- (__atomic-struct-ref dev 3 1) :fixnum))
+  (:- (struct-atomic-ref OSDevice dev dir acquire) :fixnum))
 
 (defsyntax-case do-check-device-open ()
   ((_ where dev expr)
@@ -110,33 +105,29 @@
   (let ((rcv (macro-raw-device-port-rdevice-condvar raw))
         (wcv (macro-raw-device-port-wdevice-condvar raw)))
     (when (and rcv (fx> (fxand cleared DIRECTION-IN) 0))
-      (cond-expand
-       (gerbil-smp (##condvar-signal-no-reschedule! rcv #t))
-       (else (condition-variable-broadcast! rcv))))
+      (%cv-broadcast! rcv))
     (when (and wcv (fx> (fxand cleared DIRECTION-OUT) 0))
-      (cond-expand
-       (gerbil-smp (##condvar-signal-no-reschedule! wcv #t))
-       (else (condition-variable-broadcast! wcv))))))
+      (%cv-broadcast! wcv))))
 
 (def (device-close (dev : OSDevice) (direction : :fixnum := DIRECTION-INOUT))
   => :void
   (let loop ()
-    (let* ((old (:- (__atomic-struct-ref dev 3 1) :fixnum))
+    (let* ((old (:- (struct-atomic-ref OSDevice dev dir acquire) :fixnum))
            (cleared (fxand old direction)))
       (unless (fx= cleared 0)
         (let ((new (fxand old (fxnot direction))))
-          (if (fx= (:- (__atomic-struct-cas! dev 3 old new 4) :fixnum) old)
+          (if (fx= (:- (struct-atomic-cas! OSDevice dev dir old new sequentially-consistent) :fixnum) old)
             (if (fx= new 0)
               ;; Full close: atomically claim raw -> #f so at most one thread closes
               ;; the port and no concurrent waiter or closer can pass #f to Gambit.
-              (let ((raw (__atomic-struct-set! dev 1 #f 4)))
+              (let ((raw (struct-atomic-swap! OSDevice dev raw #f sequentially-consistent)))
                 (when raw
                   (unwind-protect!
                     (close-port raw)
                     (%device-signal-io-condvars! raw DIRECTION-INOUT))))
               ;; Half-close: mark the closed direction in Gambit without closing the fd,
               ;; then broadcast its device condvar to wake any already-parked waiter.
-              (let ((raw (__atomic-struct-ref dev 1 1)))
+              (let ((raw (struct-atomic-ref OSDevice dev raw acquire)))
                 (when raw
                   (when (fx> (fxand cleared DIRECTION-IN) 0)
                     (ignore-errors (close-input-port raw)))
@@ -158,7 +149,7 @@
 ;; to dereference #f.
 (def (__device-input-condvar where (dev :- OSDevice))
   (do-check-device-input where dev
-    (let ((raw (__atomic-struct-ref dev 1 1)))
+    (let ((raw (struct-atomic-ref OSDevice dev raw acquire)))
       (if raw
         (let ((ioc (macro-raw-device-port-rdevice-condvar raw)))
           (if ioc
@@ -168,7 +159,7 @@
 
 (def (__device-output-condvar where (dev :- OSDevice))
   (do-check-device-output where dev
-    (let ((raw (__atomic-struct-ref dev 1 1)))
+    (let ((raw (struct-atomic-ref OSDevice dev raw acquire)))
       (if raw
         (let ((ioc (macro-raw-device-port-wdevice-condvar raw)))
           (if ioc

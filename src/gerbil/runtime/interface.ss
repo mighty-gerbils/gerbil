@@ -49,6 +49,10 @@ namespace: #f
   final: #t
   constructor: :init!)
 
+(defrule (+prototype-table-slot-table+) 2)
+(unless (fx= (class-slot-offset prototype-table::t 'table) (+prototype-table-slot-table+))
+  (error "prototype-table atomic slot layout mismatch"))
+
 (defmethod {:init! prototype-table}
   (lambda (self)
     (set! self.lock  (__make-inline-lock))
@@ -59,10 +63,10 @@ namespace: #f
   (declare (not safe) (not interrupts-enabled))
   ;; Acquire loads pair with release stores in __prototype-table-set! so ARM64
   ;; readers never observe partially initialized prototype slots or resized tables.
-  (let ((tab   (__atomic-struct-ref prototable 2 1))
+  (let ((tab   (__atomic-struct-ref prototable (+prototype-table-slot-table+) (__memory-order-code acquire)))
         (index descriptor.index))
     (if (fx< index (vector-length tab))
-      (__atomic-slot-load tab index 1)
+      (__atomic-slot-load tab index (__memory-order-code acquire))
       #f)))
 
 (def (__prototype-table-set! (prototable :- prototype-table)
@@ -74,13 +78,13 @@ namespace: #f
     (__do-inline-lock! lock
       (let (tab prototable.table)
         (if (fx< index (vector-length tab))
-          (__atomic-slot-exchange! tab index prototype 2)
+          (__atomic-slot-exchange! tab index prototype (__memory-order-code release))
           (let (new-size __next-interface-index)
             (if (fx< index new-size)
               (let (new-tab (make-vector new-size #f))
                 (subvector-move! tab 0 (vector-length tab) new-tab 0)
                 (vector-set! new-tab index prototype)
-                (__atomic-struct-set! prototable 2 new-tab 2))
+                (__atomic-struct-set! prototable (+prototype-table-slot-table+) new-tab (__memory-order-code release)))
               (error "interface index out of range" interface: descriptor index: index max-index: new-size))))))))
 
 (def (interface-subclass? klass)
@@ -92,7 +96,7 @@ namespace: #f
 (def (class-type-interface-table klass)
   ;; Acquire load pairs with release publication under __class-type-interface-lock.
   (cond
-   ((__atomic-struct-ref klass 13 1))
+   ((__atomic-struct-ref klass (+class-slot-interface+) (__memory-order-code acquire)))
    (else
     ;; Allocate candidate outside lock; single-winner release-publish prevents
     ;; concurrent SMP interface casts from clobbering or seeing half-init tables.
@@ -100,7 +104,7 @@ namespace: #f
       (__do-inline-lock! __class-type-interface-lock
         (or (&class-type-interface klass)
             (begin
-              (__atomic-struct-set! klass 13 candidate 2)
+              (__atomic-struct-set! klass (+class-slot-interface+) candidate (__memory-order-code release))
               candidate)))))))
 
 (defrules do-create-prototype ()

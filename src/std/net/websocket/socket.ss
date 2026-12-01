@@ -1,12 +1,12 @@
 ;;; -*- Gerbil -*-
 ;;; © vyzo
 ;;; websocket socket implementation
-(import :gerbil/runtime/util
-        :std/error
+(import :std/error
         :std/io
         :std/interface
         :std/net/address/types
         :std/os/sockopt
+        :std/sync/atomic
         :std/time/timeout
         :std/crypto/random
         ./interface)
@@ -89,11 +89,10 @@
    (else
     (raise-bad-argument message "message data; u8vector or string" data))))
 
-;; websocket struct slot 5 is `closed?`; acquire-load ensures concurrent close
-;; on another VP is immediately visible to send/recv.
+;; Acquire-load `closed?` so concurrent close on another VP is immediately visible to send/recv.
 (defmethod {send websocket}
   (lambda (self msg)
-    (when (__atomic-struct-ref self 5 1)
+    (when (struct-atomic-ref websocket self closed? acquire)
       (raise-io-closed send "websocket has been closed" self))
     (let* ((data (message-data msg))
            (len (u8vector-length data)))
@@ -107,7 +106,7 @@
 
 (defmethod {recv websocket}
   (lambda (self)
-    (when (__atomic-struct-ref self 5 1)
+    (when (struct-atomic-ref websocket self closed? acquire)
       (raise-io-closed recv "websocket has been closed" self))
 
     (let* (((values data typ fin) (read-frame self.reader self.max-frame-size))
@@ -223,7 +222,7 @@
 ;; Closer interface implementation
 (defmethod {close websocket}
   (lambda (self)
-    (when (##not (__atomic-struct-cas! self 5 #f #t 4))
+    (when (##not (struct-atomic-cas! websocket self closed? #f #t sequentially-consistent))
       ;; Note we don't do the graceful shutdown part of the spec for good reason
       ;; - it is borderline useless
       ;; - it is hard to implement correctly

@@ -86,9 +86,9 @@
 (defrules __bio-close-output ()
   ((_ output-buffer __close __drain!)
    (using (bio output-buffer :- basic-output-buffer)
-     (when (%bio-try-claim-close! bio)
+     (when (%bio-try-claim-close! basic-buffer bio)
        (let ((exn #f)
-             (buf (%bio-take-slot1! bio))
+             (buf (%bio-take-field! basic-buffer bio buf))
              (whi bio.whi))
          (unwind-protect
            (unwind-protect

@@ -74,6 +74,177 @@ FORBIDDEN_IN_ANON_LOCK = {
     "___G_error",
 }
 
+UNIFIED_SMP_CONDVAR_MODULES = frozenset(
+    {
+        "gerbil__runtime__loader.c",
+        "gerbil__runtime__init.c",
+        "gerbil__compiler__base.c",
+        "std__sync__barrier.c",
+        "std__sync__channel.c",
+        "std__sync__completion.c",
+        "std__sync__nursery.c",
+        "std__sync__rwlock.c",
+        "std__sync__semaphore.c",
+        "std__sync__wg.c",
+        "std__actor__interaction.c",
+        "std__actor__nursery.c",
+        "std__db__connpool.c",
+        "std__net__http__server__server.c",
+        "std__os__device.c",
+    }
+)
+
+RAW_ATOMIC_STRUCT_HEAD_RE = re.compile(r"\(\s*__atomic-struct-(?:ref|set!|cas!)\b")
+RAW_ATOMIC_FENCE_NUM_RE = re.compile(r"\(\s*__atomic-fence!\s+[0-9]+\s*\)")
+RAW_CONDVAR_PRIM_RE = re.compile(
+    r"(?:##mutex-signal-and-condvar-wait!|##condvar-signal-no-reschedule!)"
+)
+NUMERIC_TOKEN_RE = re.compile(r"(?:^|[\s(])[0-9]+(?:[\s)]|$)")
+
+
+def extract_balanced_sexp(text: str, start: int) -> str:
+    """Extract a balanced Scheme S-expression starting at `(` index `start`."""
+    depth = 0
+    in_str = False
+    escape = False
+    i = start
+    n = len(text)
+    while i < n:
+        ch = text[i]
+        if in_str:
+            if escape:
+                escape = False
+            elif ch == "\\":
+                escape = True
+            elif ch == '"':
+                in_str = False
+        elif ch == '"':
+            in_str = True
+        elif ch == "#" and i + 2 < n and text[i + 1] == "\\":
+            i += 2
+        elif ch == "(":
+            depth += 1
+        elif ch == ")":
+            depth -= 1
+            if depth == 0:
+                return text[start : i + 1]
+        i += 1
+    return text[start:]
+
+
+def strip_scheme_comments(text: str) -> str:
+    """Remove Scheme line comments while preserving string literals and `#\\;` chars."""
+    out: list[str] = []
+    in_str = False
+    escape = False
+    i = 0
+    n = len(text)
+    while i < n:
+        ch = text[i]
+        if in_str:
+            out.append(ch)
+            if escape:
+                escape = False
+            elif ch == "\\":
+                escape = True
+            elif ch == '"':
+                in_str = False
+            i += 1
+        elif ch == '"':
+            in_str = True
+            out.append(ch)
+            i += 1
+        elif ch == "#" and i + 2 < n and text[i + 1] == "\\":
+            out.append(text[i : i + 3])
+            i += 3
+        elif ch == ";":
+            while i < n and text[i] != "\n":
+                i += 1
+        else:
+            out.append(ch)
+            i += 1
+    return "".join(out)
+
+
+def check_source_file(rel_path: str, text: str) -> list[str]:
+    """Rule 3k: enforce zero magic struct-slot offsets/order codes and single-authority SMP condvars."""
+    errors: list[str] = []
+    cleaned = strip_scheme_comments(text)
+
+    allow_struct_def = rel_path in (
+        "gerbil/runtime/util.ss",
+        "std/sync/atomic.ss",
+    )
+    allow_runtime_named_struct = rel_path in (
+        "gerbil/runtime/mop.ss",
+        "gerbil/runtime/interface.ss",
+    )
+    allow_condvar_authority = rel_path in (
+        "gerbil/runtime/smp-sync-impl.ss",
+        "std/sync/mutex-guard.ss",
+    )
+
+    if not allow_struct_def:
+        for m in RAW_ATOMIC_STRUCT_HEAD_RE.finditer(cleaned):
+            ln = cleaned.count("\n", 0, m.start()) + 1
+            full_call = extract_balanced_sexp(cleaned, m.start())
+            if not allow_runtime_named_struct:
+                errors.append(
+                    f"src/{rel_path}:L{ln}: forbidden raw `{full_call.strip()}` "
+                    f"(use compile-time MOP `struct-atomic-{{ref,set!,swap!,cas!}}` from `:std/sync/atomic`)"
+                )
+            else:
+                # Runtime bootstrap files (`mop.ss`, `interface.ss`) must use named slot
+                # macros + `(__memory-order-code ...)` rather than numeric literals.
+                args_str = full_call[m.end() - m.start() : -1]
+                if NUMERIC_TOKEN_RE.search(args_str):
+                    errors.append(
+                        f"src/{rel_path}:L{ln}: numeric literal in runtime `{full_call.strip()}` "
+                        f"(use named slot macro + `(__memory-order-code ...)`)"
+                    )
+
+        for m in RAW_ATOMIC_FENCE_NUM_RE.finditer(cleaned):
+            ln = cleaned.count("\n", 0, m.start()) + 1
+            errors.append(
+                f"src/{rel_path}:L{ln}: forbidden numeric fence `{m.group(0).strip()}` "
+                f"(use `(atomic-fence! <order>)` or `(__atomic-fence! (__memory-order-code ...))`)"
+            )
+
+    if not allow_condvar_authority:
+        for m in RAW_CONDVAR_PRIM_RE.finditer(cleaned):
+            ln = cleaned.count("\n", 0, m.start()) + 1
+            errors.append(
+                f"src/{rel_path}:L{ln}: forbidden direct `{m.group(0)}` outside single-authority modules "
+                f"(use `__runtime-cv-*!` in `gerbil/runtime/util.ss` or `%cv-*!` in `:std/sync/mutex-guard`)"
+            )
+
+    return errors
+
+
+def check_source_invariants(src_root: Path) -> tuple[int, list[str]]:
+    """Scan `src/gerbil/{runtime,compiler}/*.ss` and `src/std/**/*.ss` for Rule 3k."""
+    errors: list[str] = []
+    scanned = 0
+    excluded_prefixes = ("std/control/", "std/ensemble/")
+    roots = [
+        src_root / "gerbil" / "runtime",
+        src_root / "gerbil" / "compiler",
+        src_root / "std",
+    ]
+    for root in roots:
+        if not root.is_dir():
+            continue
+        for ss_path in sorted(root.rglob("*.ss")):
+            rel = ss_path.relative_to(src_root).as_posix()
+            if ss_path.name.endswith("-test.ss"):
+                continue
+            if any(rel.startswith(p) for p in excluded_prefixes):
+                continue
+            scanned += 1
+            text = ss_path.read_text(encoding="utf-8", errors="replace")
+            errors.extend(check_source_file(rel, text))
+    return scanned, errors
+
 
 def build_poll_map(c_files: list[Path]) -> dict[str, bool]:
     """Pass 1: map every Gambit procedure label & global symbol to whether it has ___POLL(."""
@@ -349,11 +520,12 @@ def check_c_file(
                                 f"{path.name}:{proc_name}: ___POLL found on acquired-return block `{acq_lbl}`"
                             )
 
-        # Rule 3d: gerbil__runtime__util.c atomic inline-lock & owned-mutex helpers must be
-        # 100% ___POLL-free, while __inline-safepoint! MUST keep ___POLL( and __inline-lock-slow!
-        # MUST either execute ___POLL( or call __inline-safepoint! on its unlocked retry path
+        # Rule 3d: gerbil__runtime__util.c & gerbil__compiler__base.c atomic inline-lock,
+        # owned-mutex, and condvar helpers must be 100% ___POLL-free, while
+        # __inline-safepoint! MUST keep ___POLL( and __inline-lock-slow! MUST either
+        # execute ___POLL( or call __inline-safepoint! on its unlocked retry path
         # with ZERO ___POLL( on its acquired return block.
-        if path.name == "gerbil__runtime__util.c":
+        if path.name in ("gerbil__runtime__util.c", "gerbil__compiler__base.c"):
             if any(
                 proc_name.endswith(s)
                 for s in (
@@ -367,6 +539,10 @@ def check_c_file(
                     "_____runtime_2d_mx_2d_lock_2d_slow_21_",
                     "_____runtime_2d_mx_2d_lock_2d_into_21_",
                     "_____runtime_2d_mx_2d_unlock_2d_if_2d_held_21_",
+                    "_____runtime_2d_cv_2d_wait_21_",
+                    "_____runtime_2d_cv_2d_wait_2d_timeout_21_",
+                    "_____runtime_2d_cv_2d_signal_21_",
+                    "_____runtime_2d_cv_2d_broadcast_21_",
                 )
             ):
                 if POLL_RE.search(body):
@@ -418,15 +594,22 @@ def check_c_file(
                         f"{path.name}:{proc_name}: ___POLL found in post-K normal-exit or exception-handler claim path"
                     )
 
-        # Rule 3f: std__net__http__server__server.c must NEVER call bare Gambit
-        # `mutex-lock!` or `mutex-unlock!` (all HTTP server mutex ops must use owned
-        # `with-internal-mutex-*`, `do-with-lock`, or `##mutex-signal-and-condvar-wait!`).
-        if path.name == "std__net__http__server__server.c":
-            for bare_sym in ("___G_mutex_2d_lock_21_", "___G_mutex_2d_unlock_21_"):
+        # Rule 3f/3h/3j (Unified SMP Condvar & Mutex Gate): all 15 SMP condvar
+        # modules across runtime, compiler, and stdlib must NEVER call bare Gambit
+        # `mutex-lock!`, `mutex-unlock!`, `condition-variable-signal!`, or
+        # `condition-variable-broadcast!` under SMP (all ops must use owned mutex
+        # guards + centralized `__runtime-cv-*!` / `%cv-*!` primitives).
+        if path.name in UNIFIED_SMP_CONDVAR_MODULES:
+            for bare_sym in (
+                "___G_mutex_2d_lock_21_",
+                "___G_mutex_2d_unlock_21_",
+                "___G_condition_2d_variable_2d_signal_21_",
+                "___G_condition_2d_variable_2d_broadcast_21_",
+            ):
                 if bare_sym in body:
                     errors.append(
-                        f"{path.name}:{proc_name}: bare `{bare_sym}` in HTTP server "
-                        f"(use owned `with-internal-mutex-*` / `do-with-lock` / `##mutex-signal-and-condvar-wait!`)"
+                        f"{path.name}:{proc_name}: bare `{bare_sym}` in unified SMP condvar module "
+                        f"(use owned mutex guards + `__runtime-cv-*!` / `%cv-*!`)"
                     )
 
         # Rule 3g: std__io__socket__basic.c `__basic-socket-wait-input!` and
@@ -448,17 +631,6 @@ def check_c_file(
                             f"(must snapshot io-condvar under read lock before `with-read-lock-released`)"
                         )
 
-        # Rule 3h: gerbil__compiler__base.c must NEVER call bare Gambit
-        # `mutex-lock!` or `mutex-unlock!` (all compile-executor pool ops must use
-        # owned `__runtime-mx-*` and `##mutex-signal-and-condvar-wait!`).
-        if path.name == "gerbil__compiler__base.c":
-            for bare_sym in ("___G_mutex_2d_lock_21_", "___G_mutex_2d_unlock_21_"):
-                if bare_sym in body:
-                    errors.append(
-                        f"{path.name}:{proc_name}: bare `{bare_sym}` in compile executor "
-                        f"(use owned `__runtime-mx-*` and `##mutex-signal-and-condvar-wait!`)"
-                    )
-
         # Rule 3i: lock-scope exception handlers (`with-lock`, `with-read-lock`,
         # `with-write-lock`, `with-read-lock-released`, `with-spinlock`) that bail
         # via `##thread-end-with-uncaught-exception!` must NEVER wrap `(handler e)`
@@ -477,21 +649,6 @@ def check_c_file(
                             f"`##thread-end-with-uncaught-exception!` in lock-scope unwind handler "
                             f"(swallows async `##thread-intr!` during `(handler e)`)"
                         )
-
-        # Rule 3j: gerbil__runtime__loader.c and gerbil__runtime__init.c must NEVER
-        # call bare Gambit `mutex-unlock!` or `condition-variable-broadcast!` under
-        # SMP (all single-flight loader/eval-import waits and wakes must use
-        # `##mutex-signal-and-condvar-wait!` and `##condvar-signal-no-reschedule!`).
-        if path.name in ("gerbil__runtime__loader.c", "gerbil__runtime__init.c"):
-            for bare_sym in (
-                "___G_mutex_2d_unlock_21_",
-                "___G_condition_2d_variable_2d_broadcast_21_",
-            ):
-                if bare_sym in body:
-                    errors.append(
-                        f"{path.name}:{proc_name}: bare `{bare_sym}` in runtime loader/init "
-                        f"(use `##mutex-signal-and-condvar-wait!` / `##condvar-signal-no-reschedule!`)"
-                    )
 
     return errors
 
@@ -567,6 +724,12 @@ def main() -> int:
         action="store_true",
         help="Also verify build/lib/std .o1 and build/lib/static freshness invariants",
     )
+    parser.add_argument(
+        "--src-root",
+        type=Path,
+        default=None,
+        help="Path to Gerbil src/ directory for Rule 3k source checks (auto-detected if sibling of build/)",
+    )
     args = parser.parse_args()
 
     static_dir = args.build_lib / "static"
@@ -593,6 +756,16 @@ def main() -> int:
     if args.check_build:
         errors.extend(check_build_freshness(args.build_lib))
 
+    src_root = args.src_root
+    if src_root is None:
+        candidate = args.build_lib.resolve().parent.parent / "src"
+        if candidate.is_dir():
+            src_root = candidate
+    src_scanned = 0
+    if src_root is not None and src_root.is_dir():
+        src_scanned, src_errors = check_source_invariants(src_root)
+        errors.extend(src_errors)
+
     if errors:
         print(f"SMP STATIC INVARIANT CHECK FAILED ({len(errors)} violation(s)):")
         for err in errors:
@@ -602,7 +775,7 @@ def main() -> int:
     print(
         f"SMP STATIC INVARIANTS OK "
         f"(scanned={len(target_files)} static C files, primitive_lock_files={lock_procs_files}, "
-        f"indexed_procs={len(poll_map)}, violations=0)"
+        f"indexed_procs={len(poll_map)}, src_files={src_scanned}, violations=0)"
     )
     return 0
 

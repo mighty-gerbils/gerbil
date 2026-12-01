@@ -33,23 +33,31 @@
 
 (def (global-cache-size)
   => :fixnum
-  (using (global __global-cache : GlobalCache)
-    (do-with-spin-lock global.lock :- :fixnum
-      (for/fold (r 0) (cache global.caches)
-        (fx+ r (__cache-size cache))))))
+  ;; Snapshot the immutable registry list under global.lock, then iterate
+  ;; without holding the outer spinlock across child cache locks / dispatch.
+  (let ((caches
+         (using (global __global-cache : GlobalCache)
+           (do-with-spin-lock global.lock :- :list
+             global.caches))))
+    (for/fold (r 0) (cache caches)
+      (fx+ r (__cache-size cache)))))
 
 (def (global-cache-flush!)
   => :void
-  (using (global __global-cache : GlobalCache)
-    (do-with-spin-lock global.lock
-      (for (cache global.caches)
-        (__cache-flush! cache)))))
+  (let ((caches
+         (using (global __global-cache : GlobalCache)
+           (do-with-spin-lock global.lock :- :list
+             global.caches))))
+    (for (cache caches)
+      (__cache-flush! cache))))
 
 (def (global-cache-register! (cache : Cache))
   => :void
-  (using (global __global-cache : GlobalCache)
-    (do-with-spin-lock global.lock
-      (set! global.caches (cons cache global.caches)))))
+  (let ((cell (cons cache [])))
+    (using (global __global-cache : GlobalCache)
+      (do-with-spin-lock global.lock
+        (##set-cdr! cell global.caches)
+        (set! global.caches cell)))))
 
 ;; object caches
 (def DEFAULT-OBJECT-CACHE-SIZE 128)

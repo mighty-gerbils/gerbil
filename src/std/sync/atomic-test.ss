@@ -5,9 +5,15 @@
 (import :std/test
         :std/error
         :std/iter
+        :std/cache
+        :std/sync/spinlock
         :std/sync/atomic
         :std/sync/atom)
 (export atomic-test)
+
+(defstruct atomic-base-box (tag payload))
+(defstruct (atomic-mid-box atomic-base-box) (state))
+(defstruct (atomic-leaf-box atomic-mid-box) (closed? extra) final: #t)
 
 (def (smp-nthreads)
   (max 4 (##current-vm-processor-count)))
@@ -175,4 +181,75 @@
                    (check (fx= (cdr cur) (fx* (car cur) 2)) => #t))
                  (loop (fx+ i 1))))))))
       (for-each thread-join! a-threads)
-      (check (atom-deref a) => (cons (* nthr 500) (* nthr 1000))))))
+      (check (atom-deref a) => (cons (* nthr 500) (* nthr 1000))))
+
+    (test-case "compile-time MOP struct-atomic-* across inherited defstruct hierarchy"
+      (atomic-fence!)
+      (atomic-fence! relaxed)
+      (atomic-fence! acquire)
+      (atomic-fence! release)
+      (atomic-fence! acquire-release)
+      (atomic-fence! sequentially-consistent)
+      ;; Verify single-inheritance multi-level slot resolution (slots 1..5):
+      ;;   1=tag, 2=payload, 3=state, 4=closed?, 5=extra
+      (def box (make-atomic-leaf-box 't0 'p0 's0 #f 'e0))
+      (check (struct-atomic-ref atomic-leaf-box box tag acquire) => 't0)
+      (check (struct-atomic-ref atomic-leaf-box box payload acquire) => 'p0)
+      (check (struct-atomic-ref atomic-leaf-box box state acquire) => 's0)
+      (check (struct-atomic-ref atomic-leaf-box box closed? acquire) => #f)
+      (check (struct-atomic-ref atomic-leaf-box box extra) => 'e0)
+      ;; struct-atomic-set! returns (void); struct-atomic-swap! returns old value
+      (check (void? (struct-atomic-set! atomic-leaf-box box payload 'p1 release)) => #t)
+      (check (struct-atomic-ref atomic-base-box box payload acquire) => 'p1)
+      (check (struct-atomic-swap! atomic-mid-box box state 's1 acquire-release) => 's0)
+      (check (struct-atomic-ref atomic-leaf-box box state acquire) => 's1)
+      (check (struct-atomic-cas! atomic-leaf-box box closed? #t #f sequentially-consistent) => #f)
+      (check (struct-atomic-cas! atomic-leaf-box box closed? #f #t acquire-release) => #f)
+      (check (struct-atomic-ref atomic-leaf-box box closed? acquire) => #t)
+      ;; Full-core SMP single-winner close-claim + swap-to-#f ownership transfer
+      (def nthr (smp-nthreads))
+      (def winners (make-atomic-fxbox 0))
+      (def claimed-payloads (make-atomic-fxbox 0))
+      (for (round (in-range 200))
+        (let* ((obj (make-atomic-leaf-box round (vector 'res round) 'open #f 'ok))
+               (threads
+                (for/collect (_ (in-range nthr))
+                  (spawn
+                   (lambda ()
+                     (when (eq? (struct-atomic-cas! atomic-leaf-box obj closed? #f #t acquire-release) #f)
+                       (atomic-fxbox-fetch-add! winners 1)
+                       (let ((res (struct-atomic-swap! atomic-leaf-box obj payload #f acquire-release)))
+                         (when (and (vector? res) (fx= (vector-ref res 1) round))
+                           (atomic-fxbox-fetch-add! claimed-payloads 1)))))))))
+          (for-each thread-join! threads)
+          (check (struct-atomic-ref atomic-leaf-box obj closed? acquire) => #t)
+          (check (struct-atomic-ref atomic-leaf-box obj payload acquire) => #f)))
+      (check (atomic-fxbox-ref winners) => 200)
+      (check (atomic-fxbox-ref claimed-payloads) => 200))
+
+    (test-case "global-cache-size and global-cache-flush! lock-order SMP stress"
+      ;; Exercise concurrent cache population, global-cache-size, and global-cache-flush!
+      ;; to verify zero nested spinlock / interrupt-disabled dispatch deadlock.
+      (def nthr (smp-nthreads))
+      (def oc (ObjectCache 'm8-test-cache (SpinLock) [] 0 32
+                           (lambda () (make-u8vector 64 0))
+                           void))
+      (global-cache-register! oc)
+      (def threads
+        (for/collect (tid (in-range nthr))
+          (spawn
+           (lambda ()
+             (let loop ((i 0))
+               (when (fx< i 200)
+                 (case (fxmodulo (fx+ tid i) 3)
+                   ((0)
+                    (let ((v (object-cache-get oc)))
+                      (object-cache-put! oc v)))
+                   ((1)
+                    (check (fx>= (global-cache-size) 0) => #t))
+                   (else
+                    (global-cache-flush!)))
+                 (loop (fx+ i 1))))))))
+      (for-each thread-join! threads)
+      (global-cache-flush!)
+      (check (fx>= (global-cache-size) 0) => #t))))

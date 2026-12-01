@@ -6,7 +6,18 @@ package: gerbil/compiler
 namespace: gxc
 
 (import "../core/expander"
-        "../expander")
+        "../expander"
+        (only-in "../runtime/gambit"
+                 macro-lock-mutex!
+                 macro-unlock-mutex!
+                 macro-lock-thread!
+                 macro-unlock-thread!
+                 macro-btq-owner
+                 macro-btq-link!
+                 macro-mutex-state-not-abandoned
+                 macro-mutex-lock!
+                 macro-mutex-unlock!
+                 ##thread-abandoned-mutex-action!))
 (export #t)
 
 (def __DEBUG-COMPILE
@@ -283,131 +294,6 @@ namespace: gxc
                        props)))
           (else runtime-props))))
 
-(cond-expand
- (gerbil-smp
-  (extern namespace: #f
-    macro-lock-mutex!
-    macro-unlock-mutex!
-    macro-btq-owner
-    macro-mutex-state-not-abandoned
-    macro-lock-thread!
-    macro-unlock-thread!
-    macro-btq-link!
-    macro-mutex-lock!
-    macro-mutex-unlock!
-    ##mutex-signal-and-condvar-wait!
-    ##condvar-signal-no-reschedule!)
-
-  (def %ce-abandoned-mutex-exc-type
-    (##structure-type
-     (##continuation-capture
-      (lambda (k)
-        (##with-exception-handler
-         (lambda (e) (##continuation-return k e))
-         (lambda () (##thread-abandoned-mutex-action!)))))))
-
-  (def (%ce-abandoned-mutex-exc? e)
-    (declare (not safe) (not interrupts-enabled))
-    (and (##structure? e)
-         (##eq? (##structure-type e) %ce-abandoned-mutex-exc-type)))
-
-  (def (%ce-mx-owned-by? mx self)
-    (declare (not safe) (not interrupts-enabled))
-    (macro-lock-mutex! mx)
-    (let ((owned? (##eq? (macro-btq-owner mx) self)))
-      (macro-unlock-mutex! mx)
-      owned?))
-
-  (def (%ce-mx-trylock-into! mx self state)
-    (declare (not safe) (not interrupts-enabled))
-    (##check-heap-limit)
-    (macro-lock-mutex! mx)
-    (if (##eq? (macro-btq-owner mx) (macro-mutex-state-not-abandoned))
-      (begin
-        (macro-lock-thread! self)
-        (macro-btq-link! mx self)
-        (macro-unlock-thread! self)
-        (macro-unlock-mutex! mx)
-        (##vector-set! state 0 2)
-        #t)
-      (begin
-        (macro-unlock-mutex! mx)
-        #f)))
-
-  (def (%ce-mx-lock-slow! mx self state)
-    (declare (not safe) (not interrupts-enabled))
-    (unless (%ce-mx-owned-by? mx self)
-      (##vector-set! state 0 1))
-    (macro-mutex-lock! mx #f self)
-    (##vector-set! state 0 2)
-    #t)
-
-  (def (%ce-mx-lock-into! mx self state)
-    (declare (not safe) (not interrupts-enabled))
-    (unless (%ce-mx-trylock-into! mx self state)
-      (%ce-mx-lock-slow! mx self state)))
-
-  (def (%ce-mx-unlock-if-held! mx self state)
-    (declare (not safe) (not interrupts-enabled))
-    (let ((st (##vector-ref state 0)))
-      (when (or (##fx= st 2) (##fx= st 1))
-        (##vector-set! state 0 3)
-        (when (%ce-mx-owned-by? mx self)
-          (macro-mutex-unlock! mx))
-        #!void)))
-
-  (def (%ce-mx-call-uninterruptible! mx thunk)
-    (declare (not interrupts-enabled))
-    (let ((self (##current-thread))
-          (state (##vector 0))
-          (has-err? #f)
-          (err-val #f))
-      (unless (%ce-mx-trylock-into! mx self state)
-        (let acquire ()
-          (##continuation-capture
-           (lambda (cont)
-             (##with-exception-handler
-              (lambda (e)
-                (declare (not interrupts-enabled))
-                (unless (or has-err? (%ce-abandoned-mutex-exc? e))
-                  (set! has-err? #t)
-                  (set! err-val e))
-                (##continuation-return cont #f))
-              (lambda ()
-                (declare (not interrupts-enabled))
-                (unless (%ce-mx-owned-by? mx self)
-                  (macro-mutex-lock! mx #f self))
-                (##vector-set! state 0 2)
-                #t))))
-          (unless (##fx= (##vector-ref state 0) 2)
-            (if (%ce-mx-owned-by? mx self)
-              (##vector-set! state 0 2)
-              (acquire)))))
-      (let* ((eh (##current-exception-handler))
-             (res
-              (##with-exception-handler
-               (lambda (e)
-                 (declare (not interrupts-enabled))
-                 (%ce-mx-unlock-if-held! mx self state)
-                 (eh e))
-               (lambda ()
-                 (let ((r (thunk)))
-                   (%ce-mx-unlock-if-held! mx self state)
-                   r)))))
-        (when has-err?
-          (raise err-val))
-        res))))
- (else
-  (def (%ce-mx-lock-into! mx self state)
-    (mutex-lock! mx)
-    (##vector-set! state 0 2))
-  (def (%ce-mx-unlock-if-held! mx self state)
-    (when (##fx= (##vector-ref state 0) 2)
-      (##vector-set! state 0 3)
-      (mutex-unlock! mx)))
-  (def (%ce-mx-call-uninterruptible! mx thunk)
-    (with-lock mx thunk))))
-
 ;; Parallel build support. Fixed workers start while the frontend produces work,
 ;; as in the installed Darwin streaming executor. Dependencies are completion
 ;; records, not Scheme threads waiting for a bounded native-worker permit.
@@ -422,6 +308,9 @@ namespace: gxc
 (def __compile-executor #f)
 (def __compile-executor-mx (make-mutex 'compile-executor-lifecycle))
 
+;; Shared single-source owned-mutex & condvar helpers (stage0-bootstrap-safe in gxc namespace).
+(include "../runtime/smp-sync-impl.ss")
+
 (def (open-compile-executor)
   (def mx (make-mutex 'compile-worker-pool))
   (def cv (make-condition-variable 'compile-worker-pool))
@@ -434,9 +323,7 @@ namespace: gxc
   (def first-error #f)
 
   (def (broadcast!)
-    (cond-expand
-     (gerbil-smp (##condvar-signal-no-reschedule! cv #t))
-     (else (condition-variable-broadcast! cv))))
+    (__runtime-cv-broadcast! cv))
 
   (def (submit! thunk name dependencies paths key)
     (unless (and (list? dependencies) (andmap compile-output-result? dependencies))
@@ -491,10 +378,10 @@ namespace: gxc
               (##with-exception-handler
                (lambda (e)
                  (declare (not interrupts-enabled))
-                 (%ce-mx-unlock-if-held! mx self state)
+                 (__runtime-mx-unlock-if-held! mx self state)
                  (eh e))
                (lambda ()
-                 (%ce-mx-lock-into! mx self state)
+                 (__runtime-mx-lock-into! mx self state)
                  (let wait ()
                    (cond
                     ((pair? front)
@@ -505,27 +392,20 @@ namespace: gxc
                          (set! front (cdr front))
                          (set! active (fx1+ active))
                          (##vector-set! job-box 0 job)
-                         (%ce-mx-unlock-if-held! mx self state)
+                         (__runtime-mx-unlock-if-held! mx self state)
                          (cons job pre-failed?))))
                     ((pair? back)
                      (set! front (reverse! back))
                      (set! back [])
                      (wait))
                     ((and producer-closed? (fxzero? active))
-                     (%ce-mx-unlock-if-held! mx self state)
+                     (__runtime-mx-unlock-if-held! mx self state)
                      #f)
                     (else
-                     (cond-expand
-                      (gerbil-smp
-                       (let ()
-                         (declare (not interrupts-enabled))
-                         (##vector-set! state 0 3)
-                         (##mutex-signal-and-condvar-wait! mx cv #t)))
-                      (else
-                       (let ()
-                         (declare (not interrupts-enabled))
-                         (##vector-set! state 0 3)
-                         (mutex-unlock! mx cv))))
+                     (let ()
+                       (declare (not interrupts-enabled))
+                       (##vector-set! state 0 3)
+                       (__runtime-cv-wait! mx cv))
                      'retry)))))))
         (if (eq? res 'retry)
           (loop)
@@ -534,7 +414,7 @@ namespace: gxc
   ;; Uninterruptible exactly-once job completion keyed on `done-box`.
   (def (complete-once! job done-box success? value)
     (let ((did-complete?
-           (%ce-mx-call-uninterruptible!
+           (__runtime-mx-call-uninterruptible!
             mx
             (lambda ()
               (if (##vector-ref done-box 0)
@@ -603,7 +483,7 @@ namespace: gxc
   (for-each thread-start! workers)
 
   (def (close!)
-    (%ce-mx-call-uninterruptible!
+    (__runtime-mx-call-uninterruptible!
      mx
      (lambda ()
        (set! producer-closed? #t)))

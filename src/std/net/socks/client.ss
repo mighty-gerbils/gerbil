@@ -1,8 +1,7 @@
 ;;; -*- Gerbil -*-
 ;;; © vyzo
 ;;; SOCKS v4/4a/5 client functionality
-(import :gerbil/runtime/util
-        :std/error
+(import :std/error
         :std/io
         :std/io/bio/buffer
         :std/io/socket/types
@@ -10,6 +9,7 @@
         :std/os/sockopt
         :std/net/address
         :std/net/address/types
+        :std/sync/atomic
         :std/time/timeout
         ./interface)
 (export socks4-open
@@ -191,7 +191,7 @@
 
 (defmethod {close socks-server-socket}
   (lambda (self)
-    (let ((sock (__atomic-struct-set! self 1 #f 3)))
+    (let ((sock (struct-atomic-swap! socks-server-socket self sock #f acquire-release)))
       (when sock
         (StreamSocket-close sock)))
     #!void)
@@ -206,7 +206,7 @@
                      (make-symbol (symbol->string (stx-e #'Interface)) "-" (symbol->string (stx-e #'method))))))
        #'(defmethod {method socks-server-socket}
            (lambda (self arg ...)
-             (let ((sock (__atomic-struct-ref self 1 1)))
+             (let ((sock (struct-atomic-ref socks-server-socket self sock acquire)))
                (unless sock
                  (raise-io-closed method "proxy server socket closed"))
                (iface-method sock arg ...)))
@@ -227,7 +227,7 @@
 (defrule (defserver-accept-method server-type receive-e)
   (defmethod {accept server-type}
     (lambda (self)
-      (let ((sock (__atomic-struct-set! self 1 #f 3)))
+      (let ((sock (struct-atomic-swap! server-type self sock #f acquire-release)))
         (if sock
           (:- (with-catch
                (lambda (e)

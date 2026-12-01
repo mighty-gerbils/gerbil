@@ -20,13 +20,6 @@
         do-with-write-lock
         do-with-rwlock)
 
-(cond-expand
- (gerbil-smp
-  (extern namespace: #f
-    macro-mutex-unlock!
-    ##mutex-signal-and-condvar-wait!
-    ##condvar-signal-no-reschedule!)))
-
 ;; Per-processor cache-line-padded striped SMP RWLock (Linux percpu_rwsem style):
 ;;   cells layout (each hot slot separated by 16 words = 128 bytes on 64-bit,
 ;;   matching Apple Silicon L2 & x86_64 adjacent-line prefetch granularity):
@@ -101,21 +94,13 @@
     (if (fx> total 0) total 0)))
 
 (def (%rwlock-maybe-wake-writer! (rw :- RWLock))
-  (cond-expand
-   (gerbil-smp
-    (let ((mx rw.mx) (wcv rw.wcv) (cells rw.cells) (nstripes rw.nstripes))
-      (with-internal-mutex-uninterruptible! mx
-        (let ((wake? (and (##fx> rw.writers-waiting 0)
-                          (##fx= (%rwlock-sum-stripes cells nstripes 4) 0))))
-          (macro-mutex-unlock! mx)
-          (when wake?
-            (##condvar-signal-no-reschedule! wcv #f))))))
-   (else
-    (mutex-lock! rw.mx)
-    (when (and (fx> rw.writers-waiting 0)
-               (fx= (%rwlock-sum-stripes rw.cells rw.nstripes 4) 0))
-      (condition-variable-signal! rw.wcv))
-    (mutex-unlock! rw.mx))))
+  (let ((mx rw.mx) (wcv rw.wcv) (cells rw.cells) (nstripes rw.nstripes))
+    (with-internal-mutex-uninterruptible! mx
+      (let ((wake? (and (##fx> rw.writers-waiting 0)
+                        (##fx= (%rwlock-sum-stripes cells nstripes 4) 0))))
+        (%mx-unlock! mx)
+        (when wake?
+          (%cv-signal! wcv))))))
 
 ;; Non-interruptible Dekker fast path: prevents an async interrupt between
 ;; stripe fetch-add (+1) and rollback fetch-sub (-1) from stranding a phantom reader,
@@ -162,56 +147,31 @@
     (unwind-protect!
       (let slow-loop ()
         (let ((acquired?
-               (cond-expand
-                (gerbil-smp
-                 (with-internal-mutex-cancellable! mx
-                   (if (##fx= (:- (__atomic-fx-load cells 0 1) :fixnum) 0)
-                     (let ((slot (%rwlock-stripe-slot mask)))
-                       (__atomic-fx-fetch-add! cells slot 1 3)
-                       (when flag-box (##vector-set! flag-box 0 flag-val))
-                       (when waiting?
-                         (set! rw.readers-waiting (##fx- rw.readers-waiting 1))
-                         (set! waiting? #f))
-                       (macro-mutex-unlock! mx)
-                       #t)
-                     (begin
-                       (unless waiting?
-                         (set! rw.readers-waiting (##fx+ rw.readers-waiting 1))
-                         (set! waiting? #t))
-                       (##mutex-signal-and-condvar-wait! mx rcv #t)
-                       #f))))
-                (else
-                 (mutex-lock! mx)
-                 (if (fx= (:- (__atomic-fx-load cells 0 1) :fixnum) 0)
+               (with-internal-mutex-cancellable! mx
+                 (if (##fx= (:- (__atomic-fx-load cells 0 1) :fixnum) 0)
                    (let ((slot (%rwlock-stripe-slot mask)))
                      (__atomic-fx-fetch-add! cells slot 1 3)
-                     (when flag-box (vector-set! flag-box 0 flag-val))
+                     (when flag-box (##vector-set! flag-box 0 flag-val))
                      (when waiting?
-                       (set! rw.readers-waiting (fx- rw.readers-waiting 1))
+                       (set! rw.readers-waiting (##fx- rw.readers-waiting 1))
                        (set! waiting? #f))
-                     (mutex-unlock! mx)
+                     (%mx-unlock! mx)
                      #t)
                    (begin
                      (unless waiting?
-                       (set! rw.readers-waiting (fx+ rw.readers-waiting 1))
+                       (set! rw.readers-waiting (##fx+ rw.readers-waiting 1))
                        (set! waiting? #t))
-                     (mutex-unlock! mx rcv)
-                     #f))))))
+                     (%cv-wait! mx rcv)
+                     #f)))))
           (if acquired?
             (void)
             (slow-loop))))
       (when waiting?
-        (cond-expand
-         (gerbil-smp
-          (with-internal-mutex-uninterruptible! mx
-            (when waiting?
-              (set! waiting? #f)
-              (set! rw.readers-waiting (##fx- rw.readers-waiting 1)))
-            (macro-mutex-unlock! mx)))
-         (else
-          (mutex-lock! mx)
-          (set! rw.readers-waiting (fx- rw.readers-waiting 1))
-          (mutex-unlock! mx)))))))
+        (with-internal-mutex-uninterruptible! mx
+          (when waiting?
+            (set! waiting? #f)
+            (set! rw.readers-waiting (##fx- rw.readers-waiting 1)))
+          (%mx-unlock! mx))))))
 
 (def (%rwlock-verify-unbalanced-unlock! (rw :- RWLock) (slot :- :fixnum))
   ;; Rare slow path: only reached when stripe went <= 0 AND lock-free sum < 0.
@@ -223,47 +183,28 @@
         (wcv rw.wcv)
         (rcv rw.rcv)
         (unbalanced? #f))
-    (cond-expand
-     (gerbil-smp
-      (with-internal-mutex-uninterruptible! mx
-        (let* ((set-bit? (##fx= (##fxand (:- (__atomic-fx-load cells 0 1) :fixnum) 2) 0))
-               (_ (when set-bit?
-                    (__atomic-fx-fetch-ior! cells 0 2 4)))
-               (total (%rwlock-sum-stripes cells nstripes 4))
-               (wake-w? #f)
-               (wake-r? #f))
-          (cond
-           ((##fx< total 0)
-            (__atomic-fx-fetch-add! cells slot 1 0)
-            (set! unbalanced? #t))
-           ((and (##fx= total 0) (##fx> rw.writers-waiting 0))
-            (set! wake-w? #t)))
-          (when (and set-bit? (##fx= rw.writers-waiting 0))
-            (__atomic-fx-fetch-and! cells 0 -3 2)
-            (when (and (##not rw.writer) (##fx> rw.readers-waiting 0))
-              (set! wake-r? #t)))
-          (macro-mutex-unlock! mx)
-          (when wake-w?
-            (##condvar-signal-no-reschedule! wcv #f))
-          (when wake-r?
-            (##condvar-signal-no-reschedule! rcv #t)))))
-     (else
-      (mutex-lock! mx)
-      (let ((set-bit? (fx= (fxand (:- (__atomic-fx-load cells 0 1) :fixnum) 2) 0)))
-        (when set-bit?
-          (__atomic-fx-fetch-ior! cells 0 2 4))
-        (let ((total (%rwlock-sum-stripes cells nstripes 4)))
-          (cond
-           ((fx< total 0)
-            (__atomic-fx-fetch-add! cells slot 1 0)
-            (set! unbalanced? #t))
-           ((and (fx= total 0) (fx> rw.writers-waiting 0))
-            (condition-variable-signal! wcv))))
-        (when (and set-bit? (fx= rw.writers-waiting 0))
+    (with-internal-mutex-uninterruptible! mx
+      (let* ((set-bit? (##fx= (##fxand (:- (__atomic-fx-load cells 0 1) :fixnum) 2) 0))
+             (_ (when set-bit?
+                  (__atomic-fx-fetch-ior! cells 0 2 4)))
+             (total (%rwlock-sum-stripes cells nstripes 4))
+             (wake-w? #f)
+             (wake-r? #f))
+        (cond
+         ((##fx< total 0)
+          (__atomic-fx-fetch-add! cells slot 1 0)
+          (set! unbalanced? #t))
+         ((and (##fx= total 0) (##fx> rw.writers-waiting 0))
+          (set! wake-w? #t)))
+        (when (and set-bit? (##fx= rw.writers-waiting 0))
           (__atomic-fx-fetch-and! cells 0 -3 2)
-          (when (and (not rw.writer) (fx> rw.readers-waiting 0))
-            (condition-variable-broadcast! rcv))))
-      (mutex-unlock! mx)))
+          (when (and (##not rw.writer) (##fx> rw.readers-waiting 0))
+            (set! wake-r? #t)))
+        (%mx-unlock! mx)
+        (when wake-w?
+          (%cv-signal! wcv))
+        (when wake-r?
+          (%cv-broadcast! rcv))))
     (when unbalanced?
       (raise-context-error rwlock-read-unlock! "rwlock is not read locked" rw))))
 
@@ -283,30 +224,18 @@
             (mx rw.mx)
             (wcv rw.wcv)
             (nstripes rw.nstripes))
-        (cond-expand
-         (gerbil-smp
-          (with-internal-mutex-uninterruptible! mx
-            (let* ((total (%rwlock-sum-stripes cells nstripes 4))
-                   (wake-w? #f))
-              (cond
-               ((##fx< total 0)
-                (__atomic-fx-fetch-add! cells slot 1 0)
-                (set! unbalanced? #t))
-               ((and (##fx= total 0) (##fx> rw.writers-waiting 0))
-                (set! wake-w? #t)))
-              (macro-mutex-unlock! mx)
-              (when wake-w?
-                (##condvar-signal-no-reschedule! wcv #f)))))
-         (else
-          (mutex-lock! mx)
-          (let ((total (%rwlock-sum-stripes cells nstripes 4)))
+        (with-internal-mutex-uninterruptible! mx
+          (let* ((total (%rwlock-sum-stripes cells nstripes 4))
+                 (wake-w? #f))
             (cond
-             ((fx< total 0)
+             ((##fx< total 0)
               (__atomic-fx-fetch-add! cells slot 1 0)
               (set! unbalanced? #t))
-             ((and (fx= total 0) (fx> rw.writers-waiting 0))
-              (condition-variable-signal! wcv))))
-          (mutex-unlock! mx)))
+             ((and (##fx= total 0) (##fx> rw.writers-waiting 0))
+              (set! wake-w? #t)))
+            (%mx-unlock! mx)
+            (when wake-w?
+              (%cv-signal! wcv))))
         (when unbalanced?
           (raise-context-error rwlock-read-unlock! "rwlock is not read locked" rw))
         (void)))
@@ -327,93 +256,55 @@
     (unwind-protect!
       (let loop ()
         (let ((acquired?
-               (cond-expand
-                (gerbil-smp
-                 (with-internal-mutex-cancellable! mx
-                   (unless registered?
-                     (set! rw.writers-waiting (##fx+ rw.writers-waiting 1))
-                     (set! registered? #t)
-                     (when (##fx= rw.writers-waiting 1)
-                       ;; Publish writer-waiting bit (2) with SeqCst before observing reader stripes.
-                       (__atomic-fx-fetch-ior! cells 0 2 4)))
-                   (if (and (##not rw.writer)
-                            (##fx= (%rwlock-sum-stripes cells nstripes 4) 0))
-                     (begin
-                       (set! rw.writers-waiting (##fx- rw.writers-waiting 1))
-                       (set! registered? #f)
-                       ;; Set writer-active (1) BEFORE clearing writer-waiting (2) so bits 0..1
-                       ;; are never both 0 during handoff and no reader can sneak in.
-                       (__atomic-fx-fetch-ior! cells 0 1 3)
-                       (when (##fx= rw.writers-waiting 0)
-                         (__atomic-fx-fetch-and! cells 0 -3 2))
-                       (set! rw.writer (##current-thread))
-                       (when held-box (##vector-set! held-box 0 #t))
-                       (macro-mutex-unlock! mx)
-                       #t)
-                     (begin
-                       (##mutex-signal-and-condvar-wait! mx wcv #t)
-                       #f))))
-                (else
-                 (mutex-lock! mx)
+               (with-internal-mutex-cancellable! mx
                  (unless registered?
-                   (set! rw.writers-waiting (fx+ rw.writers-waiting 1))
+                   (set! rw.writers-waiting (##fx+ rw.writers-waiting 1))
                    (set! registered? #t)
-                   (when (fx= rw.writers-waiting 1)
+                   (when (##fx= rw.writers-waiting 1)
+                     ;; Publish writer-waiting bit (2) with SeqCst before observing reader stripes.
                      (__atomic-fx-fetch-ior! cells 0 2 4)))
-                 (if (and (not rw.writer)
-                          (fx= (%rwlock-sum-stripes cells nstripes 4) 0))
+                 (if (and (##not rw.writer)
+                          (##fx= (%rwlock-sum-stripes cells nstripes 4) 0))
                    (begin
-                     (set! rw.writers-waiting (fx- rw.writers-waiting 1))
+                     (set! rw.writers-waiting (##fx- rw.writers-waiting 1))
                      (set! registered? #f)
+                     ;; Set writer-active (1) BEFORE clearing writer-waiting (2) so bits 0..1
+                     ;; are never both 0 during handoff and no reader can sneak in.
                      (__atomic-fx-fetch-ior! cells 0 1 3)
-                     (when (fx= rw.writers-waiting 0)
+                     (when (##fx= rw.writers-waiting 0)
                        (__atomic-fx-fetch-and! cells 0 -3 2))
-                     (set! rw.writer (current-thread))
-                     (when held-box (vector-set! held-box 0 #t))
-                     (mutex-unlock! mx)
+                     (set! rw.writer (##current-thread))
+                     (when held-box (##vector-set! held-box 0 #t))
+                     (%mx-unlock! mx)
                      #t)
                    (begin
-                     (mutex-unlock! mx wcv)
-                     #f))))))
+                     (%cv-wait! mx wcv)
+                     #f)))))
           (if acquired?
             (void)
             (loop))))
       (when registered?
-        (cond-expand
-         (gerbil-smp
-          (with-internal-mutex-uninterruptible! mx
-            (if registered?
-              (begin
-                (set! registered? #f)
-                (set! rw.writers-waiting (##fx- rw.writers-waiting 1))
-                ;; Forward wakeup if another writer is still queued and lock is free,
-                ;; otherwise clear writer-waiting bit and broadcast queued readers.
-                (let ((wake
-                       (cond
-                        ((##fx= rw.writers-waiting 0)
-                         (__atomic-fx-fetch-and! cells 0 -3 2)
-                         (if (and (##not rw.writer) (##fx> rw.readers-waiting 0)) 2 0))
-                        ((and (##not rw.writer)
-                              (##fx= (%rwlock-sum-stripes cells nstripes 4) 0))
-                         1)
-                        (else 0))))
-                  (macro-mutex-unlock! mx)
-                  (cond
-                   ((##fx= wake 1) (##condvar-signal-no-reschedule! wcv #f))
-                   ((##fx= wake 2) (##condvar-signal-no-reschedule! rcv #t)))))
-              (macro-mutex-unlock! mx))))
-         (else
-          (mutex-lock! mx)
-          (set! rw.writers-waiting (fx- rw.writers-waiting 1))
-          (cond
-           ((fx= rw.writers-waiting 0)
-            (__atomic-fx-fetch-and! cells 0 -3 2)
-            (when (and (not rw.writer) (fx> rw.readers-waiting 0))
-              (condition-variable-broadcast! rcv)))
-           ((and (not rw.writer)
-                 (fx= (%rwlock-sum-stripes cells nstripes 4) 0))
-            (condition-variable-signal! wcv)))
-          (mutex-unlock! mx)))))))
+        (with-internal-mutex-uninterruptible! mx
+          (if registered?
+            (begin
+              (set! registered? #f)
+              (set! rw.writers-waiting (##fx- rw.writers-waiting 1))
+              ;; Forward wakeup if another writer is still queued and lock is free,
+              ;; otherwise clear writer-waiting bit and broadcast queued readers.
+              (let ((wake
+                     (cond
+                      ((##fx= rw.writers-waiting 0)
+                       (__atomic-fx-fetch-and! cells 0 -3 2)
+                       (if (and (##not rw.writer) (##fx> rw.readers-waiting 0)) 2 0))
+                      ((and (##not rw.writer)
+                            (##fx= (%rwlock-sum-stripes cells nstripes 4) 0))
+                       1)
+                      (else 0))))
+                (%mx-unlock! mx)
+                (cond
+                 ((##fx= wake 1) (%cv-signal! wcv))
+                 ((##fx= wake 2) (%cv-broadcast! rcv)))))
+            (%mx-unlock! mx)))))))
 
 (def (%rwlock-write-lock-inner! (rw :- RWLock) held-box)
   ;; Fast path for uncontended write acquisition (single SeqCst RMW, no unwind-protect):
@@ -422,49 +313,27 @@
         (mx rw.mx)
         (rcv rw.rcv))
     (let ((acquired?
-           (cond-expand
-            (gerbil-smp
-             (with-internal-mutex-cancellable! mx
-               (if (and (##not rw.writer) (##fx= rw.writers-waiting 0))
-                 (begin
-                   (__atomic-fx-fetch-ior! cells 0 1 4)
-                   (if (##fx= (%rwlock-sum-stripes cells nstripes 4) 0)
-                     (begin
-                       (set! rw.writer (##current-thread))
-                       (when held-box (##vector-set! held-box 0 #t))
-                       (macro-mutex-unlock! mx)
-                       #t)
-                     (let ((wake-r?
-                            (begin
-                              (__atomic-fx-fetch-and! cells 0 -2 2)
-                              (##fx> rw.readers-waiting 0))))
-                       (macro-mutex-unlock! mx)
-                       (when wake-r?
-                         (##condvar-signal-no-reschedule! rcv #t))
-                       #f)))
-                 (begin
-                   (macro-mutex-unlock! mx)
-                   #f))))
-            (else
-             (mutex-lock! mx)
-             (if (and (not rw.writer) (fx= rw.writers-waiting 0))
+           (with-internal-mutex-cancellable! mx
+             (if (and (##not rw.writer) (##fx= rw.writers-waiting 0))
                (begin
                  (__atomic-fx-fetch-ior! cells 0 1 4)
-                 (if (fx= (%rwlock-sum-stripes cells nstripes 4) 0)
+                 (if (##fx= (%rwlock-sum-stripes cells nstripes 4) 0)
                    (begin
-                     (set! rw.writer (current-thread))
-                     (when held-box (vector-set! held-box 0 #t))
-                     (mutex-unlock! mx)
+                     (set! rw.writer (##current-thread))
+                     (when held-box (##vector-set! held-box 0 #t))
+                     (%mx-unlock! mx)
                      #t)
-                   (begin
-                     (__atomic-fx-fetch-and! cells 0 -2 2)
-                     (when (fx> rw.readers-waiting 0)
-                       (condition-variable-broadcast! rcv))
-                     (mutex-unlock! mx)
+                   (let ((wake-r?
+                          (begin
+                            (__atomic-fx-fetch-and! cells 0 -2 2)
+                            (##fx> rw.readers-waiting 0))))
+                     (%mx-unlock! mx)
+                     (when wake-r?
+                       (%cv-broadcast! rcv))
                      #f)))
                (begin
-                 (mutex-unlock! mx)
-                 #f))))))
+                 (%mx-unlock! mx)
+                 #f)))))
       (if acquired?
         (void)
         (%rwlock-write-lock-slow! rw held-box)))))
@@ -473,45 +342,30 @@
   (%rwlock-write-lock-inner! rw #f))
 
 (def (rwlock-write-unlock! (rw : RWLock))
-  (cond-expand
-   (gerbil-smp
-    (let ((mx rw.mx)
-          (wcv rw.wcv)
-          (rcv rw.rcv)
-          (err? #f))
-      (with-internal-mutex-uninterruptible! mx
-        (if rw.writer
-          (let ((wake
-                 (begin
-                   (set! rw.writer #f)
-                   (__atomic-fx-fetch-and! rw.cells 0 -2 2)
-                   (cond
-                    ((##fx> rw.writers-waiting 0) 1)
-                    ((##fx> rw.readers-waiting 0) 2)
-                    (else 0)))))
-            (macro-mutex-unlock! mx)
-            (cond
-             ((##fx= wake 1) (##condvar-signal-no-reschedule! wcv #f))
-             ((##fx= wake 2) (##condvar-signal-no-reschedule! rcv #t))))
-          (begin
-            (set! err? #t)
-            (macro-mutex-unlock! mx))))
-      (when err?
-        (raise-context-error rwlock-write-unlock! "rwlock is not write locked" rw))
-      (void)))
-   (else
-    (mutex-lock! rw.mx)
-    (unless rw.writer
-      (mutex-unlock! rw.mx)
+  (let ((mx rw.mx)
+        (wcv rw.wcv)
+        (rcv rw.rcv)
+        (err? #f))
+    (with-internal-mutex-uninterruptible! mx
+      (if rw.writer
+        (let ((wake
+               (begin
+                 (set! rw.writer #f)
+                 (__atomic-fx-fetch-and! rw.cells 0 -2 2)
+                 (cond
+                  ((##fx> rw.writers-waiting 0) 1)
+                  ((##fx> rw.readers-waiting 0) 2)
+                  (else 0)))))
+          (%mx-unlock! mx)
+          (cond
+           ((##fx= wake 1) (%cv-signal! wcv))
+           ((##fx= wake 2) (%cv-broadcast! rcv))))
+        (begin
+          (set! err? #t)
+          (%mx-unlock! mx))))
+    (when err?
       (raise-context-error rwlock-write-unlock! "rwlock is not write locked" rw))
-    (set! rw.writer #f)
-    (__atomic-fx-fetch-and! rw.cells 0 -2 2)
-    (cond
-     ((fx> rw.writers-waiting 0)
-      (condition-variable-signal! rw.wcv))
-     ((fx> rw.readers-waiting 0)
-      (condition-variable-broadcast! rw.rcv)))
-    (mutex-unlock! rw.mx))))
+    (void)))
 
 ;; Pair only completed entry with exit; entry may itself release a read lock.
 ;; Guard body with SRFI-226 runtime continuation barrier so delimited captures
@@ -570,64 +424,52 @@
 ;; with-read-lock / with-write-lock (zero window between lock acquisition/release
 ;; and held-box flag update, and zero interrupt abort during contended wakeup/unlock).
 (def (%rwlock-read-unlock-if-held! (rw :- RWLock) held-box)
-  (cond-expand
-   (gerbil-smp
-    (let ((cells rw.cells)
-          (mask rw.mask)
-          (mx rw.mx)
-          (wcv rw.wcv)
-          (nstripes rw.nstripes))
-      (declare (not interrupts-enabled))
-      (when (##vector-ref held-box 0)
-        (##vector-set! held-box 0 #f)
-        (let* ((slot (##fx+ 16 (##fxarithmetic-shift-left (##fxand (##current-processor-id) mask) 4)))
-               (_ (__atomic-fx-fetch-sub! cells slot 1 4))
-               (ws (:- (__atomic-fx-load cells 0 4) :fixnum)))
-          (when (##fx> (##fxand ws 2) 0)
-            (with-internal-mutex-uninterruptible! mx
-              (let ((wake-w? (and (##fx= (%rwlock-sum-stripes cells nstripes 4) 0)
-                                  (##fx> rw.writers-waiting 0))))
-                (macro-mutex-unlock! mx)
-                (when wake-w?
-                  (##condvar-signal-no-reschedule! wcv #f)))))))))
-   (else
-    (when (vector-ref held-box 0)
-      (vector-set! held-box 0 #f)
-      (rwlock-read-unlock! rw)))))
+  (let ((cells rw.cells)
+        (mask rw.mask)
+        (mx rw.mx)
+        (wcv rw.wcv)
+        (nstripes rw.nstripes))
+    (declare (not interrupts-enabled))
+    (when (##vector-ref held-box 0)
+      (##vector-set! held-box 0 #f)
+      (let* ((slot (##fx+ 16 (##fxarithmetic-shift-left (##fxand (##current-processor-id) mask) 4)))
+             (_ (__atomic-fx-fetch-sub! cells slot 1 4))
+             (ws (:- (__atomic-fx-load cells 0 4) :fixnum)))
+        (when (##fx> (##fxand ws 2) 0)
+          (with-internal-mutex-uninterruptible! mx
+            (let ((wake-w? (and (##fx= (%rwlock-sum-stripes cells nstripes 4) 0)
+                                (##fx> rw.writers-waiting 0))))
+              (%mx-unlock! mx)
+              (when wake-w?
+                (%cv-signal! wcv)))))))))
 
 (def (%rwlock-write-unlock-if-held! (rw :- RWLock) held-box)
-  (cond-expand
-   (gerbil-smp
-    (let ((mx rw.mx)
-          (wcv rw.wcv)
-          (rcv rw.rcv))
-      (declare (not interrupts-enabled))
-      (when (##vector-ref held-box 0)
-        (with-internal-mutex-uninterruptible! mx
-          (let ((wake
-                 (if (##vector-ref held-box 0)
-                   (begin
-                     ;; Clear held-box ONLY while holding mx alongside rw.writer = #f
-                     ;; so an async interrupt during contended mx wait can never lose unlock.
-                     (##vector-set! held-box 0 #f)
-                     (if rw.writer
-                       (begin
-                         (set! rw.writer #f)
-                         (__atomic-fx-fetch-and! rw.cells 0 -2 2)
-                         (cond
-                          ((##fx> rw.writers-waiting 0) 1)
-                          ((##fx> rw.readers-waiting 0) 2)
-                          (else 0)))
-                       0))
-                   0)))
-            (macro-mutex-unlock! mx)
-            (cond
-             ((##fx= wake 1) (##condvar-signal-no-reschedule! wcv #f))
-             ((##fx= wake 2) (##condvar-signal-no-reschedule! rcv #t))))))))
-   (else
-    (when (vector-ref held-box 0)
-      (vector-set! held-box 0 #f)
-      (rwlock-write-unlock! rw)))))
+  (let ((mx rw.mx)
+        (wcv rw.wcv)
+        (rcv rw.rcv))
+    (declare (not interrupts-enabled))
+    (when (##vector-ref held-box 0)
+      (with-internal-mutex-uninterruptible! mx
+        (let ((wake
+               (if (##vector-ref held-box 0)
+                 (begin
+                   ;; Clear held-box ONLY while holding mx alongside rw.writer = #f
+                   ;; so an async interrupt during contended mx wait can never lose unlock.
+                   (##vector-set! held-box 0 #f)
+                   (if rw.writer
+                     (begin
+                       (set! rw.writer #f)
+                       (__atomic-fx-fetch-and! rw.cells 0 -2 2)
+                       (cond
+                        ((##fx> rw.writers-waiting 0) 1)
+                        ((##fx> rw.readers-waiting 0) 2)
+                        (else 0)))
+                     0))
+                 0)))
+          (%mx-unlock! mx)
+          (cond
+           ((##fx= wake 1) (%cv-signal! wcv))
+           ((##fx= wake 2) (%cv-broadcast! rcv))))))))
 
 (def (with-read-lock (rw : RWLock) (proc : :procedure))
   (let ((handler (current-exception-handler))
@@ -662,28 +504,23 @@
          result)))))
 
 (def (%rwlock-read-release-into! (rw :- RWLock) rel-box)
-  (cond-expand
-   (gerbil-smp
-    (let ((cells rw.cells)
-          (mask rw.mask)
-          (mx rw.mx)
-          (wcv rw.wcv)
-          (nstripes rw.nstripes))
-      (declare (not interrupts-enabled))
-      (##vector-set! rel-box 0 #t)
-      (let* ((slot (##fx+ 16 (##fxarithmetic-shift-left (##fxand (##current-processor-id) mask) 4)))
-             (_ (__atomic-fx-fetch-sub! cells slot 1 4))
-             (ws (:- (__atomic-fx-load cells 0 4) :fixnum)))
-        (when (##fx> (##fxand ws 2) 0)
-          (with-internal-mutex-uninterruptible! mx
-            (let ((wake-w? (and (##fx= (%rwlock-sum-stripes cells nstripes 4) 0)
-                                (##fx> rw.writers-waiting 0))))
-              (macro-mutex-unlock! mx)
-              (when wake-w?
-                (##condvar-signal-no-reschedule! wcv #f))))))))
-   (else
-    (vector-set! rel-box 0 #t)
-    (rwlock-read-unlock! rw))))
+  (let ((cells rw.cells)
+        (mask rw.mask)
+        (mx rw.mx)
+        (wcv rw.wcv)
+        (nstripes rw.nstripes))
+    (declare (not interrupts-enabled))
+    (##vector-set! rel-box 0 #t)
+    (let* ((slot (##fx+ 16 (##fxarithmetic-shift-left (##fxand (##current-processor-id) mask) 4)))
+           (_ (__atomic-fx-fetch-sub! cells slot 1 4))
+           (ws (:- (__atomic-fx-load cells 0 4) :fixnum)))
+      (when (##fx> (##fxand ws 2) 0)
+        (with-internal-mutex-uninterruptible! mx
+          (let ((wake-w? (and (##fx= (%rwlock-sum-stripes cells nstripes 4) 0)
+                              (##fx> rw.writers-waiting 0))))
+            (%mx-unlock! mx)
+            (when wake-w?
+              (%cv-signal! wcv))))))))
 
 (def (%rwlock-read-reacquire-slow! (rw :- RWLock) rel-box init-rc reraise?)
   (let ((has-err? #f)
@@ -712,20 +549,14 @@
       (raise err-val))))
 
 (def (%rwlock-read-reacquire-if-released! (rw :- RWLock) rel-box reraise?)
-  (cond-expand
-   (gerbil-smp
-    (let ((fast-state
-           (let ()
-             (declare (not interrupts-enabled))
-             (if (##not (##vector-ref rel-box 0))
-               0
-               (%rwlock-try-read-fast! rw.cells rw.mask rel-box #f)))))
-      (unless (##fx= (:- fast-state :fixnum) 0)
-        (%rwlock-read-reacquire-slow! rw rel-box fast-state reraise?))))
-   (else
-    (when (vector-ref rel-box 0)
-      (rwlock-read-lock! rw)
-      (vector-set! rel-box 0 #f)))))
+  (let ((fast-state
+         (let ()
+           (declare (not interrupts-enabled))
+           (if (##not (##vector-ref rel-box 0))
+             0
+             (%rwlock-try-read-fast! rw.cells rw.mask rel-box #f)))))
+    (unless (##fx= (:- fast-state :fixnum) 0)
+      (%rwlock-read-reacquire-slow! rw rel-box fast-state reraise?))))
 
 ;; Async-interrupt-safe inverse read scope (temporarily relinquishes a held read lock
 ;; while executing `proc`, e.g. blocking on socket I/O so another thread can close the

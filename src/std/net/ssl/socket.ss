@@ -2,10 +2,10 @@
 ;;; © vyzo
 ;;; SSL socket implementation
 (export #t)
-(import :gerbil/runtime/util
-        :std/error
+(import :std/error
         :std/interface
         :std/iter
+        :std/sync/atomic
         :std/sync/rwlock
         :std/os/device
         :std/io/interface
@@ -67,7 +67,7 @@
 ;; Both close paths must catch inside the write lock, before its exception
 ;; handler unlocks. A dynamic-wind finalizer alone runs too late, or not at all
 ;; in a plain failing thread. Native ownership is independent of device liveness.
-;; Clear slot 7 (ssl) atomically BEFORE foreign-release! inside unwind-protect
+;; Clear `ssl` atomically BEFORE foreign-release! inside unwind-protect
 ;; so neither an exception nor an async abort can expose a freed SSL* pointer.
 (defrule (with-ssl-socket-close self body ...)
   (using (socket self :- ssl-socket)
@@ -75,7 +75,7 @@
       (do-with-write-lock socket.lock
         (unwind-protect
           (try (begin body ...) (catch (e) (set! failure [e])))
-          (let (ssl (__atomic-struct-set! socket 7 #f 4))
+          (let (ssl (struct-atomic-swap! ssl-socket socket ssl #f sequentially-consistent))
             (when ssl
               (ignore-errors (foreign-release! ssl))))))
       (unless (null? failure) (raise (car failure))))))
@@ -83,7 +83,7 @@
 (def (ssl-socket-shutdown (self : ssl-socket))
   (with-ssl-socket-close self
     (unwind-protect
-      (let (ssl (__atomic-struct-ref self 7 1))
+      (let (ssl (struct-atomic-ref ssl-socket self ssl acquire))
         (when (and ssl (not (fx= (__device-dir self.dev) 0)))
           (try
            (let loop ()
@@ -117,7 +117,7 @@
       (let (result
             (do-with-lock self.ssl-mx
               (do-check-device-input ssl-socket-recv self.dev
-                (let (ssl (__atomic-struct-ref self 7 1))
+                (let (ssl (struct-atomic-ref ssl-socket self ssl acquire))
                   (do-check-ssl-open ssl-socket-recv ssl
                     (SSL_read ssl output output-start output-end))))))
         (cond
@@ -144,7 +144,7 @@
       (let (result
             (do-with-lock self.ssl-mx
               (do-check-device-output ssl-socket-send self.dev
-                (let (ssl (__atomic-struct-ref self 7 1))
+                (let (ssl (struct-atomic-ref ssl-socket self ssl acquire))
                   (do-check-ssl-open ssl-socket-send ssl
                     (SSL_write ssl input input-start input-end))))))
         (cond
@@ -187,7 +187,7 @@
        (do-with-write-lock self.lock
          (or self.peer-cert
              (do-check-device-input ssl-peer-certificate self.dev
-               (let (ssl (__atomic-struct-ref self 7 1))
+               (let (ssl (struct-atomic-ref ssl-socket self ssl acquire))
                  (do-check-ssl-open ssl-peer-certificate ssl
                    (let (cert (SSL_get_peer_certificate ssl))
                      (set! self.peer-cert cert)

@@ -20,13 +20,6 @@
         ./handlers/empty)
 (export new-http-server)
 
-(cond-expand
- (gerbil-smp
-  (extern namespace: #f
-    macro-mutex-unlock!
-    ##mutex-signal-and-condvar-wait!
-    ##condvar-signal-no-reschedule!)))
-
 ;; the server system log
 (deflogger syslog
   name: "/net/httpd"
@@ -71,129 +64,75 @@
     vs))
 
 (def (%server-register-listener! (self :- http-server) sock thread)
-  (cond-expand
-   (gerbil-smp
-    (let ((mx self.mx))
-      (with-internal-mutex-uninterruptible! mx
-        (##table-set! self.listeners sock thread)
-        (macro-mutex-unlock! mx))))
-   (else
-    (do-with-lock self.mx
-      (table-set! self.listeners sock thread)))))
+  (let ((mx self.mx))
+    (with-internal-mutex-uninterruptible! mx
+      (##table-set! self.listeners sock thread)
+      (%mx-unlock! mx))))
 
 (def (%server-unregister-listener! (self :- http-server) sock)
-  (cond-expand
-   (gerbil-smp
-    (let ((mx self.mx)
-          (cv self.cv))
-      (with-internal-mutex-uninterruptible! mx
-        (##table-set! self.listeners sock)
-        (let ((wake? self.stopping?))
-          (macro-mutex-unlock! mx)
-          (when wake?
-            (##condvar-signal-no-reschedule! cv #t))))))
-   (else
-    (do-with-lock self.mx
-      (table-set! self.listeners sock)
-      (when self.stopping?
-        (condition-variable-broadcast! self.cv))))))
+  (let ((mx self.mx)
+        (cv self.cv))
+    (with-internal-mutex-uninterruptible! mx
+      (##table-set! self.listeners sock)
+      (let ((wake? self.stopping?))
+        (%mx-unlock! mx)
+        (when wake?
+          (%cv-broadcast! cv))))))
 
 (def (%server-try-accept-handler! (self :- http-server) cli thread)
-  (cond-expand
-   (gerbil-smp
-    (let ((mx self.mx))
-      (with-internal-mutex-uninterruptible! mx
-        (if (and (##not self.stopping?)
-                 (##fx< (##table-length self.handlers) self.cfg.max-connections))
-          (begin
-            (##table-set! self.handlers cli thread)
-            (macro-mutex-unlock! mx)
-            #t)
-          (begin
-            (macro-mutex-unlock! mx)
-            #f)))))
-   (else
-    (do-with-lock self.mx
-      (if (and (not self.stopping?)
-               (fx< (table-length self.handlers) self.cfg.max-connections))
+  (let ((mx self.mx))
+    (with-internal-mutex-uninterruptible! mx
+      (if (and (##not self.stopping?)
+               (##fx< (##table-length self.handlers) self.cfg.max-connections))
         (begin
-          (table-set! self.handlers cli thread)
+          (##table-set! self.handlers cli thread)
+          (%mx-unlock! mx)
           #t)
-        #f)))))
+        (begin
+          (%mx-unlock! mx)
+          #f)))))
 
 (def (%server-unregister-handler! (self :- http-server) sock)
-  (cond-expand
-   (gerbil-smp
-    (let ((mx self.mx)
-          (cv self.cv))
-      (with-internal-mutex-uninterruptible! mx
-        (##table-set! self.handlers sock)
-        (let ((wake? self.stopping?))
-          (macro-mutex-unlock! mx)
-          (when wake?
-            (##condvar-signal-no-reschedule! cv #t))))))
-   (else
-    (do-with-lock self.mx
-      (table-set! self.handlers sock)
-      (when self.stopping?
-        (condition-variable-broadcast! self.cv))))))
+  (let ((mx self.mx)
+        (cv self.cv))
+    (with-internal-mutex-uninterruptible! mx
+      (##table-set! self.handlers sock)
+      (let ((wake? self.stopping?))
+        (%mx-unlock! mx)
+        (when wake?
+          (%cv-broadcast! cv))))))
 
 (def (%server-listeners-count (self :- http-server))
   => :fixnum
-  (cond-expand
-   (gerbil-smp
-    (let ((mx self.mx))
-      (with-internal-mutex-uninterruptible! mx
-        (let ((n (##table-length self.listeners)))
-          (macro-mutex-unlock! mx)
-          n))))
-   (else
-    (do-with-lock self.mx :- :fixnum
-      (table-length self.listeners)))))
+  (let ((mx self.mx))
+    (with-internal-mutex-uninterruptible! mx
+      (let ((n (##table-length self.listeners)))
+        (%mx-unlock! mx)
+        n))))
 
 (def (%server-drained? (self :- http-server))
-  (cond-expand
-   (gerbil-smp
-    (let ((mx self.mx))
-      (with-internal-mutex-uninterruptible! mx
-        (let ((empty? (and (##fx= (##table-length self.listeners) 0)
-                           (##fx= (##table-length self.handlers) 0))))
-          (macro-mutex-unlock! mx)
-          empty?))))
-   (else
-    (do-with-lock self.mx
-      (and (fx= (table-length self.listeners) 0)
-           (fx= (table-length self.handlers) 0))))))
+  (let ((mx self.mx))
+    (with-internal-mutex-uninterruptible! mx
+      (let ((empty? (and (##fx= (##table-length self.listeners) 0)
+                         (##fx= (##table-length self.handlers) 0))))
+        (%mx-unlock! mx)
+        empty?))))
 
 (def (%server-wait-drain-step! (self :- http-server) (deadline :- :flonum))
-  (cond-expand
-   (gerbil-smp
-    (let ((mx self.mx)
-          (cv self.cv))
-      (with-internal-mutex-cancellable! mx
-        (cond
-         ((and (##fx= (##table-length self.listeners) 0)
-               (##fx= (##table-length self.handlers) 0))
-          (macro-mutex-unlock! mx)
-          'drained)
-         ((##fl>= (##current-time-point) deadline)
-          (macro-mutex-unlock! mx)
-          'timeout)
-         (else
-          (let ((woke? (##mutex-signal-and-condvar-wait! mx cv deadline)))
-            (if woke? 'woke 'timeout)))))))
-   (else
-    (do-with-lock self.mx
+  (let ((mx self.mx)
+        (cv self.cv))
+    (with-internal-mutex-cancellable! mx
       (cond
-       ((and (fx= (table-length self.listeners) 0)
-             (fx= (table-length self.handlers) 0))
+       ((and (##fx= (##table-length self.listeners) 0)
+             (##fx= (##table-length self.handlers) 0))
+        (%mx-unlock! mx)
         'drained)
-       ((fl>= (##current-time-point) deadline)
+       ((##fl>= (##current-time-point) deadline)
+        (%mx-unlock! mx)
         'timeout)
        (else
-        (let ((woke? (mutex-unlock! self.mx self.cv (seconds->time deadline))))
-          (mutex-lock! self.mx)
-          (if woke? 'woke 'timeout))))))))
+        (let ((woke? (%cv-wait! mx cv deadline)))
+          (if woke? 'woke 'timeout)))))))
 
 (def (server-start! (self : http-server))
   => :void
@@ -344,30 +283,20 @@
 
 (def (server-active-connections (self : http-server))
   => :fixnum
-  (cond-expand
-   (gerbil-smp
-    (let ((mx self.mx))
-      (with-internal-mutex-uninterruptible! mx
-        (let ((n (##table-length self.handlers)))
-          (macro-mutex-unlock! mx)
-          n))))
-   (else
-    (do-with-lock self.mx :- :fixnum
-      (table-length self.handlers)))))
+  (let ((mx self.mx))
+    (with-internal-mutex-uninterruptible! mx
+      (let ((n (##table-length self.handlers)))
+        (%mx-unlock! mx)
+        n))))
 
 (def (server-config (self : http-server))
   => ServerConfig
   (let ((cfg
-         (cond-expand
-          (gerbil-smp
-           (let ((mx self.mx))
-             (with-internal-mutex-uninterruptible! mx
-               (let ((c self.cfg))
-                 (macro-mutex-unlock! mx)
-                 c))))
-          (else
-           (do-with-lock self.mx :- ServerConfig
-             self.cfg)))))
+         (let ((mx self.mx))
+           (with-internal-mutex-uninterruptible! mx
+             (let ((c self.cfg))
+               (%mx-unlock! mx)
+               c)))))
     (##structure-copy cfg)))
 
 (def (server-listener (self : http-server)

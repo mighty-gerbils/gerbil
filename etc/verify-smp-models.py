@@ -18,34 +18,40 @@ CI floor (`ci4`):
      - Synthetic Bare Compile Executor Mutex (`mutex-lock!` in `gerbil__compiler__base.c`) rejected.
      - Synthetic Lock-Scope Handler `with-catch` (`__with-catch` + `##thread-end-with-uncaught-exception!` in `gerbil__runtime__thread.c`) rejected.
      - Synthetic Bare Runtime Loader Wait/Broadcast (`mutex-unlock!` / `condition-variable-broadcast!` in `gerbil__runtime__loader.c`) rejected.
+     - Synthetic Rule 3d Runtime Condvar Helper `___POLL` (`__runtime-cv-wait!` in `gerbil__runtime__util.c`) rejected.
+     - Synthetic Rule 3k Raw Struct-Slot Atomic (`__atomic-struct-ref` in stdlib) rejected.
+     - Synthetic Rule 3k Numeric Fence Order (`__atomic-fence! 4`) rejected.
+     - Synthetic Rule 3k Direct Condvar Primitive (`##condvar-signal-no-reschedule!` outside `util.ss`/`mutex-guard.ss`) rejected.
 
   2. Layer 2a (4-core CI floor -- `ci4`):
-     Instantiates all 16 `const`-parameterized Quint models at the 4-core minimum,
+     Instantiates all 18 `const`-parameterized Quint models at the 4-core minimum,
      exhaustively proves positive `safe` + weakFair `progress` in TLC, and falsifies
-     all 58 fault-injected negative controls:
-       - `nursery_tgroup_teardown.qnt`    (4 scopes, 4 negative controls)
-       - `connpool_parallel_connect.qnt`  (6 workers, cap=2, 4 negative controls)
-       - `channel_dekker_wakeup.qnt`      (2P+2C, cap=2, 3 negative controls)
-       - `rwlock_striped_abort.qnt`       (2R+2W, 6 negative controls)
-       - `completion_dekker_abandon.qnt`  (3W+2P, 2 negative controls)
-       - `semaphore_dekker_relay.qnt`     (4W, permits=2, 3 negative controls)
-       - `actor_mailbox_owned.qnt`        (4 senders + 1 receiver, 3 negative controls)
-       - `spinlock_stwgc_abort.qnt`       (4 workers + STW-GC, 3 negative controls)
-       - `runtime_with_lock_abort.qnt`    (4 workers, 3 negative controls)
-       - `runtime_loader_once.qnt`        (4 loaders, 3 negative controls)
-       - `socket_close_wait_io.qnt`       (3W+2C, 4 negative controls)
-       - `httpd_lifecycle_abort.qnt`      (3C+2S, 4 negative controls)
-       - `compile_executor_pool.qnt`      (3W+3J, 4 negative controls)
-       - `ffi_handle_lifetime.qnt`        (3U+2C, 4 negative controls)
-       - `statement_cache_pool.qnt`       (3W+2C, 4 negative controls)
-       - `repl_server_lifecycle.qnt`      (3C+2S, 4 negative controls)
+     all 66 fault-injected negative controls:
+       - `nursery_tgroup_teardown.qnt`       (4 scopes, 4 negative controls)
+       - `connpool_parallel_connect.qnt`     (6 workers, cap=2, 4 negative controls)
+       - `channel_dekker_wakeup.qnt`         (2P+2C, cap=2, 3 negative controls)
+       - `rwlock_striped_abort.qnt`          (2R+2W, 6 negative controls)
+       - `completion_dekker_abandon.qnt`     (3W+2P, 2 negative controls)
+       - `semaphore_dekker_relay.qnt`        (4W, permits=2, 3 negative controls)
+       - `actor_mailbox_owned.qnt`           (4 senders + 1 receiver, 3 negative controls)
+       - `spinlock_stwgc_abort.qnt`          (4 workers + STW-GC, 3 negative controls)
+       - `runtime_with_lock_abort.qnt`       (4 workers, 3 negative controls)
+       - `runtime_loader_once.qnt`           (4 loaders, 3 negative controls)
+       - `socket_close_wait_io.qnt`          (3W+2C, 4 negative controls)
+       - `httpd_lifecycle_abort.qnt`         (3C+2S, 4 negative controls)
+       - `compile_executor_pool.qnt`         (3W+3J, 4 negative controls)
+       - `ffi_handle_lifetime.qnt`           (3U+2C, 4 negative controls)
+       - `statement_cache_pool.qnt`          (3W+2C, 4 negative controls)
+       - `repl_server_lifecycle.qnt`         (3C+2S, 4 negative controls)
+       - `atomic_slot_ownership.qnt`         (3R+2C, 4 negative controls)
+       - `unified_condvar_wait_protocol.qnt` (3W+2S, 4 negative controls)
 
   3. Layer 2b (Host-scaled exhaustive TLC -- `host`, whenever `cores > 4`):
-     Instantiates all 16 `const`-parameterized Quint models at host concurrency
+     Instantiates all 18 `const`-parameterized Quint models at host concurrency
      (bounded cleanly at polynomial TLC ceilings so 32+ core servers stay fast).
 
   4. Layer 2c (2x oversubscribed deep simulation -- `quint run`):
-     Instantiates all 16 `const`-parameterized models at `2 * cores` concurrency
+     Instantiates all 18 `const`-parameterized models at `2 * cores` concurrency
      (4-core CI -> 8, 12-core -> 24, 32-core -> 64) and runs deep randomized traces.
 """
 
@@ -99,6 +105,10 @@ class ModelParams:
     stmt_closers: int
     repl_clients: int
     repl_stoppers: int
+    atomic_readers: int
+    atomic_closers: int
+    condvar_waiters: int
+    condvar_signalers: int
 
 
 def detect_cores(cli_cores: int | None) -> int:
@@ -141,6 +151,10 @@ def params_for_ci4() -> ModelParams:
         stmt_closers=2,
         repl_clients=3,        # 3 concurrent REPL/SOCKS clients + 2 stoppers
         repl_stoppers=2,
+        atomic_readers=3,      # 3 concurrent readers + 2 concurrent closers (Pillar 1)
+        atomic_closers=2,
+        condvar_waiters=3,     # 3 waiters + 2 signalers (Pillar 2)
+        condvar_signalers=2,
     )
 
 
@@ -173,6 +187,10 @@ def params_for_host_tlc(cores: int) -> ModelParams:
     sc_c = max(2, min(4, cores // 3))
     rp_c = max(3, min(cores, 8))
     rp_s = max(2, min(4, cores // 3))
+    at_r = max(3, min(cores, 8))
+    at_c = max(2, min(4, cores // 3))
+    cv_w = max(3, min(cores, 6))
+    cv_s = max(2, min(3, cores // 4))
     return ModelParams(
         label=f"host({cores}c)",
         nursery_peers=nursery_scopes - 1,
@@ -203,6 +221,10 @@ def params_for_host_tlc(cores: int) -> ModelParams:
         stmt_closers=sc_c,
         repl_clients=rp_c,
         repl_stoppers=rp_s,
+        atomic_readers=at_r,
+        atomic_closers=at_c,
+        condvar_waiters=cv_w,
+        condvar_signalers=cv_s,
     )
 
 
@@ -238,6 +260,10 @@ def params_for_oversub_sim(cores: int) -> ModelParams:
         stmt_closers=cores,
         repl_clients=oversub,
         repl_stoppers=cores,
+        atomic_readers=oversub,
+        atomic_closers=cores,
+        condvar_waiters=oversub,
+        condvar_signalers=cores,
     )
 
 
@@ -539,7 +565,7 @@ def self_test_static_c_gate() -> bool:
             capture_output=True,
             text=True,
         )
-        hit = p.returncode != 0 and "bare `___G_mutex_2d_lock_21_` in HTTP server" in p.stdout
+        hit = p.returncode != 0 and "bare `___G_mutex_2d_lock_21_` in unified SMP condvar module" in p.stdout
         print(
             f"[{'NEG-CAUGHT' if hit else 'NEG-MISSED'}] static-C gate: synthetic bare mutex-lock! in HTTP server",
             flush=True,
@@ -589,7 +615,7 @@ def self_test_static_c_gate() -> bool:
             capture_output=True,
             text=True,
         )
-        hit = p.returncode != 0 and "bare `___G_mutex_2d_lock_21_` in compile executor" in p.stdout
+        hit = p.returncode != 0 and "bare `___G_mutex_2d_lock_21_` in unified SMP condvar module" in p.stdout
         print(
             f"[{'NEG-CAUGHT' if hit else 'NEG-MISSED'}] static-C gate: synthetic bare mutex-lock! in compile executor",
             flush=True,
@@ -640,9 +666,106 @@ def self_test_static_c_gate() -> bool:
             capture_output=True,
             text=True,
         )
-        hit = p.returncode != 0 and "bare `___G_condition_2d_variable_2d_broadcast_21_` in runtime loader/init" in p.stdout
+        hit = p.returncode != 0 and "bare `___G_condition_2d_variable_2d_broadcast_21_` in unified SMP condvar module" in p.stdout
         print(
             f"[{'NEG-CAUGHT' if hit else 'NEG-MISSED'}] static-C gate: synthetic bare condvar broadcast in runtime loader",
+            flush=True,
+        )
+        if not hit:
+            print(p.stdout, p.stderr, flush=True)
+        ok &= hit
+
+    # 11. Synthetic ___POLL inside __runtime-cv-wait! rejected (Rule 3d)
+    with tempfile.TemporaryDirectory() as tmp:
+        static_dir = Path(tmp) / "static"
+        static_dir.mkdir()
+        (static_dir / "gerbil__runtime__util.c").write_text(
+            "#define ___PH_PROC ___H_____runtime_2d_cv_2d_wait_21_\n"
+            "___BEGIN_P_COD\n"
+            "   ___POLL(1)\n"
+            "___END_P_COD\n",
+            encoding="utf-8",
+        )
+        p = subprocess.run(
+            [sys.executable, str(STATIC_CHECK), "--build-lib", tmp],
+            capture_output=True,
+            text=True,
+        )
+        hit = p.returncode != 0 and "___POLL found in runtime atomic lock/mutex helper" in p.stdout
+        print(
+            f"[{'NEG-CAUGHT' if hit else 'NEG-MISSED'}] static-C gate: synthetic ___POLL in __runtime-cv-wait!",
+            flush=True,
+        )
+        if not hit:
+            print(p.stdout, p.stderr, flush=True)
+        ok &= hit
+
+    # 12. Synthetic Rule 3k raw __atomic-struct-ref in stdlib rejected
+    with tempfile.TemporaryDirectory() as tmp:
+        static_dir = Path(tmp) / "build" / "lib" / "static"
+        static_dir.mkdir(parents=True)
+        src_std = Path(tmp) / "src" / "std" / "sync"
+        src_std.mkdir(parents=True)
+        (src_std / "synthetic.ss").write_text(
+            "(def (bad obj) (__atomic-struct-ref obj 3 1))\n",
+            encoding="utf-8",
+        )
+        p = subprocess.run(
+            [sys.executable, str(STATIC_CHECK), "--build-lib", str(Path(tmp) / "build" / "lib")],
+            capture_output=True,
+            text=True,
+        )
+        hit = p.returncode != 0 and "forbidden raw `(__atomic-struct-ref obj 3 1)`" in p.stdout
+        print(
+            f"[{'NEG-CAUGHT' if hit else 'NEG-MISSED'}] static-src gate: synthetic raw __atomic-struct-ref in stdlib (Rule 3k)",
+            flush=True,
+        )
+        if not hit:
+            print(p.stdout, p.stderr, flush=True)
+        ok &= hit
+
+    # 13. Synthetic Rule 3k numeric __atomic-fence! rejected
+    with tempfile.TemporaryDirectory() as tmp:
+        static_dir = Path(tmp) / "build" / "lib" / "static"
+        static_dir.mkdir(parents=True)
+        src_std = Path(tmp) / "src" / "std" / "sync"
+        src_std.mkdir(parents=True)
+        (src_std / "synthetic.ss").write_text(
+            "(def (bad) (__atomic-fence! 4))\n",
+            encoding="utf-8",
+        )
+        p = subprocess.run(
+            [sys.executable, str(STATIC_CHECK), "--build-lib", str(Path(tmp) / "build" / "lib")],
+            capture_output=True,
+            text=True,
+        )
+        hit = p.returncode != 0 and "forbidden numeric fence `(__atomic-fence! 4)`" in p.stdout
+        print(
+            f"[{'NEG-CAUGHT' if hit else 'NEG-MISSED'}] static-src gate: synthetic numeric __atomic-fence! (Rule 3k)",
+            flush=True,
+        )
+        if not hit:
+            print(p.stdout, p.stderr, flush=True)
+        ok &= hit
+
+    # 14. Synthetic Rule 3k direct ##condvar-signal-no-reschedule! outside authority rejected
+    with tempfile.TemporaryDirectory() as tmp:
+        static_dir = Path(tmp) / "build" / "lib" / "static"
+        static_dir.mkdir(parents=True)
+        src_std = Path(tmp) / "src" / "std" / "sync"
+        src_std.mkdir(parents=True)
+        (src_std / "synthetic.ss").write_text(
+            "(def (bad cv) (##condvar-signal-no-reschedule! cv #t))\n",
+            encoding="utf-8",
+        )
+        p = subprocess.run(
+            [sys.executable, str(STATIC_CHECK), "--build-lib", str(Path(tmp) / "build" / "lib")],
+            capture_output=True,
+            text=True,
+        )
+        hit = p.returncode != 0 and "forbidden direct `##condvar-signal-no-reschedule!`" in p.stdout
+        print(
+            f"[{'NEG-CAUGHT' if hit else 'NEG-MISSED'}] static-src gate: synthetic direct ##condvar-signal-no-reschedule! (Rule 3k)",
             flush=True,
         )
         if not hit:
@@ -757,6 +880,18 @@ def verify_tlc_profile(
         {"N_CLIENTS": params.repl_clients, "N_STOPPERS": params.repl_stoppers},
         suffix,
     )
+    atomic_qnt = instantiate_model(
+        tmp_dir,
+        "atomic_slot_ownership",
+        {"N_READERS": params.atomic_readers, "N_CLOSERS": params.atomic_closers},
+        suffix,
+    )
+    condvar_qnt = instantiate_model(
+        tmp_dir,
+        "unified_condvar_wait_protocol",
+        {"N_WAITERS": params.condvar_waiters, "N_SIGNALERS": params.condvar_signalers},
+        suffix,
+    )
 
     n_tag = f"nursery[{params.label},scopes={params.nursery_peers + 1}]"
     c_tag = f"connpool[{params.label},w={params.connpool_workers},cap={params.connpool_cap}]"
@@ -774,6 +909,8 @@ def verify_tlc_profile(
     ff_tag = f"ffi_handle[{params.label},{params.ffi_users}U+{params.ffi_closers}C]"
     sc_tag = f"statement_cache[{params.label},{params.stmt_workers}W+{params.stmt_closers}C]"
     rp_tag = f"repl_lifecycle[{params.label},{params.repl_clients}C+{params.repl_stoppers}S]"
+    at_tag = f"atomic_slot[{params.label},{params.atomic_readers}R+{params.atomic_closers}C]"
+    cv_tag = f"unified_condvar[{params.label},{params.condvar_waiters}W+{params.condvar_signalers}S]"
 
     # 1. Nursery / tgroup teardown
     ok &= run_tlc(nursery_qnt, n_tag, "initFixed", "safe", temporal="progress")
@@ -946,6 +1083,29 @@ def verify_tlc_profile(
         ):
             ok &= run_tlc(repl_qnt, rp_tag, neg_init, "safe", expect_fail=True)
 
+    # 17. Pillar 1 generic MOP atomic struct-slot lazy-publish & single-winner swap-to-#f ownership
+    ok &= run_tlc(atomic_qnt, at_tag, "initFixed", "safe", temporal="progress")
+    if run_negatives:
+        for neg_init in (
+            "initBug_RelaxedPublishTornRead",
+            "initBug_NonAtomicCheckThenClose",
+            "initBug_FreeBeforeSwapClear",
+            "initBug_HardcodedSlotDrift",
+        ):
+            ok &= run_tlc(atomic_qnt, at_tag, neg_init, "safe", expect_fail=True)
+
+    # 18. Pillar 2 generic unified owned-mutex + condvar wait/signal/abort-relay protocol
+    cv_temporal = "progress" if (params.condvar_waiters + params.condvar_signalers) <= 5 else None
+    ok &= run_tlc(condvar_qnt, cv_tag, "initFixed", "safe", temporal=cv_temporal)
+    if run_negatives:
+        for neg_init in (
+            "initBug_AnonMxHandoffLeak",
+            "initBug_SplitUnlockAndPark",
+            "initBug_AbandonedDeadlocksPeer",
+            "initBug_AbortSkipsWaiterRelay",
+        ):
+            ok &= run_tlc(condvar_qnt, cv_tag, neg_init, "safe", expect_fail=True)
+
     return ok
 
 
@@ -968,6 +1128,8 @@ def verify_oversub_sim(tmp_dir: Path, params: ModelParams) -> bool:
         ("ffi_handle_lifetime", {"N_USERS": params.ffi_users, "N_CLOSERS": params.ffi_closers}, f"ffi_handle[{params.label},{params.ffi_users}U+{params.ffi_closers}C]", (params.ffi_users + params.ffi_closers) * 10),
         ("statement_cache_pool", {"N_WORKERS": params.stmt_workers, "N_CLOSERS": params.stmt_closers}, f"statement_cache[{params.label},{params.stmt_workers}W+{params.stmt_closers}C]", (params.stmt_workers + params.stmt_closers) * 10),
         ("repl_server_lifecycle", {"N_CLIENTS": params.repl_clients, "N_STOPPERS": params.repl_stoppers}, f"repl_lifecycle[{params.label},{params.repl_clients}C+{params.repl_stoppers}S]", (params.repl_clients + params.repl_stoppers) * 10),
+        ("atomic_slot_ownership", {"N_READERS": params.atomic_readers, "N_CLOSERS": params.atomic_closers}, f"atomic_slot[{params.label},{params.atomic_readers}R+{params.atomic_closers}C]", (params.atomic_readers + params.atomic_closers) * 10),
+        ("unified_condvar_wait_protocol", {"N_WAITERS": params.condvar_waiters, "N_SIGNALERS": params.condvar_signalers}, f"unified_condvar[{params.label},{params.condvar_waiters}W+{params.condvar_signalers}S]", (params.condvar_waiters + params.condvar_signalers) * 12),
     ]
     for base, consts, label, steps in specs:
         inst = instantiate_model(tmp_dir, base, consts, "sim")
@@ -1022,7 +1184,7 @@ def main() -> int:
         ok &= verify_oversub_sim(tmp_dir, sim)
 
     if ok:
-        print(f"ALL_16_PARAMETERIZED_SMP_FORMAL_MODELS_AND_68_CONTROLS_PASSED (cores={cores})", flush=True)
+        print(f"ALL_18_PARAMETERIZED_SMP_FORMAL_MODELS_AND_80_CONTROLS_PASSED (cores={cores})", flush=True)
         return 0
     return 1
 

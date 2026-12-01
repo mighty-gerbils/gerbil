@@ -84,17 +84,17 @@ namespace: #f
                                 (let ((prom (##vector-ref p-box 0)))
                                   (when prom
                                     (let ((pstate (##promise-state prom)))
-                                      (__atomic-slot-exchange! pstate 0 res 2))))
-                                (__atomic-fence! 3)
-                                (__atomic-slot-exchange! cell 0 res 2)
-                                (__atomic-fence! 3)
+                                      (__atomic-slot-exchange! pstate 0 res (__memory-order-code release)))))
+                                (__atomic-fence! (__memory-order-code acquire-release))
+                                (__atomic-slot-exchange! cell 0 res (__memory-order-code release))
+                                (__atomic-fence! (__memory-order-code acquire-release))
                                 (##vector-set! thunk-box 0 #f)
                                 res))))
                         (lambda ()
                           (declare (not interrupts-enabled))
                           (__runtime-mx-unlock-if-held! mx self state))))))))))
       (##vector-set! p-box 0 p)
-      (__atomic-fence! 2)
+      (__atomic-fence! (__memory-order-code release))
       p)))
 
 (def* call-with-parameters

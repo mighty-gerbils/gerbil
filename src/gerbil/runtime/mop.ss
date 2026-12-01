@@ -1100,18 +1100,30 @@ namespace: #f
 (def __class-type-methods-lock (__make-inline-lock))
 (def __class-type-specializer-lock (__make-inline-lock))
 
+;; Named compile-time slot indices for class::t atomic cache fields, verified at load time
+;; against class::t's own slot-vector so layout drift fails immediately instead of silently.
+(defrule (+class-slot-methods+) 11)
+(defrule (+class-slot-specializer+) 12)
+(defrule (+class-slot-interface+) 13)
+
+(let ((sv (&class-type-slot-vector class::t)))
+  (unless (and (eq? (vector-ref sv (+class-slot-methods+)) 'methods)
+               (eq? (vector-ref sv (+class-slot-specializer+)) 'specializer)
+               (eq? (vector-ref sv (+class-slot-interface+)) 'interface))
+    (error "class::t atomic slot layout mismatch")))
+
 (def (bind-method! klass (id : :symbol) (proc : :procedure) (rebind? #f))
   (def (flush-caches! klass)
-    (when (__atomic-struct-ref klass 12 1)
-      (__atomic-struct-set! klass 12 #f 2)
+    (when (__atomic-struct-ref klass (+class-slot-specializer+) (__memory-order-code acquire))
+      (__atomic-struct-set! klass (+class-slot-specializer+) #f (__memory-order-code release))
       (when (class-type-sealed? klass)
 	(##unchecked-structure-set! klass (##fxand (##fxnot class-type-flag-sealed) (##type-flags klass))
 				    3 class::t bind-method!)))
     ;; NOTE: we don't drop interface tables to avoid clobbering
     ;;       existing implements declarations, except when
     ;;       rebinding (to support repl development)
-    (when (and rebind? (__atomic-struct-ref klass 13 1))
-      (__atomic-struct-set! klass 13 #f 2))
+    (when (and rebind? (__atomic-struct-ref klass (+class-slot-interface+) (__memory-order-code acquire)))
+      (__atomic-struct-set! klass (+class-slot-interface+) #f (__memory-order-code release)))
 
     ;; subclasses also need to be flushed
     (cond
@@ -1135,12 +1147,12 @@ namespace: #f
   (cond
    ((class-type? klass)
     (__do-inline-lock! __class-type-methods-lock
-      (let (ht (__atomic-struct-ref klass 11 1))
+      (let (ht (__atomic-struct-ref klass (+class-slot-methods+) (__memory-order-code acquire)))
         (if ht
           (bind! ht)
           (let (ht (make-symbolic-table #f 0))
             (bind! ht)
-            (__atomic-struct-set! klass 11 ht 2)
+            (__atomic-struct-set! klass (+class-slot-methods+) ht (__memory-order-code release))
             (void))))))
    ((##type? klass)
     (bind-method! (__shadow-class klass) id proc rebind?))
@@ -1180,13 +1192,13 @@ namespace: #f
   ;; Acquire load pairs with single-winner release publication so concurrent
   ;; SMP threads never observe a half-populated specialized method table.
   (cond
-   ((__atomic-struct-ref klass 12 1))
+   ((__atomic-struct-ref klass (+class-slot-specializer+) (__memory-order-code acquire)))
    (else
     (let (candidate (___specialize-class klass))
       (__do-inline-lock! __class-type-specializer-lock
-        (or (__atomic-struct-ref klass 12 1)
+        (or (__atomic-struct-ref klass (+class-slot-specializer+) (__memory-order-code acquire))
             (begin
-              (__atomic-struct-set! klass 12 candidate 2)
+              (__atomic-struct-set! klass (+class-slot-specializer+) candidate (__memory-order-code release))
               candidate)))))))
 
 (def (__specialize-method klass method-table method proc)

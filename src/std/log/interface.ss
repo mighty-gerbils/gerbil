@@ -3,7 +3,7 @@
 ;;; logging abstractions
 (import :std/time/precise
         :std/list/walist
-        :gerbil/runtime/util)
+        :std/sync/atomic)
 (export #t)
 
 ;; log records
@@ -38,13 +38,12 @@
 
 (defmethod {level BasicLogger}
   (lambda (self)
-    (:- (__atomic-struct-ref self 2 1) :fixnum))
+    (:- (struct-atomic-ref BasicLogger self level acquire) :fixnum))
   interface: Logger)
 
 (defmethod {set-level! BasicLogger}
   (lambda (self level)
-    (__atomic-struct-set! self 2 level 2)
-    (void))
+    (struct-atomic-set! BasicLogger self level level release))
   interface: Logger)
 
 ;; log directory

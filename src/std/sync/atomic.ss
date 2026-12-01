@@ -45,6 +45,11 @@
   atomic-pair-swap!
   atomic-pair-compare-and-swap!
   atomic-fence
+  atomic-fence!
+  struct-atomic-ref
+  struct-atomic-set!
+  struct-atomic-swap!
+  struct-atomic-cas!
   vector-atomic-ref
   vector-atomic-set!
   vector-atomic-swap!
@@ -302,3 +307,117 @@
   (unless (and (fx>= idx 0) (fx< idx (vector-length vec)))
     (raise-bad-argument vector-atomic-cas! "vector index in range" idx))
   (__atomic-slot-cas! vec idx expected desired (order->code order vector-atomic-cas!)))
+
+;;; Compile-Time MOP-Resolved Atomic Struct Field Operations & Inline Fence
+;;; Resolves 1-based structure slot offsets from Gerbil's `class-type-info`
+;;; single-inheritance layout and validates SRFI-230 memory orders at expand
+;;; time, emitting zero-overhead direct `__atomic-struct-*` / `__atomic-fence!`
+;;; calls with zero hardcoded slot offsets or numeric order codes.
+
+(begin-syntax
+  (def (atomic-memory-order-code order-stx kind stx)
+    (let ((sym (stx-e order-stx)))
+      (case sym
+        ((relaxed) 0)
+        ((acquire)
+         (if (eq? kind 'store)
+           (raise-syntax-error #f "invalid SRFI-230 memory-order for atomic store" stx order-stx)
+           1))
+        ((release)
+         (if (eq? kind 'load)
+           (raise-syntax-error #f "invalid SRFI-230 memory-order for atomic load" stx order-stx)
+           2))
+        ((acquire-release)
+         (if (or (eq? kind 'load) (eq? kind 'store))
+           (raise-syntax-error #f "invalid SRFI-230 memory-order for atomic load/store" stx order-stx)
+           3))
+        ((sequentially-consistent) 4)
+        (else
+         (raise-syntax-error #f "invalid SRFI-230 memory-order" stx order-stx)))))
+
+  (def (atomic-struct-all-slots type-id stx)
+    (let ((info (syntax-local-value type-id false)))
+      (unless (and (class-type-info? info)
+                   (!class-type-struct? info))
+        (raise-syntax-error #f "expected a defstruct type identifier" stx type-id))
+      (let ((supers (!class-type-super info)))
+        (when (and (pair? supers) (pair? (cdr supers)))
+          (raise-syntax-error #f "atomic struct operations require single struct inheritance" stx type-id))
+        (append
+         (if (pair? supers)
+           (atomic-struct-all-slots (car supers) stx)
+           [])
+         (!class-type-slots info)))))
+
+  (def (atomic-struct-slot-offset type-id field-id stx)
+    (unless (identifier? type-id)
+      (raise-syntax-error #f "expected defstruct type identifier" stx type-id))
+    (unless (identifier? field-id)
+      (raise-syntax-error #f "expected struct field identifier" stx field-id))
+    (let ((info (syntax-local-value type-id false))
+          (target (stx-e field-id)))
+      (unless (and (class-type-info? info)
+                   (!class-type-struct? info))
+        (raise-syntax-error #f "expected a defstruct type identifier" stx type-id))
+      (let ((supers (!class-type-super info)))
+        (when (and (pair? supers) (pair? (cdr supers)))
+          (raise-syntax-error #f "atomic struct operations require single struct inheritance" stx type-id)))
+      (cond
+       ((and (!class-type-slot-offsets info)
+             (assq target (!class-type-slot-offsets info)))
+        => cdr)
+       (else
+        (let lp ((rest (atomic-struct-all-slots type-id stx)) (idx 1))
+          (cond
+           ((null? rest)
+            (raise-syntax-error #f "unknown struct slot for type" stx field-id type-id))
+           ((eq? (car rest) target) idx)
+           (else (lp (cdr rest) (+ idx 1))))))))))
+
+(defsyntax (atomic-fence! stx)
+  (syntax-case stx ()
+    ((_)
+     #'(__atomic-fence! 4))
+    ((_ order)
+     (with-syntax ((code (atomic-memory-order-code #'order 'rmw stx)))
+       #'(__atomic-fence! code)))))
+
+(defsyntax (struct-atomic-ref stx)
+  (syntax-case stx ()
+    ((_ type obj field)
+     (with-syntax ((idx (atomic-struct-slot-offset #'type #'field stx)))
+       #'(__atomic-struct-ref obj idx 4)))
+    ((_ type obj field order)
+     (with-syntax ((idx (atomic-struct-slot-offset #'type #'field stx))
+                   (code (atomic-memory-order-code #'order 'load stx)))
+       #'(__atomic-struct-ref obj idx code)))))
+
+(defsyntax (struct-atomic-set! stx)
+  (syntax-case stx ()
+    ((_ type obj field val)
+     (with-syntax ((idx (atomic-struct-slot-offset #'type #'field stx)))
+       #'(begin (__atomic-struct-set! obj idx val 4) (void))))
+    ((_ type obj field val order)
+     (with-syntax ((idx (atomic-struct-slot-offset #'type #'field stx))
+                   (code (atomic-memory-order-code #'order 'store stx)))
+       #'(begin (__atomic-struct-set! obj idx val code) (void))))))
+
+(defsyntax (struct-atomic-swap! stx)
+  (syntax-case stx ()
+    ((_ type obj field val)
+     (with-syntax ((idx (atomic-struct-slot-offset #'type #'field stx)))
+       #'(__atomic-struct-set! obj idx val 4)))
+    ((_ type obj field val order)
+     (with-syntax ((idx (atomic-struct-slot-offset #'type #'field stx))
+                   (code (atomic-memory-order-code #'order 'rmw stx)))
+       #'(__atomic-struct-set! obj idx val code)))))
+
+(defsyntax (struct-atomic-cas! stx)
+  (syntax-case stx ()
+    ((_ type obj field expected desired)
+     (with-syntax ((idx (atomic-struct-slot-offset #'type #'field stx)))
+       #'(__atomic-struct-cas! obj idx expected desired 4)))
+    ((_ type obj field expected desired order)
+     (with-syntax ((idx (atomic-struct-slot-offset #'type #'field stx))
+                   (code (atomic-memory-order-code #'order 'rmw stx)))
+       #'(__atomic-struct-cas! obj idx expected desired code)))))

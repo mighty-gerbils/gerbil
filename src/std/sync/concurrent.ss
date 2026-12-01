@@ -65,14 +65,14 @@
 
 (def (lf-stack-empty? (st : LFStack))
   => :boolean
-  (##null? (__atomic-struct-ref st 1 1)))
+  (##null? (struct-atomic-ref LFStack st head acquire)))
 
 (def (lf-stack-push! (st : LFStack) val)
   => :boolean
   (let loop ((backoff 0))
-    (let* ((cur (__atomic-struct-ref st 1 1))
+    (let* ((cur (struct-atomic-ref LFStack st head acquire))
            (nxt (cons val cur))
-           (prev (__atomic-struct-cas! st 1 cur nxt 3)))
+           (prev (struct-atomic-cas! LFStack st head cur nxt acquire-release)))
       (if (##eq? prev cur)
         #t
         (begin
@@ -82,10 +82,10 @@
 ;; Returns (values #t val) on success, or (values #f #f) when empty.
 (def (lf-stack-try-pop! (st : LFStack))
   (let loop ((backoff 0))
-    (let ((cur (__atomic-struct-ref st 1 1)))
+    (let ((cur (struct-atomic-ref LFStack st head acquire)))
       (if (##null? cur)
         (values #f #f)
-        (let ((prev (__atomic-struct-cas! st 1 cur (##cdr cur) 3)))
+        (let ((prev (struct-atomic-cas! LFStack st head cur (##cdr cur) acquire-release)))
           (if (##eq? prev cur)
             (values #t (##car cur))
             (begin
@@ -437,7 +437,7 @@
   (let* ((b (fx- (:- (__atomic-fx-load meta 16 0) :fixnum) 1))
          (idx (fxand b mask)))
     (__atomic-fx-store! meta 16 b 0)
-    (__atomic-fence! 4)
+    (atomic-fence! sequentially-consistent)
     (let ((t (:- (__atomic-fx-load meta 0 0) :fixnum)))
       (##vector-set! meta 17 t)
       (cond
@@ -491,7 +491,7 @@
 
 (def (%wsd-steal-interp! (slots :- :vector) (meta :- :vector) (mask :- :fixnum) empty-tag)
   (let ((t (:- (__atomic-fx-load meta 0 1) :fixnum)))
-    (__atomic-fence! 4)
+    (atomic-fence! sequentially-consistent)
     (let ((b (:- (__atomic-fx-load meta 16 1) :fixnum)))
       (if (fx< t b)
         (let* ((val (__atomic-slot-load slots (fxand t mask) 1))

@@ -1,14 +1,14 @@
 ;;; -*- Gerbil -*-
 ;;; © vyzo
 ;;; basic socket functionality
-(import :gerbil/runtime/util
-        :std/error
+(import :std/error
         :std/os/device
         :std/os/socket
         :std/os/sockaddr
         :std/os/sockopt
         :std/net/address/types
         :std/time/timeout
+        :std/sync/atomic
         :std/sync/rwlock
         ./types
         ./sockaddr)
@@ -40,11 +40,10 @@
 (def (__basic-socket-wait-output! (sock :- basic-socket))
   (do-basic-socket-wait-io! sock out))
 
-;; Cached local/remote addresses live in basic-socket slots 5 and 6;
-;; once populated, acquire-load avoids taking a write lock on every query.
+;; Once populated, acquire-load avoids taking a write lock on every query.
 (def (basic-socket-local-address (sock : basic-socket))
   => Address
-  (let ((cached (__atomic-struct-ref sock 5 1)))
+  (let ((cached (struct-atomic-ref basic-socket sock local acquire)))
     (if cached
       (:- cached Address)
       (do-with-write-lock sock.lock
@@ -52,12 +51,12 @@
          (sock.local)
          (else
           (let (addr (sockaddr->address (socket-device-getsockname sock.dev)))
-            (__atomic-struct-set! sock 5 addr 2)
+            (struct-atomic-set! basic-socket sock local addr release)
             addr)))
         :- Address))))
 
 (def (basic-socket-peer-address (sock : basic-socket))
-  (let ((cached (__atomic-struct-ref sock 6 1)))
+  (let ((cached (struct-atomic-ref basic-socket sock remote acquire)))
     (if cached
       cached
       (do-with-write-lock sock.lock
@@ -65,7 +64,7 @@
          (sock.remote)
          (else
           (let (addr (sockaddr->address (socket-device-getpeername sock.dev)))
-            (__atomic-struct-set! sock 6 addr 2)
+            (struct-atomic-set! basic-socket sock remote addr release)
             addr)))))))
 
 (def (basic-socket-getsockopt (sock : basic-socket) (opt : SockOpt))

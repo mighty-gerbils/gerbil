@@ -147,7 +147,7 @@
     (let* ((u8    (u8vector-ref pio.putback pio.rlo))
            (rlo+1 (fx+ pio.rlo 1)))
       (if (fx= rlo+1 pio.rhi)
-        (let ((pb (%bio-take-putback! pio)))
+        (let ((pb (%bio-take-field! port-input-buffer pio putback)))
           (when pb
             (buffer-cache.put! pb)))
         (set! pio.rlo rlo+1))
@@ -237,9 +237,9 @@
 ;; Close the port-input-buffer AND the underlying port.
 (def (port-close-input (pio : port-input-buffer))
   => :void
-  (when (%bio-try-claim-close! pio)
-    (let ((putback (%bio-take-putback! pio))
-          (port (%bio-take-slot1! pio))
+  (when (%bio-try-claim-close! port-input-buffer pio)
+    (let ((putback (%bio-take-field! port-input-buffer pio putback))
+          (port (%bio-take-field! port-input-buffer pio port))
           (exn #f))
       (unwind-protect
         (when putback
@@ -252,9 +252,9 @@
 ;; Any unconsumed putback bytes are restored to the port's internal read buffer.
 (def (port-input-buffer-detach! (pio : port-input-buffer))
   => :void
-  (when (%bio-try-claim-close! pio)
-    (let ((putback (%bio-take-putback! pio))
-          (port (%bio-take-slot1! pio))
+  (when (%bio-try-claim-close! port-input-buffer pio)
+    (let ((putback (%bio-take-field! port-input-buffer pio putback))
+          (port (%bio-take-field! port-input-buffer pio port))
           (rlo pio.rlo)
           (rhi pio.rhi))
       (unwind-protect
@@ -403,8 +403,8 @@
 ;; continues to deliver the same content.
 (def (string-port-input-buffer-detach! (spib : string-port-input-buffer))
   => :void
-  (when (%bio-try-claim-close! spib)
-    (let ((buf (%bio-take-slot1! spib))
+  (when (%bio-try-claim-close! string-port-input-buffer spib)
+    (let ((buf (%bio-take-field! string-port-input-buffer spib buf))
           (port spib.port)
           (rlo spib.rlo)
           (rhi spib.rhi))
@@ -442,8 +442,8 @@
 
 (def (port-close-output (pio : port-output-buffer))
   => :void
-  (when (%bio-try-claim-close! pio)
-    (let ((port (%bio-take-slot1! pio))
+  (when (%bio-try-claim-close! port-output-buffer pio)
+    (let ((port (%bio-take-field! port-output-buffer pio port))
           (flush-exn #f)
           (close-exn #f))
       (when port
@@ -455,8 +455,8 @@
 ;; Flush buffered output and release without closing the underlying port.
 (def (port-detach! (pio : port-output-buffer))
   => :void
-  (when (%bio-try-claim-close! pio)
-    (let ((port (%bio-take-slot1! pio)))
+  (when (%bio-try-claim-close! port-output-buffer pio)
+    (let ((port (%bio-take-field! port-output-buffer pio port)))
       (when port
         (force-output port)))))
 
@@ -556,8 +556,8 @@
 ;; Flush buffered output and release without closing the underlying port.
 (def (string-port-output-buffer-detach! (spob : string-port-output-buffer))
   => :void
-  (when (%bio-try-claim-close! spob)
-    (let ((buf (%bio-take-slot1! spob))
+  (when (%bio-try-claim-close! string-port-output-buffer spob)
+    (let ((buf (%bio-take-field! string-port-output-buffer spob buf))
           (whi spob.whi))
       (unwind-protect
         (when (and buf (fx> whi 0))

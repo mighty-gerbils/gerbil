@@ -4,6 +4,7 @@
 ;;; lazy sync + raw-flonum owned-mutex Dekker SeqCst slow path)
 (import :std/error
         :gerbil/runtime/util
+        ./atomic
         ./mutex-guard)
 (export Completion
         Completion?
@@ -20,14 +21,7 @@
         %completion-wait-deadline!
         with-completion-error)
 
-(cond-expand
- (gerbil-smp
-  (extern namespace: #f
-    macro-mutex-unlock!
-    ##mutex-signal-and-condvar-wait!
-    ##condvar-signal-no-reschedule!)))
-
-;; Inline atomic state protocol (slot 1 = lazy sync pair, slot 3 = state, slot 4 = waiters):
+;; Inline atomic state protocol (`sync`, `state`, `waiters`):
 ;;   sync:
 ;;     #f until a waiter actually enters the slow path (or completion-reset! locks),
 ;;     lazily CAS-installed to `(mx . cv)` so uncontended make+post+wait allocates
@@ -59,19 +53,19 @@
     (set! self.ready? #f)))
 
 (def (%compl-ensure-sync! (c :- Completion))
-  (let ((s (__atomic-struct-ref c 1 1)))
+  (let ((s (struct-atomic-ref Completion c sync acquire)))
     (if s
       s
       (let* ((nm c.name)
              (cand (cons (make-mutex nm) (make-condition-variable nm)))
-             (prev (__atomic-struct-cas! c 1 #f cand 3)))
+             (prev (struct-atomic-cas! Completion c sync #f cand acquire-release)))
         (if prev prev cand)))))
 
 (def (%compl-waiters-add! (c :- Completion) (delta :- :fixnum))
   (declare (not interrupts-enabled))
   (let loop ()
-    (let ((cur (:- (__atomic-struct-ref c 4 4) :fixnum)))
-      (unless (##fx= (:- (__atomic-struct-cas! c 4 cur (##fx+ cur delta) 4) :fixnum) cur)
+    (let ((cur (:- (struct-atomic-ref Completion c waiters sequentially-consistent) :fixnum)))
+      (unless (##fx= (:- (struct-atomic-cas! Completion c waiters cur (##fx+ cur delta) sequentially-consistent) :fixnum) cur)
         (__cpu-relax!)
         (loop)))))
 
@@ -89,7 +83,7 @@
 
 (def (%compl-spin-published (c :- Completion))
   (let spin ()
-    (let ((s (:- (__atomic-struct-ref c 3 1) :fixnum)))
+    (let ((s (:- (struct-atomic-ref Completion c state acquire) :fixnum)))
       (cond
        ((fx= s 2) c.val)
        ((fx= s 3) (raise c.exn))
@@ -99,114 +93,72 @@
         (spin))))))
 
 (def (%compl-signal-waiters! (c :- Completion))
-  (let ((sync (__atomic-struct-ref c 1 1)))
+  (let ((sync (struct-atomic-ref Completion c sync acquire)))
     (when sync
       (let ((mx (##car sync))
             (cv (##cdr sync)))
-        (cond-expand
-         (gerbil-smp
-          (with-internal-mutex-uninterruptible! mx
-            (macro-mutex-unlock! mx)
-            (##condvar-signal-no-reschedule! cv #t)))
-         (else
-          (mutex-lock! mx)
-          (condition-variable-broadcast! cv)
-          (mutex-unlock! mx)))))))
+        (with-internal-mutex-uninterruptible! mx
+          (%mx-unlock! mx)
+          (%cv-broadcast! cv))))))
 
 ;; Single park step on raw Gambit timeout (`#t` = infinite, flonum = abs Unix time).
 ;; Returns fixnum: 0=woke/retry, 1=timed-out, 2=POSTED, 3=ERRORED, 4=ABANDONED, 5=CLAIMED.
 (def (%compl-wait-park-step! (c :- Completion) mx cv tm)
-  (cond-expand
-   (gerbil-smp
-    (with-internal-mutex-cancellable! mx
-      (let ((s (:- (__atomic-struct-ref c 3 4) :fixnum)))
-        (cond
-         ((##fx= s 2) (macro-mutex-unlock! mx) 2)
-         ((##fx= s 3) (macro-mutex-unlock! mx) 3)
-         ((##fx= s 4) (macro-mutex-unlock! mx) 4)
-         ((##fx= s 1) (macro-mutex-unlock! mx) 5)
-         (else
-          (let ((wait-tm (if (##flonum? tm)
-                           (if (##fl< (##current-time-point) tm) tm #f)
-                           tm)))
-            (if (##not wait-tm)
-              (begin
-                (macro-mutex-unlock! mx)
-                1)
-              (let ((woke? (##mutex-signal-and-condvar-wait! mx cv wait-tm)))
-                ;; Lock-free state check immediately after wakeup/timeout:
-                ;; avoids a redundant second mutex lock/unlock on every signal!
-                (let ((s2 (:- (__atomic-struct-ref c 3 4) :fixnum)))
-                  (cond
-                   ((##fx= s2 2) 2)
-                   ((##fx= s2 3) 3)
-                   ((##fx= s2 1) 5)
-                   ((##fx= s2 4) 4)
-                   (woke? 0)
-                   (else 1)))))))))))
-   (else
-    (mutex-lock! mx)
-    (let ((s (:- (__atomic-struct-ref c 3 4) :fixnum)))
+  (with-internal-mutex-cancellable! mx
+    (let ((s (:- (struct-atomic-ref Completion c state sequentially-consistent) :fixnum)))
       (cond
-       ((fx= s 2) (mutex-unlock! mx) 2)
-       ((fx= s 3) (mutex-unlock! mx) 3)
-       ((fx= s 4) (mutex-unlock! mx) 4)
-       ((fx= s 1) (mutex-unlock! mx) 5)
-       ((flonum? tm)
-        (if (mutex-unlock! mx cv (seconds->time tm))
-          0
-          (let ((s2 (:- (__atomic-struct-ref c 3 4) :fixnum)))
-            (cond
-             ((fx= s2 2) 2)
-             ((fx= s2 3) 3)
-             ((fx= s2 1) 5)
-             ((fx= s2 4) 4)
-             (else 1)))))
+       ((##fx= s 2) (%mx-unlock! mx) 2)
+       ((##fx= s 3) (%mx-unlock! mx) 3)
+       ((##fx= s 4) (%mx-unlock! mx) 4)
+       ((##fx= s 1) (%mx-unlock! mx) 5)
        (else
-        (mutex-unlock! mx cv)
-        0))))))
+        (let ((wait-tm (if (##flonum? tm)
+                         (if (##fl< (##current-time-point) tm) tm #f)
+                         tm)))
+          (if (##not wait-tm)
+            (begin
+              (%mx-unlock! mx)
+              1)
+            (let ((woke? (%cv-wait! mx cv wait-tm)))
+              ;; Lock-free state check immediately after wakeup/timeout:
+              ;; avoids a redundant second mutex lock/unlock on every signal!
+              (let ((s2 (:- (struct-atomic-ref Completion c state sequentially-consistent) :fixnum)))
+                (cond
+                 ((##fx= s2 2) 2)
+                 ((##fx= s2 3) 3)
+                 ((##fx= s2 1) 5)
+                 ((##fx= s2 4) 4)
+                 (woke? 0)
+                 (else 1)))))))))))
 
 (def (completion-ready? (c : Completion))
   => :boolean
-  (let ((s (:- (__atomic-struct-ref c 3 1) :fixnum)))
+  (let ((s (:- (struct-atomic-ref Completion c state acquire) :fixnum)))
     (or (fx= s 2) (fx= s 3))))
 
 (def (completion-reset! (c : Completion))
   (let* ((sync (%compl-ensure-sync! c))
          (mx (##car sync)))
-    (cond-expand
-     (gerbil-smp
-      (with-internal-mutex-uninterruptible! mx
-        (let spin ()
-          (when (##fx= (:- (__atomic-struct-ref c 3 1) :fixnum) 1)
-            (__cpu-relax!)
-            (spin)))
-        (set! c.ready? #f)
-        (set! c.val #f)
-        (set! c.exn #f)
-        (__atomic-struct-set! c 3 0 4)
-        (macro-mutex-unlock! mx)))
-     (else
-      (mutex-lock! mx)
+    (with-internal-mutex-uninterruptible! mx
       (let spin ()
-        (when (fx= (:- (__atomic-struct-ref c 3 1) :fixnum) 1)
+        (when (##fx= (:- (struct-atomic-ref Completion c state acquire) :fixnum) 1)
           (__cpu-relax!)
           (spin)))
       (set! c.ready? #f)
       (set! c.val #f)
       (set! c.exn #f)
-      (__atomic-struct-set! c 3 0 4)
-      (mutex-unlock! mx)))
+      (struct-atomic-set! Completion c state 0 sequentially-consistent)
+      (%mx-unlock! mx))
     (void)))
 
 ;; Zero-mutex reset for single-owner reusable completions after completion-wait! returns.
 (def (%completion-fast-reset! (c : Completion))
-  (if (fx= (:- (__atomic-struct-ref c 4 1) :fixnum) 0)
+  (if (fx= (:- (struct-atomic-ref Completion c waiters acquire) :fixnum) 0)
     (begin
       (set! c.ready? #f)
       (set! c.val #f)
       (set! c.exn #f)
-      (__atomic-struct-set! c 3 0 2)
+      (struct-atomic-set! Completion c state 0 release)
       (void))
     (completion-reset! c)))
 
@@ -215,9 +167,9 @@
 ;; Returns #t if abandoned before any poster claimed it; #f if a poster already won.
 (def (completion-try-abandon! (c : Completion))
   => :boolean
-  (if (fx= (:- (__atomic-struct-cas! c 3 0 4 4) :fixnum) 0)
+  (if (fx= (:- (struct-atomic-cas! Completion c state 0 4 sequentially-consistent) :fixnum) 0)
     (begin
-      (when (fx> (:- (__atomic-struct-ref c 4 4) :fixnum) 0)
+      (when (fx> (:- (struct-atomic-ref Completion c waiters sequentially-consistent) :fixnum) 0)
         (%compl-signal-waiters! c))
       #t)
     #f))
@@ -229,7 +181,7 @@
 (def (%completion-wait-deadline! (c : Completion) dl-fl timeout-tag)
   ;; Brief cross-core poll (16 relax iterations <100ns) catches fast local replies with 0 lock
   (let poll ((k 16))
-    (let ((st (:- (__atomic-struct-ref c 3 1) :fixnum)))
+    (let ((st (:- (struct-atomic-ref Completion c state acquire) :fixnum)))
       (cond
        ((fx= st 2) c.val)
        ((fx= st 3) (raise c.exn))
@@ -284,7 +236,7 @@
 
 (def* completion-wait!
   (((c : Completion))
-   (let ((st (:- (__atomic-struct-ref c 3 1) :fixnum)))
+   (let ((st (:- (struct-atomic-ref Completion c state acquire) :fixnum)))
      (cond
       ((fx= st 2) c.val)
       ((fx= st 3) (raise c.exn))
@@ -292,7 +244,7 @@
       ((fx= st 4) (raise-context-error completion-wait! "Completion has been abandoned" c))
       (else (%completion-wait-slow! c #t #f)))))
   (((c : Completion) timeout)
-   (let ((st (:- (__atomic-struct-ref c 3 1) :fixnum)))
+   (let ((st (:- (struct-atomic-ref Completion c state acquire) :fixnum)))
      (cond
       ((fx= st 2) c.val)
       ((fx= st 3) (raise c.exn))
@@ -316,13 +268,13 @@
 
 (defrule (do-completion-try-post! compl val set-e state-code)
   (using (c compl :- Completion)
-    (if (fx= (:- (__atomic-struct-cas! c 3 0 1 3) :fixnum) 0)
+    (if (fx= (:- (struct-atomic-cas! Completion c state 0 1 acquire-release) :fixnum) 0)
       (begin
         (set-e c val)
         (set! c.ready? #t)
         ;; SeqCst store orders val/exn publication before Dekker waiters load.
-        (__atomic-struct-set! c 3 state-code 4)
-        (when (fx> (:- (__atomic-struct-ref c 4 4) :fixnum) 0)
+        (struct-atomic-set! Completion c state state-code sequentially-consistent)
+        (when (fx> (:- (struct-atomic-ref Completion c waiters sequentially-consistent) :fixnum) 0)
           (%compl-signal-waiters! c))
         #t)
       #f)))

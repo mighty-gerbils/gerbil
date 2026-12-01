@@ -12,7 +12,8 @@
 ;; - Also export atom-increment! and atomic-counter for the common case.
 
 (import :std/error
-        :gerbil/runtime/util)
+        :gerbil/runtime/util
+        ./atomic)
 
 (export atom
         atom-deref
@@ -34,10 +35,10 @@
         increment-atomic-counter-by-1!)
 
 ;; Inline atomic struct layout (zero mutex/hash-table allocation on fast path):
-;;   slot 1 = sync (lazy `(mx . watchers)` pair; #f until slow path / watch / validator runs)
-;;   slot 2 = val (C23 atomic slot via __atomic-struct-ref/set!/cas!)
-;;   slot 3 = validator (atomic acquire/release visibility)
-;;   slot 4 = has-watchers? (0 = lock-free fast path eligible, 1 = mutex+notify)
+;;   sync          = lazy `(mx . watchers)` pair; #f until slow path / watch / validator runs
+;;   val           = C23 atomic slot via struct-atomic-{ref,set!,swap!,cas!}
+;;   validator     = atomic acquire/release visibility
+;;   has-watchers? = 0 (lock-free fast path eligible) / 1 (mutex+notify)
 (defstruct Atom
   (sync val validator (has-watchers? :- :fixnum))
   final: #t)
@@ -46,31 +47,30 @@
   (Atom #f initial-value validator 0))
 
 (def (%atom-ensure-sync! (a :- Atom))
-  (let ((s (__atomic-struct-ref a 1 1)))
+  (let ((s (struct-atomic-ref Atom a sync acquire)))
     (if s
       s
       (let* ((cand (cons (make-mutex 'atom) (make-hash-table)))
-             (prev (__atomic-struct-cas! a 1 #f cand 3)))
+             (prev (struct-atomic-cas! Atom a sync #f cand acquire-release)))
         (if prev prev cand)))))
 
 ;; Lock-free SRFI-230 acquire load ensures weak-memory SMP (ARM64) visibility
 ;; of objects published by swap!/reset!/compare-and-set!.
 (def (atom-deref (a : Atom))
-  (__atomic-struct-ref a 2 1))
+  (struct-atomic-ref Atom a val acquire))
 
 (defrule (&deref a)
-  (__atomic-struct-ref a 2 1))
+  (struct-atomic-ref Atom a val acquire))
 
 (def (atom-validator (a : Atom))
-  (__atomic-struct-ref a 3 1))
+  (struct-atomic-ref Atom a validator acquire))
 
 (def (atom-validator-set! (a : Atom) v)
-  (__atomic-struct-set! a 3 v 2)
-  (void))
+  (struct-atomic-set! Atom a validator v release))
 
 (defrule (%atom-lock-free? a)
-  (and (##not (__atomic-struct-ref a 3 1))
-       (##fx= (:- (__atomic-struct-ref a 4 1) :fixnum) 0)))
+  (and (##not (struct-atomic-ref Atom a validator acquire))
+       (##fx= (:- (struct-atomic-ref Atom a has-watchers? acquire) :fixnum) 0)))
 
 ;; Internal helper to ensure atomicity on validator/watcher slow path
 (defrule (with-atom-lock a ws-var body ...)
@@ -80,12 +80,12 @@
 
 ;; Internal helper to be called inside with-atom-lock
 (def (update-atom! a watchers new-val (values? #t))
-  (let ((validator (__atomic-struct-ref a 3 1)))
+  (let ((validator (struct-atomic-ref Atom a validator acquire)))
     (when validator
       (unless (validator new-val)
         (raise-bad-argument update-atom! "valid atom value" new-val)))
-    (let ((old-val (__atomic-struct-set! a 2 new-val 2)))
-      (when (##fx> (:- (__atomic-struct-ref a 4 1) :fixnum) 0)
+    (let ((old-val (struct-atomic-swap! Atom a val new-val release)))
+      (when (##fx> (:- (struct-atomic-ref Atom a has-watchers? acquire) :fixnum) 0)
         (hash-for-each (lambda (key watch) (watch key a old-val new-val))
                        watchers))
       (if values?
@@ -98,10 +98,10 @@
    (let ((a (:- a Atom)))
      (let loop ()
        (if (%atom-lock-free? a)
-         (let* ((old (__atomic-struct-ref a 2 1))
+         (let* ((old (struct-atomic-ref Atom a val acquire))
                 (new (f old)))
            (if (and (%atom-lock-free? a)
-                    (##eq? (__atomic-struct-cas! a 2 old new 3) old))
+                    (##eq? (struct-atomic-cas! Atom a val old new acquire-release) old))
              (values old new)
              (begin (__cpu-relax!) (loop))))
          (with-atom-lock a ws (update-atom! a ws (f (&deref a))))))))
@@ -109,10 +109,10 @@
    (let ((a (:- a Atom)))
      (let loop ()
        (if (%atom-lock-free? a)
-         (let* ((old (__atomic-struct-ref a 2 1))
+         (let* ((old (struct-atomic-ref Atom a val acquire))
                 (new (f old val)))
            (if (and (%atom-lock-free? a)
-                    (##eq? (__atomic-struct-cas! a 2 old new 3) old))
+                    (##eq? (struct-atomic-cas! Atom a val old new acquire-release) old))
              (values old new)
              (begin (__cpu-relax!) (loop))))
          (with-atom-lock a ws (update-atom! a ws (f (&deref a) val)))))))
@@ -120,10 +120,10 @@
    (let ((a (:- a Atom)))
      (let loop ()
        (if (%atom-lock-free? a)
-         (let* ((old (__atomic-struct-ref a 2 1))
+         (let* ((old (struct-atomic-ref Atom a val acquire))
                 (new (apply f old val rest)))
            (if (and (%atom-lock-free? a)
-                    (##eq? (__atomic-struct-cas! a 2 old new 3) old))
+                    (##eq? (struct-atomic-cas! Atom a val old new acquire-release) old))
              (values old new)
              (begin (__cpu-relax!) (loop))))
          (with-atom-lock a ws (update-atom! a ws (apply f (&deref a) val rest))))))))
@@ -133,10 +133,10 @@
    (let ((a (:- a Atom)))
      (let loop ()
        (if (%atom-lock-free? a)
-         (let* ((old (__atomic-struct-ref a 2 1))
+         (let* ((old (struct-atomic-ref Atom a val acquire))
                 (new (f old)))
            (if (and (%atom-lock-free? a)
-                    (##eq? (__atomic-struct-cas! a 2 old new 3) old))
+                    (##eq? (struct-atomic-cas! Atom a val old new acquire-release) old))
              new
              (begin (__cpu-relax!) (loop))))
          (with-atom-lock a ws (update-atom! a ws (f (&deref a)) #f))))))
@@ -144,10 +144,10 @@
    (let ((a (:- a Atom)))
      (let loop ()
        (if (%atom-lock-free? a)
-         (let* ((old (__atomic-struct-ref a 2 1))
+         (let* ((old (struct-atomic-ref Atom a val acquire))
                 (new (f old val)))
            (if (and (%atom-lock-free? a)
-                    (##eq? (__atomic-struct-cas! a 2 old new 3) old))
+                    (##eq? (struct-atomic-cas! Atom a val old new acquire-release) old))
              new
              (begin (__cpu-relax!) (loop))))
          (with-atom-lock a ws (update-atom! a ws (f (&deref a) val) #f))))))
@@ -155,10 +155,10 @@
    (let ((a (:- a Atom)))
      (let loop ()
        (if (%atom-lock-free? a)
-         (let* ((old (__atomic-struct-ref a 2 1))
+         (let* ((old (struct-atomic-ref Atom a val acquire))
                 (new (apply f old val rest)))
            (if (and (%atom-lock-free? a)
-                    (##eq? (__atomic-struct-cas! a 2 old new 3) old))
+                    (##eq? (struct-atomic-cas! Atom a val old new acquire-release) old))
              new
              (begin (__cpu-relax!) (loop))))
          (with-atom-lock a ws (update-atom! a ws (apply f (&deref a) val rest) #f)))))))
@@ -176,7 +176,7 @@
 (def (reset-values! a new-val)
   (let ((a (:- a Atom)))
     (if (%atom-lock-free? a)
-      (let ((old (__atomic-struct-set! a 2 new-val 2)))
+      (let ((old (struct-atomic-swap! Atom a val new-val release)))
         (values old new-val))
       (with-atom-lock a ws (update-atom! a ws new-val)))))
 
@@ -185,7 +185,7 @@
   (let ((a (:- a Atom)))
     (if (%atom-lock-free? a)
       (begin
-        (__atomic-struct-set! a 2 new-val 2)
+        (struct-atomic-set! Atom a val new-val release)
         new-val)
       (with-atom-lock a ws (update-atom! a ws new-val #f)))))
 
@@ -193,7 +193,7 @@
 (def (compare-and-set! a old-val new-val)
   (let ((a (:- a Atom)))
     (if (%atom-lock-free? a)
-      (##eq? (__atomic-struct-cas! a 2 old-val new-val 3) old-val)
+      (##eq? (struct-atomic-cas! Atom a val old-val new-val acquire-release) old-val)
       (with-atom-lock a ws
         (and (eq? (&deref a) old-val)
              (update-atom! a ws new-val #f)
@@ -204,28 +204,28 @@
   (let ((a (:- a Atom)))
     (with-atom-lock a ws
       (hash-put! ws key fn)
-      (__atomic-struct-set! a 4 1 2))))
+      (struct-atomic-set! Atom a has-watchers? 1 release))))
 
 ;; same as Clojure remove-watch
 (def (remove-watch! a key)
   (let ((a (:- a Atom)))
-    (let ((sync (__atomic-struct-ref a 1 1)))
+    (let ((sync (struct-atomic-ref Atom a sync acquire)))
       (when sync
         (with-lock (##car sync)
           (lambda ()
             (let ((ws (##cdr sync)))
               (hash-remove! ws key)
               (when (##fx= (hash-length ws) 0)
-                (__atomic-struct-set! a 4 0 2)))))))))
+                (struct-atomic-set! Atom a has-watchers? 0 release)))))))))
 
 (def (atom-increment! a (increment 1))
   (let ((a (:- a Atom)))
     (let loop ()
       (if (%atom-lock-free? a)
-        (let* ((old (__atomic-struct-ref a 2 1))
+        (let* ((old (struct-atomic-ref Atom a val acquire))
                (new (+ old increment)))
           (if (and (%atom-lock-free? a)
-                   (##eq? (__atomic-struct-cas! a 2 old new 3) old))
+                   (##eq? (struct-atomic-cas! Atom a val old new acquire-release) old))
             new
             (begin (__cpu-relax!) (loop))))
         (swap! a + increment)))))

@@ -5,6 +5,7 @@
 
 (import :std/error
         :gerbil/runtime/util
+        ./atomic
         ./mutex-guard)
 (export Semaphore
         Semaphore?
@@ -16,18 +17,11 @@
         semaphore-release!
         with-semaphore)
 
-(cond-expand
- (gerbil-smp
-  (extern namespace: #f
-    macro-mutex-unlock!
-    ##mutex-signal-and-condvar-wait!
-    ##condvar-signal-no-reschedule!)))
-
-;; Inline atomic layout (slot 0 = type descriptor):
-;;   slot 1 = sync    (#f until slow path needed, lazily CAS-installed (mx . cv))
-;;   slot 2 = name    (debug name)
-;;   slot 3 = permits (available permits >= 0, updated via atomic CAS)
-;;   slot 4 = waiters (SeqCst count of threads entering or parked in slow path)
+;; Inline atomic layout:
+;;   sync    = #f until slow path needed, lazily CAS-installed (mx . cv)
+;;   name    = debug name
+;;   permits = available permits >= 0, updated via atomic CAS
+;;   waiters = SeqCst count of threads entering or parked in slow path
 (defstruct Semaphore ((sync    :- :t)
                       (name    :- :t)
                       (permits :- :fixnum)
@@ -51,19 +45,19 @@
   (Semaphore initial name))
 
 (def (%sem-ensure-sync! (s :- Semaphore))
-  (let ((cur (__atomic-struct-ref s 1 1)))
+  (let ((cur (struct-atomic-ref Semaphore s sync acquire)))
     (if cur
       cur
       (let* ((nm s.name)
              (cand (cons (make-mutex nm) (make-condition-variable nm)))
-             (prev (__atomic-struct-cas! s 1 #f cand 3)))
+             (prev (struct-atomic-cas! Semaphore s sync #f cand acquire-release)))
         (if prev prev cand)))))
 
 (def (%sem-waiters-add! (s :- Semaphore) (delta :- :fixnum))
   (declare (not interrupts-enabled))
   (let loop ()
-    (let ((cur (:- (__atomic-struct-ref s 4 4) :fixnum)))
-      (unless (##fx= (:- (__atomic-struct-cas! s 4 cur (##fx+ cur delta) 4) :fixnum) cur)
+    (let ((cur (:- (struct-atomic-ref Semaphore s waiters sequentially-consistent) :fixnum)))
+      (unless (##fx= (:- (struct-atomic-cas! Semaphore s waiters cur (##fx+ cur delta) sequentially-consistent) :fixnum) cur)
         (__cpu-relax!)
         (loop)))))
 
@@ -79,13 +73,13 @@
     (##vector-set! reg-box 0 #f)
     (%sem-waiters-add! s -1)))
 
-;; Non-interruptible permit CAS helper safe inside anonymous-mutex critical sections.
+;; Non-interruptible permit CAS helper safe inside owned-mutex critical sections.
 (def (%sem-try-acquire-ni! (s :- Semaphore))
   (declare (not interrupts-enabled))
   (let loop ()
-    (let ((p (:- (__atomic-struct-ref s 3 1) :fixnum)))
+    (let ((p (:- (struct-atomic-ref Semaphore s permits acquire) :fixnum)))
       (if (##fx> p 0)
-        (if (##fx= (:- (__atomic-struct-cas! s 3 p (##fx- p 1) 3) :fixnum) p)
+        (if (##fx= (:- (struct-atomic-cas! Semaphore s permits p (##fx- p 1) acquire-release) :fixnum) p)
           #t
           (begin
             (__cpu-relax!)
@@ -101,22 +95,14 @@
     #f))
 
 (def (%sem-signal! mx cv broadcast?)
-  (cond-expand
-   (gerbil-smp
-    (declare (not interrupts-enabled))
-    (with-internal-mutex-uninterruptible! mx
-      (macro-mutex-unlock! mx)
-      (##condvar-signal-no-reschedule! cv broadcast?)))
-   (else
-    (mutex-lock! mx)
-    (if broadcast?
-      (condition-variable-broadcast! cv)
-      (condition-variable-signal! cv))
-    (mutex-unlock! mx))))
+  (declare (not interrupts-enabled))
+  (with-internal-mutex-uninterruptible! mx
+    (%mx-unlock! mx)
+    (%cv-notify! cv broadcast?)))
 
 (def (semaphore-count (s : Semaphore))
   => :fixnum
-  (:- (__atomic-struct-ref s 3 1) :fixnum))
+  (:- (struct-atomic-ref Semaphore s permits acquire) :fixnum))
 
 ;; Lock-free non-blocking permit acquisition (0 mutex, 0 condvar).
 (def (semaphore-try-acquire! (s : Semaphore))
@@ -126,45 +112,27 @@
 ;; Single park step on raw Gambit timeout (`#t` = infinite, flonum = abs Unix time).
 ;; Returns fixnum: 0=woke/retry, 1=timed-out, 2=acquired (atomically recorded in acq-box).
 (def (%sem-park-step! (s :- Semaphore) mx cv tm acq-box)
-  (cond-expand
-   (gerbil-smp
-    (with-internal-mutex-cancellable! mx
-      (if (%sem-try-acquire-ni! s)
-        (begin
-          (##vector-set! acq-box 0 #t)
-          (macro-mutex-unlock! mx)
-          2)
-        (let ((wait-tm (if (##flonum? tm)
-                         (if (##fl< (##current-time-point) tm) tm #f)
-                         tm)))
-          (if (##not wait-tm)
-            (begin
-              (macro-mutex-unlock! mx)
-              1)
-            (let ((woke? (##mutex-signal-and-condvar-wait! mx cv wait-tm)))
-              ;; Lock-free immediate try-acquire on wakeup/timeout avoids second mutex lock
-              (cond
-               ((%sem-try-acquire-ni! s)
-                (##vector-set! acq-box 0 #t)
-                2)
-               (woke? 0)
-               (else 1))))))))
-   (else
-    (mutex-lock! mx)
-    (cond
-     ((%sem-try-acquire-ni! s)
-      (vector-set! acq-box 0 #t)
-      (mutex-unlock! mx)
-      2)
-     ((flonum? tm)
-      (if (mutex-unlock! mx cv (seconds->time tm))
-        0
-        (if (%sem-try-acquire-ni! s)
-          (begin (vector-set! acq-box 0 #t) 2)
-          1)))
-     (else
-      (mutex-unlock! mx cv)
-      0)))))
+  (with-internal-mutex-cancellable! mx
+    (if (%sem-try-acquire-ni! s)
+      (begin
+        (##vector-set! acq-box 0 #t)
+        (%mx-unlock! mx)
+        2)
+      (let ((wait-tm (if (##flonum? tm)
+                       (if (##fl< (##current-time-point) tm) tm #f)
+                       tm)))
+        (if (##not wait-tm)
+          (begin
+            (%mx-unlock! mx)
+            1)
+          (let ((woke? (%cv-wait! mx cv wait-tm)))
+            ;; Lock-free immediate try-acquire on wakeup/timeout avoids second mutex lock
+            (cond
+             ((%sem-try-acquire-ni! s)
+              (##vector-set! acq-box 0 #t)
+              2)
+             (woke? 0)
+             (else 1))))))))
 
 (def (%sem-acquire-slow! (s :- Semaphore) tm orig-timeout acq-box)
   ;; Brief adaptive spin catches short critical sections before lazy sync allocation & park
@@ -196,8 +164,8 @@
             (%sem-waiter-unregister! s reg-box)
             ;; Relay wakeup if timed out / aborted while permits and sibling waiters remain
             (when (and (##not (##vector-ref acq-box 0))
-                       (fx> (:- (__atomic-struct-ref s 3 4) :fixnum) 0)
-                       (fx> (:- (__atomic-struct-ref s 4 4) :fixnum) 0))
+                       (fx> (:- (struct-atomic-ref Semaphore s permits sequentially-consistent) :fixnum) 0)
+                       (fx> (:- (struct-atomic-ref Semaphore s waiters sequentially-consistent) :fixnum) 0))
               (%sem-signal! mx cv #f))))
         (void))))))
 
@@ -232,12 +200,12 @@
   (when (fx> n 0)
     ;; SeqCst CAS orders permit publication before Dekker waiters load
     (let loop ()
-      (let ((p (:- (__atomic-struct-ref s 3 4) :fixnum)))
-        (unless (fx= (:- (__atomic-struct-cas! s 3 p (fx+ p n) 4) :fixnum) p)
+      (let ((p (:- (struct-atomic-ref Semaphore s permits sequentially-consistent) :fixnum)))
+        (unless (fx= (:- (struct-atomic-cas! Semaphore s permits p (fx+ p n) sequentially-consistent) :fixnum) p)
           (__cpu-relax!)
           (loop))))
-    (when (fx> (:- (__atomic-struct-ref s 4 4) :fixnum) 0)
-      (let ((sync (__atomic-struct-ref s 1 1)))
+    (when (fx> (:- (struct-atomic-ref Semaphore s waiters sequentially-consistent) :fixnum) 0)
+      (let ((sync (struct-atomic-ref Semaphore s sync acquire)))
         (when sync
           (%sem-signal! (##car sync) (##cdr sync) (fx> n 1))))))
   (void))
@@ -248,12 +216,12 @@
   (when (##vector-ref acq-box 0)
     (##vector-set! acq-box 0 #f)
     (let loop ()
-      (let ((p (:- (__atomic-struct-ref s 3 4) :fixnum)))
-        (unless (##fx= (:- (__atomic-struct-cas! s 3 p (##fx+ p 1) 4) :fixnum) p)
+      (let ((p (:- (struct-atomic-ref Semaphore s permits sequentially-consistent) :fixnum)))
+        (unless (##fx= (:- (struct-atomic-cas! Semaphore s permits p (##fx+ p 1) sequentially-consistent) :fixnum) p)
           (__cpu-relax!)
           (loop))))
-    (when (##fx> (:- (__atomic-struct-ref s 4 4) :fixnum) 0)
-      (let ((sync (__atomic-struct-ref s 1 1)))
+    (when (##fx> (:- (struct-atomic-ref Semaphore s waiters sequentially-consistent) :fixnum) 0)
+      (let ((sync (struct-atomic-ref Semaphore s sync acquire)))
         (when sync
           (%sem-signal! (##car sync) (##cdr sync) #f))))))
 
