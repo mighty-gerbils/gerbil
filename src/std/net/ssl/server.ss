@@ -13,6 +13,7 @@
         :std/os/device
         :std/net/address/types
         :std/time/timeout
+        :std/sync/atomic
         :std/sync/rwlock
         ./interface
         ./libssl
@@ -33,32 +34,48 @@
 (implement ServerSocket ssl-server-socket
   (accept
    (lambda (self)
-     (let (clisock (server-socket-accept self))
-       (ssl-server-upgrade clisock self.ctx)))))
+     (let ((clisock (server-socket-accept self))
+           (ok? #f))
+       (using (clisock clisock : StreamSocket)
+         (:- (unwind-protect
+               (let ((res (ssl-server-upgrade clisock self.ctx)))
+                 (set! ok? #t)
+                 res)
+               (unless ok?
+                 (ignore-errors (clisock.close))))
+             StreamSocket))))))
 
 (def (ssl-server-upgrade (clisock : StreamSocket)
                          (ctx      :~ SSL_CTX? :- :foreign)
                          timeout: (timeo : IOTimeout := default-connect-timeout))
   => StreamSocket
   (let* ((deadline (timeout->deadline timeo))
-         (ssl (check-pointer ssl-server-upgrade (SSL_new ctx))))
-    (using (sslsock (__ssl-socket-from-stream-socket
-                     (&interface-instance-object clisock)
-                     ssl)
-                    : ssl-socket)
-      (set! sslsock.timeo-in deadline)
-      (set! sslsock.timeo-out deadline)
-      (try
-       (with-ssl-result (SSL_set_fd ssl sslsock.dev.fd))
-       (ssl-server-handshake sslsock)
-       (catch (e)
-         (set! sslsock.ssl #f)
-         (ignore-errors (foreign-release! ssl))
-         (ignore-errors (clisock.close))
-         (raise e)))
-      (set! sslsock.timeo-in #f)
-      (set! sslsock.timeo-out #f)
-      (StreamSocket sslsock))))
+         (ssl (check-pointer ssl-server-upgrade (SSL_new ctx)))
+         (sslsock #f)
+         (ok? #f))
+    (:- (unwind-protect
+          (begin
+            (set! sslsock (__ssl-socket-from-stream-socket
+                           (&interface-instance-object clisock)
+                           ssl))
+            (using (sslsock sslsock : ssl-socket)
+              (set! sslsock.timeo-in deadline)
+              (set! sslsock.timeo-out deadline)
+              (with-ssl-result (SSL_set_fd ssl sslsock.dev.fd))
+              (ssl-server-handshake sslsock)
+              (set! sslsock.timeo-in #f)
+              (set! sslsock.timeo-out #f)
+              (let ((res (StreamSocket sslsock)))
+                (set! ok? #t)
+                res)))
+          (unless ok?
+            (let ((claimed (if sslsock
+                             (struct-atomic-swap! ssl-socket sslsock ssl #f acquire-release)
+                             ssl)))
+              (when claimed
+                (ignore-errors (foreign-release! claimed))))
+            (ignore-errors (clisock.close))))
+        StreamSocket)))
 
 (def (ssl-server-handshake (sock : ssl-socket))
   (do-with-read-lock sock.lock

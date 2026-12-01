@@ -54,8 +54,14 @@
   (using (sock (__request-connect url ssl-ctx) : StreamSocket)
     (let ((writer #f)
           (reader #f)
+          (active-reader #f)
           (handed-off? #f))
       (def (close-hop!)
+        (when active-reader
+          (let ((r active-reader))
+            (set! active-reader #f)
+            (set! reader #f)
+            (ignore-errors (Closer-close r))))
         (when reader
           (let ((r reader))
             (set! reader #f)
@@ -69,6 +75,7 @@
             (begin
               (set! writer (open-buffered-writer (sock.writer)))
               (set! reader (open-buffered-reader (sock.reader)))
+              (set! active-reader reader)
               (using ((writer writer :- BufferedWriter)
                       (reader reader :- BufferedReader))
                 ;; write request
@@ -100,7 +107,9 @@
                         (if (and (not content-length)
                                  transfer-encoding
                                  (string-contains transfer-encoding "chunked"))
-                          (open-chunked-reader r)
+                          (let ((cr (open-chunked-reader r)))
+                            (set! active-reader cr)
+                            cr)
                           r))
                        (content-encoding
                         (aget "Content-Encoding" headers))
@@ -110,12 +119,15 @@
                             (config-have-zlib
                              (if (or (string-contains content-encoding "gzip")
                                      (string-contains content-encoding "deflate"))
-                               (open-inflate-reader r)
+                               (let ((zr (open-inflate-reader r)))
+                                 (set! active-reader zr)
+                                 zr)
                                r))
                             (else r))
                           r))
                        ;; rewrap buffer
                        (wrapped-reader (open-buffered-reader r)))
+                  (set! active-reader wrapped-reader)
                   (set! reader wrapped-reader)
                   (if (and follow? (memv status '(301 302 303 307)))
                     (let* (location (aget "Location" headers))

@@ -257,4 +257,41 @@
                         (unwind-protect
                           (thread-join! worker 10)
                           (when server (Closer-close server)))))))))))
-        (ssl-test-clear-errors!)))))
+        (ssl-test-clear-errors!)))
+    (test-case "failed TLS upgrade closes underlying socket and releases SSL cleanly"
+      (call-with-reader-tls-context "reader-client.test"
+        (lambda (client-ctx)
+          (using (plain-srv (tcp-listen (string->address "inet4:127.0.0.1:0")) :- ServerSocket)
+            (let ((peer #f))
+              (unwind-protect
+                (begin
+                  (set! peer
+                    (spawn-thread
+                     (lambda ()
+                       (let lp ((i 0))
+                         (when (fx< i 4)
+                           (using (cli (plain-srv.accept) : StreamSocket)
+                             (unwind-protect
+                               (cli.send (string->utf8 "NOT-TLS\r\n"))
+                               (ignore-errors (cli.close))))
+                           (lp (fx+ i 1)))))
+                     'ssl-bad-upgrade-peer))
+                  (let lp ((i 0))
+                    (when (fx< i 4)
+                      (let ((sock (tcp-connect (plain-srv.address) (timeout->deadline 5))))
+                        (check-exception
+                         (ssl-client-upgrade sock
+                                             timeout: (timeout->deadline 5)
+                                             context: client-ctx
+                                             host: "reader-server.test")
+                         SSLError?)
+                        ;; Underlying TCP socket must already be closed by upgrade unwind.
+                        (check-exception
+                         (StreamSocket-send sock (string->utf8 "x"))
+                         io-closed-error?))
+                      (lp (fx+ i 1)))))
+                (begin
+                  (ignore-errors (plain-srv.close))
+                  (when peer
+                    (ignore-errors (thread-join! peer 5.0))))))))))
+    ))

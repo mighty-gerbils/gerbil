@@ -109,6 +109,7 @@ class ModelParams:
     atomic_closers: int
     condvar_waiters: int
     condvar_signalers: int
+    upgrade_closers: int
 
 
 def detect_cores(cli_cores: int | None) -> int:
@@ -155,6 +156,7 @@ def params_for_ci4() -> ModelParams:
         atomic_closers=2,
         condvar_waiters=3,     # 3 waiters + 2 signalers (Pillar 2)
         condvar_signalers=2,
+        upgrade_closers=3,     # 1 staged owner + 3 concurrent closers (M9 lifecycle)
     )
 
 
@@ -191,6 +193,7 @@ def params_for_host_tlc(cores: int) -> ModelParams:
     at_c = max(2, min(4, cores // 3))
     cv_w = max(3, min(cores, 6))
     cv_s = max(2, min(3, cores // 4))
+    up_c = max(3, min(cores, 8))
     return ModelParams(
         label=f"host({cores}c)",
         nursery_peers=nursery_scopes - 1,
@@ -225,6 +228,7 @@ def params_for_host_tlc(cores: int) -> ModelParams:
         atomic_closers=at_c,
         condvar_waiters=cv_w,
         condvar_signalers=cv_s,
+        upgrade_closers=up_c,
     )
 
 
@@ -264,6 +268,7 @@ def params_for_oversub_sim(cores: int) -> ModelParams:
         atomic_closers=cores,
         condvar_waiters=oversub,
         condvar_signalers=cores,
+        upgrade_closers=oversub,
     )
 
 
@@ -892,6 +897,12 @@ def verify_tlc_profile(
         {"N_WAITERS": params.condvar_waiters, "N_SIGNALERS": params.condvar_signalers},
         suffix,
     )
+    upgrade_qnt = instantiate_model(
+        tmp_dir,
+        "native_resource_upgrade_lifecycle",
+        {"N_CLOSERS": params.upgrade_closers},
+        suffix,
+    )
 
     n_tag = f"nursery[{params.label},scopes={params.nursery_peers + 1}]"
     c_tag = f"connpool[{params.label},w={params.connpool_workers},cap={params.connpool_cap}]"
@@ -911,6 +922,7 @@ def verify_tlc_profile(
     rp_tag = f"repl_lifecycle[{params.label},{params.repl_clients}C+{params.repl_stoppers}S]"
     at_tag = f"atomic_slot[{params.label},{params.atomic_readers}R+{params.atomic_closers}C]"
     cv_tag = f"unified_condvar[{params.label},{params.condvar_waiters}W+{params.condvar_signalers}S]"
+    up_tag = f"native_upgrade[{params.label},1O+{params.upgrade_closers}C]"
 
     # 1. Nursery / tgroup teardown
     ok &= run_tlc(nursery_qnt, n_tag, "initFixed", "safe", temporal="progress")
@@ -1106,6 +1118,17 @@ def verify_tlc_profile(
         ):
             ok &= run_tlc(condvar_qnt, cv_tag, neg_init, "safe", expect_fail=True)
 
+    # 19. Multi-stage native resource upgrade & zero-leak ownership handoff (Zlib/SSL/HTTP/SMTP)
+    ok &= run_tlc(upgrade_qnt, up_tag, "initFixed", "safe", temporal="progress")
+    if run_negatives:
+        for neg_init in (
+            "initBug_FailBeforeInnerGuardLeaksOuter",
+            "initBug_FreeWithoutNativeEnd",
+            "initBug_IntermediateWrapNotOwned",
+            "initBug_NonAtomicDoubleRelease",
+        ):
+            ok &= run_tlc(upgrade_qnt, up_tag, neg_init, "safe", expect_fail=True)
+
     return ok
 
 
@@ -1130,6 +1153,7 @@ def verify_oversub_sim(tmp_dir: Path, params: ModelParams) -> bool:
         ("repl_server_lifecycle", {"N_CLIENTS": params.repl_clients, "N_STOPPERS": params.repl_stoppers}, f"repl_lifecycle[{params.label},{params.repl_clients}C+{params.repl_stoppers}S]", (params.repl_clients + params.repl_stoppers) * 10),
         ("atomic_slot_ownership", {"N_READERS": params.atomic_readers, "N_CLOSERS": params.atomic_closers}, f"atomic_slot[{params.label},{params.atomic_readers}R+{params.atomic_closers}C]", (params.atomic_readers + params.atomic_closers) * 10),
         ("unified_condvar_wait_protocol", {"N_WAITERS": params.condvar_waiters, "N_SIGNALERS": params.condvar_signalers}, f"unified_condvar[{params.label},{params.condvar_waiters}W+{params.condvar_signalers}S]", (params.condvar_waiters + params.condvar_signalers) * 12),
+        ("native_resource_upgrade_lifecycle", {"N_CLOSERS": params.upgrade_closers}, f"native_upgrade[{params.label},1O+{params.upgrade_closers}C]", (params.upgrade_closers + 4) * 10),
     ]
     for base, consts, label, steps in specs:
         inst = instantiate_model(tmp_dir, base, consts, "sim")
@@ -1184,7 +1208,7 @@ def main() -> int:
         ok &= verify_oversub_sim(tmp_dir, sim)
 
     if ok:
-        print(f"ALL_18_PARAMETERIZED_SMP_FORMAL_MODELS_AND_80_CONTROLS_PASSED (cores={cores})", flush=True)
+        print(f"ALL_19_PARAMETERIZED_SMP_FORMAL_MODELS_AND_84_CONTROLS_PASSED (cores={cores})", flush=True)
         return 0
     return 1
 

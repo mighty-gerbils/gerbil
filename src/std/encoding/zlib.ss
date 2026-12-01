@@ -77,18 +77,23 @@
                           flush:       (flush?      : :boolean := #f))
   => Writer
   (let ((zstream (check-pointer open-deflate-writer (make_z_stream)))
+        (inited? #f)
         (ok? #f))
     (:- (unwind-protect
           (begin
             (if gzip?
               (with-zlib-error (deflateInit_gz zstream compression) Z_OK)
               (with-zlib-error (deflateInit zstream compression) Z_OK))
+            (set! inited? #t)
             (let ((res (__open-deflate zstream writer buffer-size
                                        (if flush? Z_SYNC_FLUSH Z_NO_FLUSH))))
               (set! ok? #t)
               res))
           (unless ok?
-            (foreign-release! zstream)))
+            (unwind-protect
+              (when inited?
+                (report-errors (with-zlib-error (deflateEnd zstream) Z_OK)))
+              (foreign-release! zstream))))
         Writer)))
 
 (def (open-deflate-gz-writer (writer      : Writer)
@@ -105,28 +110,39 @@
                           (buffer-size : :fixnum := default-buffer-size))
   => Reader
   (let ((zstream (check-pointer open-inflate-reader (make_z_stream)))
+        (inited? #f)
         (ok? #f))
     (:- (unwind-protect
           (begin
             (with-zlib-error (inflateInit zstream) Z_OK)
+            (set! inited? #t)
             (let ((res (__open-inflate zstream reader buffer-size)))
               (set! ok? #t)
               res))
           (unless ok?
-            (foreign-release! zstream)))
+            (unwind-protect
+              (when inited?
+                (report-errors (with-zlib-error (inflateEnd zstream) Z_OK)))
+              (foreign-release! zstream))))
         Reader)))
 
 (def (compress (data : :u8vector)
                gzip:        (gzip? : :boolean := #f)
                compression: (compression : :fixnum := Z_DEFAULT_COMPRESSION))
   => :u8vector
-  (let (output-buffer (open-buffered-writer #f (u8vector-length data)))
+  (let ((output-buffer (open-buffered-writer #f (u8vector-length data)))
+        (detached? #f))
     (using (writer (open-deflate-writer output-buffer
                                         gzip: gzip?
                                         compression: compression)
                    : Writer)
-      (writer.write data)
-      (buffer-detach! writer))
+      (unwind-protect
+        (begin
+          (writer.write data)
+          (buffer-detach! writer)
+          (set! detached? #t))
+        (unless detached?
+          (writer.close))))
     (get-memory-output-u8vector output-buffer)))
 
 ;; same compression algorithm as compress (LZ77) but different
@@ -141,7 +157,10 @@
   => :u8vector
   (let* ((input-buffer (open-buffered-reader data))
          (reader (open-inflate-reader input-buffer)))
-      (read-all-from-reader reader)))
+    (using (reader reader : Reader)
+      (unwind-protect
+        (read-all-from-reader reader)
+        (reader.close)))))
 
 (def (zlib-release-locked! (self :- zlib-stream) end-proc)
   (let ((zs self.zstream)

@@ -2,7 +2,8 @@
 ;;; © vyzo
 ;;; testing support
 (import :std/error
-        :std/iter)
+        :std/iter
+        :std/sync/atomic)
 (export #t)
 
 (deferror-class TestError ())
@@ -171,6 +172,13 @@
                 (notice ERROR ctx e)
                 (test-result-error ctx e)))))))))
 
+(def (%test-object-push-result! (to : TestObject) (result : TestResult)) => :void
+  (let loop ()
+    (let ((cur (struct-atomic-ref TestObject to results acquire)))
+      (unless (eq? (struct-atomic-cas! TestObject to results cur (cons result cur) acquire-release)
+                   cur)
+        (loop)))))
+
 (defsyntax-case do-subtest! ()
   ((_ test CONTEXT param run-it! SubtestType)
    (with-identifiers ((test.results  #'test #'test ".results")
@@ -182,7 +190,7 @@
                          (let/cc E
                            (parameterize ((current-test-exit E))
                              (run-it! subtest))))
-                     (set! test.results (cons result test.results))))))))
+                     (%test-object-push-result! test result)))))))
 
 (def (test-run! (harness : TestHarness)) => TestResult
   (if harness.config.capture-output?
@@ -221,11 +229,8 @@
         (let/cc E
           (parameterize ((current-test-exit E))
             (test-do-check! desc where thunk))))
-    (def (add-result! (to : TestObject))
-      (set! to.results
-        (cons result to.results)))
     (cond
-     ((current-test-object) => add-result!))
+     ((current-test-object) => (lambda (to) (%test-object-push-result! to result))))
     (when (test-result-error? result)
       (test-exit! result))))
 

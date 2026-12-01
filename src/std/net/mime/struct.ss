@@ -1,4 +1,5 @@
-(import (for-syntax :std/string/misc
+(import :std/sync/rwlock
+        (for-syntax :std/string/misc
                     :std/text/pregexp))
 (export #t)
 
@@ -13,14 +14,24 @@
     (set! self.name name)
     (set! self.extensions exts)))
 
+(def __mime-lock (make-rwlock 'mime-types))
 (def mime-types (make-hash-table))
 (def mime-extensions (make-hash-table))
 
+(def (lookup-mime-type name)
+  (do-with-read-lock __mime-lock
+    (hash-get mime-types name)))
+
+(def (lookup-mime-extension ext)
+  (do-with-read-lock __mime-lock
+    (hash-get mime-extensions ext)))
+
 (def (add-mime-type name . exts)
   (def mt (apply make-mime-type name exts))
-  (hash-put! mime-types name mt)
-  (for-each (cut hash-put! mime-extensions <> mt) exts)
-  ;; (displayln "Added " mt)
+  (do-with-write-lock __mime-lock
+    (begin
+      (hash-put! mime-types name mt)
+      (for-each (cut hash-put! mime-extensions <> mt) exts)))
   mt)
 
 

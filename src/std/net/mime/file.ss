@@ -11,7 +11,7 @@
          (ext (and (string-prefix? "." ext)
                    (substring ext 1 (string-length ext)))))
     (cond
-     ((and ext (hash-get mime-extensions ext))
+     ((and ext (lookup-mime-extension ext))
       => (lambda (mime)
            (: (mime-type-name mime) :string)))
      (else

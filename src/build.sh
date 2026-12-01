@@ -123,6 +123,10 @@ build_gambit() {
   cp -v gambit/gsc/gsc gambit/bin/gambuild-C "${GERBIL_BUILD_PREFIX}/bin"
   cp -v gambit/include/gambit.h gambit/include/gambit-not*.h "${GERBIL_BUILD_PREFIX}/include"
   cp -v gambit/lib/*\#.scm "${GERBIL_BUILD_PREFIX}/lib"
+  if [ -d gambit/lib/_thread ]; then
+      mkdir -p "${GERBIL_BUILD_PREFIX}/lib/_thread"
+      cp -v gambit/lib/_thread/hdr-*.scm "${GERBIL_BUILD_PREFIX}/lib/_thread"
+  fi
   cp -v gambit/lib/_define-syntax.scm "${GERBIL_BUILD_PREFIX}/lib"
   cp -v gambit/gsc/*\#.scm "${GERBIL_BUILD_PREFIX}/lib"
   cp -v gambit/lib/_gambit.c "${GERBIL_BUILD_PREFIX}/lib"

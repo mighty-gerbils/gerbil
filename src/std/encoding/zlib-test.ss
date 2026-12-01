@@ -100,7 +100,34 @@
                  (for-each (lambda (th) (check (thread-join! th 5.0) => 'ok)) workers)
                  (Closer-close zw))
                (loop (fx+ round 1))))
-           ;; C. Verify global buffer-cache has zero aliased/double-put u8vectors
+           ;; C. Concurrent compress / compress-gz / uncompress (including corrupt input)
+           ;;    must close readers/writers cleanly and preserve buffer-cache integrity.
+           (let* ((bad-payload #u8(255 254 253 252 0 1 2 3))
+                  (bar (make-barrier (fx+ nworkers 1)))
+                  (workers
+                   (let mk ((i 0) (acc []))
+                     (if (fx< i nworkers)
+                       (mk (fx+ i 1)
+                           (cons
+                            (spawn/name `(smp-zlib-oneshot ,i)
+                              (lambda ()
+                                (barrier-post! bar)
+                                (barrier-wait! bar)
+                                (let lp ((k 0))
+                                  (when (fx< k 16)
+                                    (let ((c (if (fx= (fxmodulo k 2) 0)
+                                               (compress sample)
+                                               (compress-gz sample))))
+                                      (check (uncompress c) => sample))
+                                    (check-exception (uncompress bad-payload) true)
+                                    (lp (fx+ k 1))))
+                                'ok))
+                            acc))
+                       acc))))
+             (barrier-post! bar)
+             (barrier-wait! bar)
+             (for-each (lambda (th) (check (thread-join! th 10.0) => 'ok)) workers))
+           ;; D. Verify global buffer-cache has zero aliased/double-put u8vectors
            (let ((seen (make-hash-table-eq))
                  (bufs []))
              (unwind-protect
