@@ -37,7 +37,8 @@
                       (file-info-last-modification-time (file-info path))))
                    (list (path-expand (string-append prefix "/" name ".ssi") libdir)
                          (path-expand (string-append "static/" prefix "__" name ".scm")
-                                      libdir))))
+                                      libdir)
+                         (path-expand (string-append prefix "/" name ".scm") libdir))))
             modules))
      (try
       (create-directory srcdir)
@@ -56,17 +57,36 @@
       ;; Warm dependency timestamp lookups before changing anything, in this process.
       (check (build) => "")
       (let (before (timestamps))
-        ;; 1. Early cutoff (Model 22 v2): rewriting upstream with an identical
-        ;;    interface must recompile ONLY upstream (advancing its static .scm),
-        ;;    preserve upstream.ssi mtime, cut off middle/leaf/unrelated, and leave
-        ;;    a subsequent warm build a clean no-op (Ninja restat idempotence).
+        ;; 1a. Runtime ~0.scm early cutoff (Model 32): rewriting upstream with
+        ;;     identical code preserves BOTH upstream.ssi AND static/upstream.scm
+        ;;     (zero gsc/gcc), advances loader upstream.scm, cuts off middle/leaf/
+        ;;     unrelated, and leaves a subsequent warm build a clean no-op.
         (thread-sleep! 1.1)
         (write-source "upstream.ss" upstream)
         (check (filter (cut string-prefix? "... compile " <>)
                        (string-split (build) #\newline))
                => '("... compile upstream"))
+        (let (after-rt-cutoff (timestamps))
+          (check (car (list-ref after-rt-cutoff 2)) => (car (list-ref before 2)))
+          (check (cadr (list-ref after-rt-cutoff 2)) => (cadr (list-ref before 2)))
+          (check (> (caddr (list-ref after-rt-cutoff 2)) (caddr (list-ref before 2))) => #t)
+          (check (list-ref after-rt-cutoff 0) => (list-ref before 0))
+          (check (list-ref after-rt-cutoff 1) => (list-ref before 1))
+          (check (list-ref after-rt-cutoff 3) => (list-ref before 3))
+          (check (build) => "")
+          (check (timestamps) => after-rt-cutoff))
+
+        ;; 1b. Interface early cutoff (Model 22 v2): changing upstream's runtime
+        ;;     body with identical exports recompiles ONLY upstream (advancing its
+        ;;     static .scm & loader .scm), preserves upstream.ssi mtime, cuts off
+        ;;     middle/leaf/unrelated, and leaves a subsequent warm build a clean no-op.
+        (thread-sleep! 1.1)
+        (write-source "upstream.ss" '((export value) (def value 2)))
+        (check (filter (cut string-prefix? "... compile " <>)
+                       (string-split (build) #\newline))
+               => '("... compile upstream"))
         (let (after-cutoff (timestamps))
-          ;; upstream static .scm advanced, upstream .ssi mtime preserved
+          ;; upstream static .scm & loader .scm advanced, upstream .ssi mtime preserved
           (check (car (list-ref after-cutoff 2)) => (car (list-ref before 2)))
           (check (> (cadr (list-ref after-cutoff 2)) (cadr (list-ref before 2))) => #t)
           ;; leaf, middle, unrelated completely untouched
@@ -77,11 +97,12 @@
           (check (build) => "")
           (check (timestamps) => after-cutoff)
 
-          ;; 2. Transitive early cutoff: adding an unused export to upstream changes
-          ;;    upstream.ssi so middle rebuilds, but middle.ssi stays unchanged so
-          ;;    leaf is cut off (not rebuilt) and unrelated stays untouched.
+          ;; 2. Transitive early cutoff (Model 22 + Model 32): adding an unused export
+          ;;    to upstream changes upstream.ssi so middle re-expands, but BOTH
+          ;;    middle.ssi AND middle's runtime static .scm stay unchanged (only
+          ;;    middle's loader .scm advances), cutting off leaf & skipping middle's C!
           (thread-sleep! 1.1)
-          (write-source "upstream.ss" '((export value extra) (def value 1) (def extra 2)))
+          (write-source "upstream.ss" '((export value extra) (def value 2) (def extra 3)))
           (let* ((up-src (path-normalize (path-expand "upstream.ss" srcdir)))
                  (up-id (string->symbol (string-append prefix "/upstream")))
                  (up-lib (string->symbol (string-append ":" prefix "/upstream"))))
@@ -94,19 +115,20 @@
                          (string-split (build) #\newline))
                  => '("... compile upstream" "... compile middle"))
           (let (after-trans (timestamps))
-            ;; upstream & middle static .scm advanced; upstream .ssi advanced; middle .ssi preserved;
-            ;; leaf & unrelated completely untouched!
+            ;; upstream static .scm & .ssi advanced; middle .ssi & static .scm preserved
+            ;; while middle loader .scm advanced; leaf & unrelated completely untouched!
             (check (> (car (list-ref after-trans 2)) (car (list-ref after-cutoff 2))) => #t)
             (check (> (cadr (list-ref after-trans 2)) (cadr (list-ref after-cutoff 2))) => #t)
             (check (car (list-ref after-trans 1)) => (car (list-ref after-cutoff 1)))
-            (check (> (cadr (list-ref after-trans 1)) (cadr (list-ref after-cutoff 1))) => #t)
+            (check (cadr (list-ref after-trans 1)) => (cadr (list-ref after-cutoff 1)))
+            (check (> (caddr (list-ref after-trans 1)) (caddr (list-ref after-cutoff 1))) => #t)
             (check (list-ref after-trans 0) => (list-ref after-cutoff 0))
             (check (list-ref after-trans 3) => (list-ref after-cutoff 3))
             (check (build) => "")
             (check (timestamps) => after-trans)
 
             ;; 3. Full downstream cascade: changing middle's exported interface
-            ;;    advances middle.ssi and forces leaf to rebuild while leaving
+            ;;    advances middle.ssi and forces leaf to re-expand while leaving
             ;;    upstream and unrelated untouched.
             (thread-sleep! 1.1)
             (write-source "middle.ss"
@@ -127,8 +149,8 @@
                    => '("... compile middle" "... compile leaf"))
             (let (after-full (timestamps))
               (check (> (car (list-ref after-full 1)) (car (list-ref after-trans 1))) => #t)
-              (check (> (cadr (list-ref after-full 1)) (cadr (list-ref after-trans 1))) => #t)
-              (check (> (cadr (list-ref after-full 0)) (cadr (list-ref after-trans 0))) => #t)
+              (check (> (caddr (list-ref after-full 1)) (caddr (list-ref after-trans 1))) => #t)
+              (check (> (caddr (list-ref after-full 0)) (caddr (list-ref after-trans 0))) => #t)
               (check (list-ref after-full 2) => (list-ref after-trans 2))
               (check (list-ref after-full 3) => (list-ref after-trans 3))
               (check (build) => "")
@@ -531,6 +553,78 @@
          (set-load-path! saved-load-path)))))
   (void))
 
+;; Model 32: Verify action-level runtime ~0.scm & static/*.scm Early Cutoff
+;; preserves ~0.scm, static/*.scm, and native ~0.o across comment-only edits
+;; while still rebuilding when ~0.o or static/*.scm is deleted or body changes.
+(def (test-runtime-scm-early-cutoff-and-missing-obj-recovery parallelize)
+  (call-with-temporary-directory "gerbil-make-rt-cutoff-"
+    (lambda (root)
+      (def srcdir (path-expand "src" root))
+      (def libdir (path-expand "lib" root))
+      (def prefix (path-strip-directory root))
+      (def saved-load-path (load-path))
+      (def (write-source rel content)
+        (let (path (path-expand rel srcdir))
+          (create-directory* (path-directory path))
+          (call-with-output-file [path: path create: 'maybe truncate: #t]
+            (cut display content <>))))
+      (def (build)
+        (with-output-to-string
+          (lambda ()
+            (make '("mod")
+                  srcdir: srcdir
+                  libdir: libdir
+                  bindir: (path-expand "bin" root)
+                  parallelize: parallelize
+                  optimize: #t
+                  verbose: #f))))
+      (def (mtime p) (time->seconds (file-info-last-modification-time (file-info p))))
+      (create-directory* srcdir)
+      (create-directory* libdir)
+      (write-source "gerbil.pkg" (object->string `(package: ,(string->symbol prefix))))
+      (write-source "mod.ss" "(export compute)\n(def (compute x) (+ x 10))\n")
+      (try
+        (add-load-path! libdir)
+        (build)
+        (let ((scm0 (path-expand (string-append prefix "/mod~0.scm") libdir))
+              (static-scm (path-expand (string-append "static/" prefix "__mod.scm") libdir))
+              (loader-scm (path-expand (string-append prefix "/mod.scm") libdir))
+              (obj0 (path-expand (string-append ".bundle-obj/" prefix "/mod~0.o") libdir)))
+          (check (file-exists? scm0) => #t)
+          (check (file-exists? static-scm) => #t)
+          (check (file-exists? obj0) => #t)
+          (let ((t-scm0 (mtime scm0))
+                (t-static (mtime static-scm))
+                (t-obj0 (mtime obj0))
+                (t-loader (mtime loader-scm)))
+            ;; 1. Comment-only edit: ~0.scm, static/*.scm, and ~0.o MUST all be preserved
+            ;;    (zero gsc/gcc), while loader .scm advances so next build is a no-op!
+            (thread-sleep! 1.1)
+            (write-source "mod.ss" ";; comment-only edit\n(export compute)\n(def (compute x) (+ x 10))\n")
+            (build)
+            (check (= (mtime scm0) t-scm0) => #t)
+            (check (= (mtime static-scm) t-static) => #t)
+            (check (= (mtime obj0) t-obj0) => #t)
+            (check (> (mtime loader-scm) t-loader) => #t)
+            (check (build) => "")
+            ;; 2. Deleting ~0.o MUST disable cutoff and regenerate ~0.o!
+            (delete-file obj0)
+            (check (file-exists? obj0) => #f)
+            (build)
+            (check (file-exists? obj0) => #t)
+            ;; 3. Real body edit (10 -> 99) MUST recompile ~0.scm, static/*.scm, and ~0.o!
+            (let ((t-obj1 (mtime obj0)))
+              (thread-sleep! 1.1)
+              (write-source "mod.ss" "(export compute)\n(def (compute x) (+ x 99))\n")
+              (build)
+              (check (> (mtime scm0) t-scm0) => #t)
+              (check (> (mtime static-scm) t-static) => #t)
+              (check (> (mtime obj0) t-obj1) => #t)
+              (check (build) => ""))))
+        (finally
+         (set-load-path! saved-load-path)))))
+  (void))
+
 (def make-test
   (test-suite "test :std/make"
     (test-case "incremental chain with one worker"
@@ -548,6 +642,8 @@
       (test-same-process-source-and-include-invalidation 4))
     (test-case "native phi early cutoff preserves ~1.o and recovers deleted ~1.o"
       (test-native-phi-early-cutoff-and-missing-obj-recovery 4))
+    (test-case "runtime ~0.scm & static/*.scm early cutoff skips C recompile on comment edits and recovers deleted ~0.o"
+      (test-runtime-scm-early-cutoff-and-missing-obj-recovery 4))
     (test-case "fast-path expansion bypass skips fresh modules and catches include/dep edits"
       (test-fastpath-include-and-dep-invalidation 4))
     (test-case "#lang reader and zero-thread 0-edit fast-path skip fresh builds and catch reader edits"

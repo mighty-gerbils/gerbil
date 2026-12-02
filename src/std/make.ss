@@ -224,12 +224,13 @@ TODO:
     (else (error "unknwon buildspec" spec))))
 
 ;; Outputs whose mtimes always advance on compilation (Ninja restat semantics,
-;; Model 22 v2): gxc .ssi/.ssxi.ss preserve mtime under early cutoff, so
-;; freshness comparisons use static-path while existence still checks all outputs.
+;; Model 22 v2 & Model 32): gxc .ssi/.ssxi.ss and ~0.scm/static/*.scm preserve
+;; mtime under early cutoff, so freshness comparisons use the pure loader .scm
+;; while existence checks still verify .ssi, .scm, and static/*.scm.
 (def (spec-freshness-outputs spec settings)
   (match spec
-    ((? string? modf) [(static-path modf settings)])
-    ([gxc: modf . _] [(static-path modf settings)])
+    ((? string? modf) [(library-path modf ".scm" settings)])
+    ([gxc: modf . _] [(library-path modf ".scm" settings)])
     (else (spec-outputs spec settings))))
 
 (def (make buildspec . rest)
@@ -1443,6 +1444,7 @@ TODO:
 
 (def (gxc-outputs mod opts settings)
   [(library-path mod ".ssi" settings)
+   (library-path mod ".scm" settings)
    (static-path mod settings)])
 
 (def (gsc-compile-opts opts)

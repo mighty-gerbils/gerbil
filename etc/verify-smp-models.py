@@ -1096,6 +1096,12 @@ def verify_tlc_profile(
         {},
         suffix,
     )
+    rt_cutoff_qnt = instantiate_model(
+        tmp_dir,
+        "runtime_scm_early_cutoff",
+        {},
+        suffix,
+    )
 
     n_tag = f"nursery[{params.label},scopes={params.nursery_peers + 1}]"
     c_tag = f"connpool[{params.label},w={params.connpool_workers},cap={params.connpool_cap}]"
@@ -1487,6 +1493,20 @@ def verify_tlc_profile(
         ):
             ok &= run_tlc(dune_db_qnt, dn_tag, neg_init, "safe", expect_fail=True)
 
+    # 32. Action-level runtime ~0.scm & static/*.scm Early Cutoff
+    rt_tag = f"runtime_scm_early_cutoff[{params.label}]"
+    ok &= run_tlc(rt_cutoff_qnt, rt_tag, "initFixed", "safe")
+    if run_negatives:
+        for neg_init in (
+            "initBug_CutoffSkipsMissingNativeObj",
+            "initBug_CutoffIgnoresBodyChange",
+            "initBug_CutoffTouchesStaticWithoutC",
+            "initBug_CutoffSkipsLoaderMtimeAdvance",
+            "initBug_CutoffIgnoresFullDebugFlag",
+            "initBug_CutoffIgnoresMissingStaticScm",
+        ):
+            ok &= run_tlc(rt_cutoff_qnt, rt_tag, neg_init, "safe", expect_fail=True)
+
     return ok
 
 
@@ -1524,6 +1544,7 @@ def verify_oversub_sim(tmp_dir: Path, params: ModelParams) -> bool:
         ("merkle_singleflight_cache_and_make_nursery", {"N_VPS": params.incr_test_workers}, f"merkle_singleflight_make[{params.label},vps={params.incr_test_workers}]", max(120, params.incr_test_workers * 10)),
         ("deterministic_smp_expansion_and_bundle_scan", {}, f"det_smp_expand_bundle[{params.label}]", 120),
         ("dune_stat_digest_db_and_lang_fastpath", {}, f"dune_stat_db_lang_fp[{params.label}]", 120),
+        ("runtime_scm_early_cutoff", {}, f"runtime_scm_early_cutoff[{params.label}]", 120),
     ]
     for base, consts, label, steps in specs:
         inst = instantiate_model(tmp_dir, base, consts, "sim")
@@ -1578,7 +1599,7 @@ def main() -> int:
         ok &= verify_oversub_sim(tmp_dir, sim)
 
     if ok:
-        print(f"ALL_31_PARAMETERIZED_SMP_FORMAL_MODELS_AND_153_CONTROLS_PASSED (cores={cores})", flush=True)
+        print(f"ALL_32_PARAMETERIZED_SMP_FORMAL_MODELS_AND_159_CONTROLS_PASSED (cores={cores})", flush=True)
         return 0
     return 1
 

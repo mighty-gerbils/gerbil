@@ -1004,9 +1004,9 @@ namespace: gxc
            (scmrt (compile-output-file ctx #f ".scm"))
            (scms (compile-static-output-file ctx)))
       (if runtime-code?
-        (compile-scm-file scm0 runtime-code #f scms)
+        (compile-scm-file scm0 runtime-code #f scms (context-timestamp ctx))
         (begin
-          (with-output-to-scheme-file scms void)))
+          (with-output-to-scheme-file/if-changed scms void #f #f)))
       (parameterize ((current-compile-gsc-options #f))
         (compile-scm-file scmrt loader-code))))
 
@@ -1111,45 +1111,219 @@ namespace: gxc
     (reverse (unbox modules))))
 
 ;;; utilities
-(def (compile-scm-file path code (phi? #f) (static-path #f))
-  (verbose "compile " path)
-  (let (changed?
-        (if phi?
-          (with-output-to-scheme-file/if-changed path
-            (lambda ()
-              (pretty-print
-               `(declare
-                  (block)
-                  (standard-bindings)
-                  (extended-bindings)
-                  (inlining-limit 200)))
-              ;; Fall back from single-host to procedure hosts above 8192 labels to
-              ;; bound GCC memory on large generated macro-support and runtime units.
-              (when (and (eq? (current-compilation-target) 'C)
-                         (cond-expand
-                          (linux #t)
-                          (darwin #t)
+(def (u8vector-find-bytes hay needle)
+  (let ((hlen (u8vector-length hay))
+        (nlen (u8vector-length needle)))
+    (if (or (fx= nlen 0) (fx> nlen hlen))
+      #f
+      (let ((limit (fx- hlen nlen)))
+        (let outer ((i 0))
+          (cond
+           ((fx> i limit) #f)
+           ((let inner ((j 0))
+              (cond
+               ((fx= j nlen) #t)
+               ((fx= (u8vector-ref hay (fx+ i j)) (u8vector-ref needle j))
+                (inner (fx1+ j)))
+               (else #f)))
+            i)
+           (else (outer (fx1+ i)))))))))
+
+(def (u8vector-range-equal? a off-a b off-b len)
+  (let lp ((i 0))
+    (cond
+     ((fx= i len) #t)
+     ((fx= (u8vector-ref a (fx+ off-a i)) (u8vector-ref b (fx+ off-b i)))
+      (lp (fx1+ i)))
+     (else #f))))
+
+(def (u8vector-scan-ws-digits-to-rparen v start)
+  (let ((len (u8vector-length v)))
+    (let skip-ws ((i start) (ws 0))
+      (if (fx>= i len)
+        #f
+        (let (b (u8vector-ref v i))
+          (if (or (fx= b 32) (fx= b 10) (fx= b 13) (fx= b 9))
+            (skip-ws (fx1+ i) (fx1+ ws))
+            (if (fx= ws 0)
+              #f
+              (let lp ((j i) (digits 0))
+                (cond
+                 ((fx>= j len) #f)
+                 ((let (d (u8vector-ref v j))
+                    (and (fx>= d 48) (fx<= d 57)))
+                  (lp (fx1+ j) (fx1+ digits)))
+                 ((and (fx> digits 0) (fx= (u8vector-ref v j) 41))
+                  j)
+                 (else #f))))))))))
+
+;; Compare two emitted ~0.scm files byte-for-byte while ignoring ONLY the
+;; whitespace/digits inside the canonical `(define <ts-sym> <digits>)` header form (Model 32).
+(def (files-byte-equal-ignoring-timestamp? path-a path-b ts-sym)
+  (let* ((a (read-file-bytes path-a))
+         (b (read-file-bytes path-b))
+         (la (u8vector-length a))
+         (lb (u8vector-length b)))
+    (if (and (fx= la lb) (u8vector-range-equal? a 0 b 0 la))
+      #t
+      (let* ((marker (string->utf8 (string-append "(define " (object->string ts-sym))))
+             (mlen (u8vector-length marker))
+             (pa (u8vector-find-bytes a marker))
+             (pb (u8vector-find-bytes b marker)))
+        (and pa pb
+             (fx= pa pb)
+             (u8vector-range-equal? a 0 b 0 (fx+ pa mlen))
+             (let ((ea (u8vector-scan-ws-digits-to-rparen a (fx+ pa mlen)))
+                   (eb (u8vector-scan-ws-digits-to-rparen b (fx+ pb mlen))))
+               (and ea eb
+                    (let ((rem-a (fx- la ea))
+                          (rem-b (fx- lb eb)))
+                      (and (fx= rem-a rem-b)
+                           (u8vector-range-equal? a ea b eb rem-a))))))))))
+
+;; Canonical compile-options signature for a dynamic `.scm` unit so runtime
+;; ~0.scm Early Cutoff works across debug: #t / 'loc / #f while automatically
+;; invalidating whenever debug mode, -cc-options, or -ld-options change (Model 32).
+(def (gsc-dynamic-opt-sig cc-opts ld-opts link-opts)
+  (object->string (list cc-opts ld-opts link-opts)))
+
+;; Verify that existing ~0.scm, static/<mod>.scm, compile-options signature,
+;; and native .c/.o (or .o1) outputs are all present and fresh before allowing
+;; runtime ~0.scm Early Cutoff (Model 32).
+(def (runtime-native-output-fresh? path static-path)
+  (and (or (not static-path)
+           (and (file-exists? static-path)
+                (files-byte-equal? path static-path)))
+       (let* ((input (path-expand path))
+              (build-home (getenv "GERBIL_BUILD_PREFIX" #f))
+              (pkg-libdir (current-compile-bundle-libdir))
+              (std-build? (and build-home (not pkg-libdir)))
+              (libdir (cond
+                       (pkg-libdir
+                        (path-expand "" (path-normalize (path-expand pkg-libdir))))
+                       (build-home
+                        (path-expand "" (path-normalize (path-expand "lib" build-home))))
+                       (else #f)))
+              (stage-dir (cond
+                          (pkg-libdir (path-expand ".bundle-obj" libdir))
+                          (build-home (path-expand ".bundle-obj" build-home))
                           (else #f)))
-                (pretty-print '(##meta-info cc-options "-D___SINGLE_HOST_LIMIT=8192")))
-              (pretty-print code))
-            #f
-            #f)
-          (begin
-            (with-output-to-scheme-file path
+              (norm-input (and (file-exists? input) (path-normalize input))))
+         (and norm-input
+              (if (and libdir stage-dir
+                       (string-prefix? libdir norm-input)
+                       (equal? (path-extension norm-input) ".scm")
+                       (eq? (current-compilation-target) 'C))
+                (let* ((rel (path-strip-extension
+                             (substring norm-input (string-length libdir) (string-length norm-input))))
+                       (stage-c (path-expand (string-append rel ".c") stage-dir))
+                       (stage-opt-sig (string-append (path-strip-extension stage-c) ".opt-sig"))
+                       (skip-standalone? (or (and pkg-libdir #t)
+                                             (and std-build?
+                                                  (or (and (string-prefix? "std/" rel)
+                                                           (not (bundle-excluded-std? rel)))
+                                                      (bundle-only-gerbil-rel? rel #f)))))
+                       (static-name (and std-build? skip-standalone? (shared-static-std0-name rel)))
+                       (static-scm (and static-name
+                                        (path-expand (string-append "static/" static-name ".scm") libdir)))
+                       (expected-sig
+                        (let-values (((cc ld link) (split-gsc-compile-args (gsc-compile-file-arguments path #f))))
+                          (gsc-dynamic-opt-sig cc ld link)))
+                       (sig-ok?
+                        (and (file-exists? stage-opt-sig)
+                             (equal? (call-with-input-file stage-opt-sig (cut read-line <> #f))
+                                     expected-sig))))
+                  (cond
+                   ((not sig-ok?)
+                    #f)
+                   ((and std-build? (builtin-static-rel? rel #f))
+                    #f)
+                   ((and static-scm (file-exists? static-scm))
+                    (let* ((out-c (replace-extension-with-c static-scm))
+                           (out-o (replace-extension-with-object out-c)))
+                      (and (file-exists? out-c)
+                           (file-exists? out-o)
+                           (not (file-newer? norm-input out-c))
+                           (not (file-newer? static-scm out-c))
+                           (not (file-newer? out-c out-o)))))
+                   (else
+                    (let* ((stage-o (replace-extension-with-object stage-c))
+                           (out-o1 (string-append (path-strip-extension norm-input) ".o1")))
+                      (and (file-exists? stage-o)
+                           (not (file-newer? norm-input stage-o))
+                           (or skip-standalone?
+                               (and (file-exists? out-o1)
+                                    (not (file-newer? norm-input out-o1)))))))))
+                (and (not (eq? (current-compile-debug) #t))
+                     (alet (obj (latest-gambit-object-file (path-strip-extension norm-input)))
+                       (not (file-newer? norm-input obj)))))))))
+
+(def (compile-scm-file path code (phi? #f) (static-path #f) (ts-sym #f))
+  (verbose "compile " path)
+  (let* ((rt-cutoff? #f)
+         (changed?
+          (if phi?
+            (with-output-to-scheme-file/if-changed path
               (lambda ()
                 (pretty-print
                  `(declare
                     (block)
                     (standard-bindings)
-                    (extended-bindings)))
+                    (extended-bindings)
+                    (inlining-limit 200)))
+                ;; Fall back from single-host to procedure hosts above 8192 labels to
+                ;; bound GCC memory on large generated macro-support and runtime units.
                 (when (and (eq? (current-compilation-target) 'C)
                            (cond-expand
-                            (linux (and static-path (not (gerbil-toolchain-static-path? static-path))))
+                            (linux #t)
+                            (darwin #t)
                             (else #f)))
                   (pretty-print '(##meta-info cc-options "-D___SINGLE_HOST_LIMIT=8192")))
-                (pretty-print code)))
-            #t)))
-    (when static-path
+                (pretty-print code))
+              #f
+              #f)
+            (let ((emit-runtime
+                   (lambda ()
+                     (pretty-print
+                      `(declare
+                         (block)
+                         (standard-bindings)
+                         (extended-bindings)))
+                     (when (and (eq? (current-compilation-target) 'C)
+                                (cond-expand
+                                 (linux (and static-path (not (gerbil-toolchain-static-path? static-path))))
+                                 (else #f)))
+                       (pretty-print '(##meta-info cc-options "-D___SINGLE_HOST_LIMIT=8192")))
+                     (pretty-print code))))
+              (if ts-sym
+                ;; Model 32: Action-level runtime ~0.scm & static/*.scm Early Cutoff.
+                (let ((tmp (next-atomic-tmp-path path))
+                      (done? #f))
+                  (unwind-protect
+                    (begin
+                      (with-output-to-file [path: tmp . scheme-file-settings] emit-runtime)
+                      (if (and (file-exists? path)
+                               (files-byte-equal-ignoring-timestamp? tmp path ts-sym)
+                               (runtime-native-output-fresh? path static-path))
+                        (begin
+                          (delete-file tmp)
+                          (set! done? #t)
+                          (set! rt-cutoff? #t)
+                          (record-compilation-file! path)
+                          (when static-path
+                            (record-compilation-file! static-path))
+                          #f)
+                        (begin
+                          (rename-file tmp path #t)
+                          (set! done? #t)
+                          (record-compilation-file! path)
+                          #t)))
+                    (when (and (not done?) (file-exists? tmp))
+                      (with-catch void (lambda () (delete-file tmp))))))
+                (begin
+                  (with-output-to-scheme-file path emit-runtime)
+                  #t))))))
+    (when (and static-path (not rt-cutoff?))
       (let ((tmp (next-atomic-tmp-path static-path))
             (moved? #f))
         (unwind-protect
@@ -1160,7 +1334,8 @@ namespace: gxc
             (record-compilation-file! static-path))
           (when (and (not moved?) (file-exists? tmp))
             (with-catch void (lambda () (delete-file tmp)))))))
-    (unless (and phi? (not changed?) (phi-native-output-fresh? path))
+    (unless (or rt-cutoff?
+                (and phi? (not changed?) (phi-native-output-fresh? path)))
       (cond
        ((and (current-compile-invoke-gsc) (current-compilation-output))
         => (lambda (output)
@@ -2077,6 +2252,7 @@ namespace: gxc
              (stage-c (path-expand (string-append rel ".c") stage-dir))
              (stage-o (replace-extension-with-object stage-c))
              (stage-ldd (string-append (path-strip-extension stage-c) ".ldd"))
+             (stage-opt-sig (string-append (path-strip-extension stage-c) ".opt-sig"))
              (skip-standalone? (or (and pkg-libdir #t)
                                    (and std-build?
                                         (or (and (string-prefix? "std/" rel)
@@ -2113,7 +2289,7 @@ namespace: gxc
           (begin
             (delete-compiled-objects! out-base)
             (for-each (lambda (p) (when (file-exists? p) (delete-file p)))
-                      [stage-c stage-o stage-ldd]))
+                      [stage-c stage-o stage-ldd stage-opt-sig]))
           (begin
             (ensure-directory* (path-directory out-c))
             (ensure-directory* (path-directory stage-ldd))
@@ -2159,6 +2335,16 @@ namespace: gxc
                         (call-with-output-file stage-ldd (cut write ld-opts <>))
                         (when (file-exists? stage-ldd)
                           (delete-file stage-ldd)))
+                      (let ((opt-tmp (next-atomic-tmp-path stage-opt-sig))
+                            (opt-moved? #f))
+                        (unwind-protect
+                          (begin
+                            (call-with-output-file opt-tmp
+                              (cut display (gsc-dynamic-opt-sig cc-opts ld-opts link-opts) <>))
+                            (rename-file opt-tmp stage-opt-sig #t)
+                            (set! opt-moved? #t))
+                          (when (and (not opt-moved?) (file-exists? opt-tmp))
+                            (with-catch void (lambda () (delete-file opt-tmp))))))
                       (if skip-standalone?
                         ;; Remove any stale standalone .oN from an earlier build or
                         ;; manual gxc override so loader.ss hits the bundle directly.

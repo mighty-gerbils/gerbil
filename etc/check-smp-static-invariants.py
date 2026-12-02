@@ -799,7 +799,11 @@ def check_build_freshness(build_lib: Path) -> list[str]:
             stale_bundle: list[str] = []
             for dp, _, files in os.walk(std_root):
                 for fname in files:
-                    if fname.endswith(".scm"):
+                    # Compiled phase units (`*~0.scm`, `*~1.scm`, ...) must never be
+                    # newer than libgerbil-std.o1; pure manifest loader `<mod>.scm`
+                    # files are content-checked via `.link-sig` and advance mtime as
+                    # Ninja restat freshness markers under Model 32 runtime cutoff.
+                    if fname.endswith(".scm") and "~" in fname:
                         scm = os.path.join(dp, fname)
                         if os.path.getmtime(scm) > bundle_mtime + 0.5:
                             stale_bundle.append(os.path.relpath(scm, std_root))
