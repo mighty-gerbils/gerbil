@@ -5,10 +5,12 @@
 
 (import :gerbil/expander
         (only-in :gerbil/compiler gsc-compile-object gsc-compile-to-c gsc-worker-pool-shutdown!)
+        (only-in :gerbil/compiler/base available-build-cores)
         :std/build-config
         :std/make
         :std/iter
-        :std/sync/wg)
+        :std/sync/atomic
+        :std/sync/nursery)
 
 (include "../std/build-spec.ss")
 
@@ -297,11 +299,14 @@
       (displayln "process " program " exited with non-zero status " status)
       (error "error executing process" program status))))
 
-(def (make-wg/build-cores)
-  (let (cores (string->number (getenv "GERBIL_BUILD_CORES" "0")))
-    (if (and (number? cores) (> cores 1))
-      (make-wg cores)
-      #f)))
+(extern namespace: #f ##cvmr)
+
+(def (ensure-smp-libgerbil-runtime! cores)
+  (when (and (gerbil-runtime-smp?) (> cores 1))
+    (let* ((hw (max 1 (##core-count)))
+           (target (min cores hw)))
+      (when (> target (##current-vm-processor-count))
+        (##cvmr target)))))
 
 (def (build-libgerbil)
   (let* ((build-spec (build-spec))
@@ -335,58 +340,75 @@
     ;; into C->object compilation, ordered largest-.scm-first (LPT) to avoid
     ;; cross-phase barriers and tail stragglers. static-module-{c,o}-paths remain
     ;; in exact topological order for gsc -link and libgerbil.rsp.
-    (let* ((wg (make-wg/build-cores))
+    (let* ((cores (available-build-cores))
            (debug? (getenv "GERBIL_BUILD_DEBUG" #f))
            (gsc (getenv "GERBIL_GSC" default-gerbil-gsc))
            (work
-            (list-sort
-             (lambda (a b) (> (car a) (car b)))
-             (filter-map
-              (lambda (scm-path)
-                (let* ((c-path (module-c-file scm-path))
-                       (o-path (module-o-file c-path))
-                       (need-c? (or debug?
-                                    (not (file-exists? c-path))
-                                    (file-newer? scm-path c-path)))
-                       (need-o? (or need-c?
-                                    debug?
-                                    (not (file-exists? o-path))
-                                    (file-newer? c-path o-path))))
-                  (and (or need-c? need-o?)
-                       (let (sz (with-catch (lambda (_) 0)
-                                  (lambda () (file-info-size (file-info scm-path)))))
-                         (list sz scm-path c-path need-c? need-o?)))))
-              static-module-scm-paths))))
-      (unwind-protect
-        (begin
-          (for (item work)
-            (match item
-              ([_ scm-path c-path need-c? need-o?]
-               (wg-add! wg
-                 (lambda ()
-                   (when need-c?
-                     (displayln "... compile " scm-path)
-                     (gsc-compile-to-c gsc
-                                       ["-c"
-                                        gsc-debug-opts ...
-                                        gsc-gx-macros ...
-                                        gsc-gx-features ...
-                                        scm-path]))
-                   (when need-o?
-                     (displayln "... compile " c-path)
-                     (let ((obj-cc-opts
-                            (if (string-prefix? "std__" (path-strip-directory c-path))
-                              (string-append
-                               (cond-expand
-                                 (visualc "-D___DYNAMIC ")
-                                 (else "-D___DYNAMIC -fPIC "))
-                               cc-options)
-                              cc-options)))
-                       (gsc-compile-object gsc
-                                           c-path
-                                           ["-cc-options" obj-cc-opts]))))))))
-          (wg-wait! wg))
-        (gsc-worker-pool-shutdown!)))
+            (list->vector
+             (list-sort
+              (lambda (a b) (> (car a) (car b)))
+              (filter-map
+               (lambda (scm-path)
+                 (let* ((c-path (module-c-file scm-path))
+                        (o-path (module-o-file c-path))
+                        (need-c? (or debug?
+                                     (not (file-exists? c-path))
+                                     (file-newer? scm-path c-path)))
+                        (need-o? (or need-c?
+                                     debug?
+                                     (not (file-exists? o-path))
+                                     (file-newer? c-path o-path))))
+                   (and (or need-c? need-o?)
+                        (let (sz (with-catch (lambda (_) 0)
+                                   (lambda () (file-info-size (file-info scm-path)))))
+                          (list sz scm-path c-path need-c? need-o?)))))
+               static-module-scm-paths))))
+           (work-len (vector-length work)))
+      (def (compile-item item)
+        (match item
+          ([_ scm-path c-path need-c? need-o?]
+           (when need-c?
+             (displayln "... compile " scm-path)
+             (gsc-compile-to-c gsc
+                               ["-c"
+                                gsc-debug-opts ...
+                                gsc-gx-macros ...
+                                gsc-gx-features ...
+                                scm-path]))
+           (when need-o?
+             (displayln "... compile " c-path)
+             (let ((obj-cc-opts
+                    (if (string-prefix? "std__" (path-strip-directory c-path))
+                      (string-append
+                       (cond-expand
+                         (visualc "-D___DYNAMIC ")
+                         (else "-D___DYNAMIC -fPIC "))
+                       cc-options)
+                      cc-options)))
+               (gsc-compile-object gsc
+                                   c-path
+                                   ["-cc-options" obj-cc-opts]))))))
+      (when (> work-len 0)
+        (ensure-smp-libgerbil-runtime! cores)
+        (unwind-protect
+          (if (or (<= cores 1) (= work-len 1))
+            (for (i (in-range work-len))
+              (compile-item (vector-ref work i)))
+            ;; Native :std/sync/nursery + lock-free atomic LPT dispatch:
+            ;; spreads heaviest modules 1-per-core with structured teardown on error.
+            (let ((cursor (make-atomic-fxbox 0))
+                  (nw (min cores work-len)))
+              (with-nursery
+               (lambda (n)
+                 (for (_ (in-range nw))
+                   (nursery-spawn/name n 'libgerbil-compile-worker
+                     (lambda ()
+                       (let loop ()
+                         (let ((idx (atomic-fxbox-fetch-add! cursor 1 (memory-order relaxed))))
+                           (when (< idx work-len)
+                             (compile-item (vector-ref work idx))
+                             (loop)))))))))))
+          (gsc-worker-pool-shutdown!))))
 
     (let ((filtered-ldd
            (filter
@@ -412,47 +434,69 @@
                (final-out (library-file-path shlib-name))
                (gcc (or (getenv "GERBIL_GCC" #f)
                         (getenv "CC" #f)
-                        default-gerbil-gcc)))
-          (displayln "... link " final-out)
-          (invoke-gsc ["-link" "-l" gambit-link-c
-                       "-o" libgerbil_-c
-                       "-nopreload"
-                       static-module-c-paths ...])
-          (gsc-compile-object (getenv "GERBIL_GSC" default-gerbil-gsc)
-                              libgerbil_-c
-                              ["-cc-options" "-fPIC"])
-          (call-with-output-file rsp-file
-            (lambda (port)
-              (for-each (lambda (o) (display o port) (newline port))
-                        (append static-module-o-paths [libgerbil_-o]))))
-          (let ((link-flags
-                 (dedupe-ld-flags
-                  (append
-                   (cond-expand
-                     (darwin (append
-                              ["-dynamiclib"
-                               "-install_name" "@rpath/libgerbil.dylib"
-                               "-Wl,-S"]
-                              (if (compiler-injects-loader-path-rpath? gcc)
-                                []
-                                ["-Wl,-rpath,@loader_path"])
-                              [(string-append "-Wl,-rpath," install-libdir)]))
-                     (linux ["-shared"
-                             "-Wl,-soname,libgerbil.so"
-                             "-Wl,--strip-debug"
-                             "-Wl,-rpath=$ORIGIN"
-                             (string-append "-Wl,-rpath=" install-libdir)])
-                     (else ["-shared"
-                            (string-append "-Wl,-rpath=" install-libdir)]))
-                   ["-L" libdir
-                    "-o" tmp-out
-                    (string-append "@" rsp-file)
-                    "-lgambit"]
-                   filtered-ldd))))
-            (invoke-process gcc link-flags))
-          (rename-file tmp-out final-out #t)
-          (when (file-exists? libgerbil_-o) (delete-file libgerbil_-o))
-          (when (file-exists? rsp-file) (delete-file rsp-file)))))))
+                        default-gerbil-gcc))
+               (link-sig-dir (path-expand ".bundle-obj" build-home))
+               (link-sig-path (path-expand (string-append shlib-name ".link-sig") link-sig-dir))
+               (link-sig-tmp (string-append link-sig-path ".tmp"))
+               (new-link-sig (object->string [static-module-o-paths filtered-ldd install-libdir]))
+               (shlib-up-to-date?
+                (and (file-exists? final-out)
+                     (file-exists? libgerbil_-c)
+                     (file-exists? link-sig-path)
+                     (equal? (call-with-input-file link-sig-path (cut read-line <> #f))
+                             new-link-sig)
+                     (not (file-newer? gambit-link-c final-out))
+                     (not (ormap (lambda (o)
+                                   (or (not (file-exists? o))
+                                       (file-newer? o final-out)))
+                                 static-module-o-paths)))))
+          (if shlib-up-to-date?
+            (displayln "... up to date " final-out)
+            (begin
+              (displayln "... link " final-out)
+              (invoke-gsc ["-link" "-l" gambit-link-c
+                           "-o" libgerbil_-c
+                           "-nopreload"
+                           static-module-c-paths ...])
+              (gsc-compile-object (getenv "GERBIL_GSC" default-gerbil-gsc)
+                                  libgerbil_-c
+                                  ["-cc-options" "-fPIC"])
+              (call-with-output-file rsp-file
+                (lambda (port)
+                  (for-each (lambda (o) (display o port) (newline port))
+                            (append static-module-o-paths [libgerbil_-o]))))
+              (let ((link-flags
+                     (dedupe-ld-flags
+                      (append
+                       (cond-expand
+                         (darwin (append
+                                  ["-dynamiclib"
+                                   "-install_name" "@rpath/libgerbil.dylib"
+                                   "-Wl,-S"]
+                                  (if (compiler-injects-loader-path-rpath? gcc)
+                                    []
+                                    ["-Wl,-rpath,@loader_path"])
+                                  [(string-append "-Wl,-rpath," install-libdir)]))
+                         (linux ["-shared"
+                                 "-Wl,-soname,libgerbil.so"
+                                 "-Wl,--strip-debug"
+                                 "-Wl,-rpath=$ORIGIN"
+                                 (string-append "-Wl,-rpath=" install-libdir)])
+                         (else ["-shared"
+                                (string-append "-Wl,-rpath=" install-libdir)]))
+                       ["-L" libdir
+                        "-o" tmp-out
+                        (string-append "@" rsp-file)
+                        "-lgambit"]
+                       filtered-ldd))))
+                (invoke-process gcc link-flags))
+              (rename-file tmp-out final-out #t)
+              (create-directory* link-sig-dir)
+              (call-with-output-file link-sig-tmp
+                (lambda (port) (display new-link-sig port)))
+              (rename-file link-sig-tmp link-sig-path #t)
+              (when (file-exists? libgerbil_-o) (delete-file libgerbil_-o))
+              (when (file-exists? rsp-file) (delete-file rsp-file)))))))))
 
 ;; Homebrew GCC on macOS already injects `-rpath @loader_path` via its built-in
 ;; specs when linking `-dynamiclib`, while Apple Clang does not. Detect this via

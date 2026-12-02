@@ -2,7 +2,8 @@
 ;;; © Gerbil contributors
 ;;; Incremental make freshness and nested dependency ordering
 
-(import :std/io/tempfile
+(import :gerbil/expander
+        :std/io/tempfile
         :std/test
         ./make)
 (export make-test)
@@ -55,22 +56,83 @@
       ;; Warm dependency timestamp lookups before changing anything, in this process.
       (check (build) => "")
       (let (before (timestamps))
-        ;; Rewrite identical source only to advance its mtime. Changing exports would
-        ;; also exercise the expander's source cache, which is not under test here.
+        ;; 1. Early cutoff (Model 22 v2): rewriting upstream with an identical
+        ;;    interface must recompile ONLY upstream (advancing its static .scm),
+        ;;    preserve upstream.ssi mtime, cut off middle/leaf/unrelated, and leave
+        ;;    a subsequent warm build a clean no-op (Ninja restat idempotence).
         (thread-sleep! 1.1)
         (write-source "upstream.ss" upstream)
-        ;; Parallel builds also report the deferred native compilation jobs.
         (check (filter (cut string-prefix? "... compile " <>)
                        (string-split (build) #\newline))
-               => '("... compile upstream" "... compile middle" "... compile leaf"))
-        (let (after (timestamps))
-          (for-each
-           (lambda (old new)
-             (for-each (lambda (a b) (check (> b a) => #t)) old new))
-           (take before 3) (take after 3))
-          (check (list-ref after 3) => (list-ref before 3))
+               => '("... compile upstream"))
+        (let (after-cutoff (timestamps))
+          ;; upstream static .scm advanced, upstream .ssi mtime preserved
+          (check (car (list-ref after-cutoff 2)) => (car (list-ref before 2)))
+          (check (> (cadr (list-ref after-cutoff 2)) (cadr (list-ref before 2))) => #t)
+          ;; leaf, middle, unrelated completely untouched
+          (check (list-ref after-cutoff 0) => (list-ref before 0))
+          (check (list-ref after-cutoff 1) => (list-ref before 1))
+          (check (list-ref after-cutoff 3) => (list-ref before 3))
+          ;; Ninja restat: warm build must be a strict no-op despite preserved .ssi mtime
           (check (build) => "")
-          (check (timestamps) => after)))
+          (check (timestamps) => after-cutoff)
+
+          ;; 2. Transitive early cutoff: adding an unused export to upstream changes
+          ;;    upstream.ssi so middle rebuilds, but middle.ssi stays unchanged so
+          ;;    leaf is cut off (not rebuilt) and unrelated stays untouched.
+          (thread-sleep! 1.1)
+          (write-source "upstream.ss" '((export value extra) (def value 1) (def extra 2)))
+          (let* ((up-src (path-normalize (path-expand "upstream.ss" srcdir)))
+                 (up-id (string->symbol (string-append prefix "/upstream")))
+                 (up-lib (string->symbol (string-append ":" prefix "/upstream"))))
+            (with-lock gx#__module-registry-mutex
+              (lambda ()
+                (hash-remove! gx#__module-registry up-src)
+                (hash-remove! gx#__module-registry up-id)
+                (hash-remove! gx#__module-registry up-lib))))
+          (check (filter (cut string-prefix? "... compile " <>)
+                         (string-split (build) #\newline))
+                 => '("... compile upstream" "... compile middle"))
+          (let (after-trans (timestamps))
+            ;; upstream & middle static .scm advanced; upstream .ssi advanced; middle .ssi preserved;
+            ;; leaf & unrelated completely untouched!
+            (check (> (car (list-ref after-trans 2)) (car (list-ref after-cutoff 2))) => #t)
+            (check (> (cadr (list-ref after-trans 2)) (cadr (list-ref after-cutoff 2))) => #t)
+            (check (car (list-ref after-trans 1)) => (car (list-ref after-cutoff 1)))
+            (check (> (cadr (list-ref after-trans 1)) (cadr (list-ref after-cutoff 1))) => #t)
+            (check (list-ref after-trans 0) => (list-ref after-cutoff 0))
+            (check (list-ref after-trans 3) => (list-ref after-cutoff 3))
+            (check (build) => "")
+            (check (timestamps) => after-trans)
+
+            ;; 3. Full downstream cascade: changing middle's exported interface
+            ;;    advances middle.ssi and forces leaf to rebuild while leaving
+            ;;    upstream and unrelated untouched.
+            (thread-sleep! 1.1)
+            (write-source "middle.ss"
+                          '((import ./upstream)
+                            (export nested extra)
+                            (module nested (export result) (def result value))
+                            (import nested)))
+            (let* ((mid-src (path-normalize (path-expand "middle.ss" srcdir)))
+                   (mid-id (string->symbol (string-append prefix "/middle")))
+                   (mid-lib (string->symbol (string-append ":" prefix "/middle"))))
+              (with-lock gx#__module-registry-mutex
+                (lambda ()
+                  (hash-remove! gx#__module-registry mid-src)
+                  (hash-remove! gx#__module-registry mid-id)
+                  (hash-remove! gx#__module-registry mid-lib))))
+            (check (filter (cut string-prefix? "... compile " <>)
+                           (string-split (build) #\newline))
+                   => '("... compile middle" "... compile leaf"))
+            (let (after-full (timestamps))
+              (check (> (car (list-ref after-full 1)) (car (list-ref after-trans 1))) => #t)
+              (check (> (cadr (list-ref after-full 1)) (cadr (list-ref after-trans 1))) => #t)
+              (check (> (cadr (list-ref after-full 0)) (cadr (list-ref after-trans 0))) => #t)
+              (check (list-ref after-full 2) => (list-ref after-trans 2))
+              (check (list-ref after-full 3) => (list-ref after-trans 3))
+              (check (build) => "")
+              (check (timestamps) => after-full)))))
       (finally
        (set-load-path! saved-load-path)))
      directory))
@@ -152,6 +214,246 @@
        (set-load-path! saved-load-path)))))
   (void))
 
+(def (test-early-cutoff-macro-phi-cascade (cores : :fixnum))
+  => :void
+  (call-with-temporary-directory
+   "gerbil-make-phi-test-"
+   (lambda (directory)
+     (def srcdir (path-expand "src" directory))
+     (def libdir (path-expand "lib" directory))
+     (def prefix (path-strip-directory directory))
+     (def saved-load-path (load-path))
+     (def modules '("user" "macros"))
+     (def (write-source name text)
+       (call-with-output-file (path-expand name srcdir)
+         (lambda (port) (display text port))))
+     (def (build)
+       (with-output-to-string
+         (lambda ()
+           (make modules srcdir: srcdir libdir: libdir
+                 bindir: (path-expand "bin" directory)
+                 parallelize: cores optimize: #f))))
+     (try
+      (create-directory srcdir)
+      (write-source "gerbil.pkg" (object->string `((package: ,(string->symbol prefix)))))
+      (write-source "macros.ss"
+                    "(export my-const)\n(defsyntax (my-const stx) (syntax-case stx () ((_) #'10)))\n")
+      (write-source "user.ss"
+                    "(import ./macros)\n(export ans)\n(def ans (my-const))\n")
+      (build)
+      (check (build) => "")
+      ;; Modify only the phi=1 macro body while keeping identical exports:
+      ;; Model 24 automatically invalidates stale same-process cached expansion,
+      ;; compile-meta-code emits ~1.scm first and forces .ssi mtime bump so user rebuilds.
+      (thread-sleep! 1.1)
+      (write-source "macros.ss"
+                    "(export my-const)\n(defsyntax (my-const stx) (syntax-case stx () ((_) #'42)))\n")
+      (check (filter (cut string-prefix? "... compile " <>)
+                     (string-split (build) #\newline))
+             => '("... compile macros" "... compile user"))
+      (check (build) => "")
+      (finally
+       (set-load-path! saved-load-path)))))
+  (void))
+
+(def (test-parallel-cycle-detection (cores : :fixnum))
+  => :void
+  (call-with-temporary-directory
+   "gerbil-make-cycle-"
+   (lambda (directory)
+     (def srcdir (path-expand "src" directory))
+     (def libdir (path-expand "lib" directory))
+     (def prefix (path-strip-directory directory))
+     (def saved-load-path (load-path))
+     (def (write-source name text)
+       (call-with-output-file (path-expand name srcdir)
+         (lambda (port) (display text port))))
+     (try
+      (create-directory srcdir)
+      (write-source "gerbil.pkg" (object->string `((package: ,(string->symbol prefix)))))
+      (write-source "cyc-a.ss" "(import ./cyc-b)\n(export a)\n(def a 1)\n")
+      (write-source "cyc-b.ss" "(import ./cyc-a)\n(export b)\n(def b 2)\n")
+      (let ((t0 (##current-time-point)))
+        (check-exception
+         (with-output-to-string
+           (lambda ()
+             (make '("cyc-a" "cyc-b") srcdir: srcdir libdir: libdir
+                   bindir: (path-expand "bin" directory)
+                   parallelize: cores optimize: #f)))
+         true)
+        ;; Cross-thread wait-graph cycle detector must abort promptly without deadlocking.
+        (check (< (- (##current-time-point) t0) 10.0) => #t))
+      (finally
+       (set-load-path! saved-load-path)))))
+  (void))
+
+(def (test-same-process-source-and-include-invalidation (cores : :fixnum))
+  => :void
+  (call-with-temporary-directory
+   "gerbil-make-inval-"
+   (lambda (directory)
+     (def srcdir (path-expand "src" directory))
+     (def libdir (path-expand "lib" directory))
+     (def prefix (path-strip-directory directory))
+     (def saved-load-path (load-path))
+     (def (write-source name text)
+       (call-with-output-file (path-expand name srcdir)
+         (lambda (port) (display text port))))
+     (def (read-text path)
+       (call-with-input-file path (lambda (p) (read-line p #f))))
+     (def modules `((gxc: "owner" (extra-inputs: (,(path-expand "edges.inc" srcdir))))))
+     (def (build)
+       (with-output-to-string
+         (lambda ()
+           (make modules srcdir: srcdir libdir: libdir
+                 bindir: (path-expand "bin" directory)
+                 parallelize: cores optimize: #f))))
+     (def rt-scm (path-expand (string-append prefix "/owner~0.scm") libdir))
+     (try
+      (create-directory srcdir)
+      (write-source "gerbil.pkg" (object->string `(package: ,(string->symbol prefix))))
+      (write-source "edges.inc" "(def edge-dir 'left)\n")
+      (write-source "owner.ss" "(export edge-dir tag)\n(include \"edges.inc\")\n(def tag 'v1)\n")
+      (build)
+      (let (s1 (read-text rt-scm))
+        (check (and (string-contains s1 "left") #t) => #t)
+        (check (and (string-contains s1 "v1") #t) => #t))
+      ;; Same-process edit to included extra-inputs file (NO manual registry hack, NO sleep!):
+      ;; Model 24 content fingerprint must invalidate cached expansion and recompile 'west.
+      (write-source "edges.inc" "(def edge-dir 'west)\n")
+      (build)
+      (let (s2 (read-text rt-scm))
+        (check (and (string-contains s2 "west") #t) => #t)
+        (check (and (string-contains s2 "left") #t) => #f))
+      ;; Same-process edit to primary source file (NO manual registry hack, NO sleep!):
+      (write-source "owner.ss" "(export edge-dir tag)\n(include \"edges.inc\")\n(def tag 'v2)\n")
+      (build)
+      (let (s3 (read-text rt-scm))
+        (check (and (string-contains s3 "west") #t) => #t)
+        (check (and (string-contains s3 "v2") #t) => #t))
+      (check (build) => "")
+      (finally
+       (set-load-path! saved-load-path)))))
+  (void))
+
+(def (test-native-phi-early-cutoff-and-missing-obj-recovery (cores : :fixnum))
+  => :void
+  (call-with-temporary-directory
+   "gerbil-make-phicut-"
+   (lambda (directory)
+     (def srcdir (path-expand "src" directory))
+     (def libdir (path-expand "lib" directory))
+     (def prefix (path-strip-directory directory))
+     (def saved-load-path (load-path))
+     (def (write-source name text)
+       (call-with-output-file (path-expand name srcdir)
+         (lambda (port) (display text port))))
+     (def (mtime path)
+       (time->seconds (file-info-last-modification-time (file-info path))))
+     (def (build)
+       (with-output-to-string
+         (lambda ()
+           (make '("mac") srcdir: srcdir libdir: libdir
+                 bindir: (path-expand "bin" directory)
+                 parallelize: cores optimize: #f))))
+     (def phi-scm (path-expand (string-append prefix "/mac~1.scm") libdir))
+     (def phi-obj (path-expand (string-append ".bundle-obj/" prefix "/mac~1.o") libdir))
+     (try
+      (create-directory srcdir)
+      (write-source "gerbil.pkg" (object->string `(package: ,(string->symbol prefix))))
+      (write-source "mac.ss"
+                    "(export my-m val)\n(defsyntax (my-m stx) (syntax-case stx () ((_ x) #'(+ x 1))))\n(def (val) 10)\n")
+      (build)
+      (check (file-exists? phi-scm) => #t)
+      (check (file-exists? phi-obj) => #t)
+      (let ((t-phi-scm (mtime phi-scm))
+            (t-phi-obj (mtime phi-obj)))
+        ;; Edit ONLY runtime body (macro ~1.scm unchanged):
+        ;; Layer 1 native cutoff must preserve ~1.scm and ~1.o mtimes (skipping gsc+gcc!).
+        (thread-sleep! 1.1)
+        (write-source "mac.ss"
+                      "(export my-m val)\n(defsyntax (my-m stx) (syntax-case stx () ((_ x) #'(+ x 1))))\n(def (val) 20)\n")
+        (build)
+        (check (= (mtime phi-scm) t-phi-scm) => #t)
+        (check (= (mtime phi-obj) t-phi-obj) => #t)
+        ;; Delete ~1.o (Model 24 initBug_SkipNativeMissingObj):
+        ;; Next build must NOT skip native compilation and must recreate ~1.o!
+        (delete-file phi-obj)
+        (check (file-exists? phi-obj) => #f)
+        (build)
+        (check (file-exists? phi-obj) => #t))
+      (finally
+       (set-load-path! saved-load-path)))))
+  (void))
+
+;; Model 26: Verify fast-path incremental expansion bypass skips macro-expanding
+;; fresh modules when outputs/deps are up to date, yet conservatively falls back
+;; to full expansion when an unlisted (include ...) file or upstream macro changes.
+(def (test-fastpath-include-and-dep-invalidation parallelize)
+  (call-with-temporary-directory "gerbil-make-fastpath-"
+    (lambda (root)
+      (def srcdir (path-expand "src" root))
+      (def libdir (path-expand "lib" root))
+      (def saved-load-path (load-path))
+      (def (write-source rel content)
+        (let (path (path-expand rel srcdir))
+          (create-directory* (path-directory path))
+          (call-with-output-file [path: path create: 'maybe truncate: #t]
+            (cut display content <>))))
+      (def (build)
+        (make '("m0" "m1")
+              srcdir: srcdir
+              libdir: libdir
+              bindir: (path-expand "bin" root)
+              parallelize: parallelize
+              optimize: #t
+              verbose: #f))
+      (create-directory* srcdir)
+      (create-directory* libdir)
+      (write-source "gerbil.pkg" (object->string '(package: fastpathtest)))
+      (write-source "m0.ss"
+                    "(export m0-mac)\n(defsyntax (m0-mac stx) (syntax-case stx () ((_ x) #'(+ x 1))))\n")
+      (write-source "inc.ss" "(def inc-val 10)\n")
+      (write-source "m1.ss"
+                    "(import \"./m0\")\n(export m1-val)\n(include \"inc.ss\")\n(def (m1-val) (m0-mac inc-val))\n")
+      (try
+        (add-load-path! libdir)
+        (build)
+        (let ((m0-src (path-expand "m0.ss" srcdir))
+              (m1-src (path-expand "m1.ss" srcdir))
+              (m1-static (path-expand "static/fastpathtest__m1.scm" libdir)))
+          (def (mtime p) (time->seconds (file-info-last-modification-time (file-info p))))
+          (let (t0 (mtime m1-static))
+            ;; Simulate fresh process: clear in-memory expander cache so pre-cached is empty.
+            (core-invalidate-module! m0-src)
+            (core-invalidate-module! m1-src)
+            (check (core-module-cached? m1-src) => #f)
+            ;; 1. 0-edit rebuild MUST hit fast-path and NOT expand m1.ss!
+            (build)
+            (check (core-module-cached? m1-src) => #f)
+            (check (= (mtime m1-static) t0) => #t)
+            ;; 2. Edit hidden (include "inc.ss") (not in extra-inputs:):
+            ;; Fast-path MUST detect newer include and rebuild m1.ss!
+            (thread-sleep! 1.1)
+            (write-source "inc.ss" "(def inc-val 42)\n")
+            (build)
+            (check (core-module-cached? m1-src) => #t)
+            (check (> (mtime m1-static) t0) => #t)
+            ;; 3. Simulate fresh process again, then edit upstream macro m0.ss:
+            ;; Fast-path MUST wait for m0 completion, see newer m0.ssi, and rebuild m1!
+            (let (t1 (mtime m1-static))
+              (core-invalidate-module! m0-src)
+              (core-invalidate-module! m1-src)
+              (thread-sleep! 1.1)
+              (write-source "m0.ss"
+                            "(export m0-mac)\n(defsyntax (m0-mac stx) (syntax-case stx () ((_ x) #'(+ x 100))))\n")
+              (build)
+              (check (core-module-cached? m1-src) => #t)
+              (check (> (mtime m1-static) t1) => #t))))
+        (finally
+         (set-load-path! saved-load-path)))))
+  (void))
+
 (def make-test
   (test-suite "test :std/make"
     (test-case "incremental chain with one worker"
@@ -163,6 +465,16 @@
                               (if (and (fixnum? v) (fx> v 0)) v 0))))
              (cores (max 4 (if (fx> vm-cores 1) vm-cores build-cores))))
         (test-incremental-make cores)))
+    (test-case "early cutoff phi>=1 macro body change forces downstream rebuild"
+      (test-early-cutoff-macro-phi-cascade 4))
+    (test-case "same-process source and extra-inputs include invalidation"
+      (test-same-process-source-and-include-invalidation 4))
+    (test-case "native phi early cutoff preserves ~1.o and recovers deleted ~1.o"
+      (test-native-phi-early-cutoff-and-missing-obj-recovery 4))
+    (test-case "fast-path expansion bypass skips fresh modules and catches include/dep edits"
+      (test-fastpath-include-and-dep-invalidation 4))
+    (test-case "parallel cross-thread mutual import cycle fails cleanly without deadlock"
+      (test-parallel-cycle-detection 4))
     (test-case "bundle-only single-module build and recovery"
       (test-bundle-only-single-and-recovery))
     (test-case "parallel build failure unwinds workers and coordinators without deadlock"

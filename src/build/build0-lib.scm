@@ -11,8 +11,9 @@
   (force-output))
 
 (define (gerbil-build-cores)
-  (let ((n (string->number (getenv "GERBIL_BUILD_CORES" "1"))))
-    (if (and (integer? n) (> n 0)) n 1)))
+  (let* ((val (getenv "GERBIL_BUILD_CORES" #f))
+         (n (and val (string->number val))))
+    (if (and (integer? n) (> n 0)) n (max 1 (##core-count)))))
 
 (define (read-all-as-lines port)
   (let loop ((lines '()))

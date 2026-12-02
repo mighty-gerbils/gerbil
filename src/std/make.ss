@@ -4,11 +4,14 @@
 ;;; build-spec: see documentation in doc/reference/make.md
 
 (import :gerbil/compiler
-        (only-in :gerbil/compiler/base current-compile-bundle-libdir)
+        (only-in :gerbil/compiler/base
+                 available-build-cores
+                 abort-pending-compile-jobs!
+                 current-compile-bundle-libdir)
         :gerbil/expander
         :std/sync/completion
         :std/sync/channel
-        :std/sync/barrier
+        :std/sync/nursery
         :std/list/list
         :std/list/list-builder
         :std/list/plist
@@ -31,6 +34,32 @@
 
 (def default-gambit-gsc (path-expand "~~bin/gsc"))
 (def default-gerbil-gxc (path-expand "~~bin/gxc"))
+
+(extern namespace: #f
+  ##cvmr
+  ##get-min-heap
+  ##set-min-heap!
+  ##get-live-percent
+  ##set-live-percent!)
+
+;; Tune the Gambit SMP VM processor count and heap sizing directly in Scheme
+;; when running parallel builds, avoiding shell wrapper flags or GAMBOPT
+;; mutations that would leak p<N> into child gsc worker subprocesses.
+(def (ensure-smp-build-runtime! cores)
+  (when (and (gerbil-runtime-smp?)
+             (fixnum? cores)
+             (fx> cores 1))
+    (let* ((target (min cores (##cpu-count)))
+           (cur (##current-vm-processor-count)))
+      (when (and (fx> cur 1) (fx< cur target))
+        (##cvmr target))
+      ;; Derive nursery floor proportionally from active SMP worker count
+      ;; (8 MiB per active worker) so GC scales cleanly without hardcoding.
+      (let ((min-heap (* target 8 1024 1024)))
+        (when (< (##get-min-heap) min-heap)
+          (##set-min-heap! min-heap)))
+      (when (< (##get-live-percent) 60)
+        (##set-live-percent! 60)))))
 
 #|
 TODO:
@@ -116,14 +145,11 @@ TODO:
       target)))
 
 (def (gerbil-build-cores (cpu-count-spec #t))
-  ;; TODO: for the default (catch) case, use something like
-  ;; (min (##cpu-count) (/ (available-memory) (memory-per-compilation-cpu)))
-  ;; Except we need to compute (available-memory) and calibrate (memory-per-compilation-cpu)...
-  ;; Until then, we disable the parallel build as it confuses a lot of beginners.
+  ;; Default to true multi-core SMP build across available host cores;
+  ;; GERBIL_BUILD_CORES=<n> (or explicit integer cpu-count-spec) adjusts concurrency.
   (cond
    ((integer? cpu-count-spec) cpu-count-spec)
-   ((eq? cpu-count-spec #t)
-    (: (string->number (getenv "GERBIL_BUILD_CORES" "0")) :integer))
+   ((eq? cpu-count-spec #t) (available-build-cores))
    (else 0)))
 
 (def (settings-verbose>=? settings level)
@@ -197,18 +223,33 @@ TODO:
     ([copy: file] [(library-path file #f settings)])
     (else (error "unknwon buildspec" spec))))
 
+;; Outputs whose mtimes always advance on compilation (Ninja restat semantics,
+;; Model 22 v2): gxc .ssi/.ssxi.ss preserve mtime under early cutoff, so
+;; freshness comparisons use static-path while existence still checks all outputs.
+(def (spec-freshness-outputs spec settings)
+  (match spec
+    ((? string? modf) [(static-path modf settings)])
+    ([gxc: modf . _] [(static-path modf settings)])
+    (else (spec-outputs spec settings))))
+
 (def (make buildspec . rest)
   (def settings (apply make-settings rest))
-  (parameterize ((current-directory (settings-srcdir settings))
-                 (current-expander-compiling? #t))
-    (add-load-path! (settings-srcdir settings))
-    (make-build buildspec settings))
-  (when (> (settings-parallelize settings) 1)
-    (execute-pending-compile-jobs!)))
+  (with-catch
+   (lambda (exn)
+     (when (> (settings-parallelize settings) 1)
+       (abort-pending-compile-jobs!))
+     (raise exn))
+   (lambda ()
+     (parameterize ((current-directory (settings-srcdir settings))
+                    (current-expander-compiling? #t))
+       (add-load-path! (settings-srcdir settings))
+       (make-build buildspec settings))
+     (when (> (settings-parallelize settings) 1)
+       (execute-pending-compile-jobs!)))))
 
 ;; Order specs by declared consumer count so shared dependencies expand first.
 ;; Hints are advisory only; actual dependency waits still come from expansion.
-(def (dependency-build-order specs module-id source-path)
+(def (dependency-build-order specs module-id source-path (workers 1))
   (def consumers (make-hash-table-eq))
   (def positions (make-hash-table-eq))
   (def source-ids (make-hash-table))
@@ -257,15 +298,28 @@ TODO:
       (alet (body (core-read-module-declaration path))
         (for-each form! (syntax->list body))))
     (hash-keys seen))
-  (for-each
-    (lambda (spec)
-      (let (self (module-id spec))
-        (for-each
-          (lambda (dependency)
-            (when (and (not (eq? dependency self)) (hash-key? consumers dependency))
-              (hash-update! consumers dependency 1+ 0)))
-          (source-hints (source-path spec)))))
-    specs)
+  ;; Parse module headers concurrently across SMP VPs via native :std/sync/nursery.
+  (let ((spec-hints
+         (if (and (> workers 1) (> (length specs) 16))
+           (parallel-map
+             (lambda (spec)
+               (cons (module-id spec) (source-hints (source-path spec))))
+             specs
+             workers: (min workers (length specs)))
+           (map
+             (lambda (spec)
+               (cons (module-id spec) (source-hints (source-path spec))))
+             specs))))
+    (for-each
+      (lambda (entry)
+        (let ((self (car entry))
+              (deps (cdr entry)))
+          (for-each
+            (lambda (dependency)
+              (when (and (not (eq? dependency self)) (hash-key? consumers dependency))
+                (hash-update! consumers dependency 1+ 0)))
+            deps)))
+      spec-hints))
   (list-sort
     (lambda (left right)
       (let* ((left-id (module-id left)) (right-id (module-id right))
@@ -313,8 +367,12 @@ TODO:
                           (let* ((rel (substring norm-base
                                                  (string-length build-lib)
                                                  (string-length norm-base)))
-                                 (obj (path-expand (string-append rel ".o")
-                                                   (path-expand ".bundle-obj" build-home))))
+                                 (static-name (shared-static-std0-name rel))
+                                 (obj (if static-name
+                                        (path-expand (string-append "static/" static-name ".o")
+                                                     build-lib)
+                                        (path-expand (string-append rel ".o")
+                                                     (path-expand ".bundle-obj" build-home)))))
                             (and (file-exists? obj) obj)))))))
            (pkg-stage-obj
             (lambda (base-name)
@@ -381,6 +439,164 @@ TODO:
             (directory-files dir))))
     #t))
 
+(def (fastpath-extract-ssi-import-ids spec acc)
+  (cond
+   ((not acc) #f)
+   ((symbol? spec)
+    (let (s (symbol->string spec))
+      (if (and (> (string-length s) 1) (eqv? (string-ref s 0) #\:))
+        (cons (module-strip-nesting (string->symbol (substring s 1 (string-length s)))) acc)
+        #f)))
+   ((pair? spec)
+    (case (car spec)
+      ((phi:)
+       (if (and (pair? (cdr spec)) (pair? (cddr spec)))
+         (foldl (lambda (sub a) (fastpath-extract-ssi-import-ids sub a)) acc (cddr spec))
+         #f))
+      ((spec:)
+       (if (and (pair? (cdr spec)) (pair? (cadr spec)))
+         (fastpath-extract-ssi-import-ids (caadr spec) acc)
+         #f))
+      ((runtime:)
+       (if (pair? (cdr spec))
+         (fastpath-extract-ssi-import-ids (cadr spec) acc)
+         #f))
+      ((in:)
+       (if (pair? (cdr spec))
+         (if (not (cadr spec))
+           acc
+           (fastpath-extract-ssi-import-ids (cadr spec) acc))
+         #f))
+      (else #f)))
+   (else #f)))
+
+;; Read post-expansion dependency module IDs from a compiled .ssi file
+;; without macro-expanding the .ss source (Model 26). Returns
+;; (cons prelude-id import-ids), or #f to trigger conservative full expansion.
+(def (fastpath-read-ssi-deps ssi-path)
+  (and (file-exists? ssi-path)
+       (call-with-input-file ssi-path
+         (lambda (port)
+           (let ((prelude 'gerbil/core)
+                 (deps [])
+                 (ok? #t))
+             (def (walk form)
+               (when (and ok? (pair? form))
+                 (case (car form)
+                   ((%#import)
+                    (let (next (foldl (lambda (sp a) (fastpath-extract-ssi-import-ids sp a))
+                                      deps (cdr form)))
+                      (if next
+                        (set! deps next)
+                        (set! ok? #f))))
+                   ((%#begin)
+                    (for-each walk (cdr form)))
+                   ((%#module)
+                    (when (pair? (cdr form))
+                      (for-each walk (cddr form)))))))
+             (let loop ()
+               (let (form (read port))
+                 (cond
+                  ((not ok?) #f)
+                  ((eof-object? form)
+                   (let ((seen (make-hash-table-eq)))
+                     (let dedupe ((rest deps) (out []))
+                       (match rest
+                         ([d . tail]
+                          (if (hash-get seen d)
+                            (dedupe tail out)
+                            (begin
+                              (hash-put! seen d #t)
+                              (dedupe tail (cons d out)))))
+                         (else
+                          (cons (and prelude (not (eq? prelude '<root>)) prelude)
+                                (reverse out)))))))
+                  ((eq? form prelude:)
+                   (let (pre (read port))
+                     (cond
+                      ((eof-object? pre) (set! ok? #f))
+                      ((or (not pre) (eq? pre '<root>)) (set! prelude #f))
+                      ((symbol? pre)
+                       (let (s (symbol->string pre))
+                         (if (and (> (string-length s) 1) (eqv? (string-ref s 0) #\:))
+                           (set! prelude (module-strip-nesting
+                                          (string->symbol (substring s 1 (string-length s)))))
+                           (set! ok? #f))))
+                      (else (set! ok? #f)))
+                     (loop)))
+                  ((or (eq? form package:) (eq? form namespace:))
+                   (read port)
+                   (loop))
+                  (else
+                   (walk form)
+                   (loop))))))))))
+
+(def (port-starts-with-lang? port)
+  (let skip ()
+    (let (c (peek-char port))
+      (cond
+       ((eof-object? c) #f)
+       ((char-whitespace? c)
+        (read-char port)
+        (skip))
+       ((eqv? c #\;)
+        (read-line port)
+        (skip))
+       ((eqv? c #\#)
+        (read-char port)
+        (let (c2 (peek-char port))
+          (and (not (eof-object? c2))
+               (eqv? c2 #\l))))
+       (else #f)))))
+
+;; Recursively collect all static (include ...) / (%#include ...) file paths
+;; referenced by a Scheme source file (Model 26). Returns a list of existing
+;; file paths, or #f if the file uses a custom #lang reader or any include
+;; target is non-string or missing.
+(def (fastpath-collect-source-includes src-path)
+  (let ((visited (make-hash-table))
+        (includes [])
+        (ok? #t))
+    (def (scan-file! path)
+      (when (and ok? (not (hash-get visited path)))
+        (hash-put! visited path #t)
+        (let (dir (path-directory path))
+          (def (walk form)
+            (when (and ok? (pair? form))
+              (case (car form)
+                ((include %#include)
+                 (if (and (pair? (cdr form)) (null? (cddr form)) (string? (cadr form)))
+                   (let (inc (path-expand (cadr form) dir))
+                     (if (file-exists? inc)
+                       (begin
+                         (set! includes (cons inc includes))
+                         (scan-file! inc))
+                       (set! ok? #f)))
+                   (set! ok? #f)))
+                ((begin %#begin begin-syntax %#begin-syntax)
+                 (for-each walk (cdr form)))
+                ((module %#module)
+                 (when (pair? (cdr form))
+                   (for-each walk (cddr form))))
+                ((cond-expand %#cond-expand)
+                 (for-each
+                   (lambda (clause)
+                     (when (pair? clause)
+                       (for-each walk (cdr clause))))
+                   (cdr form))))))
+          (let (lang? (call-with-input-file path port-starts-with-lang?))
+            (if lang?
+              (set! ok? #f)
+              (call-with-input-file path
+                (lambda (port)
+                  (let loop ()
+                    (let (form (read port))
+                      (unless (or (not ok?) (eof-object? form))
+                        (walk form)
+                        (loop)))))))))))
+    (scan-file! src-path)
+    (and ok? includes)))
+
 (def (spec-outputs-complete? spec settings
                              (pkg-bundle-dir #f)
                              (on-bundle-stale! #f))
@@ -414,21 +630,29 @@ TODO:
                              (hash->list file-counts)))
         (unless (null? dups)
           (error "Duplicate files in buildspec" dups))))
-    ;; mutex serializing module imports, source-identities cache, and load-path reads/mutations
-    (def import-mx (make-mutex 'import))
+    ;; fine-grained mutexes for source-identities and dependency timestamp caches;
+    ;; module imports run concurrently via expander per-module single-flight (Model 20 v2)
+    ;; and library timestamps resolve purely without mutating global load-path (Model 22 v2).
+    (def source-id-mx (make-mutex 'make/source-id))
+    (def dep-ts-mx (make-mutex 'make/dep-ts))
+    (def lib-load-path
+      (cons (settings-libdir settings)
+            (filter (lambda (p) (not (equal? p (settings-srcdir settings))))
+                    (load-path))))
     ;; table of module id -> completion, indicating completion of a build
     (def completions (make-hash-table-eq))
-    ;; the build coordinator barrier
-    (def build-barrier
-      (make-barrier (length buildspec)))
+    ;; same-process incremental invalidation tables (Model 24):
+    ;;   pre-cached: modules already present in __module-registry before this build
+    ;;   stale-ids:  modules whose primary source, included files, or extra-inputs
+    ;;               changed content since their cached expansion
+    (def pre-cached (make-hash-table-eq))
+    (def stale-ids (make-hash-table-eq))
     ;; channel of compilation work ready to be performed
     (def workch (make-channel))
     ;; the build workers
     (def build-worker-count
       (max 1 (settings-parallelize settings)))
-    ;; import with mutex
-    (def (import/mx mod)
-      (with-lock import-mx (cut import-module mod #f #f)))
+    (ensure-smp-build-runtime! build-worker-count)
     (def source-identities (make-hash-table))
     ;; spec module id
     (def (module-id spec)
@@ -436,12 +660,15 @@ TODO:
              (ext (path-extension file)))
         (case ext
           ((".ss" ".ssi")
-           (with-lock import-mx
-             (lambda ()
-               (or (hash-get source-identities file)
-                   (let (id (core-read-module-id file))
-                     (hash-put! source-identities file id)
-                     id)))))
+           (or (with-lock source-id-mx
+                 (lambda () (hash-get source-identities file)))
+               (let (id (core-read-module-id file))
+                 (with-lock source-id-mx
+                   (lambda ()
+                     (or (hash-get source-identities file)
+                         (begin
+                           (hash-put! source-identities file id)
+                           id)))))))
           (else
            (string->symbol file)))))
 
@@ -455,17 +682,18 @@ TODO:
       (or (settings-force settings)
           (not (spec-outputs-complete? spec settings pkg-bundle-dir mark-bundle-stale!))
           (let ((inputs (spec-inputs spec settings))
-                (outputs (spec-outputs spec settings)))
+                (outputs (spec-outputs spec settings))
+                (fresh-outputs (spec-freshness-outputs spec settings)))
             (or (ormap (lambda (f) (not (and f (file-exists? f))))
                        outputs)
                 (ormap
                  (lambda (input)
                    (ormap (cut file-newer? input <>)
-                          outputs))
+                          fresh-outputs))
                  inputs)))))
     ;; does the spec needs building because of newer dependencies?
     (def (build-dependent? spec mod)
-      (def outputs (spec-outputs spec settings))
+      (def fresh-outputs (spec-freshness-outputs spec settings))
       (def (newer? in)
         (cond
          ((or (module-context? in) (prelude-context? in))
@@ -475,7 +703,7 @@ TODO:
                  ;; Imports from this file are not external build dependencies.
                  (not (eq? (module-strip-nesting id) (expander-context-id mod)))
                  (if ts
-                   (ormap (lambda (output) (> ts (file-timestamp output))) outputs)
+                   (ormap (lambda (output) (> ts (file-timestamp output))) fresh-outputs)
                    #t))))
          ((module-import? in)   (newer? (module-import-source in)))
          ((module-export? in)   (newer? (module-export-context in)))
@@ -487,7 +715,7 @@ TODO:
     ;; completion whenever a spec is rebuilt so dependents never read stale data
     (def dep-timestamps (make-hash-table-eq))
     (def (invalidate-dependency-timestamp! mod-id)
-      (with-lock import-mx
+      (with-lock dep-ts-mx
         (lambda ()
           (hash-remove! dep-timestamps mod-id)
           (for-each
@@ -496,75 +724,163 @@ TODO:
                 (hash-remove! dep-timestamps k)))
             (hash-keys dep-timestamps)))))
     (def (dependency-timestamp id)
-      (with-lock import-mx
-        (lambda ()
-          (let (cached (hash-get dep-timestamps id))
-            (if cached
-              (if (eq? cached 'missing)
-                (error "cannot find library module" id)
-                cached)
-              ;; drop the srcdir from the load path and then get the library timestamp
-              (let (current-load-path (load-path))
-                (let (ts (with-catch
-                          (lambda (exn)
-                            (hash-put! dep-timestamps id 'missing)
-                            (raise exn))
-                          (lambda ()
-                            (dynamic-wind
-                                (lambda ()
-                                  (set-load-path!
-                                   (cons (settings-libdir settings)
-                                         (filter (lambda (p) (not (equal? p (settings-srcdir settings))))
-                                                 current-load-path))))
-                                (lambda () (library-timestamp id))
-                                (lambda () (set-load-path! current-load-path))))))
-                  (hash-put! dep-timestamps id ts)
-                  ts)))))))
+      (let (cached (with-lock dep-ts-mx
+                     (lambda () (hash-get dep-timestamps id))))
+        (if cached
+          (if (eq? cached 'missing)
+            (error "cannot find library module" id)
+            cached)
+          ;; Pure functional load-path resolution: zero mutation of global load-path.
+          (let (ts (with-catch
+                    (lambda (exn)
+                      (with-lock dep-ts-mx
+                        (lambda () (hash-put! dep-timestamps id 'missing)))
+                      (raise exn))
+                    (lambda ()
+                      (library-timestamp/load-path id lib-load-path))))
+            (with-lock dep-ts-mx
+              (lambda () (hash-put! dep-timestamps id ts)))
+            ts))))
+
+    ;; Abort helper (Model 29 `inv_NurseryCleanAbort`): close workch and fail
+    ;; every incomplete completion so blocked coordinators wake immediately
+    ;; when a worker or sibling coordinator raises an error.
+    (def (abort-build! err)
+      (with-catch void (lambda () (channel-close workch)))
+      (hash-for-each
+        (lambda (_ c)
+          (completion-try-error! c err))
+        completions))
 
     ;; the build worker itself
     (def rebuilt-any? #f)
     (def (build-worker)
-      (with-barrier-error build-barrier
-        (for (spec workch)
-          (let (id (module-id spec))
-            (with-catch
-             (lambda (e)
-               (completion-try-error! (hash-ref completions id) e)
-               (raise e))
-             (lambda ()
-               (set! rebuilt-any? #t)
-               (build spec settings)
-               (invalidate-dependency-timestamp! id)
-               (completion-post! (hash-ref completions id) 'done)))))))
-
-    ;; the build coordinator
-    (def (build-coordinator spec)
-      (let ((id (module-id spec)))
-        (with-barrier-error build-barrier
+      (for (spec workch)
+        (let (id (module-id spec))
           (with-catch
            (lambda (e)
-             (completion-try-error! (hash-ref completions id) e)
+             (abort-build! e)
              (raise e))
            (lambda ()
-             (let* ((file (spec-file spec settings))
-                    (mod (import/mx file))
-                    (expanded-id (expander-context-id mod)))
-               (when (with-lock import-mx (lambda () (hash-key? source-identities file)))
-                 (unless (eq? id expanded-id)
-                   (error "module identity changed between header read and expansion" file)))
-               ;; Wait for custom preludes built in the same buildspec before compiling.
-               (alet (prelude (core-context-prelude mod))
-                 (consider prelude expanded-id))
-               (for (in (module-context-import mod))
-                 (consider in expanded-id))
-               (if (or (build? spec)
-                       (build-dependent? spec mod))
-                 ;; it needs to be built, put it to the work channel
-                 (channel-put workch spec)
-                 ;; no need to build, unblock dependents
-                 (completion-post! (hash-ref completions id) 'done))
-               ;; clear the barrier
-               (barrier-post! build-barrier)))))))
+             (set! rebuilt-any? #t)
+             (build spec settings)
+             (invalidate-dependency-timestamp! id)
+             (completion-try-post! (hash-ref completions id) 'done))))))
+
+    ;; the build coordinator
+    (def (try-dependency-timestamp dep-id)
+      (let (cached (with-lock dep-ts-mx
+                     (lambda () (hash-get dep-timestamps dep-id))))
+        (if cached
+          (if (eq? cached 'missing) #f cached)
+          (let (ts (with-catch
+                    (lambda (_)
+                      (with-lock dep-ts-mx
+                        (lambda () (hash-put! dep-timestamps dep-id 'missing)))
+                      #f)
+                    (lambda ()
+                      (library-timestamp/load-path dep-id lib-load-path))))
+            (when ts
+              (with-lock dep-ts-mx
+                (lambda () (hash-put! dep-timestamps dep-id ts))))
+            ts))))
+
+    (def (build-coordinator spec)
+      (let ((id (module-id spec)))
+        (with-catch
+         (lambda (e)
+           (abort-build! e)
+           (raise e))
+         (lambda ()
+           (let* ((file (spec-file spec settings))
+                  (ext (path-extension file))
+                  (stale? (hash-get stale-ids id))
+                  (fast-ssi (and (not stale?)
+                                 (not (hash-get pre-cached id))
+                                 (equal? ext ".ss")
+                                 (or (string? spec)
+                                     (and (pair? spec) (eq? (car spec) gxc:)))
+                                 (let (modf (if (string? spec) spec (cadr spec)))
+                                   (library-path modf ".ssi" settings))))
+                  (include-newer? #f))
+             (def (try-fast-path)
+               (and fast-ssi
+                    (file-exists? fast-ssi)
+                    (not (build? spec))
+                    (let ((includes (fastpath-collect-source-includes file))
+                          (ssi-deps (fastpath-read-ssi-deps fast-ssi)))
+                      (and includes
+                           ssi-deps
+                           (let ((prelude-id (car ssi-deps))
+                                 (dep-ids (cdr ssi-deps))
+                                 (fresh-outputs (spec-freshness-outputs spec settings)))
+                             (if (ormap (lambda (inc)
+                                          (ormap (cut file-newer? inc <>) fresh-outputs))
+                                        includes)
+                               (begin
+                                 (set! include-newer? #t)
+                                 #f)
+                               (begin
+                                    ;; Model 26: wait on custom in-buildspec prelude and every
+                                    ;; in-buildspec dependency completion BEFORE checking timestamps.
+                                    (when prelude-id
+                                      (let (pre-top (module-strip-nesting prelude-id))
+                                        (unless (eq? pre-top id)
+                                          (alet (completion (hash-get completions pre-top))
+                                            (completion-wait! completion)))))
+                                    (for-each
+                                      (lambda (dep-id)
+                                        (let (dep-top (module-strip-nesting dep-id))
+                                          (unless (eq? dep-top id)
+                                            (alet (completion (hash-get completions dep-top))
+                                              (completion-wait! completion)))))
+                                      dep-ids)
+                                    (let ((check-ids
+                                           (if (and prelude-id
+                                                    (hash-get completions (module-strip-nesting prelude-id)))
+                                             (cons prelude-id dep-ids)
+                                             dep-ids)))
+                                      (not (ormap
+                                             (lambda (dep-id)
+                                               (let (dep-top (module-strip-nesting dep-id))
+                                                 (and (not (eq? dep-top id))
+                                                      (let (ts (try-dependency-timestamp dep-id))
+                                                        (if ts
+                                                          (ormap (lambda (output)
+                                                                   (> ts (file-timestamp output)))
+                                                                 fresh-outputs)
+                                                          #t)))))
+                                             check-ids))))))))))
+             (if (try-fast-path)
+               ;; All inputs, includes, native outputs, and post-expansion .ssi deps
+               ;; are fresh: skip full macro expansion and unblock dependents (Model 26).
+               (completion-try-post! (hash-ref completions id) 'done)
+               (let* ((mod (import-module file #f #f))
+                      (expanded-id (expander-context-id mod)))
+                 (when (member ext '(".ss" ".ssi"))
+                   (core-module-record-extra-inputs! file (spec-inputs spec settings)))
+                 (when (with-lock source-id-mx (lambda () (hash-key? source-identities file)))
+                   (unless (eq? id expanded-id)
+                     (error "module identity changed between header read and expansion" file)))
+                 ;; Wait for custom preludes built in the same buildspec before compiling.
+                 (alet (prelude (core-context-prelude mod))
+                   (consider prelude expanded-id))
+                 (for (in (module-context-import mod))
+                   (consider in expanded-id))
+                 (let* ((needs-build? (or stale? include-newer? (build? spec)))
+                        (dep-changed? (and (not needs-build?) (build-dependent? spec mod))))
+                   (if (or needs-build? dep-changed?)
+                     (begin
+                       ;; Re-expand pre-cached modules when a same-process edit triggered
+                       ;; a rebuild, without evicting host-evaluated make.ss deps on fresh runs.
+                       (when (and (fx> (hash-length stale-ids) 0)
+                                  (hash-get pre-cached id)
+                                  (member ext '(".ss" ".ssi")))
+                         (core-invalidate-module! file))
+                       ;; it needs to be built, put it to the work channel
+                       (channel-put workch spec))
+                     ;; no need to build, unblock dependents
+                     (completion-try-post! (hash-ref completions id) 'done))))))))))
 
     (def (consider in self)
       (cond
@@ -590,64 +906,82 @@ TODO:
     (create-directory* (settings-libdir settings))
     (create-directory* (path-expand "static" (settings-libdir settings)))
 
-    ;; prepare the completion table
-    (for (spec buildspec)
-      (let (id (module-id spec))
-        (hash-put! completions id (make-completion `(build ,id)))))
+    ;; Pre-populate module-id and check local staleness concurrently across SMP
+    ;; VPs via native :std/sync/nursery `parallel-map`. On 0-edit and small
+    ;; incremental builds (<= 16 locally dirty specs), skip the 374-file
+    ;; `dependency-build-order` source header scan completely; on larger builds,
+    ;; run `dependency-build-order` in parallel across all VPs.
+    (let* ((spec-count (length buildspec))
+           (pre-info
+            (if (and (> build-worker-count 1) (> spec-count 16))
+              (parallel-map
+                (lambda (spec)
+                  (vector (module-id spec) (build? spec)))
+                buildspec
+                workers: (min build-worker-count spec-count))
+              (map
+                (lambda (spec)
+                  (vector (module-id spec) (build? spec)))
+                buildspec)))
+           (local-dirty-count
+            (foldl (lambda (info acc) (if (vector-ref info 1) (fx1+ acc) acc))
+                   0 pre-info)))
+      ;; Prepare the completion table and invalidate any same-process cached
+      ;; modules whose source, included files, or extra-inputs changed on disk.
+      (for-each
+        (lambda (spec info)
+          (let* ((id (vector-ref info 0))
+                 (file (spec-file spec settings))
+                 (ext (path-extension file)))
+            (hash-put! completions id (make-completion `(build ,id)))
+            (when (and (member ext '(".ss" ".ssi"))
+                       (core-module-cached? file))
+              (let (inputs (spec-inputs spec settings))
+                (if (or (settings-force settings)
+                        (core-module-source-stale? file inputs))
+                  (begin
+                    (core-invalidate-module! file)
+                    (hash-put! stale-ids id #t))
+                  (hash-put! pre-cached id #t))))))
+        buildspec pre-info)
 
-    ;; Order specs by dependency fanout before starting workers and coordinators.
-    (let* ((ordered-specs
-            (dependency-build-order buildspec module-id (cut spec-file <> settings)))
-           (workers (map (lambda (i) (spawn/name `(worker ,i) build-worker))
-                         (iota build-worker-count)))
-           (coordinators
-            (map (lambda (spec)
-                   (spawn/name `(build ,(spec-file spec settings)) build-coordinator spec))
-                 ordered-specs))
-           (worker-has-err? #f)
-           (worker-err #f))
-      (unwind-protect
-        (begin
-          (unwind-protect
-            (begin
-              ;; wait for the coordinators to complete
-              (barrier-wait! build-barrier)
-              ;; close the channel (no more work)
-              (channel-close workch)
-              ;; and wait for the workers to complete
-              (for-each
-               (lambda (w)
-                 (with-catch
-                  (lambda (e)
-                    (unless worker-has-err?
-                      (set! worker-has-err? #t)
-                      (set! worker-err (if (uncaught-exception? e) (uncaught-exception-reason e) e))))
-                  (cut thread-join! w)))
-               workers)
-              (when worker-has-err?
-                (raise worker-err)))
-            (begin
-              (with-catch void (lambda () (channel-close workch)))
-              (hash-for-each
-               (lambda (_ c)
-                 (completion-try-error! c 'build-aborted))
-               completions)
-              (for-each (lambda (w) (with-catch void (lambda () (thread-join! w)))) workers)
-              (for-each (lambda (c) (with-catch void (lambda () (thread-join! c)))) coordinators)))
-          ;; Drain parallel gsc compile jobs before linking the shared package bundle
-          ;; so all staged .c/.o/.ldd objects exist on disk.
-          (when (> (settings-parallelize settings) 1)
-            (execute-pending-compile-jobs!))
-          ;; Link the shared package bundle when any spec was rebuilt, any
-          ;; staged object / pure loader is newer than the existing bundle, or
-          ;; the bundle does not exist yet.
-          (when (and pkg-bundle-dir
-                     (or rebuilt-any?
-                         bundle-stale?
-                         (not (file-exists? pkg-bundle-path))))
-            (build-directory-bundle! pkg-bundle-dir)))
-        (when pkg-bundle-dir
-          (gsc-worker-pool-shutdown!)))))))
+      ;; Order specs by dependency fanout only when a large rebuild warrants it.
+      (let ((ordered-specs
+             (if (or (settings-force settings) (> local-dirty-count 16))
+               (dependency-build-order buildspec module-id (cut spec-file <> settings) build-worker-count)
+               buildspec)))
+        (unwind-protect
+          (begin
+            ;; Nested native :std/sync/nursery structured concurrency (Model 29):
+            ;; outer nursery supervises build workers; inner nursery supervises
+            ;; per-spec coordinators, then closes `workch` so workers drain cleanly.
+            ;; Any worker or coordinator error triggers `abort-build!`, waking
+            ;; blocked siblings and deterministically reaping every thread.
+            (with-nursery
+             (lambda (worker-nursery)
+               (for (i (in-range build-worker-count))
+                 (nursery-spawn/name worker-nursery `(worker ,i) build-worker))
+               (unwind-protect
+                 (with-nursery
+                  (lambda (coord-nursery)
+                    (for (spec ordered-specs)
+                      (nursery-spawn/name coord-nursery `(build ,(spec-file spec settings))
+                        (lambda () (build-coordinator spec))))))
+                 (with-catch void (lambda () (channel-close workch))))))
+            ;; Drain parallel gsc compile jobs before linking the shared package bundle
+            ;; so all staged .c/.o/.ldd objects exist on disk.
+            (when (> (settings-parallelize settings) 1)
+              (execute-pending-compile-jobs!))
+            ;; Link the shared package bundle when any spec was rebuilt, any
+            ;; staged object / pure loader is newer than the existing bundle, or
+            ;; the bundle does not exist yet.
+            (when (and pkg-bundle-dir
+                       (or rebuilt-any?
+                           bundle-stale?
+                           (not (file-exists? pkg-bundle-path))))
+              (build-directory-bundle! pkg-bundle-dir)))
+          (when pkg-bundle-dir
+            (gsc-worker-pool-shutdown!))))))))
 
 (def (bundle-find-executable name)
   (let loop ((dirs (string-split (getenv "PATH" "") #\:)))
@@ -864,9 +1198,19 @@ TODO:
   => :flonum
   (time->seconds (file-info-last-modification-time (file-info file))))
 
+(def (library-timestamp/load-path (id : :symbol) (dirs : :list))
+  => :flonum
+  (let* ((ssi (core-resolve-library-module-path/load-path (library-symbol id) dirs))
+         (ts (file-timestamp ssi))
+         (ssxi (string-append (path-strip-extension ssi) ".ssxi.ss")))
+    (if (file-exists? ssxi)
+      (let (ts2 (file-timestamp ssxi))
+        (if (> ts2 ts) ts2 ts))
+      ts)))
+
 (def (library-timestamp (id : :symbol))
   => :flonum
-  (file-timestamp (core-resolve-library-module-path (library-symbol id))))
+  (library-timestamp/load-path id (load-path)))
 
 (def (module-strip-nesting id)
   (let (name (symbol->string id))

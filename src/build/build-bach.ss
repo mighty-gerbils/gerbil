@@ -1,7 +1,8 @@
 ;;; -*- Gerbil -*-
 ;;; © vyzo
 ;;; script to build "BACH", the universal gerbil binary
-(import :gerbil/compiler)
+(import :gerbil/compiler
+        (only-in :gerbil/compiler/base available-build-cores))
 
 (def build-home
   (getenv "GERBIL_BUILD_PREFIX" (gerbil-home)))
@@ -124,8 +125,7 @@
       (error "process exited abnormally" program status))))
 
 (def (bach-build-cores)
-  (let (n (string->number (getenv "GERBIL_BUILD_CORES" "1")))
-    (if (and (integer? n) (> n 0)) n 1)))
+  (available-build-cores))
 
 (def (simple-shell-flags? str)
   (let (len (string-length str))
