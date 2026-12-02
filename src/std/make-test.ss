@@ -195,7 +195,7 @@
          (lambda (port) (display text port))))
      (try
       (create-directory srcdir)
-      (write-source "gerbil.pkg" (object->string `((package: ,(string->symbol prefix)))))
+      (write-source "gerbil.pkg" (object->string `(package: ,(string->symbol prefix))))
       (write-source "broken.ss" "(export broken)\n(def (broken) (unbound-symbol-for-make-error-test))\n")
       (write-source "leaf.ss" "(import ./broken)\n(export leaf)\n(def leaf broken)\n")
       (write-source "sibling-a.ss" "(export a)\n(def a 1)\n")
@@ -235,7 +235,7 @@
                  parallelize: cores optimize: #f))))
      (try
       (create-directory srcdir)
-      (write-source "gerbil.pkg" (object->string `((package: ,(string->symbol prefix)))))
+      (write-source "gerbil.pkg" (object->string `(package: ,(string->symbol prefix))))
       (write-source "macros.ss"
                     "(export my-const)\n(defsyntax (my-const stx) (syntax-case stx () ((_) #'10)))\n")
       (write-source "user.ss"
@@ -270,7 +270,7 @@
          (lambda (port) (display text port))))
      (try
       (create-directory srcdir)
-      (write-source "gerbil.pkg" (object->string `((package: ,(string->symbol prefix)))))
+      (write-source "gerbil.pkg" (object->string `(package: ,(string->symbol prefix))))
       (write-source "cyc-a.ss" "(import ./cyc-b)\n(export a)\n(def a 1)\n")
       (write-source "cyc-b.ss" "(import ./cyc-a)\n(export b)\n(def b 2)\n")
       (let ((t0 (##current-time-point)))
@@ -454,6 +454,83 @@
          (set-load-path! saved-load-path)))))
   (void))
 
+;; Model 31: Verify `#lang :<reader>` fast-path and zero-thread 0-edit fast-path
+;; skip macro-expanding fresh `#lang` modules, yet invalidate and rebuild `#lang`
+;; consumers whenever the `#lang` reader module itself is modified.
+(def (test-lang-reader-and-zero-thread-fastpath parallelize)
+  (call-with-temporary-directory "gerbil-make-lang-fp-"
+    (lambda (root)
+      (def srcdir (path-expand "src" root))
+      (def libdir (path-expand "lib" root))
+      (def prefix (path-strip-directory root))
+      (def saved-load-path (load-path))
+      (def (write-source rel content)
+        (let (path (path-expand rel srcdir))
+          (create-directory* (path-directory path))
+          (call-with-output-file [path: path create: 'maybe truncate: #t]
+            (cut display content <>))))
+      (def (build)
+        (with-output-to-string
+          (lambda ()
+            (make '("consumer" "mylang")
+                  srcdir: srcdir
+                  libdir: libdir
+                  bindir: (path-expand "bin" root)
+                  parallelize: parallelize
+                  optimize: #f
+                  verbose: #f))))
+      (create-directory* srcdir)
+      (create-directory* libdir)
+      (write-source "gerbil.pkg" (object->string `(package: ,(string->symbol prefix))))
+      (write-source "mylang.ss"
+                    (string-append
+                     "prelude: :gerbil/core\n"
+                     "(import :gerbil/core)\n"
+                     "(export (import: :gerbil/core) (phi: +1 read-module-body))\n"
+                     "(begin-syntax\n"
+                     "  (def (read-module-body port)\n"
+                     "    (let (n (read port))\n"
+                     "      [(make-AST `(export lang-val) #f)\n"
+                     "       (make-AST `(def lang-val ,n) #f)])))\n"))
+      (write-source "consumer.ss"
+                    (string-append "#lang :" prefix "/mylang\n10\n"))
+      (try
+        (add-load-path! libdir)
+        (build)
+        (let ((lang-src (path-expand "mylang.ss" srcdir))
+              (cons-src (path-expand "consumer.ss" srcdir))
+              (cons-static (path-expand (string-append "static/" prefix "__consumer.scm") libdir)))
+          (def (mtime p) (time->seconds (file-info-last-modification-time (file-info p))))
+          (let (t0 (mtime cons-static))
+            ;; Simulate fresh process: clear in-memory expander cache.
+            (core-invalidate-module! lang-src)
+            (core-invalidate-module! cons-src)
+            (check (core-module-cached? cons-src) => #f)
+            ;; 1. 0-edit rebuild MUST hit zero-thread `#lang` fast-path with ZERO expansion!
+            (check (build) => "")
+            (check (core-module-cached? cons-src) => #f)
+            (check (core-module-cached? lang-src) => #f)
+            (check (= (mtime cons-static) t0) => #t)
+            ;; 2. Edit `#lang` reader module `mylang.ss` (phi=+1 read-module-body):
+            ;;    MUST rebuild both `mylang` and `#lang` consumer `consumer.ss`!
+            (thread-sleep! 1.1)
+            (write-source "mylang.ss"
+                          (string-append
+                           "prelude: :gerbil/core\n"
+                           "(import :gerbil/core)\n"
+                           "(export (import: :gerbil/core) (phi: +1 read-module-body))\n"
+                           "(begin-syntax\n"
+                           "  (def (read-module-body port)\n"
+                           "    (let (n (read port))\n"
+                           "      [(make-AST `(export lang-val) #f)\n"
+                           "       (make-AST `(def lang-val (+ ,n 32)) #f)])))\n"))
+            (let (out (build))
+              (check (core-module-cached? cons-src) => #t)
+              (check (> (mtime cons-static) t0) => #t))))
+        (finally
+         (set-load-path! saved-load-path)))))
+  (void))
+
 (def make-test
   (test-suite "test :std/make"
     (test-case "incremental chain with one worker"
@@ -473,6 +550,8 @@
       (test-native-phi-early-cutoff-and-missing-obj-recovery 4))
     (test-case "fast-path expansion bypass skips fresh modules and catches include/dep edits"
       (test-fastpath-include-and-dep-invalidation 4))
+    (test-case "#lang reader and zero-thread 0-edit fast-path skip fresh builds and catch reader edits"
+      (test-lang-reader-and-zero-thread-fastpath 4))
     (test-case "parallel cross-thread mutual import cycle fails cleanly without deadlock"
       (test-parallel-cycle-detection 4))
     (test-case "bundle-only single-module build and recovery"

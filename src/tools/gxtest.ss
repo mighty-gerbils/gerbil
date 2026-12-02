@@ -216,9 +216,121 @@
     (with-catch void (lambda () (child.close)))))
 
 (def +gxtest-cache-version+ "gxtest-cache-v2")
+(def +gxtest-digest-db-version+ 'gxtest-digest-db-v1)
+(def +gxtest-digest-db-file+ "digest-db.v1")
 
 (def (default-gxtest-cache-dir)
   (path-expand "cache/gxtest" (gerbil-path)))
+
+;; OCaml Dune-style persistent stat-keyed digest & dependency DB (Model 31):
+;; persists `(size, mtime, inode) -> (sha256 | deps)` in `<cache-dir>/digest-db.v1`
+;; via atomic `tmp.<pid>.<seq>` + `rename`. Enforces Dune's mtime race-window guard
+;; (`mtime <= now - 1.0`): never trusts OR persists entries modified within the
+;; current second, guaranteeing zero false hits on rapid same-second overwrites.
+(defstruct cache-digest-db (now disk-sha disk-deps new-sha new-deps mx dirty?)
+  final: #t)
+
+(def (cache-stat-key (npath : :string))
+  (let (fi (file-info npath))
+    (vector (file-info-size fi)
+            (time->seconds (file-info-last-modification-time fi))
+            (file-info-inode fi))))
+
+(def (cache-stat-stable? (st : :vector) now)
+  (<= (vector-ref st 1) (- now 1.0)))
+
+(def (cache-stat-match? (st : :vector) (entry : :vector))
+  (and (= (vector-ref st 0) (vector-ref entry 0))
+       (= (vector-ref st 1) (vector-ref entry 1))
+       (= (vector-ref st 2) (vector-ref entry 2))))
+
+(def (load-cache-digest-db (cache-dir :? :string))
+  (let ((now (time->seconds (current-time)))
+        (disk-sha (make-hash-table))
+        (disk-deps (make-hash-table)))
+    (when cache-dir
+      (let (db-path (path-expand +gxtest-digest-db-file+ cache-dir))
+        (when (file-exists? db-path)
+          (let (data (with-catch (lambda (_) #f)
+                       (lambda () (call-with-input-file db-path read))))
+            (when (and (pair? data)
+                       (eq? (car data) +gxtest-digest-db-version+)
+                       (pair? (cdr data))
+                       (pair? (cddr data)))
+              (for-each
+                (lambda (rec)
+                  (when (and (pair? rec) (string? (car rec)) (vector? (cdr rec))
+                             (fx= (vector-length (cdr rec)) 4))
+                    (hash-put! disk-sha (car rec) (cdr rec))))
+                (cadr data))
+              (for-each
+                (lambda (rec)
+                  (when (and (pair? rec) (string? (car rec)) (vector? (cdr rec))
+                             (fx= (vector-length (cdr rec)) 4))
+                    (hash-put! disk-deps (car rec) (cdr rec))))
+                (caddr data)))))))
+    (make-cache-digest-db now disk-sha disk-deps
+                          (make-hash-table) (make-hash-table)
+                          (make-mutex 'gxtest-digest-db) #f)))
+
+(def (cache-digest-db-lookup-sha (db :? cache-digest-db) (npath : :string) (st : :vector))
+  (and db
+       (cache-stat-stable? st (cache-digest-db-now db))
+       (let (hit (hash-get (cache-digest-db-disk-sha db) npath))
+         (and hit (cache-stat-match? st hit) (vector-ref hit 3)))))
+
+(def (cache-digest-db-record-sha! (db :? cache-digest-db) (npath : :string) (st : :vector) (sha : :string))
+  (when (and db (cache-stat-stable? st (cache-digest-db-now db)))
+    (let (entry (vector (vector-ref st 0) (vector-ref st 1) (vector-ref st 2) sha))
+      (with-lock (cache-digest-db-mx db)
+        (lambda ()
+          (hash-put! (cache-digest-db-new-sha db) npath entry)
+          (set! (cache-digest-db-dirty? db) #t))))))
+
+(def (cache-digest-db-lookup-deps (db :? cache-digest-db) (npath : :string) (st : :vector))
+  (and db
+       (cache-stat-stable? st (cache-digest-db-now db))
+       (let (hit (hash-get (cache-digest-db-disk-deps db) npath))
+         (and hit (cache-stat-match? st hit) (cons 'hit (vector-ref hit 3))))))
+
+(def (cache-digest-db-record-deps! (db :? cache-digest-db) (npath : :string) (st : :vector) val)
+  (when (and db (cache-stat-stable? st (cache-digest-db-now db)))
+    (let (entry (vector (vector-ref st 0) (vector-ref st 1) (vector-ref st 2) val))
+      (with-lock (cache-digest-db-mx db)
+        (lambda ()
+          (hash-put! (cache-digest-db-new-deps db) npath entry)
+          (set! (cache-digest-db-dirty? db) #t))))))
+
+(def (save-cache-context-db! (ctx : :vector) (cache-dir :? :string))
+  (let (db (vector-ref ctx 12))
+    (when (and cache-dir db (cache-digest-db-dirty? db))
+      (create-directory* cache-dir)
+      (with-lock (cache-digest-db-mx db)
+        (lambda ()
+          (hash-for-each (lambda (k v) (hash-put! (cache-digest-db-disk-sha db) k v))
+                         (cache-digest-db-new-sha db))
+          (hash-for-each (lambda (k v) (hash-put! (cache-digest-db-disk-deps db) k v))
+                         (cache-digest-db-new-deps db))
+          (set! (cache-digest-db-dirty? db) #f)))
+      (let* ((seq-box (vector-ref ctx 3))
+             (seq (begin (set-box! seq-box (fx1+ (unbox seq-box))) (unbox seq-box)))
+             (dst (path-expand +gxtest-digest-db-file+ cache-dir))
+             (tmp (string-append dst ".tmp." (number->string (getpid)) "." (number->string seq)))
+             (moved? #f))
+        (unwind-protect
+          (begin
+            (call-with-output-file tmp
+              (lambda (port)
+                (write (list +gxtest-digest-db-version+
+                             (hash->list (cache-digest-db-disk-sha db))
+                             (hash->list (cache-digest-db-disk-deps db)))
+                       port)
+                (newline port)
+                (force-output port)))
+            (rename-file tmp dst #t)
+            (set! moved? #t))
+          (when (and (not moved?) (file-exists? tmp))
+            (with-catch void (lambda () (delete-file tmp)))))))))
 
 ;; Single-flight Completion-backed memoization cell `(cons mutex hash-table)` for
 ;; SMP `parallel-map` cache-key evaluation (Model 29 `inv_SingleFlightAtMostOnce`,
@@ -264,7 +376,7 @@
      (else
       (cdr entry)))))
 
-(def (make-cache-context)
+(def (make-cache-context (cache-dir :? :string := #f))
   ;; Memoization tables shared across all test files in one gxtest invocation:
   ;;   0: file-sha256 cache (norm-path -> hex-string)
   ;;   1: dir-pkg cache     (dir -> package-prefix or #f)
@@ -278,18 +390,21 @@
   ;;   9: norm-path cache   (path -> normalized-path)
   ;;  10: rel-resolve cache ((cons cur-dir rel-str) -> norm-path or #f)
   ;;  11: ssi-merkle cache  (norm-ssi -> Merkle DAG closure hex digest or #f)
+  ;;  12: digest-db         (persistent Dune stat-keyed digest & dep DB)
   (let* ((dirs (let* ((lp (load-path))
                       (hlib (path-expand "lib" (gerbil-home)))
                       (all (if (member hlib lp) lp (append lp [hlib]))))
                  (filter (lambda (d) (and (string? d) (file-exists? d))) all)))
+         (db (and cache-dir (load-cache-digest-db cache-dir)))
          (file-cache (make-cache-memo 'gxtest-sha256))
+         (norm-cache (make-cache-memo 'gxtest-norm))
          (gerbil-bin (path-expand "~~bin/gerbil"))
          (rt-digest
           (let (d (Digest::sha256))
             (digest-update! d (string->utf8 (gerbil-version-string)))
             (digest-update! d #u8(0))
             (when (and (file-exists? gerbil-bin) (eq? (file-type gerbil-bin) 'regular))
-              (digest-update! d (string->utf8 (cache-sha256-file file-cache gerbil-bin))))
+              (digest-update! d (string->utf8 (cache-sha256-file file-cache gerbil-bin db norm-cache))))
             (hex-encode (digest-final! d)))))
     (vector file-cache
             (make-cache-memo 'gxtest-pkg)
@@ -300,22 +415,32 @@
             (make-cache-memo 'gxtest-art)
             (make-cache-memo 'gxtest-dir)
             (make-cache-memo 'gxtest-lib-res #t)
-            (make-cache-memo 'gxtest-norm)
+            norm-cache
             (make-cache-memo 'gxtest-rel-res)
-            (make-cache-memo 'gxtest-merkle))))
+            (make-cache-memo 'gxtest-merkle)
+            db)))
 
 (def (cache-normalize-path norm-cell (path : :string))
   (cache-memo-ref-or-compute! norm-cell path
     (lambda () (path-normalize path))))
 
-(def (cache-sha256-file file-cell (path : :string))
-  (let (npath (path-normalize path))
+(def (cache-sha256-file file-cell (path : :string) (db :? cache-digest-db := #f) (norm-cell #f))
+  (let (npath (if norm-cell (cache-normalize-path norm-cell path) (path-normalize path)))
     (cache-memo-ref-or-compute! file-cell npath
       (lambda ()
-        (using (reader (open-file-reader npath) : Reader)
-          (unwind-protect
-            (hex-encode (digest-from-reader! (Digest::sha256) reader))
-            (reader.close)))))))
+        (if db
+          (let (st (cache-stat-key npath))
+            (or (cache-digest-db-lookup-sha db npath st)
+                (let (sha (using (reader (open-file-reader npath) : Reader)
+                            (unwind-protect
+                              (hex-encode (digest-from-reader! (Digest::sha256) reader))
+                              (reader.close))))
+                  (cache-digest-db-record-sha! db npath st sha)
+                  sha)))
+          (using (reader (open-file-reader npath) : Reader)
+            (unwind-protect
+              (hex-encode (digest-from-reader! (Digest::sha256) reader))
+              (reader.close))))))))
 
 (def (cache-file-stat-sig (path : :string))
   (let (fi (file-info path))
@@ -512,19 +637,20 @@
 ;; Collect implementation artifacts for a compiled library module (.ssi, .ssxi.ss,
 ;; .scm, ~0.scm, ~1.scm..., static/<mangled>.scm, and compiled object stat sigs)
 ;; so body-only Early Cutoff edits ALWAYS invalidate affected tests (Model 25).
-(def (cache-module-artifacts file-cache art-cell dir-cell (ssi-path : :string) (root-dir : :string))
-  (let (nssi (path-normalize ssi-path))
+(def (cache-module-artifacts file-cache art-cell dir-cell (ssi-path : :string) (root-dir : :string)
+                             (db :? cache-digest-db := #f) (norm-cell #f))
+  (let (nssi (if norm-cell (cache-normalize-path norm-cell ssi-path) (path-normalize ssi-path)))
     (cache-memo-ref-or-compute! art-cell nssi
       (lambda ()
-        (let* ((nroot (path-expand "" (path-normalize root-dir)))
+        (let* ((nroot (path-expand "" (if norm-cell (cache-normalize-path norm-cell root-dir) (path-normalize root-dir))))
                (base (path-strip-extension nssi))
                (dir (path-directory nssi))
                (stem (path-strip-directory base))
                (phase-pfx (string-append stem "~"))
-               (entries (list (cons nssi (cache-sha256-file file-cache nssi)))))
+               (entries (list (cons nssi (cache-sha256-file file-cache nssi db norm-cell)))))
           (let (ssxi (string-append base ".ssxi.ss"))
             (when (file-exists? ssxi)
-              (set! entries (cons (cons ssxi (cache-sha256-file file-cache ssxi)) entries))))
+              (set! entries (cons (cons ssxi (cache-sha256-file file-cache ssxi db norm-cell)) entries))))
           (when (file-exists? dir)
             (for-each
               (lambda (name)
@@ -532,7 +658,7 @@
                  ((or (string=? name (string-append stem ".scm"))
                       (and (string-prefix? phase-pfx name) (string-suffix? ".scm" name)))
                   (let (full (path-expand name dir))
-                    (set! entries (cons (cons full (cache-sha256-file file-cache full)) entries))))
+                    (set! entries (cons (cons full (cache-sha256-file file-cache full db norm-cell)) entries))))
                  ((or (string-prefix? (string-append stem ".o") name)
                       (and (string-prefix? phase-pfx name)
                            (let (ix (string-index name #\.))
@@ -549,16 +675,25 @@
                    (static-scm (path-expand (string-append mangled ".scm") static-dir))
                    (static-o (path-expand (string-append mangled ".o") static-dir)))
               (when (file-exists? static-scm)
-                (set! entries (cons (cons static-scm (cache-sha256-file file-cache static-scm)) entries)))
+                (set! entries (cons (cons static-scm (cache-sha256-file file-cache static-scm db norm-cell)) entries)))
               (when (file-exists? static-o)
                 (set! entries (cons (cons static-o (cache-file-stat-sig static-o)) entries)))))
           entries)))))
 
-(def (cache-read-file-deps/memo deps-cell (nf : :string))
+(def (cache-read-file-deps/memo deps-cell (nf : :string) (db :? cache-digest-db := #f))
   (let (hit (cache-memo-ref-or-compute! deps-cell nf
               (lambda ()
-                (let-values (((imports includes) (cache-read-file-deps nf)))
-                  (and imports (cons imports includes))))))
+                (if db
+                  (let* ((st (cache-stat-key nf))
+                         (db-hit (cache-digest-db-lookup-deps db nf st)))
+                    (if db-hit
+                      (cdr db-hit)
+                      (let-values (((imports includes) (cache-read-file-deps nf)))
+                        (let (val (and imports (cons imports includes)))
+                          (cache-digest-db-record-deps! db nf st val)
+                          val))))
+                  (let-values (((imports includes) (cache-read-file-deps nf)))
+                    (and imports (cons imports includes)))))))
     (if hit (values (car hit) (cdr hit)) (values #f #f))))
 
 (def (cache-resolve-library/memo res-cell norm-cell (dirs : :list) (lib-sym : :symbol))
@@ -611,13 +746,14 @@
            (norm-tbl (vector-ref ctx 9))
            (rel-tbl (vector-ref ctx 10))
            (merkle-tbl (vector-ref ctx 11))
+           (db (vector-ref ctx 12))
            (next-stack (cons nssi active-stack)))
       (cache-memo-ref-or-compute! merkle-tbl nssi
         (lambda ()
-          (let-values (((imports includes) (cache-read-file-deps/memo deps-tbl nssi)))
+          (let-values (((imports includes) (cache-read-file-deps/memo deps-tbl nssi db)))
             (if (not imports)
               #f
-              (let ((records (cache-module-artifacts file-cache art-tbl dir-tbl nssi root-dir))
+              (let ((records (cache-module-artifacts file-cache art-tbl dir-tbl nssi root-dir db norm-tbl))
                     (invalid? #f)
                     (cur-dir (path-directory nssi)))
                 (def (add-rec! tag val)
@@ -628,7 +764,7 @@
                       (let (inc-path (path-expand inc cur-dir))
                         (if (and (file-exists? inc-path) (eq? (file-type inc-path) 'regular))
                           (let (ninc (cache-normalize-path norm-tbl inc-path))
-                            (add-rec! (string-append "inc:" ninc) (cache-sha256-file file-cache ninc)))
+                            (add-rec! (string-append "inc:" ninc) (cache-sha256-file file-cache ninc db norm-tbl)))
                           (set! invalid? #t)))))
                   includes)
                 (for-each
@@ -647,14 +783,14 @@
                                     (add-rec! (string-append "merkle:" dep-path) md)
                                     (set! invalid? #t)))
                                 (add-rec! (string-append "src:" dep-path)
-                                          (cache-sha256-file file-cache dep-path))))
+                                          (cache-sha256-file file-cache dep-path db norm-tbl))))
                             (add-rec! (string-append "unresolved:" (symbol->string sp)) "missing"))))
                        (else
                         (let* ((rstr (if (symbol? sp) (symbol->string sp) sp))
                                (src (cache-resolve-relative/memo rel-tbl norm-tbl cur-dir rstr)))
                           (if src
                             (begin
-                              (add-rec! (string-append "rel:" src) (cache-sha256-file file-cache src))
+                              (add-rec! (string-append "rel:" src) (cache-sha256-file file-cache src db norm-tbl))
                               (alet (pkg (cache-dir-package pkg-tbl (path-directory src)))
                                 (let* ((stem (path-strip-extension (path-strip-directory src)))
                                        (lib-sym (string->symbol (string-append ":" pkg "/" stem)))
@@ -682,6 +818,7 @@
          (res-tbl (vector-ref ctx 8))
          (norm-tbl (vector-ref ctx 9))
          (rel-tbl (vector-ref ctx 10))
+         (db (vector-ref ctx 12))
          (nfile (and (file-exists? file) (cache-normalize-path norm-tbl file))))
     (if (not nfile)
       #f
@@ -704,8 +841,8 @@
                         (add-record! (string-append "merkle:" nf) md)
                         (set! invalid? #t)))
                     (begin
-                      (add-record! nf (cache-sha256-file file-cache nf))
-                      (let-values (((imports includes) (cache-read-file-deps/memo deps-tbl nf)))
+                      (add-record! nf (cache-sha256-file file-cache nf db norm-tbl))
+                      (let-values (((imports includes) (cache-read-file-deps/memo deps-tbl nf db)))
                         (if (not imports)
                           (set! invalid? #t)
                           (let (cur-dir (path-directory nf))
@@ -749,7 +886,7 @@
             (for-each
               (lambda (fix)
                 (add-record! (string-append "fixture:" fix)
-                             (cache-sha256-file file-cache fix)))
+                             (cache-sha256-file file-cache fix db norm-tbl)))
               (cache-collect-support-fixtures nfile))
             (let ((sorted-feats (list-sort string<? (map symbol->string features))))
               (cache-hash-records
@@ -800,7 +937,7 @@
   => :fixnum
   (ensure-smp-test-runtime! cores)
   (def all-files (collect-files args))
-  (def cache-ctx (and incremental? (make-cache-context)))
+  (def cache-ctx (and incremental? (make-cache-context cache-dir)))
   (def file-keys (make-hash-table))
   (def cached-count 0)
   (def ran-count 0)
@@ -823,6 +960,7 @@
                          (let ((key (compute-test-cache-key file filter features global? isolate? cache-ctx)))
                            (vector file key (cache-receipt-hit? cache-dir key))))
                        all-files))))
+              (save-cache-context-db! cache-ctx cache-dir)
               (let lp ((rest evaluated) (run []))
                 (match rest
                   ([entry . tail]
@@ -1218,27 +1356,30 @@
 (def (run-tests args filter features verbosity
                 (global? #f) (incremental? #f) (cache-dir (default-gxtest-cache-dir)))
   (def all-files (collect-files args))
-  (def cache-ctx (and incremental? (make-cache-context)))
+  (def cache-ctx (and incremental? (make-cache-context cache-dir)))
   (def file-keys (make-hash-table))
   (def cached-count 0)
   (def files
     (if (not incremental?)
       all-files
-      (let lp ((rest all-files) (run []))
-        (match rest
-          ([file . tail]
-           (let (key (compute-test-cache-key file filter features global? #f cache-ctx))
-             (when key
-               (hash-put! file-keys file key))
-             (if (cache-receipt-hit? cache-dir key)
-               (begin
-                 (set! cached-count (fx1+ cached-count))
-                 (when (fx> verbosity VERBOSITY-QUIET)
-                   (displayln "[" file "] [cached] OK")
-                   (force-output))
-                 (lp tail run))
-               (lp tail (cons file run)))))
-          (else (reverse run))))))
+      (let (run
+            (let lp ((rest all-files) (run []))
+              (match rest
+                ([file . tail]
+                 (let (key (compute-test-cache-key file filter features global? #f cache-ctx))
+                   (when key
+                     (hash-put! file-keys file key))
+                   (if (cache-receipt-hit? cache-dir key)
+                     (begin
+                       (set! cached-count (fx1+ cached-count))
+                       (when (fx> verbosity VERBOSITY-QUIET)
+                         (displayln "[" file "] [cached] OK")
+                         (force-output))
+                       (lp tail run))
+                     (lp tail (cons file run)))))
+                (else (reverse run)))))
+        (save-cache-context-db! cache-ctx cache-dir)
+        run)))
   (def (display-test-result result)
     (if (test-result-ok? result)
       (begin

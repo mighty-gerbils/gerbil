@@ -775,4 +775,61 @@
                           (run-cli directory ["--cache-dir" cache-dir
                                               "-q" "-D" "extra" "a-test.ss"])))
               (check st7 => 0)
-              (check (pregexp-match "gxtest cached:" out7) => #f))))))))
+              (check (pregexp-match "gxtest cached:" out7) => #f))))))
+
+    (test-case "persistent Dune stat digest-db accelerates warm hits and enforces 1s mtime race-window guard"
+      (call-with-temporary-directory "gxtest-digest-db-"
+        (lambda (directory)
+          (let ((cache-dir (path-expand "cache" directory))
+                (fix-dir (path-expand "race-test" directory)))
+            (create-directory fix-dir)
+            (call-with-output-file (path-expand "val.txt" fix-dir)
+              (lambda (p) (display "v1" p)))
+            (write-fixture directory "race-test.ss"
+              `((import :std/test)
+                (export race-test)
+                (def race-test
+                  (test-suite "race"
+                    (test-case "reads fixture"
+                      (let (s (call-with-input-file ,(path-expand "val.txt" fix-dir)
+                                (lambda (p) (read-line p #f))))
+                        (check s => "v1")))))))
+            ;; 1. Immediate run while val.txt is < 1s old (inside Dune race window):
+            ;;    must pass, and MUST NOT persist unstable recent entries that could
+            ;;    cause a false hit on a rapid same-second same-size overwrite.
+            (let-values (((st1 _)
+                          (run-cli directory ["--cache-dir" cache-dir
+                                              "-q" "race-test.ss"])))
+              (check st1 => 0))
+            ;; Immediately overwrite with same-size "v2" (within race window):
+            ;; MUST detect content change and fail instead of false-hitting cache!
+            (call-with-output-file [path: (path-expand "val.txt" fix-dir)
+                                    create: 'maybe truncate: #t]
+              (lambda (p) (display "v2" p)))
+            (let-values (((st2 out2)
+                          (run-cli directory ["--cache-dir" cache-dir
+                                              "-q" "race-test.ss"])))
+              (check (not (zero? st2)) => #t)
+              (check (pregexp-match "gxtest cached:" out2) => #f))
+            ;; 2. Restore "v1", wait > 1.1s so files leave the Dune race window,
+            ;;    then verify digest-db.v1 is persisted atomically and warm run hits cache.
+            (call-with-output-file [path: (path-expand "val.txt" fix-dir)
+                                    create: 'maybe truncate: #t]
+              (lambda (p) (display "v1" p)))
+            (thread-sleep! 1.15)
+            (let-values (((st3 _)
+                          (run-cli directory ["--cache-dir" cache-dir
+                                              "-q" "race-test.ss"])))
+              (check st3 => 0))
+            (let ((db-path (path-expand "digest-db.v1" cache-dir)))
+              (check (file-exists? db-path) => #t)
+              (let ((db-data (call-with-input-file db-path read)))
+                (check (and (pair? db-data) (eq? (car db-data) 'gxtest-digest-db-v1)) => #t))
+              ;; Warm hit using persisted digest-db.v1 (and zero DB rewrite on clean warm run)
+              (let ((db-mtime0 (time->seconds (file-info-last-modification-time (file-info db-path)))))
+                (let-values (((st4 out4)
+                              (run-cli directory ["--cache-dir" cache-dir
+                                                  "-q" "race-test.ss"])))
+                  (check st4 => 0)
+                  (check (and (pregexp-match "gxtest cached: 1 cached, 0 executed" out4) #t) => #t)
+                  (check (time->seconds (file-info-last-modification-time (file-info db-path))) => db-mtime0))))))))))

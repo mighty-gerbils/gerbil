@@ -420,22 +420,53 @@ namespace: gx
                  (lambda () (hash-get __module-registry npath))))
           (import-source npath))))))
 
-;; Resolve a source file's module id without expanding its body when it uses
-;; standard S-expression headers; custom # readers fall back to core-import-module.
+;; Resolve a source file's module id from its header (`prelude:` / `package:` /
+;; `namespace:` or `#lang <prelude> [package: ...]`) without reading or expanding
+;; the module body; non-`#lang` custom `#` readers fall back to core-import-module.
 (def (core-read-module-id rpath)
-  (let* ((path (core-resolve-module-path rpath))
-         (head (call-with-input-source-file path
-                 (lambda (port)
-                   (if (eqv? (peek-char port) #\#)
-                     #f
-                     (read-syntax port))))))
+  (def (pkg->string obj)
     (cond
-     ((not head) (expander-context-id (core-import-module path)))
-     ((memq (stx-e head) '(prelude: namespace: package:))
-      (let-values (((pre id ns body) (core-read-module path))) id))
-     (else
-      (let-values (((pre ns pkg) (core-read-module-package path #f #f)))
-        (core-module-package-id path pkg))))))
+     ((string? obj) obj)
+     ((symbol? obj) (symbol->string obj))
+     (else #f)))
+  (let* ((path (core-resolve-module-path rpath))
+         (header-info
+          (call-with-input-source-file path
+            (lambda (port)
+              (if (eqv? (peek-char port) #\#)
+                (let* ((head (read-line port))
+                       (ix (and (string? head) (string-index head #\space))))
+                  (if (and ix (equal? (substring head 0 ix) "#lang"))
+                    (let* ((rest (substring head (fx1+ ix) (string-length head)))
+                           (args (call-with-input-string rest (cut read-all <> read))))
+                      (match args
+                        ([_ . kw]
+                         (cons 'pkg (pkg->string (pgetq package: kw))))
+                        (else 'fallback)))
+                    'fallback))
+                (let lp ((pkg #f))
+                  (let (tok (read-syntax port))
+                    (cond
+                     ((eof-object? tok) (cons 'pkg pkg))
+                     ((eq? (stx-e tok) package:)
+                      (let (val (read-syntax port))
+                        (if (eof-object? val)
+                          'fallback
+                          (lp (let (e (stx-e val))
+                                (and e (pkg->string e)))))))
+                     ((memq (stx-e tok) '(prelude: namespace:))
+                      (let (val (read-syntax port))
+                        (if (eof-object? val)
+                          'fallback
+                          (lp pkg))))
+                     (else (cons 'pkg pkg))))))))))
+    (if (pair? header-info)
+      (let ((pkg (cdr header-info)))
+        (if pkg
+          (core-module-package-id path pkg)
+          (let-values (((pre ns pkg) (core-read-module-package path #f #f)))
+            (core-module-package-id path pkg))))
+      (expander-context-id (core-import-module path)))))
 
 (def (core-module-package-id path pkg)
   (let* ((path-id (core-module-path->namespace path))

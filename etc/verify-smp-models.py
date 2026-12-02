@@ -1090,6 +1090,12 @@ def verify_tlc_profile(
         {},
         suffix,
     )
+    dune_db_qnt = instantiate_model(
+        tmp_dir,
+        "dune_stat_digest_db_and_lang_fastpath",
+        {},
+        suffix,
+    )
 
     n_tag = f"nursery[{params.label},scopes={params.nursery_peers + 1}]"
     c_tag = f"connpool[{params.label},w={params.connpool_workers},cap={params.connpool_cap}]"
@@ -1467,6 +1473,20 @@ def verify_tlc_profile(
         ):
             ok &= run_tlc(det_bundle_qnt, db_tag, neg_init, "safe", expect_fail=True)
 
+    # 31. Dune persistent stat-keyed digest DB & #lang / zero-thread make fast-path
+    dn_tag = f"dune_stat_db_lang_fp[{params.label}]"
+    ok &= run_tlc(dune_db_qnt, dn_tag, "initFixed", "safe")
+    if run_negatives:
+        for neg_init in (
+            "initBug_NoMtimeRaceWindowGuard",
+            "initBug_IgnoreSizeOrInodeInStatKey",
+            "initBug_NonAtomicDbWrite",
+            "initBug_LangFastpathIgnoresReader",
+            "initBug_ZeroThreadFastpathSkipsDepNewer",
+            "initBug_PersistUnstableRecentEntry",
+        ):
+            ok &= run_tlc(dune_db_qnt, dn_tag, neg_init, "safe", expect_fail=True)
+
     return ok
 
 
@@ -1503,6 +1523,7 @@ def verify_oversub_sim(tmp_dir: Path, params: ModelParams) -> bool:
         ("actor_smp_test_runner", {"N_WORKERS": params.incr_test_workers, "N_TESTS": 4}, f"actor_smp_test_runner[{params.label},w={params.incr_test_workers},t=4]", max(120, params.incr_test_workers * 12)),
         ("merkle_singleflight_cache_and_make_nursery", {"N_VPS": params.incr_test_workers}, f"merkle_singleflight_make[{params.label},vps={params.incr_test_workers}]", max(120, params.incr_test_workers * 10)),
         ("deterministic_smp_expansion_and_bundle_scan", {}, f"det_smp_expand_bundle[{params.label}]", 120),
+        ("dune_stat_digest_db_and_lang_fastpath", {}, f"dune_stat_db_lang_fp[{params.label}]", 120),
     ]
     for base, consts, label, steps in specs:
         inst = instantiate_model(tmp_dir, base, consts, "sim")
@@ -1557,7 +1578,7 @@ def main() -> int:
         ok &= verify_oversub_sim(tmp_dir, sim)
 
     if ok:
-        print(f"ALL_30_PARAMETERIZED_SMP_FORMAL_MODELS_AND_147_CONTROLS_PASSED (cores={cores})", flush=True)
+        print(f"ALL_31_PARAMETERIZED_SMP_FORMAL_MODELS_AND_153_CONTROLS_PASSED (cores={cores})", flush=True)
         return 0
     return 1
 
