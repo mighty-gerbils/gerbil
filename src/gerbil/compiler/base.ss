@@ -181,7 +181,10 @@ namespace: gxc
   (let (n (next-compile-local-counter!))
     (if n
       (make-symbol prefix "$" (number->string n))
-      (make-symbol (gensym prefix)))))
+      (let (name (core-module-next-gensym-suffix! prefix))
+        (if name
+          (string->symbol name)
+          (make-symbol (gensym prefix)))))))
 
 (def (generate-compiler-lifted-id sym (suffix ""))
   (let* ((base (if (interned-symbol? sym)

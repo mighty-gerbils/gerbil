@@ -11,7 +11,17 @@ namespace: gxc
         "base" "optimize-base")
 (export #t ast-rules ast-case
         syntax with-syntax with-syntax*
-        (import: "../core" "../core/expander" "../expander" "optimize-base"))
+        (rename: ssxi-gensym gensym)
+        (except-out
+         (import: "../core" "../core/expander" "../expander" "optimize-base")
+         gensym))
+
+;; Deterministic per-module gensym for .ssxi.ss declare-inline rules under SMP
+;; compilation (Model 30): routes through current-compile-local-counter instead
+;; of Gambit's process-global gensym counter.
+(def (ssxi-gensym (prefix 'g))
+  (string->uninterned-symbol
+   (symbol->string (generate-compiler-temporary prefix))))
 
 (defrules declare-type ()
   ((_ symbol type-expr)

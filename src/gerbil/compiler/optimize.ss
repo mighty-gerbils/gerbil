@@ -258,32 +258,48 @@ namespace: gxc
          (modid-str (symbol->string modid)))
     (if (or (string-prefix? "gerbil/runtime" modid-str)
             (string-prefix? "gerbil/core" modid-str))
-      ;; don't laod the runtime when building core or itself, as it can
+      ;; don't load the runtime when building core or itself, as it can
       ;; create a vicious bootstrap cycle because of forward references
       (for-each load-it!
                 '(gerbil/builtin
                   gerbil/builtin-inline-rules))
-      (for-each load-it!
-                '(gerbil/builtin
-                  gerbil/builtin-inline-rules
-                  gerbil/runtime/gambit
-                  gerbil/runtime/util
-                  gerbil/runtime/table
-                  gerbil/runtime/control
-                  gerbil/runtime/system
-                  gerbil/runtime/c3
-                  gerbil/runtime/mop
-                  gerbil/runtime/mop-system-classes
-                  gerbil/runtime/error
-                  gerbil/runtime/interface
-                  gerbil/runtime/hash
-                  gerbil/runtime/thread
-                  gerbil/runtime/syntax
-                  gerbil/runtime/eval
-                  gerbil/runtime/repl
-                  gerbil/runtime/loader
-                  gerbil/runtime/init
-                  gerbil/runtime)))))
+      (begin
+        (for-each load-it!
+                  '(gerbil/builtin
+                    gerbil/builtin-inline-rules
+                    gerbil/runtime/gambit
+                    gerbil/runtime/util
+                    gerbil/runtime/table
+                    gerbil/runtime/control
+                    gerbil/runtime/system
+                    gerbil/runtime/c3
+                    gerbil/runtime/mop
+                    gerbil/runtime/mop-system-classes
+                    gerbil/runtime/error
+                    gerbil/runtime/interface
+                    gerbil/runtime/hash
+                    gerbil/runtime/thread
+                    gerbil/runtime/syntax
+                    gerbil/runtime/eval
+                    gerbil/runtime/repl
+                    gerbil/runtime/loader
+                    gerbil/runtime/init
+                    gerbil/runtime))
+        ;; Pre-load expander ssxi for modules above gerbil/expander so phi>=1
+        ;; references to :gerbil/core expander exports (e.g. gx#raise-syntax-error)
+        ;; optimize identically regardless of SMP compilation order.
+        (unless (string-prefix? "gerbil/expander" modid-str)
+          (for-each load-it!
+                    '(gerbil/expander/common
+                      gerbil/expander/stx
+                      gerbil/expander/core
+                      gerbil/expander/top
+                      gerbil/expander/module
+                      gerbil/expander/compile
+                      gerbil/expander/root
+                      gerbil/expander/stxcase
+                      gerbil/expander/init
+                      gerbil/expander)))))))
 
 (def (optimizer-load-ssxi-deps ctx)
   (def deps

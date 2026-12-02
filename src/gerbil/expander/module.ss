@@ -1205,7 +1205,12 @@ namespace: gx
        (let* ((current-ctx (current-expander-context))
               (current-phi (current-export-expander-phi))
               (phi-ctx     (core-context-shift current-ctx current-phi))
-              (phi-bind    (hash->list (&expander-context-table phi-ctx))))
+              (phi-bind    (list-sort
+                            (lambda (a b)
+                              (let ((ka (car a)) (kb (car b)))
+                                (string<? (if (symbol? ka) (symbol->string ka) (object->string ka))
+                                          (if (symbol? kb) (symbol->string kb) (object->string kb)))))
+                            (hash->list (&expander-context-table phi-ctx)))))
          (let lp ((bind-rest phi-bind) (set []))
            (match bind-rest
              ([[key . bind] . bind-rest]
