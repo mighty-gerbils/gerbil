@@ -1009,8 +1009,11 @@ namespace: gxc
          (lp rest ids impls (cons clause clauses))
          (ast-case clause ()
            ((hd . body)
-            (let* ((id (make-symbol (stx-e id) "__" (length clauses)
-                                    (if gensym? (gensym '__) "")))
+            (let* ((id (if gensym?
+                         (generate-compiler-lifted-id
+                          (stx-e id)
+                          (string-append "__" (number->string (length clauses))))
+                         (make-symbol (stx-e id) "__" (length clauses))))
                    (id (core-quote-syntax id (stx-source stx)))
                    (impl
                     (xform-wrap-source
@@ -1178,7 +1181,7 @@ namespace: gxc
                  (opt-lambda-expr? #'expr))
             (ast-case #'expr ()
               ((_ (((xid) lambda-expr)) case-lambda-expr)
-               (let* ((lambda-id (make-symbol (stx-e #'id) (gensym '__)))
+               (let* ((lambda-id (generate-compiler-lifted-id (stx-e #'id)))
                       (lambda-id (core-quote-syntax lambda-id (stx-source stx)))
                       (_ (core-bind-runtime! lambda-id))
                       (new-case-lambda-expr
@@ -1212,11 +1215,11 @@ namespace: gxc
               ((_ (((get-kws) (_ (((main) main-impl)) get-kws-impl)))
                   kw-dispatch)
                (let* ((get-kws-id
-                       (make-symbol (stx-e #'id) (gensym '__)))
+                       (generate-compiler-lifted-id (stx-e #'id)))
                       (get-kws-id
                        (core-quote-syntax get-kws-id (stx-source stx)))
                       (main-id
-                       (make-symbol (stx-e #'id) (gensym '__)))
+                       (generate-compiler-lifted-id (stx-e #'id)))
                       (main-id
                        (core-quote-syntax main-id (stx-source stx)))
                       (_ (core-bind-runtime! get-kws-id))
@@ -1313,7 +1316,7 @@ namespace: gxc
                  (opt-lambda-expr? #'expr))
             (ast-case #'expr ()
               ((_ (((xid) lambda-expr)) case-lambda-expr)
-               (let* ((lambda-id (make-symbol (stx-e #'id) (gensym '__)))
+               (let* ((lambda-id (generate-compiler-lifted-id (stx-e #'id)))
                       (lambda-id (core-quote-syntax lambda-id (stx-source stx)))
                       (_ (core-bind-runtime! lambda-id))
                       (new-case-lambda-expr
@@ -1328,11 +1331,11 @@ namespace: gxc
               ((_ (((get-kws) (_ (((main) main-impl)) get-kws-impl)))
                   kw-dispatch)
                (let* ((get-kws-id
-                       (make-symbol (stx-e #'id) (gensym '__)))
+                       (generate-compiler-lifted-id (stx-e #'id)))
                       (get-kws-id
                        (core-quote-syntax get-kws-id (stx-source stx)))
                       (main-id
-                       (make-symbol (stx-e #'id) (gensym '__)))
+                       (generate-compiler-lifted-id (stx-e #'id)))
                       (main-id
                        (core-quote-syntax main-id (stx-source stx)))
                       (_ (core-bind-runtime! get-kws-id))

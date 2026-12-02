@@ -70,7 +70,7 @@ namespace: gxc
 ;;; apply-generate-method-specializers
 (def (generate-method-specializers-define-values% self stx)
   (def (generate-method-bind $klass $method-table id $id)
-    (let ($tmp (make-symbol (gensym '__method)))
+    (let ($tmp (generate-compiler-temporary '__method))
       [[$id]
        ['%#call ['%#ref 'make-promise]
                 ['%#lambda []
@@ -86,7 +86,7 @@ namespace: gxc
                                                      ['%#quote id]]]]]]]))
 
   (def (generate-slot-bind $klass id $id)
-    (let ($tmp (make-symbol (gensym '__slot)))
+    (let ($tmp (generate-compiler-temporary '__slot))
       [[$id]
        ['%#let-values [[[$tmp]
                         ['%#call ['%#ref 'class-slot-offset]
@@ -147,14 +147,22 @@ namespace: gxc
                                  (specializer-id (core-quote-syntax id (stx-source stx))))
                             (core-bind-runtime! specializer-id)
                             specializer-id))
-                         ($klass (make-symbol (gensym '__klass)))
-                         ($method-table (make-symbol (gensym '__method-table)))
-                         (methods (hash-keys method-calls))
-                         ($methods (map (lambda (id) (make-symbol "__" (gensym id))) methods))
+                         ($klass (generate-compiler-temporary '__klass))
+                         ($method-table (generate-compiler-temporary '__method-table))
+                         (methods (list-sort (lambda (a b)
+                                               (string<? (symbol->string a) (symbol->string b)))
+                                             (hash-keys method-calls)))
+                         ($methods (map (lambda (id)
+                                          (generate-compiler-temporary (make-symbol "__" id)))
+                                        methods))
                          (_ (for-each (cut hash-put! method-calls <> <>) methods $methods))
                          (methods-bind (map (cut generate-method-bind $klass $method-table <> <>) methods $methods))
-                         (slots (hash-keys slot-refs))
-                         ($slots (map (lambda (id) (make-symbol "__" (gensym id))) slots))
+                         (slots (list-sort (lambda (a b)
+                                             (string<? (symbol->string a) (symbol->string b)))
+                                           (hash-keys slot-refs)))
+                         ($slots (map (lambda (id)
+                                        (generate-compiler-temporary (make-symbol "__" id)))
+                                      slots))
                          (_ (for-each (cut hash-put! slot-refs <> <>) slots $slots))
                          (slots-bind (map (cut generate-slot-bind $klass <> <>) slots $slots))
                          bind ...)

@@ -402,7 +402,7 @@ namespace: gxc
         (cond
          (klass.constructor
           => (lambda (ctor)
-               (let (($obj (make-symbol (gensym '__obj)))
+               (let (($obj (generate-compiler-temporary '__obj))
                      (ctor-impl (!class-lookup-method klass ctor)))
                  (xform-wrap-source
                   ['%#let-values [[[$obj] inline-make-object]]
@@ -411,7 +411,7 @@ namespace: gxc
                                     (xform-wrap-apply
                                      ['%#call ['%#ref ctor-impl] ['%#ref $obj] args ...]
                                      stx ctx)
-                                    (let ($ctor (make-symbol (gensym '__constructor)))
+                                    (let ($ctor (generate-compiler-temporary '__constructor))
                                       ['%#let-values [[[$ctor]
                                                        ['%#call ['%#ref 'direct-method-ref] ['%#ref self.id] ['%#ref $obj] ['%#quote ctor]]]]
                                                      ['%#if ['%#ref $ctor]
@@ -421,7 +421,7 @@ namespace: gxc
                   stx))))
          (klass.metaclass
           => (lambda (metaclass)
-               (let* (($obj (make-symbol (gensym '__obj)))
+               (let* (($obj (generate-compiler-temporary '__obj))
                       (metakons
                        (!class-lookup-method (optimizer-resolve-class stx metaclass)
                                              'instance-init!)))
@@ -446,7 +446,7 @@ namespace: gxc
             (raise-compile-error "illegal struct constructor application; arity mismatch"
                                  stx self.id klass.fields)))
          (else
-          (let ($obj (make-symbol (gensym '__obj)))
+          (let ($obj (generate-compiler-temporary '__obj))
             (let lp ((rest args) (initializers []))
               (ast-case rest (%#quote)
                 (((%#quote kw) expr . rest)
@@ -529,7 +529,7 @@ namespace: gxc
                      stx)))
               (self.checked?
                (xform-wrap-source
-                (let ($obj (make-symbol (gensym '__obj)))
+                (let ($obj (generate-compiler-temporary '__obj))
                   ['%#let-values [[[$obj] object]]
                                  ['%#if ['%#struct-direct-instance?
                                          ['%#quote klass.id]
@@ -599,7 +599,7 @@ namespace: gxc
                      stx)))
               (self.checked?
                (xform-wrap-source
-                (let ($obj (make-symbol (gensym '__obj)))
+                (let ($obj (generate-compiler-temporary '__obj))
                   ['%#let-values [[[$obj] object]]
                                  ['%#if ['%#struct-direct-instance?
                                          ['%#quote klass.id]
@@ -683,9 +683,9 @@ namespace: gxc
                  (xform-wrap-apply
                   ['%#call ['%#ref main] ['%#quote #f] xargs ... pargs ...]
                   stx ctx))
-               (let* ((kwt (make-symbol (gensym '__kwt)))
+               (let* ((kwt (generate-compiler-temporary '__kwt))
                       (kwvars
-                       (map (lambda (_) (make-symbol (gensym '__kw)))
+                       (map (lambda (_) (generate-compiler-temporary '__kw))
                             kwargs))
                       (kwbind
                        (map (lambda (kw kwvar) [[kwvar] (cdr kw)])

@@ -26,6 +26,15 @@ namespace: #f
   ((_ release) 2)
   ((_ acquire-release) 3)
   ((_ sequentially-consistent) 4))
+
+;; Native C23 release fence macro (single authority in runtime/util.ss) that
+;; dispatches to `__atomic-fence!` once stage1 runtime/util is linked while
+;; remaining safe during single-threaded stage0 boot-gxi bootstrap compilation.
+(defrules __atomic-fence-release! ()
+  ((_)
+   (let ((fn (##global-var-ref (##make-global-var '__atomic-fence!))))
+     (unless (##unbound? fn)
+       (fn (__memory-order-code release))))))
 (cond-expand
   (,(compilation-target? C)
    (def (__cpu-relax!)

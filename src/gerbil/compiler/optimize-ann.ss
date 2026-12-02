@@ -162,7 +162,7 @@ namespace: gxc
     (foldl (lambda (b r) (cons ['%#ref (car b)] r)) [] bind))
 
   (def (create-block body let-bind bind assert)
-    (let* ((id (make-symbol (gensym '__match)))
+    (let* ((id (generate-compiler-temporary '__match))
            (id (core-quote-syntax id))
            (_ (core-bind-runtime! id))
            (block [id body bind assert])
@@ -807,7 +807,7 @@ namespace: gxc
       [[#f . kont] . rest]))
 
   (parameterize ((current-expander-context (make-local-context)))
-    (let* ((id (make-symbol (gensym '__stx)))
+    (let* ((id (generate-compiler-temporary '__stx))
            (id (core-quote-syntax id))
            (_ (core-bind-runtime! id))
            ((values clauses konts)
@@ -834,7 +834,7 @@ namespace: gxc
 
       ((%#let-values (((tgt tl) (%#call (%#ref split-splice) . args))) body)
        (runtime-identifier=? #'split-splice 'gx#syntax-split-splice)
-       (let* ((id (make-symbol (gensym '__splice)))
+       (let* ((id (generate-compiler-temporary '__splice))
               (id (core-quote-syntax id))
               (_ (core-bind-runtime! id))
               (body (xform-e #'body kont-id kont-box negation-id)))
@@ -895,7 +895,7 @@ namespace: gxc
     (match rest
       ([clause . rest]
        (with ([clause-id . clause-lambda] clause)
-         (let* ((id (make-symbol (gensym '__kont)))
+         (let* ((id (generate-compiler-temporary '__kont))
                 (id (core-quote-syntax id))
                 (_ (core-bind-runtime! id))
                 ((values clause-lambda kont)

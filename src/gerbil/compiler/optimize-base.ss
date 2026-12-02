@@ -14,6 +14,8 @@ namespace: gxc
 
 (def current-compile-optimizer-info
   (make-parameter #f))
+(def current-compile-optimizer-overlay
+  (make-parameter #f))
 (def current-compile-class-methods-overlay
   (make-parameter #f))
 (def current-compile-optimizer-delta
@@ -33,6 +35,61 @@ namespace: gxc
 (defmethod {:init! optimizer-info}
   (lambda (self)
     (struct-instance-init! self (make-hash-table-eq) (make-hash-table-eq) (make-hash-table-eq) (make-hash-table-eq))))
+
+;; Lock-free 64-shard immutable COW snapshot + thread-private overlay (Model 21 v2).
+;; Published shard tables are strictly immutable; readers never acquire locks and
+;; commits COW-clone only the touched shards before an atomic snapshot swap.
+(def +optimizer-shard-count+ 64)
+(def +optimizer-shard-mask+ (fx1- +optimizer-shard-count+))
+(def +optimizer-cleared+ (gensym 'optimizer-cleared))
+(def +shared-optimizer-info-box+ (box #f))
+(def +shared-optimizer-snapshot-box+ (box #f))
+
+(defstruct optimizer-overlay (snapshot type classes methods)
+  final: #t)
+
+(def (make-sharded-table)
+  (let (v (make-vector +optimizer-shard-count+))
+    (let lp ((i 0))
+      (when (fx< i +optimizer-shard-count+)
+        (vector-set! v i (make-hash-table-eq))
+        (lp (fx1+ i))))
+    v))
+
+(def (sharded-get vec key)
+  (hash-get (vector-ref vec (fxand (eq?-hash key) +optimizer-shard-mask+)) key))
+
+(def (sharded-copy-with-updates vec updates)
+  (if (null? updates)
+    vec
+    (let ((buckets (make-hash-table-eq)))
+      (for-each
+       (lambda (kv)
+         (let* ((k (car kv))
+                (idx (fxand (eq?-hash k) +optimizer-shard-mask+)))
+           (hash-put! buckets idx (cons kv (hash-ref buckets idx [])))))
+       updates)
+      (let (new-vec (vector-copy vec))
+        (hash-for-each
+         (lambda (idx kvs)
+           (let (ht (hash-copy (vector-ref vec idx)))
+             (for-each
+              (lambda (kv)
+                (let ((k (car kv)) (v (cdr kv)))
+                  (if (eq? v +optimizer-cleared+)
+                    (hash-remove! ht k)
+                    (hash-put! ht k v))))
+              (reverse kvs))
+             (vector-set! new-vec idx ht)))
+         buckets)
+        new-vec))))
+
+(def (optimizer-overlay-lookup-type ov sym)
+  (let (v (hash-ref (optimizer-overlay-type ov) sym #!void))
+    (cond
+     ((eq? v +optimizer-cleared+) #f)
+     ((not (eq? v #!void)) v)
+     (else (sharded-get (vector-ref (optimizer-overlay-snapshot ov) 0) sym)))))
 
 ;;; optimizer-info: types
 (defstruct !type (id)
@@ -461,47 +518,75 @@ namespace: gxc
   (unless (!type? type)
     (error "bad declaration: expected !type" sym type))
   (verbose "declare-type " sym " " type)
-  (let ((table (if local?
-                 (current-compile-local-type)
-                 (optimizer-info-type (current-compile-optimizer-info))))
+  (let ((ov (and (not local?) (current-compile-optimizer-overlay)))
         (changed? (current-compile-type-changed?)))
-    (when (and changed? (not (unbox changed?)))
-      (let (prev (hash-get table sym))
-        (when (or (not prev)
-                  (not (equal? (optimizer-type-key prev)
-                               (optimizer-type-key type))))
-          (set-box! changed? #t))))
-    (hash-put! table sym type)
-    (unless local?
-      (optimizer-record-delta! ['type sym type]))))
+    (if ov
+      (begin
+        (when (and changed? (not (unbox changed?)))
+          (let (prev (optimizer-overlay-lookup-type ov sym))
+            (when (or (not prev)
+                      (not (equal? (optimizer-type-key prev)
+                                   (optimizer-type-key type))))
+              (set-box! changed? #t))))
+        (hash-put! (optimizer-overlay-type ov) sym type)
+        (optimizer-record-delta! ['type sym type]))
+      (let (table (if local?
+                    (current-compile-local-type)
+                    (optimizer-info-type (current-compile-optimizer-info))))
+        (when (and changed? (not (unbox changed?)))
+          (let (prev (hash-get table sym))
+            (when (or (not prev)
+                      (not (equal? (optimizer-type-key prev)
+                                   (optimizer-type-key type))))
+              (set-box! changed? #t))))
+        (hash-put! table sym type)
+        (unless local?
+          (optimizer-record-delta! ['type sym type]))))))
 
 (def (optimizer-declare-class! sym type)
   (unless (!class? type)
     (error "bad declaration: expected !class" sym type))
-  (let (table (optimizer-info-classes (current-compile-optimizer-info)))
+  (let ((ov (current-compile-optimizer-overlay)))
     (verbose "declare-class " sym " " (struct->list type))
-    (hash-put! table sym type)
-    (hash-put! table type sym)
-    (optimizer-record-delta! ['class sym type])))
+    (let (table (if ov
+                  (optimizer-overlay-classes ov)
+                  (optimizer-info-classes (current-compile-optimizer-info))))
+      (hash-put! table sym type)
+      (hash-put! table type sym)
+      (optimizer-record-delta! ['class sym type]))))
 
 (def (optimizer-declare-builtin-class! sym type)
   (unless (!class? type)
     (error "bad declaration: expected !class" sym type))
-  (let (table (optimizer-info-classes (current-compile-optimizer-info)))
-    (unless (hash-get table sym)
-      (verbose "declare-builtin-class " sym " " (struct->list type))
-      (hash-put! table sym type)
-      (hash-put! table type sym)
-      (optimizer-record-delta! ['builtin-class sym type]))))
+  (let ((ov (current-compile-optimizer-overlay)))
+    (if ov
+      (unless (optimizer-lookup-class sym)
+        (verbose "declare-builtin-class " sym " " (struct->list type))
+        (let (table (optimizer-overlay-classes ov))
+          (hash-put! table sym type)
+          (hash-put! table type sym)
+          (optimizer-record-delta! ['builtin-class sym type])))
+      (let (table (optimizer-info-classes (current-compile-optimizer-info)))
+        (unless (hash-get table sym)
+          (verbose "declare-builtin-class " sym " " (struct->list type))
+          (hash-put! table sym type)
+          (hash-put! table type sym)
+          (optimizer-record-delta! ['builtin-class sym type]))))))
 
 (def (optimizer-clear-type! sym)
   (verbose "clear-type " sym)
   (hash-remove! (current-compile-local-type) sym)
-  (hash-remove! (optimizer-info-type (current-compile-optimizer-info)) sym)
+  (let (ov (current-compile-optimizer-overlay))
+    (if ov
+      (hash-put! (optimizer-overlay-type ov) sym +optimizer-cleared+)
+      (hash-remove! (optimizer-info-type (current-compile-optimizer-info)) sym)))
   (optimizer-record-delta! ['clear-type sym]))
 
 (def (optimizer-declare-method! type-t method sym (rebind? #f))
-  (hash-put! (optimizer-info-methods (current-compile-optimizer-info)) sym #t)
+  (let (ov (current-compile-optimizer-overlay))
+    (if ov
+      (hash-put! (optimizer-overlay-methods ov) sym #t)
+      (hash-put! (optimizer-info-methods (current-compile-optimizer-info)) sym #t)))
   (let (klass (optimizer-lookup-class type-t))
     (if klass
       (let (vtab (!class-method-table klass))
@@ -531,8 +616,15 @@ namespace: gxc
   (or (agetq sym (current-compile-path-type))
       (alet (ht (current-compile-local-type))
         (hash-get ht sym))
-      (hash-get (optimizer-info-type (current-compile-optimizer-info))
-                sym)))
+      (let (ov (current-compile-optimizer-overlay))
+        (if ov
+          (optimizer-overlay-lookup-type ov sym)
+          (let (info (current-compile-optimizer-info))
+            (or (hash-get (optimizer-info-type info) sym)
+                (let (snap (unbox +shared-optimizer-snapshot-box+))
+                  (and (eq? info (unbox +shared-optimizer-info-box+))
+                       (vector? snap)
+                       (sharded-get (vector-ref snap 0) sym)))))))))
 
 (def (optimizer-resolve-type sym)
   (alet (type (optimizer-lookup-type sym))
@@ -541,8 +633,16 @@ namespace: gxc
       type)))
 
 (def (optimizer-lookup-class sym)
-  (let (table (optimizer-info-classes (current-compile-optimizer-info)))
-    (hash-get table sym)))
+  (let (ov (current-compile-optimizer-overlay))
+    (if ov
+      (or (hash-get (optimizer-overlay-classes ov) sym)
+          (sharded-get (vector-ref (optimizer-overlay-snapshot ov) 1) sym))
+      (let (info (current-compile-optimizer-info))
+        (or (hash-get (optimizer-info-classes info) sym)
+            (let (snap (unbox +shared-optimizer-snapshot-box+))
+              (and (eq? info (unbox +shared-optimizer-info-box+))
+                   (vector? snap)
+                   (sharded-get (vector-ref snap 1) sym))))))))
 
 (def (optimizer-resolve-class where sym) => !class
   (cond
@@ -552,7 +652,16 @@ namespace: gxc
     (abort! (raise-compile-error "unknown class" where sym)))))
 
 (def (optimizer-lookup-class-name klass)
-  (hash-get (optimizer-info-classes (current-compile-optimizer-info)) klass))
+  (let (ov (current-compile-optimizer-overlay))
+    (if ov
+      (or (hash-get (optimizer-overlay-classes ov) klass)
+          (sharded-get (vector-ref (optimizer-overlay-snapshot ov) 1) klass))
+      (let (info (current-compile-optimizer-info))
+        (or (hash-get (optimizer-info-classes info) klass)
+            (let (snap (unbox +shared-optimizer-snapshot-box+))
+              (and (eq? info (unbox +shared-optimizer-info-box+))
+                   (vector? snap)
+                   (sharded-get (vector-ref snap 1) klass))))))))
 
 ;; Type expressions are deliberately separate from class descriptor names.
 (def (optimizer-resolve-type-expression where expr)
@@ -592,7 +701,16 @@ namespace: gxc
   (!class-lookup-method (optimizer-resolve-class 'lookup-method type-t) method))
 
 (def (optimizer-top-level-method? sym)
-  (hash-get (optimizer-info-methods (current-compile-optimizer-info)) sym))
+  (let (ov (current-compile-optimizer-overlay))
+    (if ov
+      (or (hash-get (optimizer-overlay-methods ov) sym)
+          (sharded-get (vector-ref (optimizer-overlay-snapshot ov) 2) sym))
+      (let (info (current-compile-optimizer-info))
+        (or (hash-get (optimizer-info-methods info) sym)
+            (let (snap (unbox +shared-optimizer-snapshot-box+))
+              (and (eq? info (unbox +shared-optimizer-info-box+))
+                   (vector? snap)
+                   (sharded-get (vector-ref snap 2) sym))))))))
 
 (def (optimizer-type-key t)
   (cond
@@ -620,14 +738,31 @@ namespace: gxc
    (else #f)))
 
 (def (optimizer-current-types)
-  (let* ((ht1 (optimizer-info-type (current-compile-optimizer-info)))
+  (let* ((ov (current-compile-optimizer-overlay))
          (ht2 (current-compile-local-type))
-         (result (if ht1 (hash->list ht1) []))
-         (result (if ht2 (foldl cons result (hash->list ht2)) result)))
-    (for-each (lambda (p)
-                (set-cdr! p (optimizer-type-key (cdr p))))
-              result)
-    (list-sort (lambda (a b)
-                 (string<? (symbol->string (car a))
-                           (symbol->string (car b))))
-               result)))
+         (merged (make-hash-table-eq)))
+    (if ov
+      (let (shards (vector-ref (optimizer-overlay-snapshot ov) 0))
+        (let lp ((i 0))
+          (when (fx< i +optimizer-shard-count+)
+            (hash-for-each (lambda (k v) (hash-put! merged k v))
+                           (vector-ref shards i))
+            (lp (fx1+ i))))
+        (hash-for-each
+         (lambda (k v)
+           (if (eq? v +optimizer-cleared+)
+             (hash-remove! merged k)
+             (hash-put! merged k v)))
+         (optimizer-overlay-type ov)))
+      (alet (ht1 (optimizer-info-type (current-compile-optimizer-info)))
+        (hash-for-each (lambda (k v) (hash-put! merged k v)) ht1)))
+    (when ht2
+      (hash-for-each (lambda (k v) (hash-put! merged k v)) ht2))
+    (let (result (hash->list merged))
+      (for-each (lambda (p)
+                  (set-cdr! p (optimizer-type-key (cdr p))))
+                result)
+      (list-sort (lambda (a b)
+                   (string<? (symbol->string (car a))
+                             (symbol->string (car b))))
+                 result))))

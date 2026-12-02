@@ -322,10 +322,13 @@ namespace: gx
     (else #f)))
 
 (def (genident (e 'g) (src #f))
-  (datum->syntax (and (identifier? src) src)
-    (make-symbol "$%"
-                 (gensym (let (e (stx-e e)) (if (symbol? e) e 'g))))
-    src))
+  (let* ((base (let (v (stx-e e)) (if (symbol? v) v 'g)))
+         (det (core-module-next-gensym-suffix! base)))
+    (datum->syntax (and (identifier? src) src)
+      (if det
+        (make-symbol "$%" det)
+        (make-symbol "$%" (gensym base)))
+      src)))
 
 (def (gentemps stx-lst)
   (stx-map (lambda (x) (genident x x)) stx-lst))

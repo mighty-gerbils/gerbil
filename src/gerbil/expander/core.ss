@@ -6,7 +6,7 @@ package: gerbil/expander
 namespace: gx
 
 (export #t)
-(import "common" "stx")
+(import "common" "stx" (only-in "../runtime/util" __atomic-fence-release!))
 (extern namespace: #f __compile-top __compile-top-source __eval-import)
 (declare (not safe))
 
@@ -19,6 +19,8 @@ namespace: gx
   (make-parameter 0))
 (def current-expander-path
   (make-parameter []))
+(def current-expander-included-files
+  (make-parameter #f))
 
 (def current-expander-eval
   (make-parameter #f))
@@ -533,11 +535,14 @@ namespace: gx
        (if (member rpath (current-expander-path))
          (raise-syntax-error #f "Bad syntax; cyclic expansion" stx
                              (append (member rpath (reverse (current-expander-path))) [rpath]))
-         (syntax-local-rewrap
-          (stx-wrap-source
-           (core-cons 'begin
-             (read-syntax-from-file rpath))
-           (stx-source stx))))))))
+         (begin
+           (alet (inc-box (current-expander-included-files))
+             (set-box! inc-box (cons rpath (unbox inc-box))))
+           (syntax-local-rewrap
+            (stx-wrap-source
+             (core-cons 'begin
+               (read-syntax-from-file rpath))
+             (stx-source stx)))))))))
 
 
 ;;; expander application
@@ -722,7 +727,7 @@ namespace: gx
       (raise-syntax-error #f "Bad binding; rebind conflict" key val xval))))
 
   (def (gensubst subst id)
-    (let (eid (gensym (if (uninterned-symbol? id) '% id)))
+    (let (eid (core-module-gensym (if (uninterned-symbol? id) '% id)))
       (hash-put! subst id eid)
       eid))
 
@@ -774,23 +779,34 @@ namespace: gx
   (else
    (def &phi-context? phi-context?)))
 
+(def __phi-shift-mutex (make-mutex 'expander/phi-shift))
+
 (def (core-context-shift-up ctx super)
-  (let (ctx+1 (make-phi-context (gensym 'phi) super))
-    (set! (&phi-context-up ctx) ctx+1)
-    (set! (&phi-context-down ctx+1) ctx)
-    ctx+1))
+  (or (&phi-context-up ctx)
+      (let (ctx+1 (make-phi-context (gensym 'phi) super))
+        (set! (&phi-context-down ctx+1) ctx)
+        ;; Native C23 release fence before publishing ctx+1 so lock-free readers on
+        ;; weak-memory SMP cores never observe a partially initialized phi-context.
+        (__atomic-fence-release!)
+        (set! (&phi-context-up ctx) ctx+1)
+        ctx+1)))
 
 (def (core-context-shift-down ctx super)
-  (let (ctx-1 (make-phi-context (gensym 'phi) super))
-    (set! (&phi-context-up ctx-1) ctx)
-    (set! (&phi-context-down ctx) ctx-1)
-    ctx-1))
+  (or (&phi-context-down ctx)
+      (let (ctx-1 (make-phi-context (gensym 'phi) super))
+        (set! (&phi-context-up ctx-1) ctx)
+        (__atomic-fence-release!)
+        (set! (&phi-context-down ctx) ctx-1)
+        ctx-1)))
 
 (def (core-context-shift-alloc ctx delta make-delta-context phi)
   (let (super (&phi-context-super ctx))
     (if super
+      ;; Shift super outside __phi-shift-mutex to avoid recursive self-deadlock.
       (let* ((super (core-context-shift super delta))
-             (ctx+d (make-delta-context ctx super)))
+             (ctx+d (with-lock __phi-shift-mutex
+                      (lambda ()
+                        (make-delta-context ctx super)))))
         (core-context-shift ctx+d (fx- phi delta)))
       (error "Bad context" ctx))))
 
@@ -965,8 +981,10 @@ namespace: gx
     (else stx)))
 (def (syntax-local-temp sym)
   (syntax-local-introduce
-   (make-symbol
-    (gensym sym))))
+   (let (det (core-module-next-gensym-suffix! sym))
+     (if det
+       (string->symbol det)
+       (make-symbol (gensym sym))))))
 
 (def (syntax-local-e stx (E raise-syntax-ref-error))
   (let (bind (resolve-identifier stx))

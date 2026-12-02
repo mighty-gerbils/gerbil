@@ -7,6 +7,7 @@ namespace: gxc
 
 (import "../core/expander"
         "../expander"
+        (only-in "../runtime/thread" system-thread-group)
         (only-in "../runtime/gambit"
                  macro-lock-mutex!
                  macro-unlock-mutex!
@@ -48,6 +49,10 @@ namespace: gxc
   (make-parameter #f))
 (def current-compile-runtime-names
   (make-parameter #f))
+(def current-compile-local-counter
+  (make-parameter #f))
+(def current-compile-section
+  (make-parameter 0))
 (def current-compile-output-dir
   (make-parameter #f))
 (def current-compile-invoke-gsc
@@ -157,6 +162,36 @@ namespace: gxc
     (and (string-prefix? "_%" str)
          (string-suffix? "%_" str))))
 
+(def (strip-trailing-digits str)
+  (let lp ((i (string-length str)))
+    (if (and (fx> i 0)
+             (let (c (string-ref str (fx1- i)))
+               (and (char>=? c #\0) (char<=? c #\9))))
+      (lp (fx1- i))
+      (substring str 0 i))))
+
+(def (next-compile-local-counter!)
+  (let (b (current-compile-local-counter))
+    (and b
+         (let (n (unbox b))
+           (set-box! b (fx1+ n))
+           n))))
+
+(def (generate-compiler-temporary (prefix '__tmp))
+  (let (n (next-compile-local-counter!))
+    (if n
+      (make-symbol prefix "$" (number->string n))
+      (make-symbol (gensym prefix)))))
+
+(def (generate-compiler-lifted-id sym (suffix ""))
+  (let* ((base (if (interned-symbol? sym)
+                 sym
+                 (strip-trailing-digits (symbol->string sym))))
+         (n (next-compile-local-counter!)))
+    (if n
+      (make-symbol base suffix "__$" (number->string n))
+      (make-symbol base suffix (gensym '__)))))
+
 (def (generate-runtime-binding-id id)
   (cond
    ((and (syntax-quote? id) (resolve-identifier id))
@@ -167,7 +202,11 @@ namespace: gxc
             ((interned-symbol? eid) eid)
             ((hash-get ht eid))
             ((local-binding? bind)
-             (let (gid (generate-runtime-gensym-reference eid))
+             (let* ((n (next-compile-local-counter!))
+                    (gid (if n
+                           (make-symbol "_%" (strip-trailing-digits (symbol->string eid))
+                                        "$" (number->string n) "%_")
+                           (generate-runtime-gensym-reference eid))))
                (hash-put! ht eid gid)
                gid))
             ((module-binding? bind)
@@ -196,17 +235,20 @@ namespace: gxc
     (generate-runtime-temporary)))
 
 (def (generate-runtime-temporary (top #f))
-  (if top
-    (let ((ns (module-context-ns (core-context-top (current-expander-context))))
-          (phi (current-expander-phi)))
-      (if ns
-        (if (fxpositive? phi)
-          (make-symbol ns "[" (number->string phi) "]#_" (gensym) "_")
-          (make-symbol ns "#_" (gensym) "_"))
-        (if (fxpositive? phi)
-          (make-symbol "[" (number->string phi) "]#_" (gensym) "_")
-          (make-symbol "_" (gensym) "_"))))
-    (make-symbol "_" (gensym) "_")))
+  (let* ((n (next-compile-local-counter!))
+         (tag (if n (string-append "t" (number->string n)) (gensym))))
+    (if top
+      (let ((ns (module-context-ns (core-context-top (current-expander-context))))
+            (phi (current-expander-phi))
+            (sec (current-compile-section)))
+        (if ns
+          (if (fxpositive? phi)
+            (make-symbol ns "[" (number->string phi) "~" (number->string sec) "]#_" tag "_")
+            (make-symbol ns "#_" tag "_"))
+          (if (fxpositive? phi)
+            (make-symbol "[" (number->string phi) "~" (number->string sec) "]#_" tag "_")
+            (make-symbol "_" tag "_"))))
+      (make-symbol "_" tag "_"))))
 
 (def (generate-runtime-gensym-reference sym (quote? #f))
   (let (ht (symbol-table-gensyms (current-compile-symbol-table)))
@@ -308,9 +350,9 @@ namespace: gxc
       (max 1 (##core-count)))))
 
 (def __available-cores (available-build-cores))
-(defstruct compile-executor (submit close))
+(defstruct compile-executor (submit close abort))
 (defstruct compile-job-handle (owner completed? failed? dependents))
-(defstruct compile-job-record (body name handle remaining failed?))
+(defstruct compile-job-record (body name handle remaining failed? weight))
 (def __compile-executor #f)
 (def __compile-executor-mx (make-mutex 'compile-executor-lifecycle))
 (def __compile-executor-cleanups [])
@@ -337,7 +379,35 @@ namespace: gxc
   (def (broadcast!)
     (__runtime-cv-broadcast! cv))
 
-  (def (submit! thunk name dependencies)
+  ;; Online LPT extraction: pop highest-weight job from ready list (O(1) head
+  ;; pop when all queued weights are 0 so FIFO order is preserved for unweighted jobs).
+  (def (pop-heaviest-ready!)
+    (let ((head (car front))
+          (tail (cdr front)))
+      (if (null? tail)
+        (begin
+          (set! front [])
+          head)
+        (let loop ((rest tail) (best head) (best-w (compile-job-record-weight head)))
+          (if (null? rest)
+            (if (eq? best head)
+              (begin
+                (set! front tail)
+                head)
+              (let rebuild ((xs front) (acc []))
+                (cond
+                 ((null? xs) (set! front (reverse! acc)) best)
+                 ((eq? (car xs) best)
+                  (set! front (append (reverse! acc) (cdr xs)))
+                  best)
+                 (else (rebuild (cdr xs) (cons (car xs) acc))))))
+            (let* ((cand (car rest))
+                   (cw (compile-job-record-weight cand)))
+              (if (fx> cw best-w)
+                (loop (cdr rest) cand cw)
+                (loop (cdr rest) best best-w))))))))
+
+  (def (submit! thunk name dependencies (weight 0))
     (unless (and (list? dependencies) (andmap compile-job-handle? dependencies))
       (error "Invalid compiler task dependencies" name))
     (set! dependencies
@@ -346,7 +416,7 @@ namespace: gxc
     (match (make-compile-job thunk name)
       ([body job-name]
        (let* ((handle (make-compile-job-handle mx #f #f []))
-              (job (make-compile-job-record body job-name handle 0 #f)))
+              (job (make-compile-job-record body job-name handle 0 #f (if (fixnum? weight) weight 0))))
          (with-lock mx
            (lambda ()
              (when (and closing? (not (memq (current-thread) workers)))
@@ -391,20 +461,19 @@ namespace: gxc
                  (__runtime-mx-lock-into! mx self state)
                  (let wait ()
                    (cond
+                    ((pair? back)
+                     (set! front (append front (reverse! back)))
+                     (set! back [])
+                     (wait))
                     ((pair? front)
                      (let ()
                        (declare (not interrupts-enabled))
-                       (let* ((job (car front))
+                       (let* ((job (pop-heaviest-ready!))
                               (pre-failed? (compile-job-record-failed? job)))
-                         (set! front (cdr front))
                          (set! active (fx1+ active))
                          (##vector-set! job-box 0 job)
                          (__runtime-mx-unlock-if-held! mx self state)
                          (cons job pre-failed?))))
-                    ((pair? back)
-                     (set! front (reverse! back))
-                     (set! back [])
-                     (wait))
                     ((and closing? (fxzero? active))
                      (__runtime-mx-unlock-if-held! mx self state)
                      #f)
@@ -486,9 +555,14 @@ namespace: gxc
           (when continue?
             (loop))))))
 
+  ;; Spawn compiler executor workers in the process `system-thread-group` so
+  ;; lazy initialization from inside an ephemeral `:std/sync/nursery` or
+  ;; `:std/actor/nursery` worker does not bind the shared pool to that nursery's
+  ;; thread-group teardown.
   (def workers
-    (map (lambda (index) (make-thread worker `(compile-worker ,index)))
-         (iota (max 1 (available-build-cores)))))
+    (let (tg (system-thread-group))
+      (map (lambda (index) (make-thread worker `(compile-worker ,index) tg))
+           (iota (max 1 (available-build-cores))))))
   (for-each thread-start! workers)
 
   (def (close!)
@@ -514,7 +588,20 @@ namespace: gxc
          (err? (raise err))
          (join-has-err? (raise join-err))))))
 
-  (make-compile-executor submit! close!))
+  (def (abort!)
+    (__runtime-mx-call-uninterruptible!
+     mx
+     (lambda ()
+       (set! closing? #t)
+       (set! front [])
+       (set! back [])))
+    (broadcast!)
+    (for-each
+     (lambda (w)
+       (with-catch void (cut join! w)))
+     workers))
+
+  (make-compile-executor submit! close! abort!))
 
 (def (current-or-open-compile-executor)
   (with-lock __compile-executor-mx
@@ -523,15 +610,28 @@ namespace: gxc
         (set! __compile-executor (open-compile-executor)))
       __compile-executor)))
 
-(def (add-compile-job! thunk (name (current-compile-context)) (dependencies []))
+(def (add-compile-job! thunk (name (current-compile-context)) (dependencies []) (weight 0))
   (let (executor (current-or-open-compile-executor))
-    ((compile-executor-submit executor) thunk name dependencies)))
+    ((compile-executor-submit executor) thunk name dependencies weight)))
 
 (def (execute-pending-compile-jobs!)
   (let (executor (with-lock __compile-executor-mx (lambda () __compile-executor)))
     (when executor
       (unwind-protect
         ((compile-executor-close executor))
+        (let (cleanups
+              (with-lock __compile-executor-mx
+                (lambda ()
+                  (when (eq? __compile-executor executor)
+                    (set! __compile-executor #f))
+                  __compile-executor-cleanups)))
+          (for-each (lambda (fn) (with-catch void fn)) cleanups))))))
+
+(def (abort-pending-compile-jobs!)
+  (let (executor (with-lock __compile-executor-mx (lambda () __compile-executor)))
+    (when executor
+      (unwind-protect
+        ((compile-executor-abort executor))
         (let (cleanups
               (with-lock __compile-executor-mx
                 (lambda ()

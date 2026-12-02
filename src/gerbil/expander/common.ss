@@ -135,3 +135,37 @@ namespace: gx
 (def __DEBUG-VERBOSE
   (and (string? __DEBUG)
        (string-contains __DEBUG "verbose")))
+
+;; Per-module deterministic gensym state `(cons mod-tag (box counter))` bound
+;; dynamically in `core-expand-module-begin` so concurrent SMP expansion across
+;; N VPs never races on Gambit's process-global gensym counter (Model 30).
+(def current-expander-module-gensym
+  (make-parameter #f))
+
+(def (core-module-tag-hash id)
+  (and id
+       (let* ((str (if (symbol? id) (symbol->string id) (object->string id)))
+              (len (string-length str)))
+         (let lp ((i 0) (h 2166136261))
+           (if (fx< i len)
+             (lp (fx1+ i)
+                 (modulo (+ (* h 131) (char->integer (string-ref str i))) 4294967291))
+             (number->string h 16))))))
+
+(def (core-module-next-gensym-suffix! prefix)
+  (let (state (current-expander-module-gensym))
+    (and state
+         (let* ((tag (car state))
+                (ctr (cdr state))
+                (n (fx1+ (unbox ctr)))
+                (pstr (if (symbol? prefix) (symbol->string prefix) prefix)))
+           (set-box! ctr n)
+           (if tag
+             (string-append pstr "$" tag "$" (number->string n))
+             (string-append pstr "$" (number->string n)))))))
+
+(def (core-module-gensym prefix)
+  (let (name (core-module-next-gensym-suffix! prefix))
+    (if name
+      (string->uninterned-symbol name)
+      (gensym prefix))))
