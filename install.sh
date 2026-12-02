@@ -10,6 +10,10 @@ die() {
 install() {
     local prefix="${1}"
     mkdir -p "${prefix}" || die
+    # Unlink existing binaries/dso bundles before copying so Apple Silicon macOS
+    # does not keep stale vnode code-signature caches (SIGKILL on exec/dlopen).
+    rm -rf "${prefix}/bin" || die
+    rm -f "${prefix}/lib/"*.dylib "${prefix}/lib/"*.so "${prefix}/lib/"*.o1 || die
     cp -av build/* "${prefix}" || die
     install_src "${prefix}" || die
     mkdir -p "${prefix}/share/emacs/site-lisp" || die

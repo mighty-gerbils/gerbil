@@ -8,6 +8,7 @@
            :std/error
            :std/interface
            :std/io
+           (only-in :std/os/sockaddr sockaddr_un-path-max-size)
            :std/crypto/pkey
            :std/net/address
            :std/sync/threads
@@ -334,7 +335,14 @@
                (unwind-protect
                  (using (ctx-b (open-capability-context ":memory:" store) :- CapabilityContext)
                    (unwind-protect
-                     (let (dir (make-temporary-file-name "network-api-"))
+                     (let (dir
+                           (if (and (eq? mode 'unix)
+                                    (file-exists? "/tmp")
+                                    (fx> (fx+ (string-length (current-temporary-directory)) 64)
+                                         (sockaddr_un-path-max-size)))
+                             (parameterize ((current-temporary-directory "/tmp"))
+                               (make-temporary-file-name "network-api-"))
+                             (make-temporary-file-name "network-api-")))
                        (unwind-protect
                          (begin
                            (create-directory dir)

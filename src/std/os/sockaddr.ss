@@ -86,12 +86,16 @@
   => :void
   "memcpy(&___arg1->sin6_addr, ___arg2, 16)")
 
+(def-C (sockaddr_un-path-max-size)
+  => :fixnum
+  "sizeof(((struct sockaddr_un *)0)->sun_path)")
+
 (def-C (sockaddr_un-path (sa : sockaddr_un)
                          (addr : :u8vector))
   => :void
-  "memcpy(___arg2, &___arg1->sun_path, ___U8VECTORSIZE(___ARG2))")
+  "({size_t n = ___U8VECTORSIZE(___ARG2); if (n > sizeof(___arg1->sun_path)) n = sizeof(___arg1->sun_path); memcpy(___arg2, &___arg1->sun_path, n);})")
 
 (def-C (sockaddr_un-path-set! (sa : sockaddr_un)
                               (addr : :u8vector))
   => :void
-  "memcpy(&___arg1->sun_path, ___arg2, ___U8VECTORSIZE(___ARG2))")
+  "({size_t max = sizeof(___arg1->sun_path); size_t n = ___U8VECTORSIZE(___ARG2); if (n > max) n = max; memcpy(&___arg1->sun_path, ___arg2, n); if (n < max) memset(((char*)&___arg1->sun_path) + n, 0, max - n);})")

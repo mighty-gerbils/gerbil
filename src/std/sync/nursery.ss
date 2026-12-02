@@ -44,16 +44,19 @@
   (extern namespace: #f
     macro-lock-tgroup!
     macro-unlock-tgroup!
+    macro-tgroup-tgroups
+    macro-tgroups-tgroups-deq-next-set!
+    macro-tgroups-tgroups-deq-prev-set!
     macro-tgroup-tgroups-deq-next
     macro-tgroup-tgroups-deq-prev
     macro-tgroup-tgroups-deq-next-set!
-    macro-tgroup-tgroups-deq-prev-set!
-    macro-tgroup-tgroups-deq-remove!)))
+    macro-tgroup-tgroups-deq-prev-set!)))
 
 ;; Unlink a finished/empty child thread-group from its parent's tgroups deque so
 ;; repeated with-nursery / parallel-* calls never leak dead thread-groups.
-;; Infallible under (not interrupts-enabled) (not safe): zero type checks against
-;; Gambit's #<thread-groups> deque sentinel head, zero allocations, zero poll points.
+;; Type-safe in both compiled C and interpreted gxi: updates the `#<thread-groups>`
+;; sentinel via `macro-tgroups-tgroups-deq-*-set!` and sibling `#<thread-group>`
+;; nodes via `macro-tgroup-tgroups-deq-*-set!`, with zero allocations or polls.
 (def (%tgroup-detach-from-parent! (tgroup :- :thread-group) parent)
   (cond-expand
    (gerbil-smp
@@ -61,10 +64,16 @@
       (let ()
         (declare (not interrupts-enabled) (not safe))
         (macro-lock-tgroup! parent)
-        (let ((nxt (macro-tgroup-tgroups-deq-next tgroup))
+        (let ((deq (macro-tgroup-tgroups parent))
+              (nxt (macro-tgroup-tgroups-deq-next tgroup))
               (prv (macro-tgroup-tgroups-deq-prev tgroup)))
           (when (and nxt prv)
-            (macro-tgroup-tgroups-deq-remove! tgroup)
+            (if (##eq? prv deq)
+              (macro-tgroups-tgroups-deq-next-set! deq nxt)
+              (macro-tgroup-tgroups-deq-next-set! prv nxt))
+            (if (##eq? nxt deq)
+              (macro-tgroups-tgroups-deq-prev-set! deq prv)
+              (macro-tgroup-tgroups-deq-prev-set! nxt prv))
             (macro-tgroup-tgroups-deq-next-set! tgroup #f)
             (macro-tgroup-tgroups-deq-prev-set! tgroup #f)))
         (macro-unlock-tgroup! parent))))
