@@ -101,6 +101,57 @@ RAW_CONDVAR_PRIM_RE = re.compile(
 )
 NUMERIC_TOKEN_RE = re.compile(r"(?:^|[\s(])[0-9]+(?:[\s)]|$)")
 
+# Engineering Iron-Law Gates (Rules 4a, 4b, 4c):
+#   4a: Zero hardcoded host paths, hardcoded SMP core counts, or duplicated mask literals.
+#   4b: Native semantics only -- zero secondary reinvention (dummy mutex fences, shell SMP wrappers).
+#   4c: Zero AI defensive programming bloat (silent exception swallowers in core modules).
+HARDCODED_HOST_PATH_RE = re.compile(r'"(?:/Users/|/home/|/opt/homebrew/|/Volumes/)')
+HARDCODED_CVMR_LITERAL_RE = re.compile(r"\(\s*##cvmr\s+[0-9]+\s*\)")
+HARDCODED_SUBPROC_MULTI_P_RE = re.compile(r'"-:p[2-9][0-9]*"')
+HARDCODED_SHARD_MASK_RE = re.compile(r"\(\s*def\s+\+optimizer-shard-mask\+\s+[0-9]+\s*\)")
+DUMMY_MUTEX_FENCE_RE = re.compile(
+    r"\(\s*with-lock\s+\S+\s+(?:void|\(\s*lambda\s*\(\s*\)\s*(?:\(\s*void\s*\)|#!void)\s*\))\s*\)"
+)
+GERBIL_BUILD_ENV_RE = re.compile(r"\bGERBIL_BUILD_[A-Z0-9_]+\b")
+ALLOWED_GERBIL_BUILD_ENVS = frozenset(
+    {
+        "GERBIL_BUILD_CORES",
+        "GERBIL_BUILD_PREFIX",
+        "GERBIL_BUILD_TARGET",
+        "GERBIL_BUILD_DEBUG",
+        "GERBIL_BUILD_VERBOSE",
+        "GERBIL_BUILD_OPTIMIZED",
+        "GERBIL_BUILD_RELEASE",
+        "GERBIL_BUILD_FLAGS",
+        "GERBIL_BUILD_AOT_TOOLS",
+        "GERBIL_BUILD_NOOPT",
+    }
+)
+SILENT_SWALLOW_LAMBDA_RE = re.compile(
+    r"\(\s*with-catch\s+\(\s*lambda\s*\([^)]*\)\s*(?:#f|#!void|\(\s*void\s*\)|\[\])\s*\)"
+)
+SILENT_SWALLOW_FALSE_RE = re.compile(r"\(\s*with-catch\s+false\b")
+
+STRICT_NO_SWALLOW_PREFIXES = (
+    "gerbil/expander/",
+    "gerbil/runtime/",
+    "std/sync/",
+)
+STRICT_NO_SWALLOW_FILES = frozenset(
+    {
+        "gerbil/compiler/base.ss",
+        "gerbil/compiler/compile.ss",
+        "gerbil/compiler/method.ss",
+        "gerbil/compiler/optimize.ss",
+        "gerbil/compiler/optimize-base.ss",
+        "gerbil/compiler/optimize-top.ss",
+        "gerbil/compiler/optimize-call.ss",
+        "gerbil/compiler/optimize-spec.ss",
+        "gerbil/compiler/optimize-xform.ss",
+        "gerbil/compiler/optimize-ann.ss",
+    }
+)
+
 
 def extract_balanced_sexp(text: str, start: int) -> str:
     """Extract a balanced Scheme S-expression starting at `(` index `start`."""
@@ -218,18 +269,83 @@ def check_source_file(rel_path: str, text: str) -> list[str]:
                 f"(use `__runtime-cv-*!` in `gerbil/runtime/util.ss` or `%cv-*!` in `:std/sync/mutex-guard`)"
             )
 
+    # Rule 4a (Zero Hardcoded Design): forbid host paths, hardcoded core counts, and magic mask duplicates.
+    for m in HARDCODED_HOST_PATH_RE.finditer(cleaned):
+        ln = cleaned.count("\n", 0, m.start()) + 1
+        errors.append(
+            f"src/{rel_path}:L{ln}: [Rule 4a] hardcoded host path prefix `{m.group(0)}` "
+            f"(derive paths dynamically via `(gerbil-home)` / `(gerbil-path)` / env)"
+        )
+    for m in HARDCODED_CVMR_LITERAL_RE.finditer(cleaned):
+        ln = cleaned.count("\n", 0, m.start()) + 1
+        errors.append(
+            f"src/{rel_path}:L{ln}: [Rule 4a] hardcoded core count `{m.group(0).strip()}` "
+            f"(derive target dynamically from `cores` and `(##cpu-count)`)"
+        )
+    for m in HARDCODED_SUBPROC_MULTI_P_RE.finditer(cleaned):
+        ln = cleaned.count("\n", 0, m.start()) + 1
+        errors.append(
+            f"src/{rel_path}:L{ln}: [Rule 4a] hardcoded multi-core subprocess flag `{m.group(0)}` "
+            f"(pin single-job subprocesses to `\"-:p1\"` or derive dynamically)"
+        )
+    for m in HARDCODED_SHARD_MASK_RE.finditer(cleaned):
+        ln = cleaned.count("\n", 0, m.start()) + 1
+        errors.append(
+            f"src/{rel_path}:L{ln}: [Rule 4a] hardcoded shard mask literal `{m.group(0).strip()}` "
+            f"(derive via `(fx1- +optimizer-shard-count+)`)"
+        )
+
+    # Rule 4b (Native Semantics / Zero Secondary Reinvention): forbid dummy mutex fences
+    # and invented non-native GERBIL_BUILD_* toggle env vars.
+    for m in DUMMY_MUTEX_FENCE_RE.finditer(cleaned):
+        ln = cleaned.count("\n", 0, m.start()) + 1
+        errors.append(
+            f"src/{rel_path}:L{ln}: [Rule 4b] dummy mutex fence `{m.group(0).strip()}` "
+            f"(use native `(__atomic-fence! (__memory-order-code release))`)"
+        )
+    for m in GERBIL_BUILD_ENV_RE.finditer(cleaned):
+        env_name = m.group(0)
+        if env_name not in ALLOWED_GERBIL_BUILD_ENVS:
+            ln = cleaned.count("\n", 0, m.start()) + 1
+            errors.append(
+                f"src/{rel_path}:L{ln}: [Rule 4b] non-native env var `{env_name}` "
+                f"(use native semantics; do not invent extra GERBIL_BUILD_* toggles)"
+            )
+
+    # Rule 4c (Zero AI Defensive Programming Bloat): forbid silent exception swallowers in core modules.
+    is_strict_core = (
+        any(rel_path.startswith(p) for p in STRICT_NO_SWALLOW_PREFIXES)
+        or rel_path in STRICT_NO_SWALLOW_FILES
+    )
+    if is_strict_core:
+        for m in SILENT_SWALLOW_LAMBDA_RE.finditer(cleaned):
+            ln = cleaned.count("\n", 0, m.start()) + 1
+            errors.append(
+                f"src/{rel_path}:L{ln}: [Rule 4c] silent exception swallower `{m.group(0).strip()}` "
+                f"in core module (let invariant violations surface instead of masking them)"
+            )
+        if not rel_path.startswith("gerbil/runtime/"):
+            for m in SILENT_SWALLOW_FALSE_RE.finditer(cleaned):
+                ln = cleaned.count("\n", 0, m.start()) + 1
+                errors.append(
+                    f"src/{rel_path}:L{ln}: [Rule 4c] silent `(with-catch false ...)` "
+                    f"in core module (let invariant violations surface instead of masking them)"
+                )
+
     return errors
 
 
 def check_source_invariants(src_root: Path) -> tuple[int, list[str]]:
-    """Scan `src/gerbil/{runtime,compiler}/*.ss` and `src/std/**/*.ss` for Rule 3k."""
+    """Scan `src/gerbil/{runtime,expander,compiler}`, `src/std`, `src/tools`, and `src/build.sh`."""
     errors: list[str] = []
     scanned = 0
     excluded_prefixes = ("std/control/", "std/ensemble/")
     roots = [
         src_root / "gerbil" / "runtime",
+        src_root / "gerbil" / "expander",
         src_root / "gerbil" / "compiler",
         src_root / "std",
+        src_root / "tools",
     ]
     for root in roots:
         if not root.is_dir():
@@ -243,6 +359,24 @@ def check_source_invariants(src_root: Path) -> tuple[int, list[str]]:
             scanned += 1
             text = ss_path.read_text(encoding="utf-8", errors="replace")
             errors.extend(check_source_file(rel, text))
+
+    # Rule 4b: forbid shell-level SMP runtime wrappers and non-native GERBIL_BUILD_* toggles in src/build.sh.
+    build_sh = src_root / "build.sh"
+    if build_sh.is_file():
+        sh_text = build_sh.read_text(encoding="utf-8", errors="replace")
+        if "gxi_smp_opts" in sh_text:
+            errors.append(
+                "src/build.sh: [Rule 4b] forbidden shell SMP wrapper `gxi_smp_opts` "
+                "(configure SMP runtime natively in Scheme via `##cvmr` / `##set-min-heap!`)"
+            )
+        for m in GERBIL_BUILD_ENV_RE.finditer(sh_text):
+            env_name = m.group(0)
+            if env_name not in ALLOWED_GERBIL_BUILD_ENVS:
+                ln = sh_text.count("\n", 0, m.start()) + 1
+                errors.append(
+                    f"src/build.sh:L{ln}: [Rule 4b] non-native env var `{env_name}` "
+                    f"(use native semantics; do not invent extra GERBIL_BUILD_* toggles)"
+                )
     return scanned, errors
 
 

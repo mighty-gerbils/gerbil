@@ -110,6 +110,13 @@ class ModelParams:
     condvar_waiters: int
     condvar_signalers: int
     upgrade_closers: int
+    expander_workers: int
+    opt_workers: int
+    make_peers: int
+    gsc_workers: int
+    gsc_pool_cap: int
+    incr_src_workers: int
+    incr_test_workers: int
 
 
 def detect_cores(cli_cores: int | None) -> int:
@@ -157,6 +164,13 @@ def params_for_ci4() -> ModelParams:
         condvar_waiters=3,     # 3 waiters + 2 signalers (Pillar 2)
         condvar_signalers=2,
         upgrade_closers=3,     # 1 staged owner + 3 concurrent closers (M9 lifecycle)
+        expander_workers=4,    # 4 concurrent module expanders + shared prelude phi-shift
+        opt_workers=4,         # 1 dep A + 3 peer/dependent optimizer sessions
+        make_peers=3,          # A + B early-cutoff pipeline + 3 racing importers
+        gsc_workers=4,         # 4 compile threads sharing cap=2 persistent gsc -i pool
+        gsc_pool_cap=2,
+        incr_src_workers=4,    # 4 concurrent native build workers + source/extra-input invalidation
+        incr_test_workers=4,   # 4 concurrent gxtest --incremental workers + transitive cache key
     )
 
 
@@ -194,6 +208,11 @@ def params_for_host_tlc(cores: int) -> ModelParams:
     cv_w = max(3, min(cores, 6))
     cv_s = max(2, min(3, cores // 4))
     up_c = max(3, min(cores, 8))
+    ex_w = max(4, min(cores, 8))
+    op_w = max(4, min(cores, 6))
+    mk_p = max(3, min(cores, 8))
+    gs_w = max(4, min(cores, 6))
+    gs_c = max(2, min(4, gs_w // 2))
     return ModelParams(
         label=f"host({cores}c)",
         nursery_peers=nursery_scopes - 1,
@@ -229,6 +248,13 @@ def params_for_host_tlc(cores: int) -> ModelParams:
         condvar_waiters=cv_w,
         condvar_signalers=cv_s,
         upgrade_closers=up_c,
+        expander_workers=ex_w,
+        opt_workers=op_w,
+        make_peers=mk_p,
+        gsc_workers=gs_w,
+        gsc_pool_cap=gs_c,
+        incr_src_workers=max(4, min(cores, 8)),
+        incr_test_workers=max(4, min(cores, 8)),
     )
 
 
@@ -269,6 +295,13 @@ def params_for_oversub_sim(cores: int) -> ModelParams:
         condvar_waiters=oversub,
         condvar_signalers=cores,
         upgrade_closers=oversub,
+        expander_workers=oversub,
+        opt_workers=oversub,
+        make_peers=oversub,
+        gsc_workers=oversub,
+        gsc_pool_cap=max(2, cores // 2),
+        incr_src_workers=oversub,
+        incr_test_workers=oversub,
     )
 
 
@@ -285,6 +318,8 @@ def instantiate_model(
     inst_suffix: str,
 ) -> Path:
     base_src = MODELS_DIR / f"{base_name}.qnt"
+    if not consts:
+        return base_src
     link_dst = tmp_dir / f"{base_name}.qnt"
     if not link_dst.exists():
         link_dst.symlink_to(base_src)
@@ -777,6 +812,92 @@ def self_test_static_c_gate() -> bool:
             print(p.stdout, p.stderr, flush=True)
         ok &= hit
 
+    # 15. Synthetic Rule 4a hardcoded host path / core count rejected
+    with tempfile.TemporaryDirectory() as tmp:
+        static_dir = Path(tmp) / "build" / "lib" / "static"
+        static_dir.mkdir(parents=True)
+        src_std = Path(tmp) / "src" / "std"
+        src_std.mkdir(parents=True)
+        (src_std / "synthetic_4a.ss").write_text(
+            '(def +bad-path+ "/Users/someone/gerbil")\n(def (bad-cores) (##cvmr 8))\n',
+            encoding="utf-8",
+        )
+        p = subprocess.run(
+            [sys.executable, str(STATIC_CHECK), "--build-lib", str(Path(tmp) / "build" / "lib")],
+            capture_output=True,
+            text=True,
+        )
+        hit = (
+            p.returncode != 0
+            and "[Rule 4a] hardcoded host path" in p.stdout
+            and "[Rule 4a] hardcoded core count" in p.stdout
+        )
+        print(
+            f"[{'NEG-CAUGHT' if hit else 'NEG-MISSED'}] static-src gate: synthetic hardcoded path & core count (Rule 4a)",
+            flush=True,
+        )
+        if not hit:
+            print(p.stdout, p.stderr, flush=True)
+        ok &= hit
+
+    # 16. Synthetic Rule 4b dummy mutex fence, non-native env toggle & shell wrapper rejected
+    with tempfile.TemporaryDirectory() as tmp:
+        static_dir = Path(tmp) / "build" / "lib" / "static"
+        static_dir.mkdir(parents=True)
+        src_exp = Path(tmp) / "src" / "gerbil" / "expander"
+        src_exp.mkdir(parents=True)
+        (src_exp / "synthetic_4b.ss").write_text(
+            '(def (bad-fence mx) (with-lock mx void))\n'
+            '(def (bad-env) (getenv "GERBIL_BUILD_STREAM_NATIVE" "0"))\n',
+            encoding="utf-8",
+        )
+        (Path(tmp) / "src" / "build.sh").write_text(
+            "gxi_smp_opts() { echo p8; }\n",
+            encoding="utf-8",
+        )
+        p = subprocess.run(
+            [sys.executable, str(STATIC_CHECK), "--build-lib", str(Path(tmp) / "build" / "lib")],
+            capture_output=True,
+            text=True,
+        )
+        hit = (
+            p.returncode != 0
+            and "[Rule 4b] dummy mutex fence" in p.stdout
+            and "[Rule 4b] non-native env var" in p.stdout
+            and "[Rule 4b] forbidden shell SMP wrapper" in p.stdout
+        )
+        print(
+            f"[{'NEG-CAUGHT' if hit else 'NEG-MISSED'}] static-src gate: synthetic dummy mutex fence, non-native env toggle & shell wrapper (Rule 4b)",
+            flush=True,
+        )
+        if not hit:
+            print(p.stdout, p.stderr, flush=True)
+        ok &= hit
+
+    # 17. Synthetic Rule 4c silent exception swallower in core module rejected
+    with tempfile.TemporaryDirectory() as tmp:
+        static_dir = Path(tmp) / "build" / "lib" / "static"
+        static_dir.mkdir(parents=True)
+        src_comp = Path(tmp) / "src" / "gerbil" / "compiler"
+        src_comp.mkdir(parents=True)
+        (src_comp / "optimize.ss").write_text(
+            "(def (bad-swallow thunk) (with-catch (lambda (_) #f) thunk))\n",
+            encoding="utf-8",
+        )
+        p = subprocess.run(
+            [sys.executable, str(STATIC_CHECK), "--build-lib", str(Path(tmp) / "build" / "lib")],
+            capture_output=True,
+            text=True,
+        )
+        hit = p.returncode != 0 and "[Rule 4c] silent exception swallower" in p.stdout
+        print(
+            f"[{'NEG-CAUGHT' if hit else 'NEG-MISSED'}] static-src gate: synthetic silent exception swallower (Rule 4c)",
+            flush=True,
+        )
+        if not hit:
+            print(p.stdout, p.stderr, flush=True)
+        ok &= hit
+
     return ok
 
 
@@ -903,6 +1024,72 @@ def verify_tlc_profile(
         {"N_CLOSERS": params.upgrade_closers},
         suffix,
     )
+    expander_qnt = instantiate_model(
+        tmp_dir,
+        "expander_single_flight_dag",
+        {"N_WORKERS": params.expander_workers},
+        suffix,
+    )
+    opt_qnt = instantiate_model(
+        tmp_dir,
+        "optimizer_overlay_rw_commit",
+        {"N_WORKERS": params.opt_workers},
+        suffix,
+    )
+    make_qnt = instantiate_model(
+        tmp_dir,
+        "make_early_cutoff_pipeline",
+        {"N_PEERS": params.make_peers},
+        suffix,
+    )
+    gsc_pool_qnt = instantiate_model(
+        tmp_dir,
+        "gsc_worker_pool_lifecycle",
+        {"N_WORKERS": params.gsc_workers, "POOL_CAP": params.gsc_pool_cap},
+        suffix,
+    )
+    incr_src_qnt = instantiate_model(
+        tmp_dir,
+        "incremental_source_invalidation",
+        {"N_WORKERS": params.incr_src_workers},
+        suffix,
+    )
+    incr_test_qnt = instantiate_model(
+        tmp_dir,
+        "incremental_test_cache",
+        {"N_WORKERS": params.incr_test_workers},
+        suffix,
+    )
+    fastpath_qnt = instantiate_model(
+        tmp_dir,
+        "incremental_fastpath_and_bundle_cutoff",
+        {},
+        suffix,
+    )
+    stream_qnt = instantiate_model(
+        tmp_dir,
+        "streaming_pipeline_build",
+        {},
+        suffix,
+    )
+    actor_test_qnt = instantiate_model(
+        tmp_dir,
+        "actor_smp_test_runner",
+        {"N_WORKERS": 2, "N_TESTS": 2},
+        suffix,
+    )
+    merkle_make_qnt = instantiate_model(
+        tmp_dir,
+        "merkle_singleflight_cache_and_make_nursery",
+        {"N_VPS": 3},
+        suffix,
+    )
+    det_bundle_qnt = instantiate_model(
+        tmp_dir,
+        "deterministic_smp_expansion_and_bundle_scan",
+        {},
+        suffix,
+    )
 
     n_tag = f"nursery[{params.label},scopes={params.nursery_peers + 1}]"
     c_tag = f"connpool[{params.label},w={params.connpool_workers},cap={params.connpool_cap}]"
@@ -923,6 +1110,12 @@ def verify_tlc_profile(
     at_tag = f"atomic_slot[{params.label},{params.atomic_readers}R+{params.atomic_closers}C]"
     cv_tag = f"unified_condvar[{params.label},{params.condvar_waiters}W+{params.condvar_signalers}S]"
     up_tag = f"native_upgrade[{params.label},1O+{params.upgrade_closers}C]"
+    ex_tag = f"expander_sf[{params.label},w={params.expander_workers}]"
+    op_tag = f"optimizer_overlay[{params.label},w={params.opt_workers}]"
+    mk_tag = f"make_cutoff[{params.label},p={params.make_peers}]"
+    gs_tag = f"gsc_pool[{params.label},w={params.gsc_workers},cap={params.gsc_pool_cap}]"
+    is_tag = f"incr_src_pipeline[{params.label},w={params.incr_src_workers}]"
+    it_tag = f"incr_test_cache[{params.label},w={params.incr_test_workers}]"
 
     # 1. Nursery / tgroup teardown
     ok &= run_tlc(nursery_qnt, n_tag, "initFixed", "safe", temporal="progress")
@@ -1129,6 +1322,151 @@ def verify_tlc_profile(
         ):
             ok &= run_tlc(upgrade_qnt, up_tag, neg_init, "safe", expect_fail=True)
 
+    # 20. SMP parallel expander single-flight module expansion, source-vs-ssi dedup, atomic ssi & cycle detection
+    ok &= run_tlc(expander_qnt, ex_tag, "initFixed", "safe", temporal="progress")
+    if run_negatives:
+        for neg_init in (
+            "initBug_DoubleExpandRace",
+            "initBug_AbortStrandsExpanding",
+            "initBug_UnlockedPhiShiftOverwrite",
+            "initBug_SkipBroadcastOnError",
+            "initBug_SourceVsSsiDuplicateExpand",
+            "initBug_TornSsiReadMidWrite",
+            "initBug_CrossThreadCycleDeadlock",
+        ):
+            ok &= run_tlc(expander_qnt, ex_tag, neg_init, "safe", expect_fail=True)
+
+    # 21. Lock-free sharded COW optimizer snapshot + thread-private overlay & happens-before commit visibility
+    ok &= run_tlc(opt_qnt, op_tag, "initFixed", "safe", temporal="progress")
+    if run_negatives:
+        for neg_init in (
+            "initBug_InPlaceShardMutation",
+            "initBug_WriterDrainConvoyStall",
+            "initBug_PostBeforeSnapshotSwap",
+            "initBug_UncommittedLeakToPeer",
+            "initBug_ConcurrentCommitLostUpdate",
+        ):
+            ok &= run_tlc(opt_qnt, op_tag, neg_init, "safe", expect_fail=True)
+
+    # 22. Pure load-path std/make, Chez/Buck2 macro-sound early cutoff & Ninja restat warm-make idempotence
+    ok &= run_tlc(make_qnt, mk_tag, "initFixed", "safe", temporal="progress")
+    if run_negatives:
+        for neg_init in (
+            "initBug_GlobalLoadPathMutationRace",
+            "initBug_EarlyCutoffHidesInterfaceChange",
+            "initBug_SkipDepTsInvalidation",
+            "initBug_UnnecessaryCascadeOnBodyEdit",
+            "initBug_EarlyCutoffMissesPhiMacroChange",
+            "initBug_WarmRebuildLoopFromPreservedSsi",
+        ):
+            ok &= run_tlc(make_qnt, mk_tag, neg_init, "safe", expect_fail=True)
+
+    # 23. Persistent gsc -i worker pool exclusive checkout, crash reap & shutdown
+    ok &= run_tlc(gsc_pool_qnt, gs_tag, "initFixed", "safe", temporal="progress")
+    if run_negatives:
+        for neg_init in (
+            "initBug_DoubleCheckoutWorker",
+            "initBug_CrashLeaksOrphanProcess",
+            "initBug_ReturnAfterShutdownOrphan",
+        ):
+            ok &= run_tlc(gsc_pool_qnt, gs_tag, neg_init, "safe", expect_fail=True)
+
+    # 24. Incremental source & extra-inputs invalidation + native .scm/.c/.o cutoff + nested drain
+    ok &= run_tlc(incr_src_qnt, is_tag, "initFixed", "safe", temporal="progress")
+    if run_negatives:
+        for neg_init in (
+            "initBug_StaleCacheSilentMiscompile",
+            "initBug_StaleExtraInputIncludeMiscompile",
+            "initBug_SkipNativeWhenPhiChanged",
+            "initBug_SkipNativeMissingObj",
+            "initBug_PipelineNestedJobDropped",
+            "initBug_PipelineBundleBeforeNativeDrain",
+        ):
+            ok &= run_tlc(incr_src_qnt, is_tag, neg_init, "safe", expect_fail=True)
+
+    # 25. Sound content-addressed incremental test cache (gxtest --incremental)
+    ok &= run_tlc(incr_test_qnt, it_tag, "initFixed", "safe", temporal="progress")
+    if run_negatives:
+        for neg_init in (
+            "initBug_FalseHitOnBodyOnlyTransitiveEdit",
+            "initBug_CacheFailureResult",
+            "initBug_IgnoreFeatureOrFilterInKey",
+            "initBug_TornConcurrentCacheWrite",
+            "initBug_IgnoreSupportFixtureEdit",
+            "initBug_UnrelatedTestInvalidated",
+        ):
+            ok &= run_tlc(incr_test_qnt, it_tag, neg_init, "safe", expect_fail=True)
+
+    # 26. Fast-path incremental expansion bypass & bundle link cutoff
+    fp_tag = f"incr_fastpath_bundle[{params.label}]"
+    ok &= run_tlc(fastpath_qnt, fp_tag, "initFixed", "safe", temporal="progress")
+    if run_negatives:
+        for neg_init in (
+            "initBug_SkipIncludeCheck",
+            "initBug_SkipMacroImportInSsi",
+            "initBug_CheckDepBeforeBarrier",
+            "initBug_BundleIgnoreObjectMtime",
+            "initBug_BundleIgnoreManifestChange",
+            "initBug_BundleSkipMissingOutput",
+        ):
+            ok &= run_tlc(fastpath_qnt, fp_tag, neg_init, "safe", expect_fail=True)
+
+    # 27. Streaming frontend-backend native compilation pipeline
+    st_tag = f"streaming_pipeline[{params.label}]"
+    ok &= run_tlc(stream_qnt, st_tag, "initFixed", "safe", temporal="progress")
+    if run_negatives:
+        for neg_init in (
+            "initBug_SubmitBeforeAtomicWrite",
+            "initBug_WriteManifestBeforeDrain",
+            "initBug_DoubleCompileInSecondPhase",
+            "initBug_LeakWorkerOnFrontendError",
+            "initBug_PublishManifestOnNativeError",
+            "initBug_SkipRemainingJobOnFallback",
+        ):
+            ok &= run_tlc(stream_qnt, st_tag, neg_init, "safe", expect_fail=True)
+
+    # 28. Native :std/actor/nursery + :std/sync/nursery SMP test runner
+    at_tag = f"actor_smp_test_runner[{params.label},w=2,t=2]"
+    ok &= run_tlc(actor_test_qnt, at_tag, "initFixed", "safe")
+    if run_negatives:
+        for neg_init in (
+            "initBug_DoubleDispatch",
+            "initBug_SkipReuseRetry",
+            "initBug_OrphanSubprocOnCancel",
+            "initBug_UnsyncedMemoRace",
+            "initBug_DispatcherStopsEarly",
+            "initBug_ReceiptOnFail",
+        ):
+            ok &= run_tlc(actor_test_qnt, at_tag, neg_init, "safe", expect_fail=True)
+
+    # 29. Single-flight Merkle closure caching & compiled :std/make Nursery fast-path
+    mm_tag = f"merkle_singleflight_make[{params.label},vps=3]"
+    ok &= run_tlc(merkle_make_qnt, mm_tag, "initFixed", "safe")
+    if run_negatives:
+        for neg_init in (
+            "initBug_NoSingleFlightDuplication",
+            "initBug_SingleFlightStuckOnError",
+            "initBug_MerkleSkipsLeafBody",
+            "initBug_StaleCompiledMakeUsed",
+            "initBug_MakeNurserySwallowsWorkerErr",
+            "initBug_MakeNurseryOrphansSibling",
+        ):
+            ok &= run_tlc(merkle_make_qnt, mm_tag, neg_init, "safe", expect_fail=True)
+
+    # 30. Bit-for-bit deterministic per-module SMP expansion & fast bundle scan
+    db_tag = f"det_smp_expand_bundle[{params.label}]"
+    ok &= run_tlc(det_bundle_qnt, db_tag, "initFixed", "safe")
+    if run_negatives:
+        for neg_init in (
+            "initBug_SharedGlobalGensymCounter",
+            "initBug_MissingModuleTagInInternedTemp",
+            "initBug_ImportSharesCallerCounter",
+            "initBug_NestedSubmoduleSharesParentTag",
+            "initBug_BundleSkipStaleObjCheck",
+            "initBug_StreamedPureLoaderAcceptsDef",
+        ):
+            ok &= run_tlc(det_bundle_qnt, db_tag, neg_init, "safe", expect_fail=True)
+
     return ok
 
 
@@ -1154,6 +1492,17 @@ def verify_oversub_sim(tmp_dir: Path, params: ModelParams) -> bool:
         ("atomic_slot_ownership", {"N_READERS": params.atomic_readers, "N_CLOSERS": params.atomic_closers}, f"atomic_slot[{params.label},{params.atomic_readers}R+{params.atomic_closers}C]", (params.atomic_readers + params.atomic_closers) * 10),
         ("unified_condvar_wait_protocol", {"N_WAITERS": params.condvar_waiters, "N_SIGNALERS": params.condvar_signalers}, f"unified_condvar[{params.label},{params.condvar_waiters}W+{params.condvar_signalers}S]", (params.condvar_waiters + params.condvar_signalers) * 12),
         ("native_resource_upgrade_lifecycle", {"N_CLOSERS": params.upgrade_closers}, f"native_upgrade[{params.label},1O+{params.upgrade_closers}C]", (params.upgrade_closers + 4) * 10),
+        ("expander_single_flight_dag", {"N_WORKERS": params.expander_workers}, f"expander_sf[{params.label},w={params.expander_workers}]", params.expander_workers * 10),
+        ("optimizer_overlay_rw_commit", {"N_WORKERS": params.opt_workers}, f"optimizer_overlay[{params.label},w={params.opt_workers}]", params.opt_workers * 12),
+        ("make_early_cutoff_pipeline", {"N_PEERS": params.make_peers}, f"make_cutoff[{params.label},p={params.make_peers}]", (params.make_peers + 4) * 10),
+        ("gsc_worker_pool_lifecycle", {"N_WORKERS": params.gsc_workers, "POOL_CAP": params.gsc_pool_cap}, f"gsc_pool[{params.label},w={params.gsc_workers},cap={params.gsc_pool_cap}]", params.gsc_workers * 10),
+        ("incremental_source_invalidation", {"N_WORKERS": params.incr_src_workers}, f"incr_src_pipeline[{params.label},w={params.incr_src_workers}]", params.incr_src_workers * 10),
+        ("incremental_test_cache", {"N_WORKERS": params.incr_test_workers}, f"incr_test_cache[{params.label},w={params.incr_test_workers}]", params.incr_test_workers * 10),
+        ("incremental_fastpath_and_bundle_cutoff", {}, f"incr_fastpath_bundle[{params.label}]", 120),
+        ("streaming_pipeline_build", {}, f"streaming_pipeline[{params.label}]", 120),
+        ("actor_smp_test_runner", {"N_WORKERS": params.incr_test_workers, "N_TESTS": 4}, f"actor_smp_test_runner[{params.label},w={params.incr_test_workers},t=4]", max(120, params.incr_test_workers * 12)),
+        ("merkle_singleflight_cache_and_make_nursery", {"N_VPS": params.incr_test_workers}, f"merkle_singleflight_make[{params.label},vps={params.incr_test_workers}]", max(120, params.incr_test_workers * 10)),
+        ("deterministic_smp_expansion_and_bundle_scan", {}, f"det_smp_expand_bundle[{params.label}]", 120),
     ]
     for base, consts, label, steps in specs:
         inst = instantiate_model(tmp_dir, base, consts, "sim")
@@ -1208,7 +1557,7 @@ def main() -> int:
         ok &= verify_oversub_sim(tmp_dir, sim)
 
     if ok:
-        print(f"ALL_19_PARAMETERIZED_SMP_FORMAL_MODELS_AND_84_CONTROLS_PASSED (cores={cores})", flush=True)
+        print(f"ALL_30_PARAMETERIZED_SMP_FORMAL_MODELS_AND_147_CONTROLS_PASSED (cores={cores})", flush=True)
         return 0
     return 1
 
