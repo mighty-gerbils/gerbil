@@ -668,4 +668,111 @@
             (check (test-file-heavy? n-big) => #f)
             (check (test-file-heavy? n-small) => #f)
             (check (order-parallel-files [n-small h-small n-big h-big])
-                   => [h-big n-big h-small n-small])))))))
+                   => [h-big n-big h-small n-small])))))
+
+    (test-case "default incremental cache hits on warm run, respects --no-cache, invalidates on body-only dep/fixture edits, and never caches failures"
+      (call-with-temporary-directory "gxtest-incr-"
+        (lambda (directory)
+          (let ((cache-dir (path-expand "cache" directory))
+                (fix-dir (path-expand "b-test" directory)))
+            (create-directory fix-dir)
+            (call-with-output-file (path-expand "data.txt" fix-dir)
+              (lambda (p) (display "v1" p)))
+            (write-fixture directory "lib-a.ss"
+              '((export val-a)
+                (def (val-a) 10)))
+            (write-fixture directory "lib-b.ss"
+              '((export val-b)
+                (def (val-b) 20)))
+            (write-fixture directory "a-test.ss"
+              '((import :std/test "./lib-a")
+                (export a-test)
+                (def a-test
+                  (test-suite "a"
+                    (test-case "check a"
+                      (check (val-a) => 10))))))
+            (write-fixture directory "b-test.ss"
+              `((import :std/test "./lib-b")
+                (export b-test)
+                (def b-test
+                  (test-suite "b"
+                    (test-case "check b and fixture"
+                      (check (val-b) => 20)
+                      (let (s (call-with-input-file ,(path-expand "data.txt" fix-dir)
+                                (lambda (p) (read-line p #f))))
+                        (check s => "v1")))))))
+            (write-fixture directory "fail-test.ss"
+              '((import :std/test)
+                (export fail-test)
+                (def fail-test
+                  (test-suite "fail"
+                    (test-case "always fails"
+                      (check 1 => 2))))))
+            ;; 1. Cold default run (no --incremental or --parallel needed): 0 cached, 2 executed
+            (let-values (((st1 out1)
+                          (run-cli directory ["--cache-dir" cache-dir
+                                              "-q" "a-test.ss" "b-test.ss"])))
+              (check st1 => 0)
+              (check (pregexp-match "gxtest cached:" out1) => #f))
+            ;; 2. Warm default run: 2 cached, 0 executed
+            (let-values (((st2 out2)
+                          (run-cli directory ["--cache-dir" cache-dir
+                                              "-q" "a-test.ss" "b-test.ss"])))
+              (check st2 => 0)
+              (check (and (pregexp-match "gxtest cached: 2 cached, 0 executed" out2) #t) => #t))
+            ;; 2b. Explicit --no-cache forces re-execution even when warm cache exists
+            (let-values (((st2b out2b)
+                          (run-cli directory ["--no-cache" "--cache-dir" cache-dir
+                                              "-q" "a-test.ss" "b-test.ss"])))
+              (check st2b => 0)
+              (check (pregexp-match "gxtest cached:" out2b) => #f))
+            ;; 3. Body-only edit to lib-a.ss: a-test.ss MUST re-run (and fail since val-a=99 != 10),
+            ;;    while unrelated b-test.ss MUST hit cache (1 cached, 1 executed)!
+            (write-fixture directory "lib-a.ss"
+              '((export val-a)
+                (def (val-a) 99)))
+            (let-values (((st3 out3)
+                          (run-cli directory ["--cache-dir" cache-dir
+                                              "-q" "a-test.ss" "b-test.ss"])))
+              (check (not (zero? st3)) => #t)
+              (check (and (pregexp-match "gxtest cached: 1 cached, 1 executed" out3) #t) => #t))
+            ;; Restore lib-a.ss back to 10 -> hits previous valid cache!
+            (write-fixture directory "lib-a.ss"
+              '((export val-a)
+                (def (val-a) 10)))
+            (let-values (((st4 out4)
+                          (run-cli directory ["--cache-dir" cache-dir
+                                              "-q" "a-test.ss" "b-test.ss"])))
+              (check st4 => 0)
+              (check (and (pregexp-match "gxtest cached: 2 cached, 0 executed" out4) #t) => #t))
+            ;; 4. Support fixture edit under b-test/data.txt: b-test.ss MUST re-run and fail,
+            ;;    while unrelated a-test.ss MUST stay cached (1 cached, 1 executed)!
+            (call-with-output-file (path-expand "data.txt" fix-dir)
+              (lambda (p) (display "v2" p)))
+            (let-values (((st5 out5)
+                          (run-cli directory ["--cache-dir" cache-dir
+                                              "-q" "a-test.ss" "b-test.ss"])))
+              (check (not (zero? st5)) => #t)
+              (check (and (pregexp-match "gxtest cached: 1 cached, 1 executed" out5) #t) => #t))
+            ;; 5. Failing test is NEVER cached across repeated runs!
+            (let-values (((stf1 outf1)
+                          (run-cli directory ["--cache-dir" cache-dir
+                                              "-q" "fail-test.ss"])))
+              (check (not (zero? stf1)) => #t)
+              (check (pregexp-match "gxtest cached:" outf1) => #f))
+            (let-values (((stf2 outf2)
+                          (run-cli directory ["--cache-dir" cache-dir
+                                              "-q" "fail-test.ss"])))
+              (check (not (zero? stf2)) => #t)
+              (check (pregexp-match "gxtest cached:" outf2) => #f))
+            ;; 6. Different -r filter or -D feature MUST NOT false-hit cache!
+            (let-values (((st6 out6)
+                          (run-cli directory ["--cache-dir" cache-dir
+                                              "-q" "-r" "a-test" "a-test.ss"])))
+              (check st6 => 0)
+              (check (pregexp-match "gxtest cached:" out6) => #f))
+            (let-values (((st7 out7)
+                          (run-cli directory ["--cache-dir" cache-dir
+                                              "-q" "-D" "extra" "a-test.ss"])))
+              (check st7 => 0)
+              (check (pregexp-match "gxtest cached:" out7) => #f))))))))
