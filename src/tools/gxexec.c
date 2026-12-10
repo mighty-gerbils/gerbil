@@ -30,7 +30,10 @@ static void wake_child(int signo) {
   int saved = errno;
   unsigned char byte = 0;
   (void)signo;
-  if (wake_fd >= 0) (void)write(wake_fd, &byte, 1);
+  if (wake_fd >= 0) {
+    /* EAGAIN means a wakeup is already pending. */
+    while (write(wake_fd, &byte, 1) < 0 && errno == EINTR) {}
+  }
   errno = saved;
 }
 
@@ -103,7 +106,7 @@ static void close_extra(void) {
 
 static void child_error(int fd) {
   int error = errno;
-  (void)write(fd, &error, sizeof error);
+  while (write(fd, &error, sizeof error) < 0 && errno == EINTR) {}
   _exit(127);
 }
 
