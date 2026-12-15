@@ -182,7 +182,8 @@ namespace: gxc
     (apply-collect-top-level-declarations stx)
     ;; optimize special constructs (match, syntax-case)
     (let (stx (apply-optimize-annotated stx))
-      ;; type-check and optimize procedure applications
+      ;; TODO apply-optimize-abstract-eval
+      ;; final type-check and optimize procedure applications
       (apply-optimize-call stx))))
 
 ;; method to generate the ssxi optimizer meta module
@@ -257,6 +258,10 @@ namespace: gxc
     ((_ ann body) '(begin))))
 
 ;; typedecls
+(defmethod {typedecl !nullable-type}
+  (lambda (self)
+    `(optimizer-resolve-type-expression 'typedecl ',(optimizer-type-expression self))))
+
 (defmethod {typedecl !alias}
   (lambda (self)
     ['@alias self.id]))

@@ -3,54 +3,103 @@
 ;;; websocket socket implementation
 (import :std/error
         :std/io
-        :std/crypto
-        :std/sugar
-        :std/text/utf8
+        :std/interface
+        :std/net/address/types
+        :std/os/sockopt
+        :std/time/timeout
+        :std/crypto/random
         ./interface)
 (export #t)
 (declare (not safe))
 
 (def default-max-frame-size (expt 2 20)) ; 1MB
 
-(defstruct websocket (sock reader writer server? closed? proto max-frame-size mask)
+(defstruct websocket
+  ((sock           :- StreamSocket)
+   (reader         :- BufferedReader)
+   (writer         :- BufferedWriter)
+   (server?        :- :boolean)
+   (closed?        :- :boolean)
+   (proto          :- :t)
+   (max-frame-size :- :fixnum)
+   (mask           :- :u8vector))
   final: #t
   constructor: :init!)
 
 (defmethod {:init! websocket}
-  (lambda (self sock reader writer server? proto max-frame-size)
-    (using ((self :- websocket)
-            (sock : StreamSocket)
-            (reader : BufferedReader)
-            (writer : BufferedWriter))
-      (set! self.sock sock)
-      (set! self.reader reader)
-      (set! self.writer writer)
-      (set! self.server? server?)
-      (set! self.proto proto)
-      (set! self.max-frame-size max-frame-size)
-      (unless server?
-        (set! self.mask (random-bytes 4))))))
+  (lambda (self
+           (sock            : StreamSocket)
+           (reader          : BufferedReader)
+           (writer          : BufferedWriter)
+           (server?         : :boolean)
+           (proto           : :t)
+           (max-frame-size  : :fixnum))
+    (set! self.sock sock)
+    (set! self.reader reader)
+    (set! self.writer writer)
+    (set! self.server? server?)
+    (set! self.proto proto)
+    (set! self.max-frame-size max-frame-size)
+    (unless server?
+      (set! self.mask (random-bytes 4)))))
 
 ;;; WebSocket interface implementation
 
+;; high level message constructor; dispatches to the appropriate struct in the Message hierarchy
+(def (message (type     : :fixnum)
+              (data     : :t)
+              (partial? : :boolean := #f))
+  => Message
+  (cond
+   ((fx= type +message-text+)
+    (TextMessage (message-data->string data) partial?))
+   ((fx= type +message-close+)
+    (CloseMessage (message-data->string data) partial?))
+   ((fx= type +message-binary+)
+    (BinaryMessage (message-data->u8vector data) partial?))
+   ((fx= type +message-ping+)
+    (PingMessage (message-data->u8vector data) partial?))
+   ((fx= type +message-pong+)
+    (PongMessage (message-data->u8vector data) partial?))
+   (else
+    (raise-bad-argument message "message type; text, binary, close, ping, or pong" type))))
+
+;; returns the message payload as a u8vector, regardless of the message type
+(def (message-data (msg : Message)) => :u8vector
+  (cond
+   ((BinaryMessage? msg)
+    (using (bin msg :- BinaryMessage) bin.data))
+   ((TextMessage? msg)
+    (string->utf8 (using (txt msg :- TextMessage) txt.data)))
+   (else
+    (raise-bad-argument message-data "websocket message" msg))))
+
+(def (message-data->string (data : :t)) => :string
+  (cond
+   ((string? data) data)
+   ((u8vector? data) (utf8->string data))
+   (else
+    (raise-bad-argument message "message data; string or u8vector" data))))
+
+(def (message-data->u8vector (data : :t)) => :u8vector
+  (cond
+   ((u8vector? data) data)
+   ((string? data) (string->utf8 data))
+   (else
+    (raise-bad-argument message "message data; u8vector or string" data))))
+
 (defmethod {send websocket}
   (lambda (self msg)
-    (using (msg :- message)
-      (when self.closed?
-        (raise-io-closed send "websocket has been closed" self))
-      (let* ((data
-              (cond
-               ((u8vector? msg.data) msg.data)
-               ((string? msg.data) (string->utf8 msg.data))
-               (else
-                (raise-bad-argument websocket-send "message payload; u8vector or string" msg.data))))
-             (len (u8vector-length data)))
-        (if (fx<= len self.max-frame-size)
-          (write-frame self.writer data 0 len
-                       (message->frame-type msg.type)
-                       (if msg.partial? 0 1)
-                       self.mask)
-          (raise-io-error websocket-send "message exceeds max frame size" len self.max-frame-size)))))
+    (when self.closed?
+      (raise-io-closed send "websocket has been closed" self))
+    (let* ((data (message-data msg))
+           (len (u8vector-length data)))
+      (if (fx<= len self.max-frame-size)
+        (write-frame self.writer data 0 len
+                     msg.type
+                     (if msg.partial? 0 1)
+                     self.mask)
+        (raise-io-error websocket-send "message exceeds max frame size" len self.max-frame-size))))
   interface: WebSocket)
 
 (defmethod {recv websocket}
@@ -59,12 +108,13 @@
       (raise-io-closed send "websocket has been closed" self))
 
     (let* (((values data typ fin) (read-frame self.reader self.max-frame-size))
-           (type (frame->message-type typ))
-           (data (if (memq type '(text close))
+           (partial? (fx= fin 0)))
+      (unless (memv typ +message-types+)
+        (raise-io-error websocket-recv "bad frame type" typ))
+      (let (data (if (or (fx= typ +message-text+) (fx= typ +message-close+))
                    (utf8->string data)
                    data))
-           (partial? (fx= fin 0)))
-      (message data type partial?)))
+        (message typ data partial?))))
   interface: WebSocket)
 
 ;; Base Framing Protocol [RFC 6455]
@@ -89,80 +139,71 @@
 ;; +---------------------------------------------------------------+
 ;;
 
-(def (write-frame writer data start end typ fin mask)
-  (using (writer :- BufferedWriter)
-    (let (head (fxior (if (fx= fin 1) #x80 0) typ))
-      (writer.write-u8 head))
-    (let ((mask-bit (if mask #x80 0))
-          (len (fx- end start)))
+(def (write-frame (writer : BufferedWriter)
+                  (data   : :u8vector)
+                  (start  : :fixnum)
+                  (end    : :fixnum)
+                  (typ    : :fixnum)
+                  (fin    : :fixnum)
+                  mask)
+  => :void
+  (let (head (fxior (if (fx= fin 1) #x80 0) typ))
+    (writer.write-u8 head))
+  (let ((mask-bit (if mask #x80 0))
+        (len (fx- end start)))
+    (cond
+     ((fx< len 126)
+      (writer.write-u8 (fxior mask-bit len)))
+     ((fx< len 65536)
+      (writer.write-u8 (fxior mask-bit 126))
+      (writer.write-u16 len))
+     (else
+      (writer.write-u8 (fxior mask-bit 127))
+      (writer.write-u64 len))))
+  (when mask
+    (writer.write mask)
+    (frame-mask! data start end mask))
+  (writer.write data start end)
+  (writer.flush))
+
+(def (read-frame (reader         : BufferedReader)
+                 (max-frame-size : :fixnum))
+  => :values
+  (def typ #f)
+  (def fin #f)
+  (def mask #f)
+  (def len #f)
+
+  (let (head (reader.read-u8!))
+    (set! fin (fxarithmetic-shift-right head 7))
+    (set! typ (fxand head #x0f)))
+  (let (pbyte (reader.read-u8!))
+    (let ((mask? (fx= (fxand pbyte #x80) #x80))
+          (plen0 (fxand pbyte #x7f)))
       (cond
-       ((fx< len 126)
-        (writer.write-u8 (fxior mask-bit len)))
-       ((fx< len 65536)
-        (writer.write-u8 (fxior mask-bit 126))
-        (writer.write-u16 len))
+       ((fx< plen0 126)
+        (set! len plen0))
+       ((fx= plen0 126)
+        (set! len (reader.read-u16)))
        (else
-        (writer.write-u8 (fxior mask-bit 127))
-        (writer.write-u64 len))))
+        (set! len (reader.read-u64))))
+      (when mask?
+        (set! mask (make-u8vector 4))
+        (reader.read mask 0 4 4))))
+
+  (when (fx> len max-frame-size)
+    (raise-io-error websocket-recv "oversize frame" len max-frame-size))
+  (let (data (make-u8vector len))
+    (reader.read data 0 len len)
     (when mask
-      (writer.write mask)
-      (frame-mask! data start end mask))
-    (writer.write data start end)
-    (writer.flush)))
+      (frame-mask! data 0 len mask))
+    (values data typ fin)))
 
-(def (read-frame reader max-frame-size)
-  (using (reader :- BufferedReader)
-    (def typ #f)
-    (def fin #f)
-    (def mask #f)
-    (def len #f)
-
-    (let (head (reader.read-u8!))
-      (set! fin (fxarithmetic-shift-right head 7))
-      (set! typ (fxand head #x0f)))
-    (let (pbyte (reader.read-u8!))
-      (let ((mask? (fx= (fxand pbyte #x80) #x80))
-            (plen0 (fxand pbyte #x7f)))
-        (cond
-         ((fx< plen0 126)
-          (set! len plen0))
-         ((fx= plen0 126)
-          (set! len (reader.read-u16)))
-         (else
-          (set! len (reader.read-u64))))
-        (when mask?
-          (set! mask (make-u8vector 4))
-          (reader.read mask 0 4 4))))
-
-    (when (fx> len max-frame-size)
-      (raise-io-error websocket-recv "oversize frame" len max-frame-size))
-    (let (data (make-u8vector len))
-      (reader.read data 0 len len)
-      (when mask
-        (frame-mask! data 0 len mask))
-      (values data typ fin))))
-
-(def (message->frame-type msg-type)
-  (case msg-type
-    ((text)    #x1)
-    ((binary)  #x2)
-    ((close)   #x8)
-    ((ping)    #x9)
-    ((pong)    #xA)
-    (else
-     (raise-bad-argument websocket-send "message type; text, binary, close, ping, or pong" msg-type))))
-
-(def (frame->message-type frame-type)
-  (case frame-type
-    ((#x1) 'text)
-    ((#x2) 'binary)
-    ((#x8) 'close)
-    ((#x9) 'ping)
-    ((#xA) 'pong)
-    (else
-     (raise-io-error websocket-recv "bad frame type" frame-type))))
-
-(def (frame-mask! data start end mask)
+(def (frame-mask! (data  : :u8vector)
+                  (start : :fixnum)
+                  (end   : :fixnum)
+                  (mask  : :u8vector))
+  => :void
   (let lp ((i start) (mask-i 0))
     (when (fx< i end)
       (u8vector-set! data i (fxxor (u8vector-ref data i) (u8vector-ref mask mask-i)))
@@ -192,28 +233,33 @@
       ;; What we do instead is pass the "close" message to the user and let them
       ;; handle it as they see fit.
       ;; Here, we just close the socket.
-      (using ((reader self.reader :- BufferedReader)
-              (writer self.writer :- BufferedWriter))
-        (reader.close)
-        (writer.close))))
+      (self.reader.close)
+      (self.writer.close)))
   interface: Closer)
 
-;;; Socket interface implementation passhtrough
-(defsyntax (defsocket-dispatch-method stx)
-  (syntax-case stx ()
-    ((_ (method arg ...))
-     (with-syntax ((sock.method (make-symbol 'sock "." (stx-e #'method))))
-       #'(defmethod {method websocket}
-           (lambda (self arg ...)
-             (let (sock self.sock)
-               (using (sock :- StreamSocket)
-                 (sock.method arg ...))))
-           interface: Socket)))))
+;;; NetworkTimeout interface implementation passthrough
+(implement NetworkTimeout websocket
+  (set-input-timeout!
+   (lambda (self timeo)
+     (self.sock.set-input-timeout! timeo)))
+  (set-output-timeout!
+   (lambda (self timeo)
+     (self.sock.set-output-timeout! timeo))))
 
-(defsocket-dispatch-method (domain))
-(defsocket-dispatch-method (address))
-(defsocket-dispatch-method (peer-address))
-(defsocket-dispatch-method (getsockopt level option))
-(defsocket-dispatch-method (setsockopt level option value))
-(defsocket-dispatch-method (set-input-timeout! timeo))
-(defsocket-dispatch-method (set-output-timeout! timeo))
+;;; Socket interface implementation passthrough
+(implement Socket websocket
+  (domain
+   (lambda (self)
+     (self.sock.domain)))
+  (address
+   (lambda (self)
+     (self.sock.address)))
+  (peer-address
+   (lambda (self)
+     (self.sock.peer-address)))
+  (getsockopt
+   (lambda (self opt)
+     (self.sock.getsockopt opt)))
+  (setsockopt
+   (lambda (self opt arg)
+     (self.sock.setsockopt opt arg))))

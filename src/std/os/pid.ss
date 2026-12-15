@@ -2,12 +2,12 @@
 ;;; (C) vyzo at hackzen.org
 ;;; OS pid
 
-(import :std/foreign)
-(export getpid getppid)
+(import :std/ffi)
+(export #t)
 
-(begin-ffi (getpid getppid)
-  (c-declare "#include <sys/types.h>")
-  (c-declare "#include <unistd.h>")
+(C-ffi-macrology)
+(C-include "<sys/types.h>"
+           "<unistd.h>")
 
-  (define-c-lambda getpid () int)
-  (define-c-lambda getppid () int))
+(def-C-lambda getpid () int)
+(def-C-lambda getppid () int)

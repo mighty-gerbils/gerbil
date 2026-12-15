@@ -2,217 +2,169 @@
 ;;; © vyzo
 ;;; Buffered IO api
 (import :std/error
+        :std/interface
         ../interface
-        ../dummy
-        ../port
         ./types
+        ./buffer
+        ./cache
+        ./macros
         ./input
         ./delimited
+        ./reader
         ./output
-        ./chunked
-        ./inline
-        ./util)
+        ./writer
+        ./memory
+        ./srcsnk
+        ./port
+        ;;./message
+        )
 (export open-buffered-reader
         open-buffered-writer
-        get-buffer-output-u8vector
-        get-buffer-output-chunks
-        (import: ./inline)
-        (import: ./util))
+        open-source-buffered-reader
+        open-sink-buffered-writer
+        open-memory-buffered-reader
+        open-memory-buffered-writer
+        open-input-port-buffered-reader
+        open-output-port-buffered-writer
+        open-string-port-buffered-reader
+        open-string-port-buffered-writer
+        get-memory-output-u8vector
+        get-memory-output-string-utf8
+        ;;open-message-buffered-reader
+        ;;open-message-buffered-writer
+        defreader-ext defreader-ext*
+        defwriter-ext defwriter-ext*
+        very-small-buffer-size
+        small-buffer-size
+        default-buffer-size
+        (import: ./reader
+                 ./writer
+                 ./port))
 
-(def default-buffer-size (expt 2 15)) ; 32K
-(def default-small-buffer-size 4096)
+;; constructors
+(def (open-source-buffered-reader (reader : Reader) (buffer : :u8vector) (cached? : :boolean))
+  => BufferedReader
+  (BufferedReader
+   (make-source-input-buffer buffer #f cached? 0 0 reader)))
 
-(def (make-u8vector-buffer buffer-or-size)
-  (cond
-   ((fixnum? buffer-or-size)
-    (make-u8vector buffer-or-size))
-   ((u8vector? buffer-or-size)
-    buffer-or-size)
-   (else
-    (raise-bad-argument make-buffer "fixnum or u8vector" buffer-or-size))))
+(def (open-sink-buffered-writer (writer : Writer) (buffer : :u8vector) (cached? : :boolean))
+  => BufferedWriter
+  (BufferedWriter
+   (make-sink-output-buffer buffer #f cached? 0 writer)))
+
+(def (open-memory-buffered-reader (buffer : :u8vector) (cached? : :boolean))
+  => BufferedReader
+  (BufferedReader
+   (make-memory-input-buffer buffer #f cached? 0 (u8vector-length buffer))))
+
+(def (open-memory-buffered-writer (buffer : :u8vector) (cached? : :boolean))
+  => BufferedWriter
+  (BufferedWriter
+   (make-memory-output-buffer buffer #f cached? 0)))
+
+;; For textual ports, wraps lazily via string-port-input-buffer so that
+;; unread bytes can be restored to the port on detach.
+;; For binary ports, wraps directly via port-input-buffer (no intermediate buffer).
+(def (open-input-port-buffered-reader (port : :port) (buffer-or-size default-buffer-size))
+  => BufferedReader
+  (if (binary-port? port)
+    (BufferedReader (make-port-input-buffer port #f #f 0 0))
+    (open-string-port-buffered-reader port buffer-or-size)))
+
+;; For textual ports, wraps via string-port-output-buffer so that complete
+;; UTF-8 sequences are flushed as chars to the port.
+;; For binary ports, wraps directly via port-output-buffer.
+(def (open-output-port-buffered-writer (port : :port) (buffer-or-size default-buffer-size))
+  => BufferedWriter
+  (if (binary-port? port)
+    (BufferedWriter (make-port-output-buffer port #f))
+    (open-string-port-buffered-writer port buffer-or-size)))
+
+;; Wrap a textual port as a BufferedReader by lazily encoding chars to UTF-8.
+;; Unlike open-input-port-buffered-reader, the port is NOT consumed upfront;
+;; call string-port-input-buffer-detach! to restore unread bytes when done.
+(def (open-string-port-buffered-reader (port : :port) (buffer-or-size default-buffer-size))
+  => BufferedReader
+  (let* ((buf     (get-u8vector-buffer buffer-or-size))
+         (cached? (not (u8vector? buffer-or-size)))
+         (cbuf    (make-string (fxmax 1 (fxquotient (u8vector-length buf) 4)))))
+    (BufferedReader
+     (make-string-port-input-buffer buf #f cached? 0 0 port cbuf))))
+
+;; Wrap a textual port as a BufferedWriter by flushing complete UTF-8 sequences.
+;; Call string-port-output-buffer-detach! (or BufferedWriter-flush) when done.
+(def (open-string-port-buffered-writer (port : :port) (buffer-or-size default-buffer-size))
+  => BufferedWriter
+  (let* ((buf     (get-u8vector-buffer buffer-or-size))
+         (cached? (not (u8vector? buffer-or-size))))
+    (BufferedWriter
+     (make-string-port-output-buffer buf #f cached? 0 port))))
 
 (def (open-buffered-reader pre-reader (buffer-or-size default-buffer-size))
   => BufferedReader
   (cond
    ((BufferedReader? pre-reader)
     (:- pre-reader BufferedReader))
-   ((is-BufferedReader? pre-reader) (BufferedReader pre-reader))
+   ((is-BufferedReader? pre-reader)
+    (BufferedReader pre-reader))
    ((u8vector? pre-reader)
-    (BufferedReader
-     (make-input-buffer dummy-reader pre-reader 0 (u8vector-length pre-reader) #f)))
+    (open-memory-buffered-reader pre-reader #f))
    ((is-Reader? pre-reader)
-    (let ((buffer (make-u8vector-buffer buffer-or-size))
+    (let ((buffer (get-u8vector-buffer buffer-or-size))
           (reader (Reader pre-reader)))
-      (BufferedReader (make-input-buffer reader buffer 0 0 #f))))
+      (open-source-buffered-reader reader buffer (not (u8vector? buffer-or-size)))))
    ((input-port? pre-reader)
-    (BufferedReader (make-cooked-binary-input-port pre-reader)))
+    (open-input-port-buffered-reader pre-reader))
+   ((string? pre-reader)
+    (open-memory-buffered-reader (string->utf8 pre-reader) #f))
    (else
-    (raise-bad-argument open-buffered-reader "Reader instance or u8vector" pre-reader))))
+    (raise-bad-argument open-buffered-reader "readable object, input port, or u8vector" pre-reader))))
 
 (def (open-buffered-writer pre-writer (buffer-or-size default-buffer-size))
   => BufferedWriter
   (cond
    ((BufferedWriter? pre-writer)
     (:- pre-writer BufferedWriter))
-   ((is-BufferedWriter? pre-writer) (BufferedWriter pre-writer))
-   ((not pre-writer)
-    (let ((writer (open-chunk-writer))
-          (buffer (make-u8vector-buffer buffer-or-size)))
-      (BufferedWriter (make-output-buffer writer buffer 0 #f))))
+   ((is-BufferedWriter? pre-writer)
+    (BufferedWriter pre-writer))
    ((is-Writer? pre-writer)
     (let ((writer (Writer pre-writer))
-          (buffer (make-u8vector-buffer buffer-or-size)))
-      (BufferedWriter (make-output-buffer writer buffer 0 #f))))
+          (buffer (get-u8vector-buffer buffer-or-size)))
+      (open-sink-buffered-writer pre-writer buffer (not (u8vector? buffer-or-size)))))
+   ((u8vector? pre-writer)
+    (open-memory-buffered-writer pre-writer #f))
+   ((not pre-writer)
+    (let (buffer (get-u8vector-buffer buffer-or-size))
+      (open-memory-buffered-writer buffer (not (u8vector? buffer-or-size)))))
    ((output-port? pre-writer)
-    (BufferedWriter (make-raw-binary-output-port pre-writer)))
+    (open-output-port-buffered-writer pre-writer))
    (else
-    (raise-bad-argument open-buffered-writer "Writer instance or #f" pre-writer))))
+    (raise-bad-argument open-buffered-writer "writable object, output port, u8vector or #f" pre-writer))))
 
-(def (open-chunk-writer)
-  => Writer
-  (Writer (make-chunked-output-buffer [] #f)))
-
-(def (get-buffer-output-chunks wr)
-  (let (bio (interface-instance-object wr))
-    (cond
-     ((output-buffer? bio)
-      (bio-flush-output bio)
-      (get-buffer-output-chunks (&output-buffer-writer bio)))
-     ((chunked-output-buffer? bio)
-      (or (&chunked-output-buffer-output bio)
-          (reverse (&chunked-output-buffer-chunks bio))))
-     (else
-      (raise-bad-argument get-buffer-output "instance of BufferedWriter wrapping an output buffer" wr)))))
-
-(def (get-buffer-output-u8vector wr)
+(def (get-memory-output-u8vector (inst : interface-instance) (done? #t))
   => :u8vector
-  (let (chunks (get-buffer-output-chunks wr))
-    (match chunks
-      ([chunk] (:- chunk :u8vector))
-      (else (u8vector-concatenate chunks)))))
+  (using (mem inst.object :- memory-output-buffer)
+    (when mem.closed?
+      (raise-io-closed get-memory-output-u8vector "no buffer"))
+    (if done?
+      ;; Take ownership of the buffer directly rather than copying + caching.
+      ;; TODO: play nicer with the buffer cache. Make a copy
+      (let ((buf mem.buf) (whi mem.whi))
+        (set! mem.buf #f)
+        (set! mem.closed? #t)
+        (set! mem.cached? #f)
+        (when (fx< whi (u8vector-length buf))
+          (u8vector-shrink! buf whi))
+        buf)
+      (subu8vector mem.buf 0 mem.whi))))
 
-(defreader-ext (read-delimited reader read-value)
-  (let* ((len (reader.read-varuint))
-         (delimited (reader.delimit len)))
-    (read-value delimited)))
-
-(defreader-ext (read-delimited-u8vector reader)
-  (let* ((len (reader.read-varuint))
-         (output (make-u8vector len)))
-    (reader.read output 0 len len)
-    output))
-
-(defreader-ext (read-delimited-string reader)
-  (let* ((len (reader.read-varuint))
-         (delimited (reader.delimit len))
-         (output (make-string len)))
-    (using (delimited :- BufferedReader)
-      (let lp ((i 0))
-        (let (next (delimited.read-char))
-          (if (eof-object? next)
-            (begin
-              (string-shrink! output i)
-              output)
-            (begin
-              (string-set! output i next)
-              (lp (fx+ i 1)))))))))
-
-(defwriter-ext (write-delimited writer write-value (buffer-or-size default-small-buffer-size))
-  (let* ((tmp-writer (open-buffered-writer #f buffer-or-size))
-         (_ (write-value tmp-writer))
-         (chunks (get-buffer-output-chunks tmp-writer))
-         (len (foldl (lambda (c r) (fx+ (u8vector-length c) r)) 0 chunks))
-         (varlen (writer.write-varuint len)))
-    (for-each (cut &BufferedWriter-write writer <>) chunks)
-    (fx+ varlen len)))
-
-(defwriter-ext (write-delimited-u8vector writer bytes)
-  (writer.write-delimited (cut &BufferedWriter-write <> bytes)))
-
-(defwriter-ext (write-delimited-string writer str)
-  (writer.write-delimited (cut &BufferedWriter-write-string <> str)
-                          (fx* 4 (string-length str))))
-
-;;; Interface
-;; input-buffer BufferedReader implementation
-(defmethod {read input-buffer}
-  bio-read-bytes
-  interface: Reader)
-(defmethod {read-u8 input-buffer}
-  bio-read-u8
-  interface: PeekableReader)
-(defmethod {peek-u8 input-buffer}
-  bio-peek-u8
-  interface: PeekableReader)
-(defmethod {put-back input-buffer}
-  bio-put-back
-  interface: BufferedReader)
-(defmethod {skip input-buffer}
-  bio-skip-input
-  interface: BufferedReader)
-(defmethod {delimit input-buffer}
-  bio-delimit-input
-  interface: BufferedReader)
-(defmethod {reset! input-buffer}
-  bio-reset-input!
-  interface: BufferedReader)
-(defmethod {available input-buffer}
-  bio-available
-  interface: BufferedReader)
-(defmethod {close input-buffer}
-  bio-close-input
-  interface: Closer)
-
-;; delimited-input-buffer BufferedReader implementation
-(defmethod {read delimited-input-buffer}
-  bio-delimited-read-bytes
-  interface: Reader)
-(defmethod {read-u8 delimited-input-buffer}
-  bio-delimited-read-u8
-  interface: PeekableReader)
-(defmethod {peek-u8 delimited-input-buffer}
-  bio-delimited-peek-u8
-  interface: PeekableReader)
-(defmethod {put-back delimited-input-buffer}
-  bio-delimited-put-back
-  interface: BufferedReader)
-(defmethod {skip delimited-input-buffer}
-  bio-delimited-skip-input
-  interface: BufferedReader)
-(defmethod {delimit delimited-input-buffer}
-  bio-delimited-delimit-input
-  interface: BufferedReader)
-(defmethod {reset! delimited-input-buffer}
-  bio-delimited-reset-input!
-  interface: BufferedReader)
-(defmethod {available delimited-input-buffer}
-  bio-delimited-available
-  interface: BufferedReader)
-(defmethod {close delimited-input-buffer}
-  bio-delimited-close
-  interface: Closer)
-
-;; output-buffer BufferedWriter implementation
-(defmethod {write output-buffer}
-  bio-write-bytes
-  interface: Writer)
-(defmethod {write-u8 output-buffer}
-  bio-write-u8
-  interface: BufferedWriter)
-(defmethod {flush output-buffer}
-  bio-flush-output
-  interface: BufferedWriter)
-(defmethod {reset! output-buffer}
-  bio-reset-output!
-  interface: BufferedWriter)
-(defmethod {close output-buffer}
-  bio-close-output
-  interface: Closer)
-
-;; chunked-output-buffer Writer implementation
-(defmethod {write chunked-output-buffer}
-  bio-chunked-write-bytes
-  interface: Writer)
-(defmethod {close chunked-output-buffer}
-  bio-chunked-close
-  interface: Closer)
+(def (get-memory-output-string-utf8 (inst : interface-instance) (done? #t))
+  => :string
+  (using (mem inst.object :- memory-output-buffer)
+    (when mem.closed?
+      (raise-io-closed get-memory-output-string-utf8 "no buffer"))
+    ;; utf8->string is non-destructive; done?=#f leaves the buffer intact.
+    (let (str (utf8->string mem.buf 0 mem.whi))
+      (when done?
+        (mem-close-output mem))
+      str)))

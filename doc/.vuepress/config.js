@@ -56,7 +56,6 @@ module.exports = {
                       'stxutil',
                       'assert',
                       'errors',
-                      'getopt',
                       'make',
                       'test',
                       'debug',
@@ -90,8 +89,7 @@ module.exports = {
 			  children: [
 			      "markup/sxml/",
 			      "markup/sxml/xml",
-			      "markup/sxml/html/",
-			      "markup/sxml/tal/"
+			      "markup/sxml/html/"
 			  ]
 		      },
 
@@ -139,10 +137,7 @@ module.exports = {
                         path: "/reference/std/cli/",
                         children: [
                             "cli/",
-                            "cli/getopt",
                             "cli/shell",
-                            "cli/print-exit",
-                            "cli/multicall",
                         ]
                       },
 
@@ -196,7 +191,6 @@ module.exports = {
                             'misc/evector',
                             'misc/deque',
                             'misc/func',
-                            'misc/hash',
                             'misc/list',
                             'misc/list-builder',
                             'misc/lru',
@@ -267,7 +261,7 @@ module.exports = {
           ]
       },
     // Assumes GitHub. Can also be a full GitLab url.
-    repo: 'mighty-gerbils/gerbil',
+    repo: 'https://git.cons.io/mighty-gerbils/gerbil',
     // Customising the header label
     // Defaults to "GitHub"/"GitLab"/"Bitbucket" depending on `themeConfig.repo`
     repoLabel: 'Contribute!',
@@ -275,7 +269,7 @@ module.exports = {
     // Optional options for generating "Edit this page" link
 
     // if your docs are in a different repo from your main project:
-    docsRepo: 'mighty-gerbils/gerbil',
+    docsRepo: 'https://git.cons.io/mighty-gerbils/gerbil',
     // if your docs are not at the root of the repo:
     docsDir: 'doc',
     // if your docs are in a specific branch (defaults to 'master'):
@@ -330,5 +324,5 @@ module.exports = {
           return str.toLowerCase(); // Good as is
       }
   },
-  current_version: 'v0.12'
+  current_version: 'v0.18.2'
 }

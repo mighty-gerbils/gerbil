@@ -95,6 +95,7 @@ package: gerbil
  (not false::t)
  (null? null::t)
  (number? number::t)
+ (real? real::t)
  (pair? pair::t)
  (procedure? procedure::t)
  (string? string::t)
@@ -292,7 +293,6 @@ package: gerbil
  (read-char [(() t::t effect: (io) unchecked:)
              ((port::t) t::t effect: (io))])
  (real-part (number::t) number::t effect: (pure))
- (real? (number::t) boolean::t effect: (pure))
  (remainder (number::t number::t) number::t effect: (pure))
  (reverse (list::t) list::t effect: (alloc) unchecked:)
  (round (number::t) number::t effect: (pure))
@@ -594,7 +594,8 @@ package: gerbil
  ;; char-set-any
  ;; char-set-complement
  ;; char-set-complement!
- ;; char-set-contains?
+ ;; Keep Gambit's checked entry point: character sets have no system class yet.
+ (char-set-contains? (t::t char::t) boolean::t effect: (pure))
  ;; char-set-copy
  ;; char-set-count
  ;; char-set-cursor
@@ -1064,7 +1065,8 @@ package: gerbil
                ((procedure::t t::t thread-group::t) thread::t effect: (alloc))])
  (make-thread-group [(() thread-group::t effect: (io))
                      ((t::t) thread-group::t effect: (io))
-                     ((t::t thread-group::t) thread-group::t effect: (io))])
+                     ;; Parent can be a thread group or #f (detached).
+                     ((t::t t::t) thread-group::t effect: (io))])
  ;;make-tls-context
  (make-u16vector [((fixnum::t) u16vector::t effect: (alloc) unchecked:)
                   ((fixnum::t fixnum::t) u16vector::t effect: (alloc) unchecked:)])
@@ -1645,7 +1647,8 @@ package: gerbil
  (thread-group->thread-list (thread-group::t) list::t effect: (io))
  (thread-group->thread-vector (thread-group::t) vector::t effect: (io))
  (thread-group-name (thread-group::t) t::t effect: (pure))
- (thread-group-parent (thread-group::t) thread-group::t effect: (pure))
+ ;; A detached thread group has no parent and returns #f.
+ (thread-group-parent (thread-group::t) t::t effect: (pure))
  (thread-group-resume! (thread-group::t) void::t effect: (io))
  (thread-group-specific (thread-group::t) t::t effect: (pure))
  (thread-group-specific-set! (thread-group::t t::t) void::t effect: (mut))

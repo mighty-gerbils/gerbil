@@ -14,18 +14,28 @@ gerbil_version_string=''
 gerbil_version() {
 	if [ -n "$gerbil_version_string" ] ;
 	then
-		echo $GERBIL_VERSION_STRING
+		echo "$gerbil_version_string"
 	elif [ -d ".git" ] ;
 	then
-		git describe --tags --always;
+		git describe --tags --always
 	elif [ -n "$GERBIL_VERSION" ];
 	then
-		echo $GERBIL_VERSION
+		echo "$GERBIL_VERSION"
 	else
 		local ts=$(date -Iseconds| sed 's/[-| |:]//g')
-		echo ${GERBIL_RELEASE:-"v18.2"}-$ts
+		echo "${GERBIL_RELEASE:-v18.2}-$ts"
 	fi
 }
+
+# A release tarball's MANIFEST (see manifest.sh) pins the gerbil version
+# string and the vendored gambit submodule's stamp, for git-less builds
+# (Nix, Guix, ...) where src/gambit has no live .git to introspect.
+# Release-only: the MANIFEST file is committed for one release commit and
+# deleted right after -- see doc/reference/dev/release.md.
+if [ -f MANIFEST ] ; then
+  . ./MANIFEST
+  gerbil_version_string="$gerbil_stamp_version"
+fi
 
 
 die() {
@@ -80,11 +90,11 @@ std_disable_feature() {
 package_out_of_tree() {
     local pkg="$1"
     echo "*** ERROR package ${pkg} has been moved out of the master Gerbil tree"
-    echo "It is now available as an external package: github.com/mighty-gerbils/gerbil-${pkg}"
+    echo "It is now available as an external package: git.cons.io/mighty-gerbils/gerbil-${pkg}"
 }
 
 readonly gerbil_targets=""
-readonly default_gambit_tag=64f4d369f84299bc5d1086838347789a55f9cde1
+readonly default_gambit_tag=a7a9034cf0ad5e672058719ae551d8d893d26288
 readonly default_gambit_config="--enable-targets=${gerbil_targets} --enable-single-host --enable-dynamic-clib --enable-default-runtime-options=tE8,f8,-8 --enable-trust-c-tco"
 prefix="/opt/gerbil"
 readonly cflags_opt="-foptimize-sibling-calls"
@@ -117,12 +127,12 @@ while [ $# -gt 0 ]; do
             usage
             exit 0
             ;;
-        
+
         --version-string=*)
 			gerbil_version_string=$(echo "$1" | cut -d = -f 2-)
             shift
             ;;
- 
+
         --prefix=*)
             prefix=$(echo "$1" | cut -d = -f 2-)
             shift
@@ -244,8 +254,33 @@ else
     fi
 fi
 
+if [ ! -f MANIFEST -o ! -f src/gambit/configure ] ; then
+  git submodule init || die
+  git submodule update --force || die
+  (cd src/gambit && git fetch origin && git checkout "${gambit_tag}" && touch configure config.status) || die
+  unset gambit_stamp_version
+fi
+
 gambit_config="--prefix=${gerbil_prefix} --enable-march=${gambit_march} ${gambit_shared} ${gambit_config}"
 (export LDFLAGS="$LDFLAGS"; export CFLAGS="$CFLAGS"; cd src/gambit && ./configure $gambit_config ) || die
+
+if [ -n "$gambit_stamp_version" ] ; then
+  sed -i -e "s/^stamp:/stamp-orig:/" src/gambit/include/makefile
+  echo "stamp:" >> src/gambit/include/makefile
+  cat >> src/gambit/include/stamp.h <<EOF
+#ifndef ___STAMP_VERSION
+#define ___STAMP_VERSION "${gambit_stamp_version}"
+#endif
+
+#ifndef ___STAMP_YMD
+#define ___STAMP_YMD ${gambit_stamp_ymd}
+#endif
+
+#ifndef ___STAMP_HMS
+#define ___STAMP_HMS ${gambit_stamp_hms}
+#endif
+EOF
+fi
 
 rm -f build-env.sh
 cat > build-env.sh <<EOF

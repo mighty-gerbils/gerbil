@@ -1,30 +1,44 @@
 (declare (block) (standard-bindings) (extended-bindings))
 (begin
-  (define gerbil/runtime/repl::timestamp 1756721295)
+  (define gerbil/runtime/repl::timestamp 1789839225)
   (define replx
     (lambda ()
-      (letrec ((_%write-reason123642%_
-                (lambda (_%exn123648%_)
-                  (lambda (_%cont123650%_ _%port123651%_)
+      (letrec ((_%write-reason180954%_
+                (lambda (_%exn180992%_)
+                  (lambda (_%cont180994%_ _%port180995%_)
                     (let ()
                       (declare (not safe))
                       (##display-exception-in-context
-                       _%exn123648%_
-                       _%cont123650%_
-                       _%port123651%_))
+                       _%exn180992%_
+                       _%cont180994%_
+                       _%port180995%_))
                     '#f))))
-        (let ((__tmp123652
-               (lambda (_%exn123644%_)
-                 (let ((__tmp123653
-                        (lambda (_%cont123646%_)
-                          (let ((__tmp123654
-                                 (_%write-reason123642%_ _%exn123644%_)))
-                            (declare (not safe))
-                            (##repl-within
-                             _%cont123646%_
-                             __tmp123654
-                             _%exn123644%_)))))
-                   (declare (not safe))
-                   (##continuation-capture __tmp123653)))))
-          (declare (not safe))
-          (with-exception-handler __tmp123652 ##repl))))))
+        (let* ((_%handler180960%_
+                (lambda (_%exn180956%_)
+                  (let ((__tmp180996
+                         (lambda (_%cont180958%_)
+                           (let ((__tmp180997
+                                  (_%write-reason180954%_ _%exn180956%_)))
+                             (declare (not safe))
+                             (##repl-within
+                              _%cont180958%_
+                              __tmp180997
+                              _%exn180956%_)))))
+                    (declare (not safe))
+                    (##continuation-capture __tmp180996))))
+               (_%thunk180963%_ ##repl)
+               (_%handler180968%_ _%handler180960%_))
+          (if (procedure? _%thunk180963%_)
+              (let ((_%thunk180982%_ _%thunk180963%_))
+                (declare (not safe))
+                (__with-exception-handler _%handler180968%_ _%thunk180982%_))
+              (begin
+                (raise-contract-violation-error
+                 '"contract violation"
+                 'context:
+                 'gerbil/runtime/repl
+                 'contract:
+                 'procedure?
+                 'value:
+                 _%thunk180963%_)
+                '#!void)))))))

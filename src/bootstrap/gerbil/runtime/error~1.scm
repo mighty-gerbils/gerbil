@@ -1,442 +1,494 @@
 (declare (block) (standard-bindings) (extended-bindings) (inlining-limit 200))
 (begin
-  (define |[1]#_g111835_|
+  (define |[1]#_g151720_|
     (##structure
      gx#syntax-quote::t
      'Exception::t
      #f
      (gx#current-expander-context)
      '()))
-  (define |[1]#_g111837_|
+  (define |[1]#_g151722_|
     (##structure
      gx#syntax-quote::t
      'make-Exception
      #f
      (gx#current-expander-context)
      '()))
-  (define |[1]#_g111839_|
+  (define |[1]#_g151724_|
     (##structure
      gx#syntax-quote::t
      'Exception?
      #f
      (gx#current-expander-context)
      '()))
-  (define |[1]#_g111841_|
+  (define |[1]#_g151726_|
     (##structure
      gx#syntax-quote::t
      'StackTrace::t
      #f
      (gx#current-expander-context)
      '()))
-  (define |[1]#_g111843_|
+  (define |[1]#_g151728_|
     (##structure
      gx#syntax-quote::t
      'make-StackTrace
      #f
      (gx#current-expander-context)
      '()))
-  (define |[1]#_g111845_|
+  (define |[1]#_g151730_|
     (##structure
      gx#syntax-quote::t
      'StackTrace?
      #f
      (gx#current-expander-context)
      '()))
-  (define |[1]#_g111847_|
+  (define |[1]#_g151732_|
     (##structure
      gx#syntax-quote::t
      'StackTrace-continuation
      #f
      (gx#current-expander-context)
      '()))
-  (define |[1]#_g111849_|
+  (define |[1]#_g151734_|
     (##structure
      gx#syntax-quote::t
      'StackTrace-continuation-set!
      #f
      (gx#current-expander-context)
      '()))
-  (define |[1]#_g111851_|
+  (define |[1]#_g151736_|
     (##structure
      gx#syntax-quote::t
      '&StackTrace-continuation
      #f
      (gx#current-expander-context)
      '()))
-  (define |[1]#_g111853_|
+  (define |[1]#_g151738_|
     (##structure
      gx#syntax-quote::t
      '&StackTrace-continuation-set!
      #f
      (gx#current-expander-context)
      '()))
-  (define |[1]#_g111855_|
+  (define |[1]#_g151740_|
     (##structure
      gx#syntax-quote::t
      'StackTrace
      #f
      (gx#current-expander-context)
      '()))
-  (define |[1]#_g111856_|
+  (define |[1]#_g151741_|
     (##structure
      gx#syntax-quote::t
      'Exception
      #f
      (gx#current-expander-context)
      '()))
-  (define |[1]#_g111858_|
+  (define |[1]#_g151743_|
     (##structure
      gx#syntax-quote::t
      'Error::t
      #f
      (gx#current-expander-context)
      '()))
-  (define |[1]#_g111860_|
+  (define |[1]#_g151745_|
     (##structure
      gx#syntax-quote::t
      'make-Error
      #f
      (gx#current-expander-context)
      '()))
-  (define |[1]#_g111862_|
+  (define |[1]#_g151747_|
     (##structure
      gx#syntax-quote::t
      'Error?
      #f
      (gx#current-expander-context)
      '()))
-  (define |[1]#_g111864_|
+  (define |[1]#_g151749_|
     (##structure
      gx#syntax-quote::t
      'Error-message
      #f
      (gx#current-expander-context)
      '()))
-  (define |[1]#_g111865_|
+  (define |[1]#_g151750_|
     (##structure
      gx#syntax-quote::t
      'Error-irritants
      #f
      (gx#current-expander-context)
      '()))
-  (define |[1]#_g111866_|
+  (define |[1]#_g151751_|
     (##structure
      gx#syntax-quote::t
      'Error-where
      #f
      (gx#current-expander-context)
      '()))
-  (define |[1]#_g111867_|
+  (define |[1]#_g151752_|
     (##structure
      gx#syntax-quote::t
      'Error-continuation
      #f
      (gx#current-expander-context)
      '()))
-  (define |[1]#_g111869_|
+  (define |[1]#_g151754_|
     (##structure
      gx#syntax-quote::t
      'Error-message-set!
      #f
      (gx#current-expander-context)
      '()))
-  (define |[1]#_g111870_|
+  (define |[1]#_g151755_|
     (##structure
      gx#syntax-quote::t
      'Error-irritants-set!
      #f
      (gx#current-expander-context)
      '()))
-  (define |[1]#_g111871_|
+  (define |[1]#_g151756_|
     (##structure
      gx#syntax-quote::t
      'Error-where-set!
      #f
      (gx#current-expander-context)
      '()))
-  (define |[1]#_g111872_|
+  (define |[1]#_g151757_|
     (##structure
      gx#syntax-quote::t
      'Error-continuation-set!
      #f
      (gx#current-expander-context)
      '()))
-  (define |[1]#_g111874_|
+  (define |[1]#_g151759_|
     (##structure
      gx#syntax-quote::t
      '&Error-message
      #f
      (gx#current-expander-context)
      '()))
-  (define |[1]#_g111875_|
+  (define |[1]#_g151760_|
     (##structure
      gx#syntax-quote::t
      '&Error-irritants
      #f
      (gx#current-expander-context)
      '()))
-  (define |[1]#_g111876_|
+  (define |[1]#_g151761_|
     (##structure
      gx#syntax-quote::t
      '&Error-where
      #f
      (gx#current-expander-context)
      '()))
-  (define |[1]#_g111877_|
+  (define |[1]#_g151762_|
     (##structure
      gx#syntax-quote::t
      '&Error-continuation
      #f
      (gx#current-expander-context)
      '()))
-  (define |[1]#_g111879_|
+  (define |[1]#_g151764_|
     (##structure
      gx#syntax-quote::t
      '&Error-message-set!
      #f
      (gx#current-expander-context)
      '()))
-  (define |[1]#_g111880_|
+  (define |[1]#_g151765_|
     (##structure
      gx#syntax-quote::t
      '&Error-irritants-set!
      #f
      (gx#current-expander-context)
      '()))
-  (define |[1]#_g111881_|
+  (define |[1]#_g151766_|
     (##structure
      gx#syntax-quote::t
      '&Error-where-set!
      #f
      (gx#current-expander-context)
      '()))
-  (define |[1]#_g111882_|
+  (define |[1]#_g151767_|
     (##structure
      gx#syntax-quote::t
      '&Error-continuation-set!
      #f
      (gx#current-expander-context)
      '()))
-  (define |[1]#_g111884_|
+  (define |[1]#_g151769_|
     (##structure
      gx#syntax-quote::t
      'Error
      #f
      (gx#current-expander-context)
      '()))
-  (define |[1]#_g111886_|
+  (define |[1]#_g151771_|
     (##structure
      gx#syntax-quote::t
      'ContractViolation::t
      #f
      (gx#current-expander-context)
      '()))
-  (define |[1]#_g111888_|
+  (define |[1]#_g151773_|
     (##structure
      gx#syntax-quote::t
      'make-ContractViolation
      #f
      (gx#current-expander-context)
      '()))
-  (define |[1]#_g111890_|
+  (define |[1]#_g151775_|
     (##structure
      gx#syntax-quote::t
      'ContractViolation?
      #f
      (gx#current-expander-context)
      '()))
-  (define |[1]#_g111892_|
+  (define |[1]#_g151777_|
     (##structure
      gx#syntax-quote::t
      'ContractViolation-message
      #f
      (gx#current-expander-context)
      '()))
-  (define |[1]#_g111893_|
+  (define |[1]#_g151778_|
     (##structure
      gx#syntax-quote::t
      'ContractViolation-irritants
      #f
      (gx#current-expander-context)
      '()))
-  (define |[1]#_g111894_|
+  (define |[1]#_g151779_|
     (##structure
      gx#syntax-quote::t
      'ContractViolation-where
      #f
      (gx#current-expander-context)
      '()))
-  (define |[1]#_g111895_|
+  (define |[1]#_g151780_|
     (##structure
      gx#syntax-quote::t
      'ContractViolation-continuation
      #f
      (gx#current-expander-context)
      '()))
-  (define |[1]#_g111897_|
+  (define |[1]#_g151782_|
     (##structure
      gx#syntax-quote::t
      'ContractViolation-message-set!
      #f
      (gx#current-expander-context)
      '()))
-  (define |[1]#_g111898_|
+  (define |[1]#_g151783_|
     (##structure
      gx#syntax-quote::t
      'ContractViolation-irritants-set!
      #f
      (gx#current-expander-context)
      '()))
-  (define |[1]#_g111899_|
+  (define |[1]#_g151784_|
     (##structure
      gx#syntax-quote::t
      'ContractViolation-where-set!
      #f
      (gx#current-expander-context)
      '()))
-  (define |[1]#_g111900_|
+  (define |[1]#_g151785_|
     (##structure
      gx#syntax-quote::t
      'ContractViolation-continuation-set!
      #f
      (gx#current-expander-context)
      '()))
-  (define |[1]#_g111902_|
+  (define |[1]#_g151787_|
     (##structure
      gx#syntax-quote::t
      '&ContractViolation-message
      #f
      (gx#current-expander-context)
      '()))
-  (define |[1]#_g111903_|
+  (define |[1]#_g151788_|
     (##structure
      gx#syntax-quote::t
      '&ContractViolation-irritants
      #f
      (gx#current-expander-context)
      '()))
-  (define |[1]#_g111904_|
+  (define |[1]#_g151789_|
     (##structure
      gx#syntax-quote::t
      '&ContractViolation-where
      #f
      (gx#current-expander-context)
      '()))
-  (define |[1]#_g111905_|
+  (define |[1]#_g151790_|
     (##structure
      gx#syntax-quote::t
      '&ContractViolation-continuation
      #f
      (gx#current-expander-context)
      '()))
-  (define |[1]#_g111907_|
+  (define |[1]#_g151792_|
     (##structure
      gx#syntax-quote::t
      '&ContractViolation-message-set!
      #f
      (gx#current-expander-context)
      '()))
-  (define |[1]#_g111908_|
+  (define |[1]#_g151793_|
     (##structure
      gx#syntax-quote::t
      '&ContractViolation-irritants-set!
      #f
      (gx#current-expander-context)
      '()))
-  (define |[1]#_g111909_|
+  (define |[1]#_g151794_|
     (##structure
      gx#syntax-quote::t
      '&ContractViolation-where-set!
      #f
      (gx#current-expander-context)
      '()))
-  (define |[1]#_g111910_|
+  (define |[1]#_g151795_|
     (##structure
      gx#syntax-quote::t
      '&ContractViolation-continuation-set!
      #f
      (gx#current-expander-context)
      '()))
-  (define |[1]#_g111913_|
+  (define |[1]#_g151798_|
     (##structure
      gx#syntax-quote::t
      'RuntimeException::t
      #f
      (gx#current-expander-context)
      '()))
-  (define |[1]#_g111915_|
+  (define |[1]#_g151800_|
     (##structure
      gx#syntax-quote::t
      'make-RuntimeException
      #f
      (gx#current-expander-context)
      '()))
-  (define |[1]#_g111917_|
+  (define |[1]#_g151802_|
     (##structure
      gx#syntax-quote::t
      'RuntimeException?
      #f
      (gx#current-expander-context)
      '()))
-  (define |[1]#_g111919_|
+  (define |[1]#_g151804_|
     (##structure
      gx#syntax-quote::t
      'RuntimeException-exception
      #f
      (gx#current-expander-context)
      '()))
-  (define |[1]#_g111920_|
+  (define |[1]#_g151805_|
     (##structure
      gx#syntax-quote::t
      'RuntimeException-continuation
      #f
      (gx#current-expander-context)
      '()))
-  (define |[1]#_g111922_|
+  (define |[1]#_g151807_|
     (##structure
      gx#syntax-quote::t
      'RuntimeException-exception-set!
      #f
      (gx#current-expander-context)
      '()))
-  (define |[1]#_g111923_|
+  (define |[1]#_g151808_|
     (##structure
      gx#syntax-quote::t
      'RuntimeException-continuation-set!
      #f
      (gx#current-expander-context)
      '()))
-  (define |[1]#_g111925_|
+  (define |[1]#_g151810_|
     (##structure
      gx#syntax-quote::t
      '&RuntimeException-exception
      #f
      (gx#current-expander-context)
      '()))
-  (define |[1]#_g111926_|
+  (define |[1]#_g151811_|
     (##structure
      gx#syntax-quote::t
      '&RuntimeException-continuation
      #f
      (gx#current-expander-context)
      '()))
-  (define |[1]#_g111928_|
+  (define |[1]#_g151813_|
     (##structure
      gx#syntax-quote::t
      '&RuntimeException-exception-set!
      #f
      (gx#current-expander-context)
      '()))
-  (define |[1]#_g111929_|
+  (define |[1]#_g151814_|
     (##structure
      gx#syntax-quote::t
      '&RuntimeException-continuation-set!
      #f
      (gx#current-expander-context)
      '()))
+  (define |[1]#_g151815_|
+    (gx#core-deserialize-mark
+     '(0
+       (arg . _%arg149549%_)
+       ($%arg149462 . _%$%arg149462149533%_)
+       ($%arg149461 . _%$%arg149461149519%_)
+       (id . _%id149486%_))
+     (gx#import-module '(:gerbil/core/contract Interface))))
+  (define |[1]#_g151816_|
+    (##structure
+     gx#syntax-quote::t
+     'with-dispatch-arguments
+     #f
+     (gx#current-expander-context)
+     (list |[1]#_g151815_|)))
+  (define |[1]#_g151818_|
+    (gx#core-deserialize-mark
+     '(0)
+     (gx#import-module '(:gerbil/core/contract TypedDefinitions))))
+  (define |[1]#_g151819_|
+    (##structure
+     gx#syntax-quote::t
+     'using
+     #f
+     (gx#current-expander-context)
+     (list |[1]#_g151818_|)))
+  (define |[1]#_g151820_|
+    (gx#core-deserialize-mark
+     '(0
+       (arg . _%arg149669%_)
+       ($%arg149583 . _%$%arg149583149653%_)
+       ($%arg149582 . _%$%arg149582149639%_)
+       (id . _%id149606%_))
+     (gx#import-module '(:gerbil/core/contract Interface))))
+  (define |[1]#_g151821_|
+    (##structure
+     gx#syntax-quote::t
+     'with-dispatch-arguments
+     #f
+     (gx#current-expander-context)
+     (list |[1]#_g151820_|)))
+  (define |[1]#_g151823_|
+    (gx#core-deserialize-mark
+     '(0)
+     (gx#import-module '(:gerbil/core/contract TypedDefinitions))))
+  (define |[1]#_g151824_|
+    (##structure
+     gx#syntax-quote::t
+     'using
+     #f
+     (gx#current-expander-context)
+     (list |[1]#_g151823_|)))
   (begin
     (define |[:0:]#Exception|
-      (let ((__obj111798
+      (let ((__obj151683
              (let ()
                (declare (not safe))
                (##structure
@@ -461,72 +513,69 @@
                 '#f
                 '#f
                 '#f
+                '#f
+                '#f
                 '#f))))
         (let ()
           (declare (not safe))
-          (##unchecked-structure-set!
-           __obj111798
-           'gerbil/runtime/error#Exception::t
-           '1
-           '#f
-           '#f))
+          (##unchecked-structure-set! __obj151683 'Exception::t '2 '#f '#f))
         (let ()
           (declare (not safe))
-          (##unchecked-structure-set! __obj111798 'Exception '2 '#f '#f))
+          (##unchecked-structure-set! __obj151683 'Exception '3 '#f '#f))
         (let ()
           (declare (not safe))
-          (##unchecked-structure-set! __obj111798 '() '4 '#f '#f))
+          (##unchecked-structure-set! __obj151683 '() '6 '#f '#f))
         (let ()
           (declare (not safe))
-          (##unchecked-structure-set! __obj111798 '() '6 '#f '#f))
+          (##unchecked-structure-set! __obj151683 '() '8 '#f '#f))
         (let ()
           (declare (not safe))
-          (##unchecked-structure-set! __obj111798 '() '3 '#f '#f))
+          (##unchecked-structure-set! __obj151683 '() '5 '#f '#f))
         (let ()
           (declare (not safe))
-          (##unchecked-structure-set! __obj111798 '#f '7 '#f '#f))
+          (##unchecked-structure-set! __obj151683 '#f '9 '#f '#f))
         (let ()
           (declare (not safe))
-          (##unchecked-structure-set! __obj111798 '#f '8 '#f '#f))
+          (##unchecked-structure-set! __obj151683 '#f '10 '#f '#f))
         (let ()
           (declare (not safe))
-          (##unchecked-structure-set! __obj111798 '#f '10 '#f '#f))
+          (##unchecked-structure-set! __obj151683 '#f '12 '#f '#f))
         (let ()
           (declare (not safe))
-          (##unchecked-structure-set! __obj111798 '#f '11 '#f '#f))
-        (let ((__tmp111834 |[1]#_g111835_|))
+          (##unchecked-structure-set! __obj151683 '#f '13 '#f '#f))
+        (let ((__tmp151719 |[1]#_g151720_|))
           (declare (not safe))
-          (##unchecked-structure-set! __obj111798 __tmp111834 '12 '#f '#f))
-        (let ((__tmp111836 |[1]#_g111837_|))
+          (##unchecked-structure-set! __obj151683 __tmp151719 '4 '#f '#f))
+        (let ((__tmp151721 |[1]#_g151722_|))
           (declare (not safe))
-          (##unchecked-structure-set! __obj111798 __tmp111836 '13 '#f '#f))
-        (let ((__tmp111838 |[1]#_g111839_|))
+          (##unchecked-structure-set! __obj151683 __tmp151721 '14 '#f '#f))
+        (let ((__tmp151723 |[1]#_g151724_|))
           (declare (not safe))
-          (##unchecked-structure-set! __obj111798 __tmp111838 '14 '#f '#f))
+          (##unchecked-structure-set! __obj151683 __tmp151723 '15 '#f '#f))
         (let ()
           (declare (not safe))
-          (##unchecked-structure-set! __obj111798 '() '15 '#f '#f))
+          (##unchecked-structure-set! __obj151683 '() '16 '#f '#f))
         (let ()
           (declare (not safe))
-          (##unchecked-structure-set! __obj111798 '() '16 '#f '#f))
+          (##unchecked-structure-set! __obj151683 '() '17 '#f '#f))
         (let ()
           (declare (not safe))
-          (##unchecked-structure-set! __obj111798 '() '17 '#f '#f))
+          (##unchecked-structure-set! __obj151683 '() '18 '#f '#f))
         (let ()
           (declare (not safe))
-          (##unchecked-structure-set! __obj111798 '() '18 '#f '#f))
+          (##unchecked-structure-set! __obj151683 '() '19 '#f '#f))
         (let ()
           (declare (not safe))
-          (##unchecked-structure-set! __obj111798 '() '19 '#f '#f))
+          (##unchecked-structure-set! __obj151683 '() '20 '#f '#f))
         (let ()
           (declare (not safe))
-          (##unchecked-structure-set! __obj111798 '() '21 '#f '#f))
+          (##unchecked-structure-set! __obj151683 '() '22 '#f '#f))
         (let ()
           (declare (not safe))
-          (##unchecked-structure-set! __obj111798 '() '20 '#f '#f))
-        __obj111798))
+          (##unchecked-structure-set! __obj151683 '() '21 '#f '#f))
+        __obj151683))
     (define |[:0:]#StackTrace|
-      (let ((__obj111799
+      (let ((__obj151684
              (let ()
                (declare (not safe))
                (##structure
@@ -551,72 +600,69 @@
                 '#f
                 '#f
                 '#f
+                '#f
+                '#f
                 '#f))))
         (let ()
           (declare (not safe))
-          (##unchecked-structure-set!
-           __obj111799
-           'gerbil/runtime/error#StackTrace::t
-           '1
-           '#f
-           '#f))
+          (##unchecked-structure-set! __obj151684 'StackTrace::t '2 '#f '#f))
         (let ()
           (declare (not safe))
-          (##unchecked-structure-set! __obj111799 'StackTrace '2 '#f '#f))
+          (##unchecked-structure-set! __obj151684 'StackTrace '3 '#f '#f))
         (let ()
           (declare (not safe))
-          (##unchecked-structure-set! __obj111799 '(continuation) '4 '#f '#f))
+          (##unchecked-structure-set! __obj151684 '(continuation) '6 '#f '#f))
         (let ()
           (declare (not safe))
-          (##unchecked-structure-set! __obj111799 '(continuation) '6 '#f '#f))
+          (##unchecked-structure-set! __obj151684 '(continuation) '8 '#f '#f))
         (let ()
           (declare (not safe))
-          (##unchecked-structure-set! __obj111799 '() '3 '#f '#f))
+          (##unchecked-structure-set! __obj151684 '() '5 '#f '#f))
         (let ()
           (declare (not safe))
-          (##unchecked-structure-set! __obj111799 '#f '7 '#f '#f))
+          (##unchecked-structure-set! __obj151684 '#f '9 '#f '#f))
         (let ()
           (declare (not safe))
-          (##unchecked-structure-set! __obj111799 '#f '8 '#f '#f))
+          (##unchecked-structure-set! __obj151684 '#f '10 '#f '#f))
         (let ()
           (declare (not safe))
-          (##unchecked-structure-set! __obj111799 '#f '10 '#f '#f))
+          (##unchecked-structure-set! __obj151684 '#f '12 '#f '#f))
         (let ()
           (declare (not safe))
-          (##unchecked-structure-set! __obj111799 '#f '11 '#f '#f))
-        (let ((__tmp111840 |[1]#_g111841_|))
+          (##unchecked-structure-set! __obj151684 '#f '13 '#f '#f))
+        (let ((__tmp151725 |[1]#_g151726_|))
           (declare (not safe))
-          (##unchecked-structure-set! __obj111799 __tmp111840 '12 '#f '#f))
-        (let ((__tmp111842 |[1]#_g111843_|))
+          (##unchecked-structure-set! __obj151684 __tmp151725 '4 '#f '#f))
+        (let ((__tmp151727 |[1]#_g151728_|))
           (declare (not safe))
-          (##unchecked-structure-set! __obj111799 __tmp111842 '13 '#f '#f))
-        (let ((__tmp111844 |[1]#_g111845_|))
+          (##unchecked-structure-set! __obj151684 __tmp151727 '14 '#f '#f))
+        (let ((__tmp151729 |[1]#_g151730_|))
           (declare (not safe))
-          (##unchecked-structure-set! __obj111799 __tmp111844 '14 '#f '#f))
-        (let ((__tmp111846 (cons (cons 'continuation |[1]#_g111847_|) '())))
+          (##unchecked-structure-set! __obj151684 __tmp151729 '15 '#f '#f))
+        (let ((__tmp151731 (cons (cons 'continuation |[1]#_g151732_|) '())))
           (declare (not safe))
-          (##unchecked-structure-set! __obj111799 __tmp111846 '15 '#f '#f))
-        (let ((__tmp111848 (cons (cons 'continuation |[1]#_g111849_|) '())))
+          (##unchecked-structure-set! __obj151684 __tmp151731 '16 '#f '#f))
+        (let ((__tmp151733 (cons (cons 'continuation |[1]#_g151734_|) '())))
           (declare (not safe))
-          (##unchecked-structure-set! __obj111799 __tmp111848 '16 '#f '#f))
-        (let ((__tmp111850 (cons (cons 'continuation |[1]#_g111851_|) '())))
+          (##unchecked-structure-set! __obj151684 __tmp151733 '17 '#f '#f))
+        (let ((__tmp151735 (cons (cons 'continuation |[1]#_g151736_|) '())))
           (declare (not safe))
-          (##unchecked-structure-set! __obj111799 __tmp111850 '17 '#f '#f))
-        (let ((__tmp111852 (cons (cons 'continuation |[1]#_g111853_|) '())))
+          (##unchecked-structure-set! __obj151684 __tmp151735 '18 '#f '#f))
+        (let ((__tmp151737 (cons (cons 'continuation |[1]#_g151738_|) '())))
           (declare (not safe))
-          (##unchecked-structure-set! __obj111799 __tmp111852 '18 '#f '#f))
+          (##unchecked-structure-set! __obj151684 __tmp151737 '19 '#f '#f))
         (let ()
           (declare (not safe))
-          (##unchecked-structure-set! __obj111799 '() '19 '#f '#f))
+          (##unchecked-structure-set! __obj151684 '() '20 '#f '#f))
         (let ()
           (declare (not safe))
-          (##unchecked-structure-set! __obj111799 '() '21 '#f '#f))
+          (##unchecked-structure-set! __obj151684 '() '22 '#f '#f))
         (let ()
           (declare (not safe))
-          (##unchecked-structure-set! __obj111799 '() '20 '#f '#f))
-        __obj111799))
+          (##unchecked-structure-set! __obj151684 '() '21 '#f '#f))
+        __obj151684))
     (define |[:0:]#Error|
-      (let ((__obj111800
+      (let ((__obj151685
              (let ()
                (declare (not safe))
                (##structure
@@ -641,102 +687,99 @@
                 '#f
                 '#f
                 '#f
+                '#f
+                '#f
                 '#f))))
         (let ()
           (declare (not safe))
-          (##unchecked-structure-set!
-           __obj111800
-           'gerbil/runtime/error#Error::t
-           '1
-           '#f
-           '#f))
+          (##unchecked-structure-set! __obj151685 'Error::t '2 '#f '#f))
         (let ()
           (declare (not safe))
-          (##unchecked-structure-set! __obj111800 'Error '2 '#f '#f))
+          (##unchecked-structure-set! __obj151685 'Error '3 '#f '#f))
         (let ()
           (declare (not safe))
           (##unchecked-structure-set!
-           __obj111800
+           __obj151685
            '(message irritants where)
-           '4
+           '6
            '#f
            '#f))
         (let ()
           (declare (not safe))
           (##unchecked-structure-set!
-           __obj111800
+           __obj151685
            '(continuation message irritants where)
-           '6
+           '8
            '#f
            '#f))
-        (let ((__tmp111854 (cons |[1]#_g111855_| (cons |[1]#_g111856_| '()))))
+        (let ((__tmp151739 (cons |[1]#_g151740_| (cons |[1]#_g151741_| '()))))
           (declare (not safe))
-          (##unchecked-structure-set! __obj111800 __tmp111854 '3 '#f '#f))
+          (##unchecked-structure-set! __obj151685 __tmp151739 '5 '#f '#f))
         (let ()
           (declare (not safe))
-          (##unchecked-structure-set! __obj111800 '#f '7 '#f '#f))
+          (##unchecked-structure-set! __obj151685 '#f '9 '#f '#f))
         (let ()
           (declare (not safe))
-          (##unchecked-structure-set! __obj111800 '#f '8 '#f '#f))
+          (##unchecked-structure-set! __obj151685 '#f '10 '#f '#f))
         (let ()
           (declare (not safe))
-          (##unchecked-structure-set! __obj111800 '#f '10 '#f '#f))
+          (##unchecked-structure-set! __obj151685 '#f '12 '#f '#f))
         (let ()
           (declare (not safe))
-          (##unchecked-structure-set! __obj111800 ':init! '11 '#f '#f))
-        (let ((__tmp111857 |[1]#_g111858_|))
+          (##unchecked-structure-set! __obj151685 ':init! '13 '#f '#f))
+        (let ((__tmp151742 |[1]#_g151743_|))
           (declare (not safe))
-          (##unchecked-structure-set! __obj111800 __tmp111857 '12 '#f '#f))
-        (let ((__tmp111859 |[1]#_g111860_|))
+          (##unchecked-structure-set! __obj151685 __tmp151742 '4 '#f '#f))
+        (let ((__tmp151744 |[1]#_g151745_|))
           (declare (not safe))
-          (##unchecked-structure-set! __obj111800 __tmp111859 '13 '#f '#f))
-        (let ((__tmp111861 |[1]#_g111862_|))
+          (##unchecked-structure-set! __obj151685 __tmp151744 '14 '#f '#f))
+        (let ((__tmp151746 |[1]#_g151747_|))
           (declare (not safe))
-          (##unchecked-structure-set! __obj111800 __tmp111861 '14 '#f '#f))
-        (let ((__tmp111863
-               (cons (cons 'message |[1]#_g111864_|)
-                     (cons (cons 'irritants |[1]#_g111865_|)
-                           (cons (cons 'where |[1]#_g111866_|)
-                                 (cons (cons 'continuation |[1]#_g111867_|)
+          (##unchecked-structure-set! __obj151685 __tmp151746 '15 '#f '#f))
+        (let ((__tmp151748
+               (cons (cons 'message |[1]#_g151749_|)
+                     (cons (cons 'irritants |[1]#_g151750_|)
+                           (cons (cons 'where |[1]#_g151751_|)
+                                 (cons (cons 'continuation |[1]#_g151752_|)
                                        '()))))))
           (declare (not safe))
-          (##unchecked-structure-set! __obj111800 __tmp111863 '15 '#f '#f))
-        (let ((__tmp111868
-               (cons (cons 'message |[1]#_g111869_|)
-                     (cons (cons 'irritants |[1]#_g111870_|)
-                           (cons (cons 'where |[1]#_g111871_|)
-                                 (cons (cons 'continuation |[1]#_g111872_|)
+          (##unchecked-structure-set! __obj151685 __tmp151748 '16 '#f '#f))
+        (let ((__tmp151753
+               (cons (cons 'message |[1]#_g151754_|)
+                     (cons (cons 'irritants |[1]#_g151755_|)
+                           (cons (cons 'where |[1]#_g151756_|)
+                                 (cons (cons 'continuation |[1]#_g151757_|)
                                        '()))))))
           (declare (not safe))
-          (##unchecked-structure-set! __obj111800 __tmp111868 '16 '#f '#f))
-        (let ((__tmp111873
-               (cons (cons 'message |[1]#_g111874_|)
-                     (cons (cons 'irritants |[1]#_g111875_|)
-                           (cons (cons 'where |[1]#_g111876_|)
-                                 (cons (cons 'continuation |[1]#_g111877_|)
+          (##unchecked-structure-set! __obj151685 __tmp151753 '17 '#f '#f))
+        (let ((__tmp151758
+               (cons (cons 'message |[1]#_g151759_|)
+                     (cons (cons 'irritants |[1]#_g151760_|)
+                           (cons (cons 'where |[1]#_g151761_|)
+                                 (cons (cons 'continuation |[1]#_g151762_|)
                                        '()))))))
           (declare (not safe))
-          (##unchecked-structure-set! __obj111800 __tmp111873 '17 '#f '#f))
-        (let ((__tmp111878
-               (cons (cons 'message |[1]#_g111879_|)
-                     (cons (cons 'irritants |[1]#_g111880_|)
-                           (cons (cons 'where |[1]#_g111881_|)
-                                 (cons (cons 'continuation |[1]#_g111882_|)
+          (##unchecked-structure-set! __obj151685 __tmp151758 '18 '#f '#f))
+        (let ((__tmp151763
+               (cons (cons 'message |[1]#_g151764_|)
+                     (cons (cons 'irritants |[1]#_g151765_|)
+                           (cons (cons 'where |[1]#_g151766_|)
+                                 (cons (cons 'continuation |[1]#_g151767_|)
                                        '()))))))
           (declare (not safe))
-          (##unchecked-structure-set! __obj111800 __tmp111878 '18 '#f '#f))
+          (##unchecked-structure-set! __obj151685 __tmp151763 '19 '#f '#f))
         (let ()
           (declare (not safe))
-          (##unchecked-structure-set! __obj111800 '() '19 '#f '#f))
+          (##unchecked-structure-set! __obj151685 '() '20 '#f '#f))
         (let ()
           (declare (not safe))
-          (##unchecked-structure-set! __obj111800 '() '21 '#f '#f))
+          (##unchecked-structure-set! __obj151685 '() '22 '#f '#f))
         (let ()
           (declare (not safe))
-          (##unchecked-structure-set! __obj111800 '() '20 '#f '#f))
-        __obj111800))
+          (##unchecked-structure-set! __obj151685 '() '21 '#f '#f))
+        __obj151685))
     (define |[:0:]#ContractViolation|
-      (let ((__obj111801
+      (let ((__obj151686
              (let ()
                (declare (not safe))
                (##structure
@@ -761,102 +804,104 @@
                 '#f
                 '#f
                 '#f
+                '#f
+                '#f
                 '#f))))
         (let ()
           (declare (not safe))
           (##unchecked-structure-set!
-           __obj111801
-           'gerbil/runtime/error#ContractViolation::t
-           '1
+           __obj151686
+           'ContractViolation::t
+           '2
            '#f
            '#f))
         (let ()
           (declare (not safe))
           (##unchecked-structure-set!
-           __obj111801
+           __obj151686
            'ContractViolation
-           '2
+           '3
            '#f
            '#f))
         (let ()
           (declare (not safe))
-          (##unchecked-structure-set! __obj111801 '() '4 '#f '#f))
+          (##unchecked-structure-set! __obj151686 '() '6 '#f '#f))
         (let ()
           (declare (not safe))
           (##unchecked-structure-set!
-           __obj111801
+           __obj151686
            '(continuation message irritants where)
-           '6
+           '8
            '#f
            '#f))
-        (let ((__tmp111883 (cons |[1]#_g111884_| '())))
+        (let ((__tmp151768 (cons |[1]#_g151769_| '())))
           (declare (not safe))
-          (##unchecked-structure-set! __obj111801 __tmp111883 '3 '#f '#f))
+          (##unchecked-structure-set! __obj151686 __tmp151768 '5 '#f '#f))
         (let ()
           (declare (not safe))
-          (##unchecked-structure-set! __obj111801 '#f '7 '#f '#f))
+          (##unchecked-structure-set! __obj151686 '#f '9 '#f '#f))
         (let ()
           (declare (not safe))
-          (##unchecked-structure-set! __obj111801 '#f '8 '#f '#f))
+          (##unchecked-structure-set! __obj151686 '#f '10 '#f '#f))
         (let ()
           (declare (not safe))
-          (##unchecked-structure-set! __obj111801 '#f '10 '#f '#f))
+          (##unchecked-structure-set! __obj151686 '#f '12 '#f '#f))
         (let ()
           (declare (not safe))
-          (##unchecked-structure-set! __obj111801 '#f '11 '#f '#f))
-        (let ((__tmp111885 |[1]#_g111886_|))
+          (##unchecked-structure-set! __obj151686 ':init! '13 '#f '#f))
+        (let ((__tmp151770 |[1]#_g151771_|))
           (declare (not safe))
-          (##unchecked-structure-set! __obj111801 __tmp111885 '12 '#f '#f))
-        (let ((__tmp111887 |[1]#_g111888_|))
+          (##unchecked-structure-set! __obj151686 __tmp151770 '4 '#f '#f))
+        (let ((__tmp151772 |[1]#_g151773_|))
           (declare (not safe))
-          (##unchecked-structure-set! __obj111801 __tmp111887 '13 '#f '#f))
-        (let ((__tmp111889 |[1]#_g111890_|))
+          (##unchecked-structure-set! __obj151686 __tmp151772 '14 '#f '#f))
+        (let ((__tmp151774 |[1]#_g151775_|))
           (declare (not safe))
-          (##unchecked-structure-set! __obj111801 __tmp111889 '14 '#f '#f))
-        (let ((__tmp111891
-               (cons (cons 'message |[1]#_g111892_|)
-                     (cons (cons 'irritants |[1]#_g111893_|)
-                           (cons (cons 'where |[1]#_g111894_|)
-                                 (cons (cons 'continuation |[1]#_g111895_|)
+          (##unchecked-structure-set! __obj151686 __tmp151774 '15 '#f '#f))
+        (let ((__tmp151776
+               (cons (cons 'message |[1]#_g151777_|)
+                     (cons (cons 'irritants |[1]#_g151778_|)
+                           (cons (cons 'where |[1]#_g151779_|)
+                                 (cons (cons 'continuation |[1]#_g151780_|)
                                        '()))))))
           (declare (not safe))
-          (##unchecked-structure-set! __obj111801 __tmp111891 '15 '#f '#f))
-        (let ((__tmp111896
-               (cons (cons 'message |[1]#_g111897_|)
-                     (cons (cons 'irritants |[1]#_g111898_|)
-                           (cons (cons 'where |[1]#_g111899_|)
-                                 (cons (cons 'continuation |[1]#_g111900_|)
+          (##unchecked-structure-set! __obj151686 __tmp151776 '16 '#f '#f))
+        (let ((__tmp151781
+               (cons (cons 'message |[1]#_g151782_|)
+                     (cons (cons 'irritants |[1]#_g151783_|)
+                           (cons (cons 'where |[1]#_g151784_|)
+                                 (cons (cons 'continuation |[1]#_g151785_|)
                                        '()))))))
           (declare (not safe))
-          (##unchecked-structure-set! __obj111801 __tmp111896 '16 '#f '#f))
-        (let ((__tmp111901
-               (cons (cons 'message |[1]#_g111902_|)
-                     (cons (cons 'irritants |[1]#_g111903_|)
-                           (cons (cons 'where |[1]#_g111904_|)
-                                 (cons (cons 'continuation |[1]#_g111905_|)
+          (##unchecked-structure-set! __obj151686 __tmp151781 '17 '#f '#f))
+        (let ((__tmp151786
+               (cons (cons 'message |[1]#_g151787_|)
+                     (cons (cons 'irritants |[1]#_g151788_|)
+                           (cons (cons 'where |[1]#_g151789_|)
+                                 (cons (cons 'continuation |[1]#_g151790_|)
                                        '()))))))
           (declare (not safe))
-          (##unchecked-structure-set! __obj111801 __tmp111901 '17 '#f '#f))
-        (let ((__tmp111906
-               (cons (cons 'message |[1]#_g111907_|)
-                     (cons (cons 'irritants |[1]#_g111908_|)
-                           (cons (cons 'where |[1]#_g111909_|)
-                                 (cons (cons 'continuation |[1]#_g111910_|)
+          (##unchecked-structure-set! __obj151686 __tmp151786 '18 '#f '#f))
+        (let ((__tmp151791
+               (cons (cons 'message |[1]#_g151792_|)
+                     (cons (cons 'irritants |[1]#_g151793_|)
+                           (cons (cons 'where |[1]#_g151794_|)
+                                 (cons (cons 'continuation |[1]#_g151795_|)
                                        '()))))))
           (declare (not safe))
-          (##unchecked-structure-set! __obj111801 __tmp111906 '18 '#f '#f))
+          (##unchecked-structure-set! __obj151686 __tmp151791 '19 '#f '#f))
         (let ()
           (declare (not safe))
-          (##unchecked-structure-set! __obj111801 '() '19 '#f '#f))
+          (##unchecked-structure-set! __obj151686 '() '20 '#f '#f))
         (let ()
           (declare (not safe))
-          (##unchecked-structure-set! __obj111801 '() '21 '#f '#f))
+          (##unchecked-structure-set! __obj151686 '() '22 '#f '#f))
         (let ()
           (declare (not safe))
-          (##unchecked-structure-set! __obj111801 '() '20 '#f '#f))
-        __obj111801))
+          (##unchecked-structure-set! __obj151686 '() '21 '#f '#f))
+        __obj151686))
     (define |[:0:]#RuntimeException|
-      (let ((__obj111802
+      (let ((__obj151687
              (let ()
                (declare (not safe))
                (##structure
@@ -881,573 +926,859 @@
                 '#f
                 '#f
                 '#f
+                '#f
+                '#f
                 '#f))))
         (let ()
           (declare (not safe))
           (##unchecked-structure-set!
-           __obj111802
-           'gerbil/runtime/error#RuntimeException::t
-           '1
-           '#f
-           '#f))
-        (let ()
-          (declare (not safe))
-          (##unchecked-structure-set!
-           __obj111802
-           'RuntimeException
+           __obj151687
+           'RuntimeException::t
            '2
            '#f
            '#f))
         (let ()
           (declare (not safe))
-          (##unchecked-structure-set! __obj111802 '(exception) '4 '#f '#f))
+          (##unchecked-structure-set!
+           __obj151687
+           'RuntimeException
+           '3
+           '#f
+           '#f))
+        (let ()
+          (declare (not safe))
+          (##unchecked-structure-set! __obj151687 '(exception) '6 '#f '#f))
         (let ()
           (declare (not safe))
           (##unchecked-structure-set!
-           __obj111802
+           __obj151687
            '(continuation exception)
-           '6
+           '8
            '#f
            '#f))
-        (let ((__tmp111911 (cons |[1]#_g111855_| (cons |[1]#_g111856_| '()))))
+        (let ((__tmp151796 (cons |[1]#_g151740_| (cons |[1]#_g151741_| '()))))
           (declare (not safe))
-          (##unchecked-structure-set! __obj111802 __tmp111911 '3 '#f '#f))
+          (##unchecked-structure-set! __obj151687 __tmp151796 '5 '#f '#f))
         (let ()
           (declare (not safe))
-          (##unchecked-structure-set! __obj111802 '#f '7 '#f '#f))
+          (##unchecked-structure-set! __obj151687 '#f '9 '#f '#f))
         (let ()
           (declare (not safe))
-          (##unchecked-structure-set! __obj111802 '#f '8 '#f '#f))
+          (##unchecked-structure-set! __obj151687 '#f '10 '#f '#f))
         (let ()
           (declare (not safe))
-          (##unchecked-structure-set! __obj111802 '#f '10 '#f '#f))
+          (##unchecked-structure-set! __obj151687 '#f '12 '#f '#f))
         (let ()
           (declare (not safe))
-          (##unchecked-structure-set! __obj111802 '#f '11 '#f '#f))
-        (let ((__tmp111912 |[1]#_g111913_|))
+          (##unchecked-structure-set! __obj151687 '#f '13 '#f '#f))
+        (let ((__tmp151797 |[1]#_g151798_|))
           (declare (not safe))
-          (##unchecked-structure-set! __obj111802 __tmp111912 '12 '#f '#f))
-        (let ((__tmp111914 |[1]#_g111915_|))
+          (##unchecked-structure-set! __obj151687 __tmp151797 '4 '#f '#f))
+        (let ((__tmp151799 |[1]#_g151800_|))
           (declare (not safe))
-          (##unchecked-structure-set! __obj111802 __tmp111914 '13 '#f '#f))
-        (let ((__tmp111916 |[1]#_g111917_|))
+          (##unchecked-structure-set! __obj151687 __tmp151799 '14 '#f '#f))
+        (let ((__tmp151801 |[1]#_g151802_|))
           (declare (not safe))
-          (##unchecked-structure-set! __obj111802 __tmp111916 '14 '#f '#f))
-        (let ((__tmp111918
-               (cons (cons 'exception |[1]#_g111919_|)
-                     (cons (cons 'continuation |[1]#_g111920_|) '()))))
+          (##unchecked-structure-set! __obj151687 __tmp151801 '15 '#f '#f))
+        (let ((__tmp151803
+               (cons (cons 'exception |[1]#_g151804_|)
+                     (cons (cons 'continuation |[1]#_g151805_|) '()))))
           (declare (not safe))
-          (##unchecked-structure-set! __obj111802 __tmp111918 '15 '#f '#f))
-        (let ((__tmp111921
-               (cons (cons 'exception |[1]#_g111922_|)
-                     (cons (cons 'continuation |[1]#_g111923_|) '()))))
+          (##unchecked-structure-set! __obj151687 __tmp151803 '16 '#f '#f))
+        (let ((__tmp151806
+               (cons (cons 'exception |[1]#_g151807_|)
+                     (cons (cons 'continuation |[1]#_g151808_|) '()))))
           (declare (not safe))
-          (##unchecked-structure-set! __obj111802 __tmp111921 '16 '#f '#f))
-        (let ((__tmp111924
-               (cons (cons 'exception |[1]#_g111925_|)
-                     (cons (cons 'continuation |[1]#_g111926_|) '()))))
+          (##unchecked-structure-set! __obj151687 __tmp151806 '17 '#f '#f))
+        (let ((__tmp151809
+               (cons (cons 'exception |[1]#_g151810_|)
+                     (cons (cons 'continuation |[1]#_g151811_|) '()))))
           (declare (not safe))
-          (##unchecked-structure-set! __obj111802 __tmp111924 '17 '#f '#f))
-        (let ((__tmp111927
-               (cons (cons 'exception |[1]#_g111928_|)
-                     (cons (cons 'continuation |[1]#_g111929_|) '()))))
+          (##unchecked-structure-set! __obj151687 __tmp151809 '18 '#f '#f))
+        (let ((__tmp151812
+               (cons (cons 'exception |[1]#_g151813_|)
+                     (cons (cons 'continuation |[1]#_g151814_|) '()))))
           (declare (not safe))
-          (##unchecked-structure-set! __obj111802 __tmp111927 '18 '#f '#f))
+          (##unchecked-structure-set! __obj151687 __tmp151812 '19 '#f '#f))
         (let ()
           (declare (not safe))
-          (##unchecked-structure-set! __obj111802 '() '19 '#f '#f))
+          (##unchecked-structure-set! __obj151687 '() '20 '#f '#f))
         (let ()
           (declare (not safe))
-          (##unchecked-structure-set! __obj111802 '() '21 '#f '#f))
+          (##unchecked-structure-set! __obj151687 '() '22 '#f '#f))
         (let ()
           (declare (not safe))
-          (##unchecked-structure-set! __obj111802 '() '20 '#f '#f))
-        __obj111802))
-    (define |[:0:]#defruntime-exception|
-      (lambda (_%stx109946%_)
-        (let* ((_%g109949109976%_
-                (lambda (_%g109950109972%_)
+          (##unchecked-structure-set! __obj151687 '() '21 '#f '#f))
+        __obj151687))
+    (define |[:0:]#@with-exception-handler|
+      (lambda (_%$stx149443%_)
+        (let* ((_%__stx151632151633%_ _%$stx149443%_)
+               (_%$%g149448149469%_
+                (lambda ()
                   (gx#raise-syntax-error
                    '#f
                    '"Bad syntax; invalid match target"
-                   _%g109950109972%_)))
-               (_%g109948110212%_
-                (lambda (_%g109950109980%_)
-                  (if (gx#stx-pair? _%g109950109980%_)
-                      (let ((_%e109953109983%_
-                             (gx#syntax-e _%g109950109980%_)))
-                        (let ((_%hd109954109987%_
-                               (let ()
-                                 (declare (not safe))
-                                 (##car _%e109953109983%_)))
-                              (_%tl109955109990%_
-                               (let ()
-                                 (declare (not safe))
-                                 (##cdr _%e109953109983%_))))
-                          (if (gx#stx-pair? _%tl109955109990%_)
-                              (let ((_%e109956109993%_
-                                     (gx#syntax-e _%tl109955109990%_)))
-                                (let ((_%hd109957109997%_
-                                       (let ()
-                                         (declare (not safe))
-                                         (##car _%e109956109993%_)))
-                                      (_%tl109958110000%_
-                                       (let ()
-                                         (declare (not safe))
-                                         (##cdr _%e109956109993%_))))
-                                  (if (gx#stx-pair? _%hd109957109997%_)
-                                      (let ((_%e109959110003%_
-                                             (gx#syntax-e _%hd109957109997%_)))
-                                        (let ((_%hd109960110007%_
+                   _%__stx151632151633%_))))
+          (let ((_%__kont151635151636%_
+                 (lambda (_%$%g149450149535%_)
+                   (cons (gx#datum->syntax
+                          |[1]#_g151816_|
+                          'with-dispatch-arguments
+                          '#f
+                          '#f)
+                         (cons (cons (cons (gx#datum->syntax '#f 'handler)
+                                           (cons (gx#datum->syntax '#f 'thunk)
+                                                 '()))
+                                     (cons (let ((__tmp151817
+                                                  (lambda (_%$%g149550149553%_
+                                                           _%$%g149551149556%_)
+                                                    (cons _%$%g149550149553%_
+                                                          _%$%g149551149556%_))))
+                                             (declare (not safe))
+                                             (foldr__0
+                                              __tmp151817
+                                              '()
+                                              _%$%g149450149535%_))
+                                           '()))
+                               (cons (cons (gx#datum->syntax
+                                            |[1]#_g151819_|
+                                            'using
+                                            '#f
+                                            '#f)
+                                           (cons (cons (cons (gx#datum->syntax
+                                                              '#f
+                                                              'handler)
+                                                             (cons (gx#datum->syntax
+;;<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<
+                            '#f
+                            ':)
+                           (cons (gx#datum->syntax '#f ':procedure) '())))
+               (cons (cons (gx#datum->syntax '#f 'thunk)
+                           (cons (gx#datum->syntax '#f ':)
+                                 (cons (gx#datum->syntax '#f ':procedure)
+                                       '())))
+                     '()))
+;;>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
+                                                 (cons (cons (gx#datum->syntax
+                                                              '#f
+                                                              '__with-exception-handler)
+                                                             (cons (gx#datum->syntax
+;;<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<
+                            '#f
+                            'handler)
+                           (cons (gx#datum->syntax '#f 'thunk) '())))
+               '())))
+;;>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
+                                     '())))))
+                (_%__kont151639151640%_
+                 (lambda (_%$%g149463149476%_)
+                   (gx#datum->syntax '#f 'with-exception-handler))))
+            (let* ((_%$%g149447149488%_
+                    (lambda ()
+                      (let ((_%$%g149463149476%_ _%__stx151632151633%_))
+                        (if (gx#identifier? _%$%g149463149476%_)
+                            (_%__kont151639151640%_ _%$%g149463149476%_)
+                            (let ()
+                              (declare (not safe))
+                              (_%$%g149448149469%_))))))
+                   (_%__match151655151656%_
+                    (lambda (_%$%e149451149495%_
+                             _%$%hd149452149499%_
+                             _%$%tl149453149502%_
+                             _%__splice151637151638%_
+                             _%$%target149454149505%_
+                             _%$%tl149456149508%_)
+                      (letrec ((_%$%loop149457149511%_
+                                (lambda (_%$%hd149455149515%_
+                                         _%$%arg149461149518%_)
+                                  (if (gx#stx-pair? _%$%hd149455149515%_)
+                                      (let ((_%$%e149458149521%_
+                                             (gx#syntax-e
+                                              _%$%hd149455149515%_)))
+                                        (let ((_%$%lp-tl149460149528%_
                                                (let ()
                                                  (declare (not safe))
-                                                 (##car _%e109959110003%_)))
-                                              (_%tl109961110010%_
+                                                 (##cdr _%$%e149458149521%_)))
+                                              (_%$%lp-hd149459149525%_
                                                (let ()
                                                  (declare (not safe))
-                                                 (##cdr _%e109959110003%_))))
+                                                 (##car _%$%e149458149521%_))))
+                                          (_%$%loop149457149511%_
+                                           _%$%lp-tl149460149528%_
+                                           (cons _%$%lp-hd149459149525%_
+                                                 _%$%arg149461149518%_))))
+                                      (let ((_%$%arg149462149531%_
+                                             (reverse _%$%arg149461149518%_)))
+                                        (_%__kont151635151636%_
+                                         _%$%arg149462149531%_))))))
+                        (_%$%loop149457149511%_
+                         _%$%target149454149505%_
+                         '())))))
+              (if (gx#stx-pair? _%__stx151632151633%_)
+                  (let ((_%$%e149451149495%_
+                         (gx#syntax-e _%__stx151632151633%_)))
+                    (let ((_%$%tl149453149502%_
+                           (let ()
+                             (declare (not safe))
+                             (##cdr _%$%e149451149495%_)))
+                          (_%$%hd149452149499%_
+                           (let ()
+                             (declare (not safe))
+                             (##car _%$%e149451149495%_))))
+                      (if (gx#stx-pair/null? _%$%tl149453149502%_)
+                          (let ((_%__splice151637151638%_
+                                 (gx#syntax-split-splice->vector
+                                  _%$%tl149453149502%_
+                                  '0)))
+                            (let ((_%$%tl149456149508%_
+                                   (let ()
+                                     (declare (not safe))
+                                     (##vector-ref
+                                      _%__splice151637151638%_
+                                      '1)))
+                                  (_%$%target149454149505%_
+                                   (let ()
+                                     (declare (not safe))
+                                     (##vector-ref
+                                      _%__splice151637151638%_
+                                      '0))))
+                              (if (gx#stx-null? _%$%tl149456149508%_)
+                                  (_%__match151655151656%_
+                                   _%$%e149451149495%_
+                                   _%$%hd149452149499%_
+                                   _%$%tl149453149502%_
+                                   _%__splice151637151638%_
+                                   _%$%target149454149505%_
+                                   _%$%tl149456149508%_)
+                                  (let ()
+                                    (declare (not safe))
+                                    (_%$%g149447149488%_)))))
+                          (let ()
+                            (declare (not safe))
+                            (_%$%g149447149488%_)))))
+                  (let () (declare (not safe)) (_%$%g149447149488%_))))))))
+    (define |[:0:]#@with-catch|
+      (lambda (_%$stx149564%_)
+        (let* ((_%__stx151658151659%_ _%$stx149564%_)
+               (_%$%g149569149590%_
+                (lambda ()
+                  (gx#raise-syntax-error
+                   '#f
+                   '"Bad syntax; invalid match target"
+                   _%__stx151658151659%_))))
+          (let ((_%__kont151661151662%_
+                 (lambda (_%$%g149571149655%_)
+                   (cons (gx#datum->syntax
+                          |[1]#_g151821_|
+                          'with-dispatch-arguments
+                          '#f
+                          '#f)
+                         (cons (cons (cons (gx#datum->syntax '#f 'handler)
+                                           (cons (gx#datum->syntax '#f 'thunk)
+                                                 '()))
+                                     (cons (let ((__tmp151822
+                                                  (lambda (_%$%g149670149673%_
+                                                           _%$%g149671149676%_)
+                                                    (cons _%$%g149670149673%_
+                                                          _%$%g149671149676%_))))
+                                             (declare (not safe))
+                                             (foldr__0
+                                              __tmp151822
+                                              '()
+                                              _%$%g149571149655%_))
+                                           '()))
+                               (cons (cons (gx#datum->syntax
+                                            |[1]#_g151824_|
+                                            'using
+                                            '#f
+                                            '#f)
+                                           (cons (cons (cons (gx#datum->syntax
+                                                              '#f
+                                                              'handler)
+                                                             (cons (gx#datum->syntax
+;;<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<
+                            '#f
+                            ':)
+                           (cons (gx#datum->syntax '#f ':procedure) '())))
+               (cons (cons (gx#datum->syntax '#f 'thunk)
+                           (cons (gx#datum->syntax '#f ':)
+                                 (cons (gx#datum->syntax '#f ':procedure)
+                                       '())))
+                     '()))
+;;>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
+                                                 (cons (cons (gx#datum->syntax
+                                                              '#f
+                                                              '__with-catch)
+                                                             (cons (gx#datum->syntax
+;;<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<
+                            '#f
+                            'handler)
+                           (cons (gx#datum->syntax '#f 'thunk) '())))
+               '())))
+;;>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
+                                     '())))))
+                (_%__kont151665151666%_
+                 (lambda (_%$%g149584149597%_)
+                   (gx#datum->syntax '#f 'with-catch))))
+            (let* ((_%$%g149568149608%_
+                    (lambda ()
+                      (let ((_%$%g149584149597%_ _%__stx151658151659%_))
+                        (if (gx#identifier? _%$%g149584149597%_)
+                            (_%__kont151665151666%_ _%$%g149584149597%_)
+                            (let ()
+                              (declare (not safe))
+                              (_%$%g149569149590%_))))))
+                   (_%__match151681151682%_
+                    (lambda (_%$%e149572149615%_
+                             _%$%hd149573149619%_
+                             _%$%tl149574149622%_
+                             _%__splice151663151664%_
+                             _%$%target149575149625%_
+                             _%$%tl149577149628%_)
+                      (letrec ((_%$%loop149578149631%_
+                                (lambda (_%$%hd149576149635%_
+                                         _%$%arg149582149638%_)
+                                  (if (gx#stx-pair? _%$%hd149576149635%_)
+                                      (let ((_%$%e149579149641%_
+                                             (gx#syntax-e
+                                              _%$%hd149576149635%_)))
+                                        (let ((_%$%lp-tl149581149648%_
+                                               (let ()
+                                                 (declare (not safe))
+                                                 (##cdr _%$%e149579149641%_)))
+                                              (_%$%lp-hd149580149645%_
+                                               (let ()
+                                                 (declare (not safe))
+                                                 (##car _%$%e149579149641%_))))
+                                          (_%$%loop149578149631%_
+                                           _%$%lp-tl149581149648%_
+                                           (cons _%$%lp-hd149580149645%_
+                                                 _%$%arg149582149638%_))))
+                                      (let ((_%$%arg149583149651%_
+                                             (reverse _%$%arg149582149638%_)))
+                                        (_%__kont151661151662%_
+                                         _%$%arg149583149651%_))))))
+                        (_%$%loop149578149631%_
+                         _%$%target149575149625%_
+                         '())))))
+              (if (gx#stx-pair? _%__stx151658151659%_)
+                  (let ((_%$%e149572149615%_
+                         (gx#syntax-e _%__stx151658151659%_)))
+                    (let ((_%$%tl149574149622%_
+                           (let ()
+                             (declare (not safe))
+                             (##cdr _%$%e149572149615%_)))
+                          (_%$%hd149573149619%_
+                           (let ()
+                             (declare (not safe))
+                             (##car _%$%e149572149615%_))))
+                      (if (gx#stx-pair/null? _%$%tl149574149622%_)
+                          (let ((_%__splice151663151664%_
+                                 (gx#syntax-split-splice->vector
+                                  _%$%tl149574149622%_
+                                  '0)))
+                            (let ((_%$%tl149577149628%_
+                                   (let ()
+                                     (declare (not safe))
+                                     (##vector-ref
+                                      _%__splice151663151664%_
+                                      '1)))
+                                  (_%$%target149575149625%_
+                                   (let ()
+                                     (declare (not safe))
+                                     (##vector-ref
+                                      _%__splice151663151664%_
+                                      '0))))
+                              (if (gx#stx-null? _%$%tl149577149628%_)
+                                  (_%__match151681151682%_
+                                   _%$%e149572149615%_
+                                   _%$%hd149573149619%_
+                                   _%$%tl149574149622%_
+                                   _%__splice151663151664%_
+                                   _%$%target149575149625%_
+                                   _%$%tl149577149628%_)
+                                  (let ()
+                                    (declare (not safe))
+                                    (_%$%g149568149608%_)))))
+                          (let ()
+                            (declare (not safe))
+                            (_%$%g149568149608%_)))))
+                  (let () (declare (not safe)) (_%$%g149568149608%_))))))))
+    (define |[:0:]#defruntime-exception|
+      (lambda (_%stx149684%_)
+        (let* ((_%$%g149687149714%_
+                (lambda (_%$%g149688149710%_)
+                  (gx#raise-syntax-error
+                   '#f
+                   '"Bad syntax; invalid match target"
+                   _%$%g149688149710%_)))
+               (_%$%g149686149945%_
+                (lambda (_%$%g149688149718%_)
+                  (if (gx#stx-pair? _%$%g149688149718%_)
+                      (let ((_%$%e149691149721%_
+                             (gx#syntax-e _%$%g149688149718%_)))
+                        (let ((_%$%hd149692149725%_
+                               (let ()
+                                 (declare (not safe))
+                                 (##car _%$%e149691149721%_)))
+                              (_%$%tl149693149728%_
+                               (let ()
+                                 (declare (not safe))
+                                 (##cdr _%$%e149691149721%_))))
+                          (if (gx#stx-pair? _%$%tl149693149728%_)
+                              (let ((_%$%e149694149731%_
+                                     (gx#syntax-e _%$%tl149693149728%_)))
+                                (let ((_%$%hd149695149735%_
+                                       (let ()
+                                         (declare (not safe))
+                                         (##car _%$%e149694149731%_)))
+                                      (_%$%tl149696149738%_
+                                       (let ()
+                                         (declare (not safe))
+                                         (##cdr _%$%e149694149731%_))))
+                                  (if (gx#stx-pair? _%$%hd149695149735%_)
+                                      (let ((_%$%e149697149741%_
+                                             (gx#syntax-e
+                                              _%$%hd149695149735%_)))
+                                        (let ((_%$%hd149698149745%_
+                                               (let ()
+                                                 (declare (not safe))
+                                                 (##car _%$%e149697149741%_)))
+                                              (_%$%tl149699149748%_
+                                               (let ()
+                                                 (declare (not safe))
+                                                 (##cdr _%$%e149697149741%_))))
                                           (if (gx#stx-pair/null?
-                                               _%tl109961110010%_)
-                                              (let ((_g111930_
+                                               _%$%tl149699149748%_)
+                                              (let ((_g151825_
                                                      (gx#syntax-split-splice
-                                                      _%tl109961110010%_
+                                                      _%$%tl149699149748%_
                                                       '0)))
                                                 (begin
-                                                  (let ((_g111931_
+                                                  (let ((_g151826_
                                                          (let ()
                                                            (declare (not safe))
                                                            (if (##values?
-                                                                _g111930_)
+                                                                _g151825_)
                                                                (##values-length
-                                                                _g111930_)
+                                                                _g151825_)
                                                                1))))
                                                     (if (not (let ()
                                                                (declare
 ;;<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<
                          (not safe))
-                       (##fx= _g111931_ 2)))
-                (error "Context expects 2 values" _g111931_)))
+                       (##fx= _g151826_ 2)))
+                (error "Context expects 2 values" _g151826_)))
 ;;>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
-                                                  (let ((_%target109962110013%_
+                                                  (let ((_%$%target149700149751%_
                                                          (let ()
                                                            (declare (not safe))
                                                            (##values-ref
-                                                            _g111930_
+                                                            _g151825_
                                                             0)))
-                                                        (_%tl109964110016%_
+                                                        (_%$%tl149702149754%_
                                                          (let ()
                                                            (declare (not safe))
                                                            (##values-ref
-                                                            _g111930_
+                                                            _g151825_
                                                             1))))
                                                     (if (gx#stx-null?
-                                                         _%tl109964110016%_)
-                                                        (letrec ((_%loop109965110019%_
+                                                         _%$%tl149702149754%_)
+                                                        (letrec ((_%$%loop149703149757%_
 ;;<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<
-                          (lambda (_%hd109963110023%_ _%getf109969110026%_)
-                            (if (gx#stx-pair? _%hd109963110023%_)
-                                (let ((_%e109966110029%_
-                                       (gx#syntax-e _%hd109963110023%_)))
-                                  (let ((_%lp-hd109967110033%_
+                          (lambda (_%$%hd149701149761%_ _%$%getf149707149764%_)
+                            (if (gx#stx-pair? _%$%hd149701149761%_)
+                                (let ((_%$%e149704149766%_
+                                       (gx#syntax-e _%$%hd149701149761%_)))
+                                  (let ((_%$%lp-hd149705149770%_
                                          (let ()
                                            (declare (not safe))
-                                           (##car _%e109966110029%_)))
-                                        (_%lp-tl109968110036%_
+                                           (##car _%$%e149704149766%_)))
+                                        (_%$%lp-tl149706149773%_
                                          (let ()
                                            (declare (not safe))
-                                           (##cdr _%e109966110029%_))))
-                                    (_%loop109965110019%_
-                                     _%lp-tl109968110036%_
-                                     (cons _%lp-hd109967110033%_
-                                           _%getf109969110026%_))))
-                                (let ((_%getf109970110039%_
-                                       (reverse _%getf109969110026%_)))
-                                  (if (gx#stx-null? _%tl109958110000%_)
-                                      ((lambda (_%L110043%_ _%L110045%_)
-                                         (let* ((_%g110066110090%_
-                                                 (lambda (_%g110067110086%_)
-                                                   (gx#raise-syntax-error
-                                                    '#f
-                                                    '"Bad syntax; invalid match target"
-                                                    _%g110067110086%_)))
-                                                (_%g110065110197%_
-                                                 (lambda (_%g110067110094%_)
-                                                   (if (gx#stx-pair?
-                                                        _%g110067110094%_)
-                                                       (let ((_%e110070110097%_
-                                                              (gx#syntax-e
-                                                               _%g110067110094%_)))
-                                                         (let ((_%hd110071110101%_
-                                                                (let ()
+                                           (##cdr _%$%e149704149766%_))))
+                                    (_%$%loop149703149757%_
+                                     _%$%lp-tl149706149773%_
+                                     (cons _%$%lp-hd149705149770%_
+                                           _%$%getf149707149764%_))))
+                                (let ((_%$%getf149708149776%_
+                                       (reverse _%$%getf149707149764%_)))
+                                  (if (gx#stx-null? _%$%tl149696149738%_)
+                                      (let* ((_%$%g149801149825%_
+                                              (lambda (_%$%g149802149821%_)
+                                                (gx#raise-syntax-error
+                                                 '#f
+                                                 '"Bad syntax; invalid match target"
+                                                 _%$%g149802149821%_)))
+                                             (_%$%g149800149930%_
+                                              (lambda (_%$%g149802149829%_)
+                                                (if (gx#stx-pair?
+                                                     _%$%g149802149829%_)
+                                                    (let ((_%$%e149805149832%_
+                                                           (gx#syntax-e
+                                                            _%$%g149802149829%_)))
+                                                      (let ((_%$%hd149806149836%_
+                                                             (let ()
+                                                               (declare
 ;;<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<
-                          (declare (not safe))
-                          (##car _%e110070110097%_)))
-                       (_%tl110072110104%_
-                        (let ()
-                          (declare (not safe))
-                          (##cdr _%e110070110097%_))))
-                   (if (gx#stx-pair? _%tl110072110104%_)
-                       (let ((_%e110073110107%_
-                              (gx#syntax-e _%tl110072110104%_)))
-                         (let ((_%hd110074110111%_
-                                (let ()
-                                  (declare (not safe))
-                                  (##car _%e110073110107%_)))
-                               (_%tl110075110114%_
-                                (let ()
-                                  (declare (not safe))
-                                  (##cdr _%e110073110107%_))))
-                           (if (gx#stx-pair/null? _%hd110074110111%_)
-                               (let ((_g111932_
-                                      (gx#syntax-split-splice
-                                       _%hd110074110111%_
-                                       '0)))
-                                 (begin
-                                   (let ((_g111933_
-                                          (let ()
-                                            (declare (not safe))
-                                            (if (##values? _g111932_)
-                                                (##values-length _g111932_)
-                                                1))))
-                                     (if (not (let ()
-                                                (declare (not safe))
-                                                (##fx= _g111933_ 2)))
-                                         (error "Context expects 2 values"
-                                                _g111933_)))
-                                   (let ((_%target110076110117%_
-                                          (let ()
-                                            (declare (not safe))
-                                            (##values-ref _g111932_ 0)))
-                                         (_%tl110078110120%_
-                                          (let ()
-                                            (declare (not safe))
-                                            (##values-ref _g111932_ 1))))
-                                     (if (gx#stx-null? _%tl110078110120%_)
-                                         (letrec ((_%loop110079110123%_
-                                                   (lambda (_%hd110077110127%_
-                                                            _%macro-getf110083110130%_)
-                                                     (if (gx#stx-pair?
-                                                          _%hd110077110127%_)
-                                                         (let ((_%e110080110133%_
-                                                                (gx#syntax-e
+                         (not safe))
+                       (##car _%$%e149805149832%_)))
+                    (_%$%tl149807149839%_
+                     (let ()
+                       (declare (not safe))
+                       (##cdr _%$%e149805149832%_))))
+                (if (gx#stx-pair? _%$%tl149807149839%_)
+                    (let ((_%$%e149808149842%_
+                           (gx#syntax-e _%$%tl149807149839%_)))
+                      (let ((_%$%hd149809149846%_
+                             (let ()
+                               (declare (not safe))
+                               (##car _%$%e149808149842%_)))
+                            (_%$%tl149810149849%_
+                             (let ()
+                               (declare (not safe))
+                               (##cdr _%$%e149808149842%_))))
+                        (if (gx#stx-pair/null? _%$%hd149809149846%_)
+                            (let ((_g151827_
+                                   (gx#syntax-split-splice
+                                    _%$%hd149809149846%_
+                                    '0)))
+                              (begin
+                                (let ((_g151828_
+                                       (let ()
+                                         (declare (not safe))
+                                         (if (##values? _g151827_)
+                                             (##values-length _g151827_)
+                                             1))))
+                                  (if (not (let ()
+                                             (declare (not safe))
+                                             (##fx= _g151828_ 2)))
+                                      (error "Context expects 2 values"
+                                             _g151828_)))
+                                (let ((_%$%target149811149852%_
+                                       (let ()
+                                         (declare (not safe))
+                                         (##values-ref _g151827_ 0)))
+                                      (_%$%tl149813149855%_
+                                       (let ()
+                                         (declare (not safe))
+                                         (##values-ref _g151827_ 1))))
+                                  (if (gx#stx-null? _%$%tl149813149855%_)
+                                      (letrec ((_%$%loop149814149858%_
+                                                (lambda (_%$%hd149812149862%_
+                                                         _%$%macro-getf149818149865%_)
+                                                  (if (gx#stx-pair?
+                                                       _%$%hd149812149862%_)
+                                                      (let ((_%$%e149815149867%_
+                                                             (gx#syntax-e
+                                                              _%$%hd149812149862%_)))
+                                                        (let ((_%$%lp-hd149816149871%_
+                                                               (let ()
 ;;<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<
-                         _%hd110077110127%_)))
-                   (let ((_%lp-hd110081110137%_
-                          (let ()
-                            (declare (not safe))
-                            (##car _%e110080110133%_)))
-                         (_%lp-tl110082110140%_
-                          (let ()
-                            (declare (not safe))
-                            (##cdr _%e110080110133%_))))
-                     (_%loop110079110123%_
-                      _%lp-tl110082110140%_
-                      (cons _%lp-hd110081110137%_
-                            _%macro-getf110083110130%_))))
-                 (let ((_%macro-getf110084110143%_
-                        (reverse _%macro-getf110083110130%_)))
-                   (if (gx#stx-null? _%tl110075110114%_)
-                       ((lambda (_%L110147%_ _%L110149%_)
-                          (cons (gx#datum->syntax '#f 'begin)
-                                (cons (cons (gx#datum->syntax '#f 'extern)
-                                            (cons _%L110149%_
-                                                  (let ((__tmp111934
-                                                         (lambda (_%g110168110177%_
+                         (declare (not safe))
+                         (##car _%$%e149815149867%_)))
+                      (_%$%lp-tl149817149874%_
+                       (let ()
+                         (declare (not safe))
+                         (##cdr _%$%e149815149867%_))))
+                  (_%$%loop149814149858%_
+                   _%$%lp-tl149817149874%_
+                   (cons _%$%lp-hd149816149871%_
+                         _%$%macro-getf149818149865%_))))
+              (let ((_%$%macro-getf149819149877%_
+                     (reverse _%$%macro-getf149818149865%_)))
+                (if (gx#stx-null? _%$%tl149810149849%_)
+                    (cons (gx#datum->syntax '#f 'begin)
+                          (cons (cons (gx#datum->syntax '#f 'extern)
+                                      (cons _%$%hd149806149836%_
+                                            (let ((__tmp151829
+                                                   (lambda (_%$%g149901149910%_
+                                                            _%$%g149902149913%_)
+                                                     (cons _%$%g149901149910%_
+                                                           _%$%g149902149913%_))))
+                                              (declare (not safe))
+                                              (foldr__0
+                                               __tmp151829
+                                               '()
+                                               _%$%macro-getf149819149877%_))))
+                                (cons (cons (gx#datum->syntax '#f 'def)
+                                            (cons (cons _%$%hd149698149745%_
+                                                        (cons (gx#datum->syntax
+                                                               '#f
+                                                               'exn)
+                                                              '()))
+                                                  (cons (cons (gx#datum->syntax
+                                                               '#f
+                                                               'if)
+                                                              (cons (cons (gx#datum->syntax
 ;;<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<
-                          _%g110169110180%_)
-                   (cons _%g110168110177%_ _%g110169110180%_))))
+                                   '#f
+                                   'RuntimeException?)
+                                  (cons (gx#datum->syntax '#f 'exn) '()))
+                            (cons (cons (gx#datum->syntax '#f 'let)
+                                        (cons (cons (gx#datum->syntax '#f 'e)
+                                                    (cons (cons (gx#datum->syntax
+;;<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<
+                         '#f
+                         '&RuntimeException-exception)
+                        (cons (gx#datum->syntax '#f 'exn) '()))
+                  '()))
 ;;>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
-                                                    (declare (not safe))
-                                                    (__foldr1
-                                                     __tmp111934
-                                                     '()
-                                                     _%L110147%_))))
-                                      (cons (cons (gx#datum->syntax '#f 'def)
-                                                  (cons (cons _%L110045%_
-                                                              (cons (gx#datum->syntax
+                                              (cons (cons _%$%hd149806149836%_
+                                                          (cons (gx#datum->syntax
 ;;<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<
-                             '#f
-                             'exn)
-                            '()))
-                (cons (cons (gx#datum->syntax '#f 'if)
-                            (cons (cons (gx#datum->syntax
-                                         '#f
-                                         'RuntimeException?)
-                                        (cons (gx#datum->syntax '#f 'exn) '()))
-                                  (cons (cons (gx#datum->syntax '#f 'let)
-                                              (cons (cons (gx#datum->syntax
-                                                           '#f
-                                                           'e)
-                                                          (cons (cons (gx#datum->syntax
-;;<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<
-                               '#f
-                               '&RuntimeException-exception)
-                              (cons (gx#datum->syntax '#f 'exn) '()))
+                         '#f
+                         'e)
                         '()))
 ;;>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
-                                                    (cons (cons _%L110149%_
-                                                                (cons (gx#datum->syntax
-;;<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<
-                               '#f
-                               'e)
-                              '()))
-                  '())))
+                                                    '())))
+                                  (cons (cons _%$%hd149806149836%_
+                                              (cons (gx#datum->syntax '#f 'exn)
+                                                    '()))
+                                        '()))))
+                '())))
 ;;>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
-                                        (cons (cons _%L110149%_
-                                                    (cons (gx#datum->syntax
-                                                           '#f
-                                                           'exn)
-                                                          '()))
-                                              '()))))
-                      '())))
-;;>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
-                                            (begin
-                                              (gx#syntax-check-splice-targets
-                                               _%L110043%_
-                                               _%L110147%_
-                                               _%L110043%_
-                                               _%L110147%_
-                                               _%L110043%_)
-                                              (let ((__tmp111935
-                                                     (lambda (_%g110170110183%_
-                                                              _%g110171110186%_
-                                                              _%g110172110188%_
-                                                              _%g110173110190%_
-                                                              _%g110174110192%_
-                                                              _%g110175110194%_)
-                                                       (cons (cons (gx#datum->syntax
+                                      (begin
+                                        (gx#syntax-check-splice-targets
+                                         _%$%getf149708149776%_
+                                         _%$%macro-getf149819149877%_
+                                         _%$%getf149708149776%_
+                                         _%$%macro-getf149819149877%_
+                                         _%$%getf149708149776%_)
+                                        (let ((__tmp151830
+                                               (lambda (_%$%g149903149916%_
+                                                        _%$%g149904149919%_
+                                                        _%$%g149905149921%_
+                                                        _%$%g149906149923%_
+                                                        _%$%g149907149925%_
+                                                        _%$%g149908149927%_)
+                                                 (cons (cons (gx#datum->syntax
+                                                              '#f
+                                                              'def)
+                                                             (cons (cons _%$%g149903149916%_
 ;;<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<
-                            '#f
-                            'def)
-                           (cons (cons _%g110170110183%_
-                                       (cons (gx#datum->syntax '#f 'exn) '()))
-                                 (cons (cons (gx#datum->syntax '#f 'if)
+                                 (cons (gx#datum->syntax '#f 'exn) '()))
+                           (cons (cons (gx#datum->syntax '#f 'if)
+                                       (cons (cons (gx#datum->syntax
+                                                    '#f
+                                                    'RuntimeException?)
+                                                   (cons (gx#datum->syntax
+                                                          '#f
+                                                          'exn)
+                                                         '()))
                                              (cons (cons (gx#datum->syntax
                                                           '#f
-                                                          'RuntimeException?)
-                                                         (cons (gx#datum->syntax
-                                                                '#f
-                                                                'exn)
-                                                               '()))
-                                                   (cons (cons (gx#datum->syntax
-                                                                '#f
-                                                                'let)
-                                                               (cons (cons (gx#datum->syntax
+                                                          'let)
+                                                         (cons (cons (gx#datum->syntax
 ;;<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<
-                                    '#f
-                                    'e)
-                                   (cons (cons (gx#datum->syntax
-                                                '#f
-                                                '&RuntimeException-exception)
-                                               (cons (gx#datum->syntax
-                                                      '#f
-                                                      'exn)
+                              '#f
+                              'e)
+                             (cons (cons (gx#datum->syntax
+                                          '#f
+                                          '&RuntimeException-exception)
+                                         (cons (gx#datum->syntax '#f 'exn)
+                                               '()))
+                                   '()))
+                       (cons (cons (gx#datum->syntax '#f 'if)
+                                   (cons (cons _%$%hd149806149836%_
+                                               (cons (gx#datum->syntax '#f 'e)
                                                      '()))
-                                         '()))
-                             (cons (cons (gx#datum->syntax '#f 'if)
-                                         (cons (cons _%L110149%_
+                                         (cons (cons _%$%g149904149919%_
                                                      (cons (gx#datum->syntax
                                                             '#f
                                                             'e)
                                                            '()))
-                                               (cons (cons _%g110171110186%_
-                                                           (cons (gx#datum->syntax
+                                               (cons (cons (gx#datum->syntax
+                                                            '#f
+                                                            'error)
+                                                           (cons '"not an instance"
 ;;<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<
-                          '#f
-                          'e)
-                         '()))
+                         (cons (cons (gx#datum->syntax '#f 'quote)
+                                     (cons _%$%hd149698149745%_ '()))
+                               (cons (cons (gx#datum->syntax '#f '@list)
+                                           (cons (cons (gx#datum->syntax
+                                                        '#f
+                                                        'quote)
+                                                       (cons _%$%g149903149916%_
+                                                             '()))
+                                                 (cons (gx#datum->syntax
+                                                        '#f
+                                                        'e)
+                                                       '())))
+                                     '()))))
 ;;>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
+                                                     '()))))
+                             '())))
+;;>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
+                                                   (cons (cons (gx#datum->syntax
+                                                                '#f
+                                                                'if)
+                                                               (cons (cons _%$%hd149806149836%_
+;;<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<
+                                   (cons (gx#datum->syntax '#f 'exn) '()))
+                             (cons (cons _%$%g149904149919%_
+                                         (cons (gx#datum->syntax '#f 'exn)
+                                               '()))
+                                   (cons (cons (gx#datum->syntax '#f 'error)
+                                               (cons '"not an instance"
                                                      (cons (cons (gx#datum->syntax
 ;;<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<
                           '#f
-                          'error)
-                         (cons '"not an instance"
+                          'quote)
+                         (cons _%$%hd149698149745%_ '()))
+                   (cons (cons (gx#datum->syntax '#f '@list)
                                (cons (cons (gx#datum->syntax '#f 'quote)
-                                           (cons _%L110045%_ '()))
-                                     (cons (cons (gx#datum->syntax '#f '@list)
-                                                 (cons (cons (gx#datum->syntax
-                                                              '#f
-                                                              'quote)
-                                                             (cons _%g110170110183%_
+                                           (cons _%$%g149903149916%_ '()))
+                                     (cons (gx#datum->syntax '#f 'exn) '())))
+                         '()))))
+;;>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
+                                         '()))))
+                 '()))))
+;;>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
+                                 '())))
+               _%$%g149908149927%_))))
+;;>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
+                                          (declare (not safe))
+                                          (__foldr*
+                                           __tmp151830
+                                           '()
+                                           _%$%getf149708149776%_
+                                           _%$%macro-getf149819149877%_
+                                           _%$%getf149708149776%_
+                                           _%$%macro-getf149819149877%_
+                                           _%$%getf149708149776%_))))))
+                    (_%$%g149801149825%_ _%$%g149802149829%_)))))))
+;;>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
+                                        (_%$%loop149814149858%_
+                                         _%$%target149811149852%_
+                                         '()))
+                                      (_%$%g149801149825%_
+                                       _%$%g149802149829%_)))))
+                            (_%$%g149801149825%_ _%$%g149802149829%_))))
+                    (_%$%g149801149825%_ _%$%g149802149829%_))))
+;;>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
+                                                    (_%$%g149801149825%_
+                                                     _%$%g149802149829%_)))))
+                                        (_%$%g149800149930%_
+                                         (list (gx#stx-identifier
+                                                _%$%hd149698149745%_
+                                                '"macro-"
+                                                _%$%hd149698149745%_)
+                                               (map (lambda (_%f149934%_)
+                                                      (gx#stx-identifier
+                                                       _%f149934%_
+                                                       '"macro-"
+                                                       _%f149934%_))
+                                                    (let ((__tmp151831
+                                                           (lambda (_%$%g149936149939%_
 ;;<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<
-                           '()))
-               (cons (gx#datum->syntax '#f 'e) '())))
+                            _%$%g149937149942%_)
+                     (cons _%$%g149936149939%_ _%$%g149937149942%_))))
+              (declare (not safe))
+              (foldr__0 __tmp151831 '() _%$%getf149708149776%_))))))
 ;;>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
-                                           '()))))
-                   '()))))
+                                      (_%$%g149687149714%_
+                                       _%$%g149688149718%_)))))))
+                  (_%$%loop149703149757%_ _%$%target149700149751%_ '()))
+                (_%$%g149687149714%_ _%$%g149688149718%_)))))
 ;;>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
-                                   '())))
-                 (cons (cons (gx#datum->syntax '#f 'if)
-                             (cons (cons _%L110149%_
-                                         (cons (gx#datum->syntax '#f 'exn)
-                                               '()))
-                                   (cons (cons _%g110171110186%_
-                                               (cons (gx#datum->syntax
-                                                      '#f
-                                                      'exn)
-                                                     '()))
-                                         (cons (cons (gx#datum->syntax
-                                                      '#f
-                                                      'error)
-                                                     (cons '"not an instance"
-                                                           (cons (cons (gx#datum->syntax
-;;<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<
-                                '#f
-                                'quote)
-                               (cons _%L110045%_ '()))
-                         (cons (cons (gx#datum->syntax '#f '@list)
-                                     (cons (cons (gx#datum->syntax '#f 'quote)
-                                                 (cons _%g110170110183%_ '()))
-                                           (cons (gx#datum->syntax '#f 'exn)
-                                                 '())))
-                               '()))))
-;;>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
-                                               '()))))
-                       '()))))
-;;>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
-                                       '())))
-                     _%g110175110194%_))))
-;;>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
-                                                (declare (not safe))
-                                                (__foldr*
-                                                 __tmp111935
-                                                 '()
-                                                 _%L110043%_
-                                                 _%L110147%_
-                                                 _%L110043%_
-                                                 _%L110147%_
-                                                 _%L110043%_)))))))
-                        _%macro-getf110084110143%_
-                        _%hd110071110101%_)
-                       (_%g110066110090%_ _%g110067110094%_)))))))
-;;>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
-                                           (_%loop110079110123%_
-                                            _%target110076110117%_
-                                            '()))
-                                         (_%g110066110090%_
-                                          _%g110067110094%_)))))
-                               (_%g110066110090%_ _%g110067110094%_))))
-                       (_%g110066110090%_ _%g110067110094%_))))
-               (_%g110066110090%_ _%g110067110094%_)))))
-;;>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
-                                           (_%g110065110197%_
-                                            (list (gx#stx-identifier
-                                                   _%L110045%_
-                                                   '"macro-"
-                                                   _%L110045%_)
-                                                  (map (lambda (_%f110201%_)
-                                                         (gx#stx-identifier
-                                                          _%f110201%_
-                                                          '"macro-"
-                                                          _%f110201%_))
-                                                       (let ((__tmp111936
-                                                              (lambda (_%g110203110206%_
-;;<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<
-                               _%g110204110209%_)
-                        (cons _%g110203110206%_ _%g110204110209%_))))
-                 (declare (not safe))
-                 (__foldr1 __tmp111936 '() _%L110043%_)))))))
-;;>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
-                                       _%getf109970110039%_
-                                       _%hd109960110007%_)
-                                      (_%g109949109976%_
-                                       _%g109950109980%_)))))))
-                  (_%loop109965110019%_ _%target109962110013%_ '()))
-                (_%g109949109976%_ _%g109950109980%_)))))
-;;>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
-                                              (_%g109949109976%_
-                                               _%g109950109980%_))))
-                                      (_%g109949109976%_ _%g109950109980%_))))
-                              (_%g109949109976%_ _%g109950109980%_))))
-                      (_%g109949109976%_ _%g109950109980%_)))))
-          (_%g109948110212%_ _%stx109946%_))))
+                                              (_%$%g149687149714%_
+                                               _%$%g149688149718%_))))
+                                      (_%$%g149687149714%_
+                                       _%$%g149688149718%_))))
+                              (_%$%g149687149714%_ _%$%g149688149718%_))))
+                      (_%$%g149687149714%_ _%$%g149688149718%_)))))
+          (_%$%g149686149945%_ _%stx149684%_))))
     (define |[:0:]#defruntime-exceptions|
-      (lambda (_%$stx110218%_)
-        (let* ((_%g110222110242%_
-                (lambda (_%g110223110238%_)
+      (lambda (_%$stx149951%_)
+        (let* ((_%$%g149955149975%_
+                (lambda (_%$%g149956149971%_)
                   (gx#raise-syntax-error
                    '#f
                    '"Bad syntax; invalid match target"
-                   _%g110223110238%_)))
-               (_%g110221110313%_
-                (lambda (_%g110223110246%_)
-                  (if (gx#stx-pair? _%g110223110246%_)
-                      (let ((_%e110225110249%_
-                             (gx#syntax-e _%g110223110246%_)))
-                        (let ((_%hd110226110253%_
+                   _%$%g149956149971%_)))
+               (_%$%g149954150044%_
+                (lambda (_%$%g149956149979%_)
+                  (if (gx#stx-pair? _%$%g149956149979%_)
+                      (let ((_%$%e149958149982%_
+                             (gx#syntax-e _%$%g149956149979%_)))
+                        (let ((_%$%hd149959149986%_
                                (let ()
                                  (declare (not safe))
-                                 (##car _%e110225110249%_)))
-                              (_%tl110227110256%_
+                                 (##car _%$%e149958149982%_)))
+                              (_%$%tl149960149989%_
                                (let ()
                                  (declare (not safe))
-                                 (##cdr _%e110225110249%_))))
-                          (if (gx#stx-pair/null? _%tl110227110256%_)
-                              (let ((_g111937_
+                                 (##cdr _%$%e149958149982%_))))
+                          (if (gx#stx-pair/null? _%$%tl149960149989%_)
+                              (let ((_g151832_
                                      (gx#syntax-split-splice
-                                      _%tl110227110256%_
+                                      _%$%tl149960149989%_
                                       '0)))
                                 (begin
-                                  (let ((_g111938_
+                                  (let ((_g151833_
                                          (let ()
                                            (declare (not safe))
-                                           (if (##values? _g111937_)
-                                               (##values-length _g111937_)
+                                           (if (##values? _g151832_)
+                                               (##values-length _g151832_)
                                                1))))
                                     (if (not (let ()
                                                (declare (not safe))
-                                               (##fx= _g111938_ 2)))
+                                               (##fx= _g151833_ 2)))
                                         (error "Context expects 2 values"
-                                               _g111938_)))
-                                  (let ((_%target110228110259%_
+                                               _g151833_)))
+                                  (let ((_%$%target149961149992%_
                                          (let ()
                                            (declare (not safe))
-                                           (##values-ref _g111937_ 0)))
-                                        (_%tl110230110262%_
+                                           (##values-ref _g151832_ 0)))
+                                        (_%$%tl149963149995%_
                                          (let ()
                                            (declare (not safe))
-                                           (##values-ref _g111937_ 1))))
-                                    (if (gx#stx-null? _%tl110230110262%_)
-                                        (letrec ((_%loop110231110265%_
-                                                  (lambda (_%hd110229110269%_
-                                                           _%defexn110235110272%_)
+                                           (##values-ref _g151832_ 1))))
+                                    (if (gx#stx-null? _%$%tl149963149995%_)
+                                        (letrec ((_%$%loop149964149998%_
+                                                  (lambda (_%$%hd149962150002%_
+                                                           _%$%defexn149968150005%_)
                                                     (if (gx#stx-pair?
-                                                         _%hd110229110269%_)
-                                                        (let ((_%e110232110275%_
+                                                         _%$%hd149962150002%_)
+                                                        (let ((_%$%e149965150007%_
                                                                (gx#syntax-e
-                                                                _%hd110229110269%_)))
-                                                          (let ((_%lp-hd110233110279%_
+                                                                _%$%hd149962150002%_)))
+                                                          (let ((_%$%lp-hd149966150011%_
 ;;<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<
                          (let ()
                            (declare (not safe))
-                           (##car _%e110232110275%_)))
-                        (_%lp-tl110234110282%_
+                           (##car _%$%e149965150007%_)))
+                        (_%$%lp-tl149967150014%_
                          (let ()
                            (declare (not safe))
-                           (##cdr _%e110232110275%_))))
-                    (_%loop110231110265%_
-                     _%lp-tl110234110282%_
-                     (cons _%lp-hd110233110279%_ _%defexn110235110272%_))))
-                (let ((_%defexn110236110285%_
-                       (reverse _%defexn110235110272%_)))
-                  ((lambda (_%L110289%_)
-                     (cons (gx#datum->syntax '#f 'begin)
-                           (let ((__tmp111939
-                                  (lambda (_%g110304110307%_ _%g110305110310%_)
-                                    (cons (cons (gx#datum->syntax
-                                                 '#f
-                                                 'defruntime-exception)
-                                                (cons _%g110304110307%_ '()))
-                                          _%g110305110310%_))))
-                             (declare (not safe))
-                             (__foldr1 __tmp111939 '() _%L110289%_))))
-                   _%defexn110236110285%_))))))
+                           (##cdr _%$%e149965150007%_))))
+                    (_%$%loop149964149998%_
+                     _%$%lp-tl149967150014%_
+                     (cons _%$%lp-hd149966150011%_ _%$%defexn149968150005%_))))
+                (let ((_%$%defexn149969150017%_
+                       (reverse _%$%defexn149968150005%_)))
+                  (cons (gx#datum->syntax '#f 'begin)
+                        (let ((__tmp151834
+                               (lambda (_%$%g150035150038%_
+                                        _%$%g150036150041%_)
+                                 (cons (cons (gx#datum->syntax
+                                              '#f
+                                              'defruntime-exception)
+                                             (cons _%$%g150035150038%_ '()))
+                                       _%$%g150036150041%_))))
+                          (declare (not safe))
+                          (foldr__0
+                           __tmp151834
+                           '()
+                           _%$%defexn149969150017%_))))))))
 ;;>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
-                                          (_%loop110231110265%_
-                                           _%target110228110259%_
+                                          (_%$%loop149964149998%_
+                                           _%$%target149961149992%_
                                            '()))
-                                        (_%g110222110242%_
-                                         _%g110223110246%_)))))
-                              (_%g110222110242%_ _%g110223110246%_))))
-                      (_%g110222110242%_ _%g110223110246%_)))))
-          (_%g110221110313%_ _%$stx110218%_))))))
+                                        (_%$%g149955149975%_
+                                         _%$%g149956149979%_)))))
+                              (_%$%g149955149975%_ _%$%g149956149979%_))))
+                      (_%$%g149955149975%_ _%$%g149956149979%_)))))
+          (_%$%g149954150044%_ _%$stx149951%_))))))

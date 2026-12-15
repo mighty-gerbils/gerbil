@@ -4,11 +4,10 @@
 ;;; libgerbil build script
 
 (import :gerbil/expander
-        :gerbil/gambit
         :std/build-config
         :std/make
         :std/iter
-        :std/misc/wg)
+        :std/sync/wg)
 
 (include "../std/build-spec.ss")
 
@@ -50,9 +49,6 @@
     "gerbil/runtime/loader"
     "gerbil/runtime/init"
     "gerbil/runtime"))
-
-(def gerbil-prelude-gambit
-  '("gerbil/gambit"))
 
 (def gerbil-expander
   '("gerbil/expander/common"
@@ -120,7 +116,7 @@
         (else (lp rest result))))
       (else result))))
 
-(def (order-modules all-modules)
+(def (order-modules (all-modules : :list)) => :list
   (def visited-modules
     (make-hash-table-eq))
 
@@ -152,18 +148,16 @@
                  (lp rest r))))
             ((import-set? in)
              (let (xphi (fx+ iphi (import-set-phi in)))
-               (cond
-                ((fxzero? xphi)
-                 (lp rest (cons (import-set-source in) r)))
-                ((fxpositive? xphi)
-                 (lp rest (foldl cons r (import-set-template in iphi))))
-                (else
-                 (lp rest r)))))
+               (if (fxzero? xphi)
+                 (lp rest (cons (import-set-source in) r))
+                 (lp rest r))))
             (else
              (lp rest r))))
           (else r)))))
 
-  (def (find-deps modctx)
+  (def (find-deps (modctx : module-context)) => :list
+    ;; Keep traversal completion separate from the caller's final module order.
+    (def completed (make-hash-table-eq))
     (let lp ((rest [modctx]) (deps []))
       (match rest
         ([hd . rest]
@@ -172,20 +166,25 @@
            (let ((id (expander-context-id hd))
                  (imports (module-context-import hd)))
              (cond
-              ((or (hash-get visited-modules id) (module-exclude? hd))
+              ((or (hash-get visited-modules id) (module-exclude? hd)
+                   (hash-get completed hd))
                (lp rest deps))
               ((core-context-prelude hd)
                => (lambda (pre)
                     (let (deps (lp (cons pre imports) deps))
+                      (hash-put! completed hd #t)
                       (lp rest (cons hd deps)))))
               (else
                (let (deps (lp imports deps))
+                 (hash-put! completed hd #t)
                  (lp rest (cons hd deps)))))))
           ((prelude-context? hd)
            (let (id (expander-context-id hd))
-             (if (or (hash-get visited-modules id) (module-exclude? hd))
+             (if (or (hash-get visited-modules id) (module-exclude? hd)
+                     (hash-get completed hd))
                (lp rest deps)
                (let (deps (lp (prelude-context-import hd) deps))
+                 (hash-put! completed hd #t)
                  (lp rest (cons hd deps))))))
           ((module-import? hd)
            (if (fxzero? (module-import-phi hd))
@@ -312,7 +311,6 @@
          (ordered-modules (order-modules stdlib-modules))
          (ordered-modules (remove-duplicates
                            (append gerbil-runtime
-                                   gerbil-prelude-gambit
                                    gerbil-expander
                                    gerbil-compiler
                                    ordered-modules)))

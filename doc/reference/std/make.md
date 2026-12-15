@@ -24,6 +24,13 @@ It takes a *build-spec* argument, followed by keyword arguments.
 The *build-spec* is a list of individual target specifications, described below.
 The keyword arguments specify some configuration settings, also described below.
 
+With parallel source compilation, each ready Gerbil module runs in a fresh
+compiler process. Make compiles a provider’s native artifacts before releasing any targets
+that import it. Gerbil does not support dependencies on foreign code during
+macro expansion. Native jobs for independent leaf
+modules run after the source workers finish. A failed build prints the
+directory containing the worker logs and marks unfinished targets for retry.
+
 A trivial wrapper is available for simple projects, in the `:std/build-script` library,
 exporting a macro `defbuild-script`.
 The macro takes a *build-spec* first followed by keyword settings,
@@ -135,6 +142,16 @@ the following keyword arguments, that may configure how your project is built.
     the shell value of `$GERBIL_PATH/lib` if the according environment variable is defined,
     or else your `~/.gerbil/lib/` directory.
 
+    When the shell can find `flock` or `lockf`, `make` and `make-clean` take an
+    exclusive lock on `libdir/.make/lock`. A second invocation targeting the
+    same library directory fails immediately. The lock is released when the
+    coordinator finishes or exits, including after an interruption. After
+    forcibly terminating a build coordinator, wait for its compiler workers to
+    exit before cleaning or rebuilding in the same library directory. Leave the
+    lock file in place between builds. Hosts without either utility build
+    without locking. Independent compiler invocations and different library
+    directories sharing a `bindir:` or `build-deps:` are outside this lock.
+
   - `bindir:` specifies the directory under which compiled executable files will be installed.
     If left unspecified, the default `#f` designates
     the shell value of `$GERBIL_PATH/bin/` if the according environment variable is defined,
@@ -207,6 +224,34 @@ the following keyword arguments, that may configure how your project is built.
     In the future, we may try to automatically estimate how many cores to use,
     and/or implement more robust handling of this failure mode.
     But for now, we disable parallelism. by default.
+
+  - `processes:` controls whether a positive `parallelize:` count uses separate
+    Gerbil source compiler processes. The default is `#t`. Set it to `#f` for
+    code that needs the build script’s compiler state. Native compilation still
+    follows the worker limit. `GERBIL_GXC` selects the worker executable and
+    defaults to `~~bin/gxc`.
+  - `dependency-processes:` controls where make discovers module imports,
+    including implicit preludes and imports in nested and phased modules.
+    The default, `#f`, uses the coordinator. Use `#t` to expand the graph in
+    one child, `'module` for one child per module, or `'package` to batch by
+    source directory. The last two modes run up to `parallelize:` children.
+    Source compilation and dependency discovery can be configured independently.
+    When discovery reuses a coordinator expansion, a change to a previously
+    observed file in the module’s `extra-inputs:` stops the build before workers
+    start. With isolated discovery, the same check applies if the coordinator
+    compiles that module (for example, with `parallelize: 0` or `foreground: #t`).
+    Before compiling a cached expansion, the coordinator also checks the source
+    files it observed for the module, its imports, and its prelude. If one
+    changed, make names the file and asks you to restart the build in a fresh
+    process. Rewriting the same contents passes this check.
+    List files that can introduce imports, such as an `include`, in `extra-inputs:`.
+    If a module was already expanded before the first discovery, make has no
+    record of its source or included files at expansion time. Start a fresh
+    build process to pick up edits made in that interval.
+
+To inspect the graph without compiling, run `gxc -deps file.ss other.ss`.
+The command writes one Scheme datum to stdout. Use `-o path` to write it to a
+file. Each module record contains its identifier and its direct dependency IDs.
 
 ## Interface
 

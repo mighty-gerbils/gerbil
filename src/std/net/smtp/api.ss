@@ -1,62 +1,89 @@
-(import ./interface ./session ./connection ./headers ./data :std/text/utf8)
-(export #t (import: ./interface ./session ./connection ./headers ./data))
+;;; -*- Gerbil -*-
+;;; © gerbil contributors
+;;; SMTP mail submission
+(import :std/error
+        :std/interface
+        :std/io
+        ./interface
+        ./session
+        ./connection
+        ./headers
+        ./data)
+(export send-mail
+        send-command
+        session-read-all
+        session-read-lines
+        (import: ./interface
+                 ./connection
+                 ./headers
+                 ./data))
 
-(def (send-mail smtp return-path forward-path . data)
-  (using (smtp : SMTP)
-    (def sredaeh []) ;;(headers interted)
-    (def body #f) ;; The body
-    (def body? (? (or string? u8vector? procedure?)))
+;; Bind a procedure directly so header keywords remain ordinary rest values.
+(def send-mail
+  (let ()
+    (lambda ((smtp : SMTP)
+             (return-path : :string)
+             (forward-path :~ (lambda (x) (or (string? x) (list? x)))) . data)
+      => :list
+      (def headers [])
+      (def body [])
+      (def recipients (if (list? forward-path) forward-path [forward-path]))
+      (smtp-check-line return-path)
+      (when (null? recipients)
+        (raise-bad-argument send-mail "at least one SMTP recipient" forward-path))
+      (for-each (lambda (recipient)
+                  (unless (string? recipient)
+                    (raise-bad-argument send-mail "SMTP recipient string" recipient))
+                  (smtp-check-line recipient))
+                recipients)
+      (let loop ((rest data))
+        (match rest
+          ([] (void))
+          ([(? keyword? key) (? string? value) . rest]
+           (set! headers (cons (cons key value) headers))
+           (loop rest))
+          ([(? list? fields) . rest]
+           (set! headers (foldl cons headers (headers->alist fields)))
+           (loop rest))
+          (else (set! body rest))))
+      (unless (andmap (lambda (part)
+                        (or (string? part) (u8vector? part) (procedure? part)))
+                      body)
+        (raise-bad-argument send-mail "strings, byte vectors or body producers" body))
+      ;; Validate all headers before beginning an SMTP transaction.
+      (let (lines [])
+        (send-headers (reverse headers)
+                      (lambda (line)
+                        (set! lines (cons line lines))))
+        (set! headers (reverse lines)))
+      (: (try
+          (smtp-expect (smtp.MAIL return-path) "2")
+          (for-each (lambda (recipient)
+                      (smtp-expect (smtp.RCPT recipient) "2"))
+                    recipients)
+          (smtp-expect (smtp.DATA) "354")
+          (for-each (lambda (line) (smtp.send-command line)) headers)
+          ;; The writer tracks the separator so an empty body needs no extra line.
+          (using (writer (smtp.writer) : BufferedWriter)
+            (writer.write-string-utf8 "\r\n")
+            (for-each (lambda (part)
+                        (cond
+                         ((string? part) (write-data writer (string->utf8 part)))
+                         ((u8vector? part) (write-data writer part))
+                         (else (part smtp))))
+                      body)
+            (end-data writer))
+          (smtp-expect (smtp.read-lines) "2")
+          ;; On failure the transaction may be in DATA mode; close rather than send
+          ;; a command that the server could interpret as message content.
+          (catch (e)
+            (ignore-errors (smtp.close))
+            (raise e)))
+         :list))))
 
-    (def (positive? res (p #\2))
-      (match res ([str rest ...] (char=? (string-ref str 0) p))))
+(defmethod {send-mail smtp-connection}
+  (lambda (self return-path forward-path . data)
+    (apply send-mail self.this return-path forward-path data))
+  interface: SMTP)
 
-    (def (send-hs)
-      (send-headers (headers->alist (reverse sredaeh))
-		    (cut smtp.send-command <>))
-      (smtp.send-command ""))
-
-    (def (send-body)
-      (def wr (smtp.writer))
-      (def (wrt x) (write-data wr x))
-      (def (snd item)
-	(match item
-	  ((? u8vector?) (wrt item))
-	  ((? string?) (wrt (string->utf8 item)))
-	  ((? procedure?) (item smtp))))
-
-      (when body (for-each snd body))
-      (end-data wr))
-
-    (let lp ((lst data))
-      (match lst
-	;; First the 'Key: Val' header
-	([(? keyword? key) (? string? val) rest ...]
-	 (set! sredaeh [[key . val] sredaeh ...])
-	 (lp rest))
-	;; Now an [a|p] list of headers
-	([(? list? hs) rest ...]
-	 (set! sredaeh (append (reverse (headers->alist hs)) sredaeh))
-	 (lp rest))
-	([(? body? kar) kdr ...]
-	 (set! body (cons kar kdr)))))
-
-    (let (res (smtp.MAIL return-path))
-      (unless (positive? res) (error "MAIL FROM:" res)))
-
-    (let (fwds (if (list? forward-path) forward-path (list forward-path)))
-      (def (rcpt to)
-	(let (res (smtp.RCPT to))
-	  (unless (positive? res) (error "RCPT TO:" res))))
-      (for-each rcpt fwds))
-
-    (let (res (smtp.DATA))
-      (unless (positive? res #\3) (error "DATA:" res)))
-
-    (send-hs)
-    (send-body)
-
-    (let (res (smtp.read-lines))
-      (unless (positive? res) (error "Cannot send data:" res))
-      res)))
-
-(defmethod {send-mail smtp-connection} send-mail)
+(@implement SMTP smtp-connection)

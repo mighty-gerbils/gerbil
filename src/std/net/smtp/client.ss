@@ -1,35 +1,42 @@
-(import ./interface ./session :std/text/utf8 :std/io :std/net/ssl)
-(export #t)
+;;; -*- Gerbil -*-
+;;; © gerbil contributors
+;;; SMTP command methods
+(import :std/io
+        ./interface
+        ./session)
+(export (struct-out client-session))
 
 (defstruct (client-session session) ())
 
-(defmethod {:init! client-session}
-  (lambda (self address (timeo #f))
-    (def sock (tcp-connect address timeo))
-    (session-put-socket! self sock)
-    (set! (session-address self) address)))
+(def (smtp-command (self : client-session) (prefix : :string) (arg : :string))
+  => :list
+  (smtp-check-line arg)
+  (send-command self (string-append prefix arg))
+  (session-read-lines self))
 
-(defsyntax (defsmtp-command stx)
-  (syntax-case stx ()
-    ((_ name write)
-       #'(defmethod {name client-session}
-         (lambda (self (arg (u8vector)))
-	   (using ((sess self :- client-session)
-		   (smtp self : SMTP)
-		   (w sess.writer :- BufferedWriter))
-	     (w.write (string->utf8 write))
-	     (smtp.send-command arg)
-	     (smtp.read-lines)))))))
+(defrules defsmtp-command ()
+  ((_ name prefix arg)
+   (defmethod {name client-session}
+     (lambda (self arg) (smtp-command self prefix arg))
+     interface: SMTP))
+  ((_ name command)
+   (defmethod {name client-session}
+     (lambda (self) (smtp-command self command ""))
+     interface: SMTP)))
 
-
-(defsmtp-command EHLO "EHLO ")
-(defsmtp-command HELO "HELO ")
+(defsmtp-command EHLO "EHLO " domain)
+(defsmtp-command HELO "HELO " domain)
+(defsmtp-command MAIL "MAIL FROM:" from)
+(defsmtp-command RCPT "RCPT TO:" to)
+(defsmtp-command NOOP "NOOP " str)
+(defsmtp-command VRFY "VRFY " address)
 (defsmtp-command DATA "DATA")
-(defsmtp-command MAIL "MAIL FROM:")
-(defsmtp-command RCPT "RCPT TO:")
-(defsmtp-command NOOP "NOOP ")
 (defsmtp-command RSET "RSET")
-(defsmtp-command VRFY "VRFY ")
-(defsmtp-command QUIT "QUIT")
-
 (defsmtp-command STARTTLS "STARTTLS")
+
+(defmethod {QUIT client-session}
+  (lambda (self)
+    (: (try (smtp-command self "QUIT" "")
+            (finally (self.sock.close)))
+       :list))
+  interface: SMTP)

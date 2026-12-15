@@ -16,24 +16,22 @@
 ;;;   retag
 ;;;   search kw ...
 ;;; Packages:
+;;;   git.cons.io/user/package   -- cons.io gitea based packages
 ;;;   github.com/user/package    -- github based packages
 ;;;   gitlab.com/user/package    -- gitlab based packages
 ;;;   bitbucket.org/user/package -- bitbucket based packages
 ;;;   all                        -- action applies to all packages where sensible to do so
 ;;; TODO: add private repos support
 
-(import :gerbil/gambit
-        :std/cli/getopt
+(import :std/cli/getopt
         :std/format
+        :std/hash/misc
         :std/iter
         :std/misc/process
-        :std/misc/template
         :std/net/request
-        :std/pregexp
-        :std/sort
-        (only-in :std/srfi/1 reverse!)
-        (only-in :std/srfi/13 string-trim)
-        :std/sugar
+        :std/string/misc
+        :std/text/pregexp
+        :std/text/template
         ./env)
 (export main
         ;; script api
@@ -45,10 +43,15 @@
         pkg-retag
         pkg-plist pkg-dependents pkg-dependents*)
 
+;; TODO: have a generic version command, and a DSL to describe the API
+;; with all of both CLI, REPL, JSON-RPC and Gerbil actor variants.
+
 (def (main . args)
   (def force-flag
     (flag 'force "-f" "--force"
       help: "force the action"))
+  (def version-cmd
+    (command 'version help: "print version"))
   (def install-cmd
     (command 'install help: "install one or more packages"
       global-env-flag
@@ -91,7 +94,7 @@
       (option 'name "-n" "--name"
         help: "the package name; defaults to the current directory name")
       (option 'link "-l" "--link"
-        help: "link this package with a public package name; for example: github.com/your-user/your-package")))
+        help: "link this package with a public package name; for example: git.cons.io/your-user/your-package")))
   (def deps-cmd
     (command 'deps help: "manage dependencies for the current project"
       (flag 'add "-a" "--add"
@@ -129,7 +132,7 @@
       (flag 'remove "-r" "--remove"
         help: "remove a directory from the list")
       (rest-arguments 'directories
-        help: "the directory to add or remove; the directory can be a fully qualified https url to the package-list or a github repo of the form github.com/some-org/some-repo")))
+        help: "the directory to add or remove; the directory can be a fully qualified https url to the package-list or a git.cons.io, github.com or gitlab.com repo of the form git.cons.io/some-org/some-repo")))
 
   (def env-cmd
     (command 'env help: "execute a command within the local package context"
@@ -152,13 +155,16 @@
     retag-cmd
     search-cmd
     dir-cmd
-    env-cmd))
+    env-cmd
+    version-cmd))
 
 (def (gxpkg-main cmd opt)
   (let-hash opt
     (case cmd
+      ((version)
+       (displayln "gxpkg " (gerbil-version-string)))
       ((new)
-       (pkg-new .package .name .link))
+       (pkg-new .?package .?name .?link))
       ((build)
        (build-pkgs .pkg .?build-dependencies .?build-dependents .?build-release
                    .?build-optimized .?build-debug .?global))
@@ -181,7 +187,7 @@
       ((retag)
        (retag-pkgs .?global))
       ((search)
-       (search-pkgs .keywords .directory .?as-list))
+       (search-pkgs .keywords .?directory .?as-list))
       ((dir)
        (manage-dirs .directories .?add .?remove .?global))
       ((env)
@@ -362,22 +368,18 @@
                    (error "Package prefix not specified with -p or --package, and USER not defined")))
    (def name (or package-name
                  (path-strip-directory (path-normalize* (current-directory)))))
-   (def (create-template file template . args)
-     (call-with-output-file file
-       (lambda (output)
-         (apply write-template template output args))))
 
-   (create-template "gerbil.pkg" gerbil.pkg-template
-                    package: prefix)
+   (write-template "gerbil.pkg" gerbil.pkg-template
+                   package: prefix)
    (create-directory name)
-   (create-template (path-expand "main.ss" name) main.ss-template
-                    name: name)
-   (create-template (path-expand "lib.ss" name) lib.ss-template)
-   (create-template [path: "build.ss" permissions: #o755] build.ss-template
-                    name: name)
-   (create-template ".gitignore" gitignore-template)
+   (write-template (path-expand "main.ss" name) main.ss-template
+                   name: name)
+   (write-template (path-expand "lib.ss" name) lib.ss-template)
+   (write-template [path: "build.ss" permissions: #o755] build.ss-template
+                   name: name)
+   (write-template ".gitignore" gitignore-template)
 
-   (create-template "Makefile" Makefile-template name: name)
+   (write-template "Makefile" Makefile-template name: name)
 
    ;; TODO: mark the pkg unbuilt... except that we don't know the name for it yet,
    ;; just the package name(!)
@@ -438,16 +440,18 @@
                 (delete-file tagf)))
             #t)))))
 
+(def (valid-package-provider? pkg)
+  ;; Before: a whitelist of hosts. What should we do now?
+  #;(ormap (cut string-prefix? <> pkg)
+           '("git.cons.io/" "github.com/" "gitlab.com/" "bitbucket.org/"))
+  #t)
+
 (def (pkg-update pkg)
   (cond
    ((equal? pkg "all")
     (fold-pkgs (pkg-list) pkg-update))
-   ((or (string-prefix? "github.com/" pkg)
-        (string-prefix? "gitlab.com/" pkg)
-        (string-prefix? "bitbucket.org/" pkg))
-    (pkg-update-git pkg))
    (else
-    (error "Unknown package provider" pkg))))
+    (pkg-update-git pkg))))
 
 (def (pkg-update-git pkg)
   (let* ((root (pkg-root-dir))
@@ -459,13 +463,8 @@
          (pkg-fetch-git pkg tag))))
 
 (def (pkg-fetch pkg tag)
-  (cond
-   ((or (string-prefix? "github.com/" pkg)
-        (string-prefix? "gitlab.com/" pkg)
-        (string-prefix? "bitbucket.org/" pkg))
-    (pkg-fetch-git pkg tag))
-   (else
-    (error "Unknown package provider" pkg))))
+  ;; TODO: Insert any package name validation or support for "all"
+  (pkg-fetch-git pkg tag))
 
 (def (pkg-fetch-git pkg tag)
   (let* ((root (pkg-root-dir))
@@ -617,7 +616,7 @@
      (let* ((pkgs (pkg-list))
             (deps (map (cut pkg-dependents* <> pkgs) pkgs))
             (pkgs+deps (map cons pkgs deps))
-            (sorted (sort pkgs+deps (lambda (pa pb) (member (car pb) (cdr pa))))))
+            (sorted (list-sort (lambda (pa pb) (member (car pb) (cdr pa))) pkgs+deps)))
        (for-each (cut pkg-build <> #f) (map car sorted))))
     ((equal? pkg ".")
      (displayln "... build in current directory")
@@ -732,7 +731,7 @@
     (let* ((pkgs (pkg-list))
            (deps (map (cut pkg-dependents* <> pkgs) pkgs))
            (pkgs+deps (map cons pkgs deps))
-           (sorted (sort pkgs+deps (lambda (pa pb) (member (car pb) (cdr pa))))))
+           (sorted (list-sort (lambda (pa pb) (member (car pb) (cdr pa))) pkgs+deps)))
       (for-each (cut pkg-clean <>) (map car sorted))))
    ((equal? pkg ".")
     (displayln "... clean current package")
@@ -754,7 +753,7 @@
 (def (pkg-list)
   (def root (pkg-root-dir))
 
-  (def (walk dir pkgpath)
+  (def (walk yield dir pkgpath)
     (for-each
       (lambda (file)
         (let* ((path (path-expand file dir))
@@ -767,10 +766,10 @@
            ((file-exists? gerbil.pkg)
             (yield pkgpath))
            ((file-directory? path)
-            (walk path pkgpath)))))
+            (walk yield path pkgpath)))))
     (directory-files dir)))
 
-  (for/collect (pkg (cut walk root "")) pkg))
+  (for/collect (pkg (cut walk <> root "")) pkg))
 
 (def (pkg-retag)
   (let* ((root (pkg-root-dir))
@@ -817,12 +816,14 @@
       (display-pkgs matches))))
 
 (def +mighty-gerbils-pkg-directory+
-  "github.com/mighty-gerbils/gerbil-directory")
+  "git.cons.io/mighty-gerbils/gerbil-directory")
 
 (def (pkg-directory-url dir)
   (cond
    ((string-prefix? "https://" dir)
     dir)
+   ((string-prefix? "git.cons.io/" dir)
+    (string-append "https://" dir "/raw/branch/main/package-list"))
    ((string-prefix? "github.com/" dir)
     (let (repo (substring dir (string-index dir #\/) (string-length dir)))
       (string-append "https://raw.githubusercontent.com" repo "/main/package-list")))
@@ -917,7 +918,7 @@
                   (displayln/err "*** WARNING error retrieving packages from " url
                                  ": " (or (error-message exn) "(unknown error)"))
                   #f)
-                (cut http-get url redirect: #t)))
+                (cut http-get url)))
        (if (and req (fx= (request-status req) 200))
          (let (pkgs (with-catch
                      (lambda (exn)
@@ -934,7 +935,7 @@
 
 (def (pkg-directory-list dir)
   (let* ((url (pkg-directory-url dir))
-         (req (http-get url redirect: #t)))
+         (req (http-get url)))
     (if (fx= (request-status req) 200)
       (call-with-input-string (request-text req) read)
       (error "error retrieving packages" url (request-status-text req)))))
@@ -1123,8 +1124,8 @@
       (string-append "git@" base ":" repo ".git"))
     (string-append "https://" pkg ".git")))
 
-(def (path-normalize* path)
-  (let* ((path (path-normalize (current-directory)))
+(def (path-normalize* (path : :string)) => :string
+  (let* ((path (path-normalize path))
          (last (fx1- (string-length path))))
     (if (eqv? (string-ref path last) #\/)
       (substring path 0 last)

@@ -6,7 +6,7 @@ package: gerbil/runtime
 namespace: #f
 
 (export #t)
-(import "gambit" "util" "mop" "error")
+(import "gambit" "util" "mop" "error" "system")
 
 (declare (not safe))
 
@@ -147,7 +147,7 @@ namespace: #f
              (newline))
            rest))
         (else (void)))
-      (when (getenv "GERBIL_DEBUG" #f)
+      (when __DEBUG
         (alet (cont self.continuation)
           (display "--- continuation backtrace:")
           (newline)
@@ -172,8 +172,9 @@ namespace: #f
 
 ;;; ASTs
 (defstruct AST (e source)
-  id:   gerbil#AST::t
-  name: syntax)
+  id:   gerbil#AST::t ;; FIXME
+  name: syntax
+  print: (e))
 
 (define (__AST-e stx)
   (if (AST? stx)
@@ -298,12 +299,12 @@ namespace: #f
   (macro-readtable-brace-handler-set! rt kw))
 (def (__read-sharp-bang re next start-pos)
   (if (eq? start-pos 0)
-    (let* ((line (##read-line (macro-readenv-port re) #\newline #f ##max-fixnum))
+    (let* ((line (##read-line (macro-readenv-port re) #\newline #f (##greatest-fixnum)))
            (script-line (substring line 1 (string-length line))))
       (macro-readenv-script-line-set! re script-line)
       (##script-marker))
     (##read-sharp-bang re next start-pos)))
-(set! ##readtable-setup-for-language! void)
+(##readtable-setup-for-language-set! void)
 
 (def __*readtable*
   (__make-readtable))

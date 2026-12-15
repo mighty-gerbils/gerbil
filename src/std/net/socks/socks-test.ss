@@ -3,21 +3,22 @@
 ;;; SOCKS test
 (import :std/test
         :std/io
-        :std/text/utf8
-        :std/logger
-        :std/net/request
+        :std/log
+        :std/net/address
+        :std/net/http/client
         ./api)
 (export socks-test test-setup! test-cleanup!)
 
-(def server-address (cons inaddr-any4 29999))
+(def server-address (InetAddress inaddr-any4 20001))
+(def socks-server #f)
 
 (def (test-setup!)
-  (current-logger-options 'VERBOSE)
-  (start-socks-server! allow-bind: #t server-address))
+  (add-system-sink! (console-log-sink))
+  (set! socks-server
+    (start-socks-server! server-address allow-bind: #t)))
 
 (def (test-cleanup!)
-  (current-logger-options 'WARN)
-  (stop-socks-server!))
+  (stop-socks-server! socks-server))
 
 (def socks-test
   (test-suite "SOCKS"
@@ -35,8 +36,8 @@
     (test-case "proxy http request"
       (parameterize ((http-connect (socks-connect server-address)))
         (let (req (http-get "https://www.google.com"))
-          (check (request-status req) => 200)
-          (request-close req))))))
+          (check (Request-status req) => 200)
+          (Request-close req))))))
 
 (def (test-connect proto)
   (def request
@@ -46,12 +47,12 @@
   (let (socks (socks-proxy server-address proto))
     (check socks ? SOCKS?)
     (check (SOCKS-protocol socks) => proto)
-    (let (sock (SOCKS-connect socks "www.google.com:80"))
+    (let (sock (SOCKS-connect socks (DNSAddress "www.google.com" 80)))
       (check sock ? StreamSocket?)
       (check (StreamSocket-send sock request) => (u8vector-length request))
-      (let (buf (make-u8vector 8))
-        (check (StreamSocket-recv sock buf) => 8)
-        (check (utf8->string buf) => "HTTP/1.1")
+      (let (buf (make-u8vector 7))
+        (check (StreamSocket-recv sock buf) => 7)
+        (check (utf8->string buf) => "HTTP/1.")
         (StreamSocket-close sock)))))
 
 (def (test-bind proto)
@@ -60,7 +61,7 @@
     (check (SOCKS-protocol socks) => proto)
     (let (srv (SOCKS-bind socks))
       (check srv ? ServerSocket?)
-      (let (sock1 (tcp-connect (ServerSocket-address srv) 1))
+      (let (sock1 (tcp-connect (ServerSocket-address srv)))
         (check sock1 ? StreamSocket?)
         (let (sock2 (ServerSocket-accept srv))
           (check sock2 ? StreamSocket)

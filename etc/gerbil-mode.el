@@ -3,7 +3,7 @@
 ;; Copyright (c) 2007-2019 Dimitris Vyzovitis & Contributors
 ;;
 ;; Author: Dimitris Vyzovitis <vyzo@hackzen.org>
-;; URL: https://github.com/mighty-gerbils/gerbil
+;; URL: https://git.cons.io/mighty-gerbils/gerbil
 ;; Version: 1.0
 ;; Package-Requires: ((emacs "27.1"))
 ;; Keywords: gerbil major-mode
@@ -250,6 +250,7 @@
                 cond-expand
                 for-each map foldl foldr
                 unwind-protect
+                unwind-protect!
                 )
               'scheme-indent-function 0)
 
@@ -277,7 +278,7 @@
                 chain
                 identifier-rules
                 letrec*
-                while
+                while until
                 let-hash
                 for for* for/collect
                 begin-ffi
@@ -289,6 +290,10 @@
                 with-struct
                 with-class
                 with-contract
+                with-identifier
+                with-identifiers
+                do-write
+                spawn/name
                 )
               'scheme-indent-function 1)
   (gerbil-put '(syntax-case ast-case core-syntax-case core-ast-case
@@ -297,11 +302,18 @@
                  )
               'scheme-indent-function 2)
   (gerbil-put '(def defvalues extern
-                defalias defsyntax defrule defrules defrules*
-                defstruct defclass defgeneric defmethod defmessage deftype
-                definline definline*
-                define-values define-syntaxes
+                    defalias defsyntax defsyntax-case
+                    defrule defrules
+                defstruct defclass deftype defmethod interface
+                definline
+                define-values-syntaxes
                 defcall-actor
+                defcall-interface-method
+                implement implement-protocol
+                do-with-lock
+                do-with-read-lock
+                do-with-write-lock
+                do-with-spin-lock
                 )
               'scheme-indent-function 'defun)
   )
@@ -335,7 +347,7 @@
                        "alet" "alet*"
                        "error" "raise"
                        "let/cc" "let/esc"
-                       "unwind-protect"
+                       "unwind-protect" "unwind-protect!"
                        "begin-foreign" "begin-ffi"
                        "cut"
                        "with" "with*"
@@ -355,7 +367,7 @@
                        ;; iterators
                        "for" "for*" "for/collect" "for/fold"
                        ;; actor messaging
-                       "<-" "<<" "->" "->>" "-->" "-->?"
+                       "<-" "<<" "->" "->>" "->>>" "-->" "-->>" "--->" "-->?"
                        "with-result"
                        ;; test
                        "run-tests!" "test-suite" "test-case"
@@ -437,7 +449,7 @@
      (1 font-lock-keyword-face)
      (2 font-lock-variable-name-face)))
   (gerbil-fontlock-add
-   '("(\\(defstruct\\|defclass\\|defmessage\\|interface\\|deferror-class\\)\\s-+(?\\(@*\\sw+\\)"
+   '("(\\(defstruct\\|defclass\\|defmessage\\|interface\\|implement\\|deferror-class\\)\\s-+(?\\(@*\\sw+\\)"
      (1 font-lock-keyword-face)
      (2 font-lock-type-face)))
   (gerbil-fontlock-add

@@ -1,7 +1,8 @@
 ;;; -*- Gerbil -*-
 ;;; © vyzo
 ;;; SOCKS v4/4a/5 interface
-(import :std/io/interface)
+(import :std/io/interface
+        :std/net/address)
 (export #t)
 
 ;; SOCKS client interface
@@ -16,10 +17,10 @@
 
   ;; open a connection through the proxy
   ;; :- StreamSocket
-  (connect (address :~ address?))
+  (connect (address : Address))
   => StreamSocket
 
   ;; Bind an address at the proxy
   ;; :- ServerSocket
-  (bind (address :~ (maybe address?) := #f))
+  (bind (address :? InetAddress := #f))
   => ServerSocket)

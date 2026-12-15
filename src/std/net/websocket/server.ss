@@ -2,70 +2,69 @@
 ;;; © vyzo
 ;;; websocket server interface
 (import :std/io
-        :std/net/httpd
+        :std/net/http/server
         :std/crypto/digest
-        :std/text/base64
-        :std/text/utf8
-        :gerbil/gambit
+        :std/encoding/base64
         ./interface
         ./socket)
 (export websocket-request-handler)
 
-(def +websocket-version+ "13")
-(def +websocket-magic+ "258EAFA5-E914-47DA-95CA-C5AB0DC85B11")
-
-;; Creates an httpd handler that handles ws/wss requests
+;; Creates an http server handler that handles ws/wss requests
 ;; - continue is a procedure that receives a newly accepted websocket to handle
 ;;   the request. When this process returns the handler closes the request.
-;; - protocol is a procedure to select a protocol, if the client has specified
-;;   a protocol list. It should accept a string, which can be either a protocol
-;;   or a comman separated list of protocols.
-;;  It should return either the selected protocol or #f if it cannot select a protocol,
-;;  indicating that the connection should be closed.
-(def (websocket-request-handler continue select-protocol
-                                max-frame-size: (max-frame-size default-max-frame-size))
-  (using ((continue :~ procedure?)
-          (select-protocol :~ procedure?))
-    (lambda (req res)
-      (websocket-handle-request req res continue select-protocol max-frame-size))))
+;; - select-protocol is a procedure to select a protocol, if the client has specified
+;;   a protocol list. It should accept a list of protocols and return either the
+;;   selected protocol or #f if it cannot select a protocol, indicating that the
+;;   connection should be closed. If unspecified, the first protocol the client
+;;   offers is selected.
+(def (websocket-request-handler (continue         : :procedure)
+                                (select-protocol   : :procedure := default-select-protocol)
+                                max-frame-size:    (max-frame-size : :fixnum := default-max-frame-size))
+  => RequestHandler
+  (new-closure-handler
+   (lambda (req res)
+     (websocket-handle-request req res continue select-protocol max-frame-size))))
 
-(def (websocket-handle-request req res continue select-protocol max-frame-size)
+;; default select-protocol: picks the first protocol the client offers
+(def (default-select-protocol (protocols : :list)) => :t
+  (car protocols))
+
+(def (websocket-handle-request (req              :- Request)
+                               (res              :- ResponseHandler)
+                               (continue         :- :procedure)
+                               (select-protocol  :- :procedure)
+                               (max-frame-size   :- :fixnum))
   (def (bad-request! message)
-    (http-response-write res 400 [["Sec-Websocket-Version" . +websocket-version+]] message)
+    (res.write! Bad-Request
+                [["Sec-Websocket-Version" . +websocket-version+]]
+                (string->utf8 message))
     (raise 'bad-request))
 
-  (let* ((request-headers (http-request-headers req))
-         (_ (alet (version (aget "Sec-Websocket-Version" request-headers))
-              (unless (equal? version +websocket-version+)
-                (bad-request! "unsupported websocket protocol version"))))
+  (let* ((request-headers req.headers)
+         (version (aget "Sec-Websocket-Version" request-headers))
+         (_ (unless (equal? version +websocket-version+)
+               (bad-request! "unsupported websocket protocol version")))
+         (request-proto (aget "Sec-Websocket-Protocol" request-headers))
          (proto
-          (alet (request-proto (aget "Sec-Websocket-Protocol" request-headers))
-            (cond
-             ((select-protocol (string-split request-proto #\,)))
-             (else
-              (bad-request! "unsupported websocket protocol")))))
+          (and request-proto
+               (or (select-protocol (string-split request-proto #\,))
+                   (bad-request! "unsupported websocket protocol"))))
+         (nonce64 (aget "Sec-Websocket-Key" request-headers))
          (auth
-          (alet (nonce64 (aget "Sec-Websocket-Key" request-headers))
-            (let* ((digest (make-digest digest::sha1))
-                   (_ (digest-update! digest (string->utf8 nonce64)))
-                   (_ (digest-update! digest (string->utf8 +websocket-magic+)))
-                   (auth (digest-final! digest)))
-              (base64-encode auth))))
-         ;; TODO do we need any more headers?
+          (and nonce64
+               (base64-encode
+                (sha1 (string->utf8 (string-append nonce64 +websocket-magic+))))))
          (upgrade-headers
-          [["Upgrade" . "websocket"]
-           (if auth
-             [["Sec-Websocket-Accept" . auth]]
-             [])
-           ...
-           (if proto
-             [["Sec-Websocket-Protocol" . proto]]
-             [])
-           ...])
-         ((values sock reader writer)
-          (http-response-upgrade! res upgrade-headers)))
-    (continue
-     (WebSocket (make-websocket sock reader writer
-                                #t    ; server socket
-                                proto
-                                max-frame-size)))))
+          (let (headers [["Upgrade" . "websocket"]])
+            (when auth
+              (set! headers (cons ["Sec-Websocket-Accept" . auth] headers)))
+            (when proto
+              (set! headers (cons ["Sec-Websocket-Protocol" . proto] headers)))
+            headers))
+         (ctx (res.upgrade! upgrade-headers)))
+    (using (ctx :- RequestContext)
+      (continue
+        (WebSocket (make-websocket ctx.sock ctx.reader ctx.writer
+                                   #t    ; server socket
+                                   proto
+                                   max-frame-size))))))

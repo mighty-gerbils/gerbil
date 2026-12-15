@@ -1,110 +1,141 @@
 ;;; -*- Gerbil -*-
-;;; (C) vyzo at hackzen.org
-;;; OS Advisory File Locking
-
-(import :gerbil/gambit
-        :std/error
-        :std/sugar
-        :std/foreign
-        ./fd
+;;; © vyzo
+;;; OS advisory file locking
+(import :std/error
+        :std/ffi
+        :std/time/timeout
+        ./device
+        ./error
         ./fcntl
-        ./fdio
-        ./error)
+        (only-in ./file FileDevice O_RDONLY O_WRONLY))
 (export flock flock/block
         open-input-file/lock
         open-output-file/lock
         open-file/lock
-        open/lock
         LOCK_SH LOCK_EX LOCK_UN)
 
-(extern namespace: #f
-  macro-port-close macro-port-close-set!)
+(def (flock (dev : OSDevice) (op : :fixnum))
+  => (Maybe :fixnum)
+  (do-check-device-open flock dev
+    (flock-fd dev.fd op)))
 
-(def (flock raw op)
-  (let ((fd (if (fd? raw) (fd-e raw) raw))
-        (op (fxior op LOCK_NB)))
-    (do-retry-nonblock (_flock fd op)
-      (flock raw op)
-      EAGAIN EWOULDBLOCK)))
+;; Poll cooperatively instead of blocking an OS thread.
+(def (flock/block (dev   : OSDevice)
+                  (op    : :fixnum)
+                  (timeo : :t := !NoTimeout))
+  => :void
+  ;; Recheck the device on every attempt: it can be closed during a sleep.
+  (flock-poll (lambda () (flock dev op)) op timeo dev))
 
-;; This blocks the current thread until the lock operation is successful.
-;; Blocking is implemented with polling -- alternative would be to use an os thread
-;; but that is too heavyweight
-(def (flock/block raw-or-fd op (timeout #f))
-  (def deadline
-    (cond
-     ((not timeout) #f)
-     ((time? timeout)
-      (time->seconds timeout))
-     ((real? timeout)
-      (+ (##current-time-point) timeout))
-     (else
-      (raise-bad-argument flock "real, time or #f" timeout))))
+(def (flock-fd (fd : :fixnum) (op : :fixnum))
+  => (Maybe :fixnum)
+  (let (result
+        (do-syscall (__flock-syscall fd (fxior op LOCK_NB))
+                    EAGAIN EWOULDBLOCK))
+    (if (fxnegative? result) #f result)))
 
-  (let lp ()
-    (unless (flock raw-or-fd op)
-      (when deadline
-        (when (< deadline (##current-time-point))
-          (raise-timeout flock "Deadline for flock operation exceeded" raw-or-fd op)))
-      (thread-sleep! (random-real))
-      (lp))))
+(def (flock-fd/block (fd     : :fixnum)
+                     (op     : :fixnum)
+                     (timeo  : :t)
+                     (target : :t))
+  => :void
+  (flock-poll (lambda () (flock-fd fd op)) op timeo target))
 
-(def (open-input-file/lock path (timeout #f)
-                           op: (op LOCK_SH)
-                           flags: (flags O_RDONLY))
-  (open-file/lock path op timeout direction: 'in flags: flags mode: 0))
+(def (flock-poll (try-lock : :procedure)
+                 (op       : :fixnum)
+                 (timeo    : :t)
+                 (target   : :t))
+  => :void
+  (let (deadline (timeout->abs-timeout timeo #f))
+    (let loop ()
+      (unless (try-lock)
+        (let (now (##current-time-point))
+          (when (and deadline (>= now deadline))
+            (raise-timeout flock/block
+              "deadline for flock operation exceeded"
+              target op))
+          (thread-sleep!
+           (if deadline
+             (min (random-real) (max 0 (- deadline now)))
+             (random-real))))
+        (loop)))))
 
-(def (open-output-file/lock path (timeout #f)
-                            op: (op LOCK_EX)
-                            flags: (flags (fxior O_WRONLY O_CREAT))
-                            mode: (mode S_IRWXU))
-  (open-file/lock path op timeout direction: 'out flags: flags mode: mode))
+(def (open-input-file/lock (path  : :string)
+                           (timeo : :t := !NoTimeout)
+                           op:    (op    : :fixnum := LOCK_SH)
+                           flags: (flags : :fixnum := O_RDONLY))
+  => FileDevice
+  (open-file/lock path op timeo
+                  direction: DIRECTION-IN
+                  flags: flags
+                  mode: 0))
 
-(def (open-file/lock path op (timeout #f)
-                     direction: dir
-                     flags: flags
-                     mode: mode)
-  (let* ((fd (open/lock path op timeout flags: flags mode: mode))
-         (port (fdopen-port fd dir path))
-         (close-it (macro-port-close port))
-         (unlocked? #f))
-    (def (close port . args)
-      (unless unlocked?
-        (flock fd LOCK_UN)
-        (set! unlocked? #t))
-      (apply close-it port args))
-    (macro-port-close-set! port close)
-    port))
+(def (open-output-file/lock (path  : :string)
+                            (timeo : :t := !NoTimeout)
+                            op:    (op    : :fixnum := LOCK_EX)
+                            flags: (flags : :fixnum := (fxior O_WRONLY O_CREAT))
+                            mode:  (mode  : :fixnum := S_IRWXU))
+  => FileDevice
+  (open-file/lock path op timeo
+                  direction: DIRECTION-OUT
+                  flags: flags
+                  mode: mode))
 
-(def (open/lock path op (timeout #f) flags: flags mode: mode)
+(def (open-file/lock (path  : :string)
+                     (op    : :fixnum)
+                     (timeo : :t := !NoTimeout)
+                     direction: (direction : :fixnum)
+                     flags:     (flags     : :fixnum)
+                     mode:      (mode      : :fixnum))
+  => FileDevice
+  (let* ((fd (open/lock path op timeo flags: flags mode: mode))
+         (raw
+          (with-error (__close-fd fd)
+            (__open-raw-device 'file-lock fd direction))))
+    (FileDevice raw fd direction path)))
+
+(def (open/lock (path  : :string)
+                (op    : :fixnum)
+                (timeo : :t := !NoTimeout)
+                flags: (flags : :fixnum)
+                mode:  (mode  : :fixnum))
+  => :fixnum
   (let* ((flags
           (cond-expand
             (linux (fxior flags O_NONBLOCK O_CLOEXEC))
             (else flags)))
-         (fd (check-os-error (_open path flags mode)
-               (open path flags mode))))
-    (cond-expand
-      ((not linux)
-       (fd-set-nonblock/closeonexec fd)))
-    (try
-     (flock/block fd op timeout)
-     (catch (e)
-       (_close fd)
-       (raise e)))
-    fd))
+         ;; Opening must not modify existing contents before we own the lock.
+         (fd (do-syscall
+              (__open (string->c-string path) (fxand flags (fxnot O_TRUNC)) mode))))
+    (with-error (__close-fd fd)
+      (cond-expand
+        ((not linux)
+         (fcntl-setfl! fd O_NONBLOCK)
+         (fcntl-setfd! fd FD_CLOEXEC)))
+      (flock-fd/block fd op timeo fd)
+      (unless (fxzero? (fxand flags O_TRUNC))
+        (do-syscall (__ftruncate-zero fd)))
+      fd)))
 
-(begin-ffi (_flock LOCK_SH LOCK_EX LOCK_UN LOCK_NB)
-  (c-declare "#include <sys/file.h>")
+(C-ffi-macrology)
+(C-include "<errno.h>"
+           "<fcntl.h>"
+           "<sys/file.h>"
+           "<unistd.h>")
 
-  (define-const LOCK_SH)
-  (define-const LOCK_EX)
-  (define-const LOCK_UN)
-  (define-const LOCK_NB)
+(def-C-syscall (__flock-syscall (fd :- :fixnum) (op :- :fixnum))
+  "flock(___arg1, ___arg2)")
 
-  ;; private
-  (namespace ("std/os/flock#" __flock))
+(def-C-syscall (__open (path  :- :u8vector)
+                       (flags :- :fixnum)
+                       (mode  :- :fixnum))
+  "open(___arg1, ___arg2, ___arg3)")
 
-  (define-c-lambda __flock (int int) int
-    "flock")
+(def-C-syscall (__ftruncate-zero (fd :- :fixnum))
+  "ftruncate(___arg1, 0)")
 
-  (define-with-errno _flock __flock (fd op)))
+(def-C-const*
+  LOCK_SH
+  LOCK_EX
+  LOCK_UN
+  LOCK_NB)

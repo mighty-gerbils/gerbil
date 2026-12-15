@@ -1,5 +1,8 @@
 ;;; -*- Gerbil -*-
-;;; © vyzo, ngp
-;;; AWS S3 Client
-(import ./s3/api ./s3/interface)
-(export (import: ./s3/api ./s3/interface))
+;;; © gerbil contributors
+;;; AWS S3 client — signed bucket and object operations.
+
+(import ./s3/client
+        ./s3/interface)
+(export (import: ./s3/client
+                 ./s3/interface))

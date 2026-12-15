@@ -1,27 +1,27 @@
 (declare (block) (standard-bindings) (extended-bindings) (inlining-limit 200))
 (begin
-  (define |gxc[1]#_g209419_|
+  (define |gxc[1]#_g274230_|
     (##structure
      gx#syntax-quote::t
      '::generate-runtime-empty
      #f
      (gx#current-expander-context)
      '()))
-  (define |gxc[1]#_g209421_|
+  (define |gxc[1]#_g274232_|
     (##structure
      gx#syntax-quote::t
      '::generate-ssxi::t
      #f
      (gx#current-expander-context)
      '()))
-  (define |gxc[1]#_g209423_|
+  (define |gxc[1]#_g274234_|
     (##structure
      gx#syntax-quote::t
      'make-::generate-ssxi
      #f
      (gx#current-expander-context)
      '()))
-  (define |gxc[1]#_g209425_|
+  (define |gxc[1]#_g274236_|
     (##structure
      gx#syntax-quote::t
      '::generate-ssxi?
@@ -29,7 +29,7 @@
      (gx#current-expander-context)
      '()))
   (define |gxc[:0:]#::generate-ssxi|
-    (let ((__obj209387
+    (let ((__obj274198
            (let ()
              (declare (not safe))
              (##structure
@@ -54,67 +54,69 @@
               '#f
               '#f
               '#f
+              '#f
+              '#f
               '#f))))
       (let ()
         (declare (not safe))
         (##unchecked-structure-set!
-         __obj209387
+         __obj274198
          'gxc#::generate-ssxi::t
-         '1
+         '2
          '#f
          '#f))
       (let ()
         (declare (not safe))
-        (##unchecked-structure-set! __obj209387 '::generate-ssxi '2 '#f '#f))
+        (##unchecked-structure-set! __obj274198 '::generate-ssxi '3 '#f '#f))
       (let ()
         (declare (not safe))
-        (##unchecked-structure-set! __obj209387 '() '4 '#f '#f))
+        (##unchecked-structure-set! __obj274198 '() '6 '#f '#f))
       (let ()
         (declare (not safe))
-        (##unchecked-structure-set! __obj209387 '() '6 '#f '#f))
-      (let ((__tmp209418 (cons |gxc[1]#_g209419_| '())))
+        (##unchecked-structure-set! __obj274198 '() '8 '#f '#f))
+      (let ((__tmp274229 (cons |gxc[1]#_g274230_| '())))
         (declare (not safe))
-        (##unchecked-structure-set! __obj209387 __tmp209418 '3 '#f '#f))
+        (##unchecked-structure-set! __obj274198 __tmp274229 '5 '#f '#f))
       (let ()
         (declare (not safe))
-        (##unchecked-structure-set! __obj209387 '#f '7 '#f '#f))
+        (##unchecked-structure-set! __obj274198 '#f '9 '#f '#f))
       (let ()
         (declare (not safe))
-        (##unchecked-structure-set! __obj209387 '#t '8 '#f '#f))
+        (##unchecked-structure-set! __obj274198 '#t '10 '#f '#f))
       (let ()
         (declare (not safe))
-        (##unchecked-structure-set! __obj209387 '#f '10 '#f '#f))
+        (##unchecked-structure-set! __obj274198 '#f '12 '#f '#f))
       (let ()
         (declare (not safe))
-        (##unchecked-structure-set! __obj209387 '#f '11 '#f '#f))
-      (let ((__tmp209420 |gxc[1]#_g209421_|))
+        (##unchecked-structure-set! __obj274198 '#f '13 '#f '#f))
+      (let ((__tmp274231 |gxc[1]#_g274232_|))
         (declare (not safe))
-        (##unchecked-structure-set! __obj209387 __tmp209420 '12 '#f '#f))
-      (let ((__tmp209422 |gxc[1]#_g209423_|))
+        (##unchecked-structure-set! __obj274198 __tmp274231 '4 '#f '#f))
+      (let ((__tmp274233 |gxc[1]#_g274234_|))
         (declare (not safe))
-        (##unchecked-structure-set! __obj209387 __tmp209422 '13 '#f '#f))
-      (let ((__tmp209424 |gxc[1]#_g209425_|))
+        (##unchecked-structure-set! __obj274198 __tmp274233 '14 '#f '#f))
+      (let ((__tmp274235 |gxc[1]#_g274236_|))
         (declare (not safe))
-        (##unchecked-structure-set! __obj209387 __tmp209424 '14 '#f '#f))
+        (##unchecked-structure-set! __obj274198 __tmp274235 '15 '#f '#f))
       (let ()
         (declare (not safe))
-        (##unchecked-structure-set! __obj209387 '() '15 '#f '#f))
+        (##unchecked-structure-set! __obj274198 '() '16 '#f '#f))
       (let ()
         (declare (not safe))
-        (##unchecked-structure-set! __obj209387 '() '16 '#f '#f))
+        (##unchecked-structure-set! __obj274198 '() '17 '#f '#f))
       (let ()
         (declare (not safe))
-        (##unchecked-structure-set! __obj209387 '() '17 '#f '#f))
+        (##unchecked-structure-set! __obj274198 '() '18 '#f '#f))
       (let ()
         (declare (not safe))
-        (##unchecked-structure-set! __obj209387 '() '18 '#f '#f))
+        (##unchecked-structure-set! __obj274198 '() '19 '#f '#f))
       (let ()
         (declare (not safe))
-        (##unchecked-structure-set! __obj209387 '() '19 '#f '#f))
+        (##unchecked-structure-set! __obj274198 '() '20 '#f '#f))
       (let ()
         (declare (not safe))
-        (##unchecked-structure-set! __obj209387 '() '21 '#f '#f))
+        (##unchecked-structure-set! __obj274198 '() '22 '#f '#f))
       (let ()
         (declare (not safe))
-        (##unchecked-structure-set! __obj209387 '() '20 '#f '#f))
-      __obj209387)))
+        (##unchecked-structure-set! __obj274198 '() '21 '#f '#f))
+      __obj274198)))

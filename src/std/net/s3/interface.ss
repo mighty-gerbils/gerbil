@@ -1,24 +1,43 @@
-(import :std/misc/alist)
+;;; -*- Gerbil -*-
+;;; © gerbil contributors
+;;; AWS S3 interfaces — bucket and object operations.
 
 (export #t)
 
-
-;; TODO return types
-(interface S3
-  (get-bucket (name : :string))
-  (create-bucket! (name : :string))
-  (delete-bucket! (name : :string))
-  (bucket-exists? (name : :string))
-  (list-buckets))
-
-;; TODO return types
 (interface S3Bucket
-  (get  (name : :string))
+  (get (name : :string))
+  => :u8vector
+
   (exists? (name : :string))
+  => :boolean
+
   (put! (name : :string)
-        (data : :u8vector))
+        (data : :u8vector)
+        content-type: (content-type : :string := "application/octet-stream"))
+  => :void
+
   (delete! (name : :string))
-  ; src should follow `bucket/file/path` format. Destination should just be `file/path`.
-  ; Copies *from* src to *dest* in this ObjectMap.
+  => :void
+
+  ;; src is bucket/object; dest is an object name in this bucket.
   (copy-to! (src : :string) (dest : :string))
-  (list-objects))
+  => :void
+
+  (list-objects)
+  => :list)
+
+(interface S3Client
+  (get-bucket (name : :string))
+  => S3Bucket
+
+  (create-bucket! (name : :string))
+  => S3Bucket
+
+  (delete-bucket! (name : :string))
+  => :void
+
+  (bucket-exists? (name : :string))
+  => :boolean
+
+  (list-buckets)
+  => :list)

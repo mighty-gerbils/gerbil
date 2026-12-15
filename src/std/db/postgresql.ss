@@ -2,17 +2,25 @@
 ;;; (C) vyzo, drewc
 ;;; PostgreSQL dbi interface
 
-(import :std/error
-        :std/db/dbi
-        :std/db/postgresql-driver
+(import :std/actor
+        :std/error
+        :std/interface
+        :std/io/interface
         :std/iter
-        :std/misc/channel
-        :std/misc/list
         :std/net/ssl
-        :std/pregexp
-        :std/srfi/19)
+        :std/net/address
+        :std/net/address/types
+        :std/text/pregexp
+        :std/sync/channel
+        :std/time/timeout
+        :std/time/date
+        ./interface
+        ./query
+        ./postgresql-driver)
 (export postgresql-connect
-        (struct-out postgresql-command
+        parse-postgres-database-url
+        (struct-out postgresql-connection
+                    postgresql-command
                     postgresql-statement
                     postgresql-query)
         defcatalog
@@ -20,36 +28,32 @@
         default-catalog
         current-catalog)
 
-(defstruct (postgresql-connection connection) (host port user db)
+;;; connection
+
+(defstruct postgresql-connection
+  ((driver :- LocalActor)
+   (host : :string)
+   (port : :fixnum)
+   (user : :string)
+   (db   : :string))
   print: (host port user db)
-  constructor: :init!
-  final: #t )
+  final: #t)
 
-(defmethod {:init! postgresql-connection}
-  (lambda (self driver host port user db)
-    (connection:::init! self driver)
-    (using (self :- postgresql-connection)
-      (set! self.host host)
-      (set! self.port port)
-      (set! self.user user)
-      (set! self.db db))))
-
-(def (postgresql-connect (url #f)
-                         host: (host #f)
-                         port: (port #f)
-                         user: (user #f)
-                         passwd: (passwd #f)
-                         db: (db #f)
-                         ssl: (ssl 'try)
-                         ssl-context: (ssl-context (default-client-ssl-context))
-                         timeout: (timeout #f))
+(def (postgresql-connect (url :? :string := #f)
+                         host: (host :? :string := #f)
+                         port: (port :? :fixnum := #f)
+                         user: (user :? :string := #f)
+                         passwd: (passwd :? :string := #f)
+                         db: (db :? :string := #f)
+                         ssl: (ssl :~ (one-of #t #f maybe) := #f)
+                         ssl-context: (ssl-context :~ (? (not SSL_CTX?)) := #f)
+                         timeout: (timeo : IOTimeout := !NoTimeout))
+  => Driver
   (when url
     (match (parse-postgres-database-url url)
       ([h p d u pw params]
-       ;; TODO handle all parameters (that make sense) in
-       ;; https://www.postgresql.org/docs/current/libpq-connect.html#LIBPQ-PARAMKEYWORDS
        (set! (values host port db user passwd) (values h p d u pw)))
-      (else (error "Invalid database url" url))))
+      (else (raise-contract-violation postgresql-connect "Invalid database url" url))))
   (unless host
     (set! host "127.0.0.1"))
   (unless port
@@ -61,14 +65,13 @@
     (set! passwd ""))
   (unless db
     (set! db user))
-  (let (driver (postgresql-connect! host port user passwd db ssl ssl-context timeout))
-    (make-postgresql-connection driver host port user db)))
+  (let* ((address (DNSAddress host port))
+         (driver (start-postgresql-driver! address user passwd db
+                                           ssl: ssl
+                                           ssl-context: ssl-context
+                                           timeout: timeo)))
+    (Driver (postgresql-connection driver host port user db))))
 
-;; Parse a Postgres connection string as per
-;; https://www.postgresql.org/docs/current/libpq-connect.html#LIBPQ-CONNSTRING
-;; also used by e.g. heroku's DATABASE_URL, or JDBC.
-;; TODO: make database optional, default to user, default to $USER or such?
-;; : String -> (Tuple String (OrFalse Nat) String (OrFalse String) (OrFalse String) (OrFalse String))
 (def (parse-postgres-database-url url)
   (match (pregexp-match "^postgres://(([^:/@?]+)(:([^:/@?]*))?@)?([^:/@?]+)(:([0-9]+))?/([^:/@?]+)([?](.*))?$" url)
     ([_ userpass user pass? pass host port? port database params? params]
@@ -76,277 +79,70 @@
            (and userpass user) (and pass? pass) (and params? params)])
     (else #f)))
 
-(defmethod {close postgresql-connection}
-  postgresql-close!)
 
-(defstruct (postgresql-command statement) (conn complete notices input token)
-  constructor: :init!
 
-  print: (complete))
+;;; command/statement/query structs
 
-(defstruct !unnamed () final: #t)
-(def unnamed-command (make-!unnamed))
+(defstruct postgresql-command
+  ((conn     :- postgresql-connection)
+   (complete : :t := #f)
+   (input    : :t := #f)
+   (token    : :t := #f))
+  constructor: :init!)
 
 (defmethod {:init! postgresql-command}
-  (lambda (self conn name: (name unnamed-command) complete: (complete #f))
-    (statement:::init! self name)
-    (using (self :- postgresql-command)
-      (set! self.conn conn)
-      (set! self.complete complete)
-      (set! self.notices  []))))
+  (lambda (self conn complete: (complete #f))
+    (set! self.conn conn)
+    (set! self.complete complete)))
 
-(defmethod {bind postgresql-command} void)
-(defmethod {exec postgresql-command} void)
-(defmethod {clear postgresql-command} void)
-(defmethod {finalize postgresql-command} void)
-(defmethod {query-start postgresql-command} void)
-(defmethod {query-fini postgresql-command} postgresql-command::reset)
-(defmethod {query-fetch postgresql-command} (lambda _ iter-end))
-(defmethod {query-row postgresql-command} postgresql-command-complete)
-(defmethod {columns postgresql-command} (lambda _ '()))
+(defrule (check-command! cmd-in where)
+  (using (cmd cmd-in :- postgresql-command)
+    (cond
+     ((not cmd.conn)
+      (raise-io-closed where "command has been closed"))
+     ((not cmd.conn.driver)
+      (raise-io-closed where "connection has been closed")))))
 
-(def (wrap-notice-handler cmd thunk)
-  (with-postgresql-notice-handler
-   (postgresql-command-conn cmd)
-   (lambda args
-     (push! args (postgresql-command-notices cmd)))
-   thunk))
+;;; prepared statements
 
-(defmethod {reset postgresql-command}
-  (lambda (self)
-    (using (self :- postgresql-command)
-      (alet (token self.token)
-        (postgresql-reset! self.conn token)
-        (set! self.token #f)
-        (set! self.input #f)))))
-
-(defstruct (postgresql-statement postgresql-command) (cols params bind row)
+(defstruct (postgresql-statement postgresql-command)
+  ((cols   : :list := [])
+   (params : :list := [])
+   (bind   : :t := #f)
+   (row    : :t := #f)
+   (name   : :t := #f))
   constructor: :init!
-  final: #t )
-
-(defalias postgresql-statement-name statement-e)
+  final: #t)
 
 (defmethod {:init! postgresql-statement}
-  (lambda (self conn name: (name unnamed-command)
-           cols params: (params []))
-    (postgresql-command:::init! self conn name: name)
-    (using (self :- postgresql-statement)
-      (set! self.cols cols)
-      (set! self.params params))))
+  (lambda (self conn cols params: (params []) name: (name #f))
+    (postgresql-command:::init! self conn)
+    (set! self.name name)
+    (set! self.cols cols)
+    (set! self.params params)))
 
-(defmethod {query-row postgresql-statement}
-  (lambda (self)
-    (&postgresql-statement-row self)))
+(def (postgresql-statement-in-query? (self : postgresql-statement))
+  (check-command! self postgresql-statement-in-query?)
+  self.input)
 
-(defmethod {columns postgresql-statement}
-  (lambda (self)
-    (using (self :- postgresql-statement)
-      (map car self.cols))))
+;;; simple queries
 
-(defmethod {query-fini postgresql-statement}
-   postgresql-statement::reset)
-
-(def (postgresql-statement-in-query? stmt)
-  (!unnamed? (statement-e stmt)))
-
-(defmethod {query-start postgresql-statement}
-  (lambda (self)
-    (using (self :- postgresql-statement)
-      (wrap-notice-handler self
-        (cut unless (postgresql-statement-in-query? self)
-             (let ((values inp token)
-                   (postgresql-query! self.conn self.e (or self.bind [])))
-               (set! self.token token)
-               (set! self.input inp)
-               (set! self.row #f)))))))
-
-(defmethod {query-fetch postgresql-statement}
-  (lambda (self)
-    (using (self :- postgresql-statement)
-      (def (result->row cols)
-        (let (res (map result->value cols self.cols))
-          (cond
-           ((null? res) #f)
-           ((null? (cdr res))
-            (car res))
-           (else
-            (list->vector res)))))
-
-      (def (result->value res col)
-        (and res                        ; NULL is #f
-             (let (type-oid (list-ref col 3))
-               (value-e res type-oid))))
-
-      (def (value-e res type-oid)
-        (cond
-         ((catalog-deserializer (current-catalog) type-oid)
-          => (cut <> res))
-         (else res)))
-
-      (cond
-       (self.input
-        => (lambda (inp)
-             (let again ()
-               (let (next (channel-get inp))
-                 (cond
-                  ((or (eof-object? next) (postgresql-CommandComplete? next))
-                   (when (postgresql-CommandComplete? next)
-                     (set! self.complete
-                       (postgresql-message-args next)))
-                   (set! self.token #f)
-                   (set! self.input #f)
-                   (set! self.row #f)
-                   iter-end)
-                  ((exception? next)
-                   (raise next))
-                  ((query-token? next)
-                   (postgresql-continue! self.conn next)
-                   (again))
-                  (else
-                   (let (row (result->row next))
-                     (set! self.row row)
-                     (void))))))))
-       (else iter-end)))))
-
-(defmethod {prepare postgresql-connection}
-  (lambda (self sql)
-    (let* ((name (symbol->string (gensym 'stmt)))
-           ((values params cols)
-            (postgresql-prepare-statement! self name sql)))
-      (make-postgresql-statement self name: name cols params: params))))
-
-(defmethod {bind postgresql-statement}
-  (lambda (self . args)
-    (using (self :- postgresql-statement)
-      (def (value->binding type-oid arg)
-        (cond
-         ((not arg)
-          ;; #f is NULL normally ... unless it's a BOOL
-          (if (fx= type-oid 16)
-            (serialize-boolean arg)
-            #f))
-         ((string? arg) arg)
-         ((catalog-serializer (current-catalog) type-oid)
-          => (cut <> arg))
-         (else
-          (raise-bad-argument postgresql "catalog parameter: unknown" type-oid arg))))
-      (let* ((params self.params)
-             (bind (map value->binding params args)))
-        (set! self.bind bind)
-        (void)))))
-
-(defmethod {clear postgresql-statement}
-  (lambda (self)
-    (using (self :- postgresql-statement)
-      (set! self.bind #f))))
-
-(defmethod {exec postgresql-statement}
-  (lambda (self)
-    (using (self :- postgresql-statement)
-      (wrap-notice-handler self
-       (cut let (comp (postgresql-exec! self.conn self.e (or self.bind [])))
-            (begin0 comp
-              (set! (&postgresql-command-complete self) comp)))))))
-
-(defmethod {finalize postgresql-statement}
-  (lambda (self)
-    (postgresql-statement::reset self)
-    (using (self :- postgresql-statement)
-      (set! self.complete #f)
-      (postgresql-close-statement! self.conn self.e))))
-
-(defmethod {reset postgresql-statement}
-  (lambda (self)
-    (postgresql-command::reset self)
-    (using (self :- postgresql-statement)
-      (set! self.row #f))))
-
-(defstruct (postgresql-query postgresql-command) (str cmd greedy)
+(defstruct (postgresql-query postgresql-command)
+  ((str    :? :string := #f)
+   (cmd    : :t := #f)
+   (cols   : :list := [])
+   (stmt   :? postgresql-statement := #f)
+   (greedy : :boolean := #t))
   constructor: :init!
-  print: (greedy str)
-  final: #t )
+  final: #t)
 
 (defmethod {:init! postgresql-query}
-  (lambda (self conn str greedy: (greedy #t))
-    (postgresql-command:::init! self conn name: unnamed-command)
-    (using (self :- postgresql-query)
-      (set! self.str str)
-      (set! self.greedy greedy))))
-
-(defmethod {exec postgresql-query}
-  (lambda (self)
-    (postgresql-query::query-start self)
-    (using (self :- postgresql-query)
-      (wrap-notice-handler self
-        (cut postgresql-reset! self.conn self.token)))))
-
-(defmethod {query-row postgresql-query} &postgresql-query-cmd)
-
-(defmethod {query-start postgresql-query}
-  (lambda (self)
-    (using (self :- postgresql-query)
-      (wrap-notice-handler self
-        (cut let ((values inp token) (postgresql-simple-query! self.conn self.str))
-             (set! self.token token)
-             (set! self.input inp))))))
-
-(defmethod {query-fetch postgresql-query}
-  (lambda (self)
-    (using (self :- postgresql-query)
-      (def greedy-in #f)
-      (wrap-notice-handler self
-        (lambda ()
-          (let ((cmd self.cmd)
-                (greedy self.greedy))
-            (using (cmd :- postgresql-command)
-              (if (not self.input) iter-end
-                  (let again ()
-                    (let (next (channel-get self.input))
-                      (cond
-                       ((eof-object? next)
-                        (set! self.token #f)
-                        (set! self.input #f)
-                        (set! self.complete #t)
-                        iter-end)
-                       ((exception? next)
-                        (raise next))
-                       ((query-token? next)
-                        (postgresql-continue! self.conn next)
-                        (again))
-                       ((postgresql-CommandComplete? next)
-                        (let ((comp (postgresql-message-args next)))
-                          (when (and cmd (not greedy))
-                            (set! cmd.input #f))
-                          (when greedy-in
-                            (channel-sync greedy-in next)
-                            (set! greedy-in #f))
-                          (cond ((or (not cmd) cmd.complete)
-                                 (set! self.cmd
-                                   (make-postgresql-command self.conn complete: comp)))
-                                (else
-                                 (set! cmd.complete comp)))
-                          (cond ((not greedy)
-                                 (set! self.cmd #f)
-                                 (set! cmd #f)
-                                 (again))
-                                (else
-                                 (void)))))
-                       ((postgresql-RowDescription? next)
-                        (let (stmt (make-postgresql-statement
-                                    self.conn (postgresql-message-args next)))
-                          (using (stmt :- postgresql-statement)
-                            (set! self.cmd stmt)
-                            (set! cmd stmt)
-                            (cond ((not greedy)
-                                   (set! stmt.input self.input)
-                                   (void))
-                                  (else
-                                   (set! greedy-in (make-channel))
-                                   (set! stmt.input greedy-in)
-                                   (again))))))
-                       (else
-                        (when greedy-in (channel-sync greedy-in next))
-                        (again)))))))))))))
+  (lambda (self conn str cols greedy: (greedy #t) stmt: (stmt #f))
+    (postgresql-command:::init! self conn)
+    (set! self.str str)
+    (set! self.cols cols)
+    (set! self.greedy greedy)
+    (set! self.stmt stmt)))
 
 ;;; catalog/pg_type.h
 (defstruct catalog (s d)
@@ -362,7 +158,8 @@
           (hash-merge! s (catalog-s mixin))
           (hash-merge! d (catalog-d mixin)))
         mixin)
-      (struct-instance-init! self s d))))
+      (set! self.s s)
+      (set! self.d d))))
 
 (def (catalog-serializer c oid)
   (hash-get (catalog-s c) oid))
@@ -373,7 +170,7 @@
 (defrules defcatalog ()
   ((_ (name mixin ...) (oids serialize deserialize) ...)
    (begin
-     (def name (make-catalog mixin ...))
+     (def name (catalog mixin ...))
      (defcatalog-type name oids serialize deserialize) ...))
   ((recur name . body)
    (identifier? #'name)
@@ -398,22 +195,22 @@
   (if (member str '("t" "true" "TRUE" "y" "yes" "on" "1")) #t #f))
 
 (def (serialize-date date)
-  (date->string date "~Y-~m-~d"))
+  (date->string date "%Y-%m-%d"))
 
 (def (deserialize-date str)
-  (string->date str "~Y-~m-~d"))
+  (string->date str "%Y-%m-%d"))
 
 (def (serialize-timestamp date)
-  (date->string date "~Y-~m-~d ~H:~M:~S"))
+  (date->string date "%Y-%m-%d %H:%M:%S"))
 
 (def (deserialize-timestamp str)
-  (string->date str "~Y-~m-~d ~H:~M:~S"))
+  (string->date str "%Y-%m-%d %H:%M:%S"))
 
 (def (serialize-timestamptz date)
-  (date->string date "~Y-~m-~d ~H:~M:~S~z"))
+  (date->string date "%Y-%m-%d %H:%M:%S%z"))
 
 (def (deserialize-timestamptz str)
-  (string->date str "~Y-~m-~d ~H:~M:~S~z"))
+  (string->date str "%Y-%m-%d %H:%M:%S%z"))
 
 (def (identity-string obj)
   (if (string? obj) obj
@@ -442,3 +239,277 @@
 
 (def current-catalog
   (make-parameter default-catalog))
+
+;;; query iterator
+
+(defstruct postgresql-query-iterator ((query :- Query)))
+
+(def (new-postgresql-query-iterator (query : Query))
+  => Iterator
+  (query.start!)
+  (Iterator (postgresql-query-iterator query)))
+
+;;; internal methods used by multiple implementations
+
+(def (postgresql-command-reset! (self : postgresql-command))
+  (alet (token self.token)
+    (postgresql-reset! self.conn.driver token)
+    (set! self.token #f)
+    (set! self.input #f)))
+
+(def (postgresql-command-query-iter (self : postgresql-command))
+  => Iterator
+  (new-postgresql-query-iterator (Query self)))
+
+(def (postgresql-statement-query-start! (self : postgresql-statement))
+  (check-command! self postgresql-statement::query-start)
+  (unless self.input
+    (let ((values inp token)
+           (postgresql-query! self.conn.driver self.name (or self.bind [])))
+      (set! self.token token)
+      (set! self.input inp)
+      (set! self.row #f)
+      (set! self.complete #f))))
+
+(def (postgresql-statement-query-fetch! (self : postgresql-statement))
+  (def (result->row cols)
+    (let (res (map result->value cols self.cols))
+      (cond
+       ((null? res) #f)
+       ((null? (cdr res)) (car res))
+       (else (list->vector res)))))
+
+  (def (result->value res col)
+    (and res
+         (let (type-oid (list-ref col 3))
+           (cond
+            ((catalog-deserializer (current-catalog) type-oid)
+             => (cut <> res))
+            (else res)))))
+
+  (check-command! self postgresql-statement::query-fetch)
+  (if self.input
+    (let again ()
+      (let (next (channel-get self.input))
+        (cond
+         ((or (eof-object? next) (PGCommandComplete? next))
+          (when (PGCommandComplete? next)
+            (set! self.complete (PGMessage-args next)))
+          (set! self.token #f)
+          (set! self.input #f)
+          (set! self.row #f)
+          #!eof)
+         ((exception? next)
+          (raise next))
+         ((query-token? next)
+          (postgresql-continue! self.conn.driver next)
+          (again))
+         (else
+          (set! self.row (result->row next))
+          #!void))))
+    #!eof))
+
+;;; interface implementation
+
+(implement Closer postgresql-connection
+  (close
+   (lambda (self)
+     (when self.driver
+       (postgresql-close! self.driver)
+       (thread-join! self.driver.thread)
+       (set! self.driver #f)))))
+
+(implement Driver postgresql-connection
+  (prepare
+   (lambda (self sql)
+     (unless self.driver
+       (raise-io-closed postgresql-connection-prepare "connection has been closed"))
+     (let* ((name (symbol->string (gensym 'stmt)))
+            ((values params cols)
+             (postgresql-prepare-statement! self.driver name sql)))
+        (Statement (postgresql-statement self cols params: params name: name))))))
+
+(implement Closer postgresql-statement
+  (close
+   (lambda (self)
+     (when self.conn
+       (when self.conn.driver
+         (postgresql-command-reset! self)
+         (set! self.row #f)
+         (set! self.complete #f)
+         (when self.name
+           (postgresql-close-statement! self.conn.driver self.name))
+         (set! self.conn #f))))))
+
+(implement Statement postgresql-statement
+  (bind!
+   (lambda (self  args)
+     (check-command! self postgresql-statement::bind)
+     (def (value->binding type-oid arg)
+       (cond
+        ((not arg)
+         (if (fx= type-oid 16)
+           (serialize-boolean arg)
+           #f))
+        ((string? arg) arg)
+        ((catalog-serializer (current-catalog) type-oid)
+         => (cut <> arg))
+        (else
+         (raise-bad-argument postgresql "catalog parameter: unknown" type-oid arg))))
+     (let* ((params self.params)
+            (bind (map value->binding params args)))
+       (set! self.bind bind)
+       (void))))
+   (exec!
+    (lambda (self)
+      (check-command! self postgresql-statement::exec)
+      (let (comp (postgresql-exec! self.conn.driver self.name (or self.bind [])))
+        (set! self.complete comp)
+        #!void)))
+  (query
+   (lambda (self)
+     (check-command! self postgresql-statement::query)
+     (postgresql-statement-query-start! self)
+     (Query (postgresql-query self.conn #f self.cols stmt: self))))
+  (reset!
+   (lambda (self)
+     (check-command! self postgresql-statement::reset)
+     (postgresql-command-reset! self)
+     (set! self.row #f)))
+  (clear!
+   (lambda (self)
+     (check-command! self postgresql-statement::clear)
+     (set! self.bind #f))))
+
+(implement Closer postgresql-query
+  (close
+   (lambda (self)
+     (when self.conn
+       (when self.conn.driver
+         (if self.stmt
+           (postgresql-command-reset! self.stmt)
+           (alet (token self.token)
+             (postgresql-reset! self.conn.driver token)))
+         (set! self.cmd #f)
+         (set! self.input #f)
+         (set! self.conn #f))))))
+
+;;; query iterator
+
+(implement Closer postgresql-command
+  (close void))
+
+(implement Iterable postgresql-command
+  (iter postgresql-command-query-iter))
+
+(implement Iterable postgresql-query
+  (iter
+   (lambda (self)
+     (check-command! self postgresql-query::iter)
+     (new-postgresql-query-iterator (Query self)))))
+
+(implement Query postgresql-command
+  (start! void)
+  (fetch! (lambda (_) #!eof))
+  (row postgresql-command-complete)
+  (columns (lambda (_) [])))
+
+(implement Query postgresql-statement
+  (start! postgresql-statement-query-start!)
+  (fetch! postgresql-statement-query-fetch!)
+  (row postgresql-statement-row)
+  (columns
+   (lambda (self)
+     (map car self.cols))))
+
+(implement Query postgresql-query
+  (start!
+   (lambda (self)
+     (check-command! self postgresql-query::query-start)
+     (cond
+      (self.input
+       (void))
+      (self.str
+       (let ((values inp token)
+              (postgresql-simple-query! self.conn.driver self.str))
+         (set! self.token token)
+         (set! self.input inp)))
+      (self.stmt
+       (postgresql-statement-query-start! self.stmt))
+      (else
+       (BUG postgresql-query::query-start "bad query state" self)))))
+  (fetch!
+   (lambda (self)
+     (check-command! self postgresql-query::query-fetch)
+     (if self.stmt
+       (postgresql-statement-query-fetch! self.stmt)
+       (let ((greedy-in #f)
+             (greedy self.greedy))
+         (using (cmd self.cmd :- postgresql-command)
+           (if (not self.input)
+             #!eof
+             (let again ()
+               (let (next (channel-get self.input))
+                 (cond
+                  ((eof-object? next)
+                   (set! self.token #f)
+                   (set! self.input #f)
+                   (set! self.complete #t)
+                   #!eof)
+                  ((exception? next)
+                   (raise next))
+                  ((query-token? next)
+                   (postgresql-continue! self.conn.driver next)
+                   (again))
+                  ((PGCommandComplete? next)
+                   (let (comp (PGMessage-args next))
+                     (when (and cmd (not greedy))
+                       (set! cmd.input #f))
+                     (when greedy-in
+                       (channel-sync greedy-in next)
+                       (set! greedy-in #f))
+                     (cond
+                      ((or (not cmd) cmd.complete)
+                       (set! self.cmd
+                         (postgresql-command self.conn complete: comp)))
+                      (else
+                       (set! cmd.complete comp)))
+                     (unless greedy
+                       (set! self.cmd #f)
+                       (set! cmd #f)
+                       (again))))
+                  ((PGRowDescription? next)
+                   (using (stmt (postgresql-statement
+                                 self.conn (PGMessage-args next))
+                                :- postgresql-statement)
+                     (set! self.cmd stmt)
+                     (set! cmd stmt)
+                     (cond
+                      ((not greedy)
+                       (set! stmt.input self.input)
+                       (void))
+                      (else
+                       (set! greedy-in (make-channel))
+                       (set! stmt.input greedy-in)
+                       (again)))))
+                  (else
+                   (when greedy-in (channel-sync greedy-in next))
+                   (again)))))))))))
+  (row
+   (lambda (self)
+     (check-command! self postgresql-query::query-row)
+     (if self.stmt
+       self.stmt.row
+       self.cmd)))
+  (columns
+   (lambda (self)
+     (check-command! self postgresql-query::columns)
+     (map car self.cols))))
+
+(implement Iterator postgresql-query-iterator
+  (next!
+   (lambda (self)
+     (let (next (self.query.fetch!))
+       (if (eof-object? next)
+         #!eof
+         (self.query.row))))))

@@ -2,35 +2,43 @@
 ;;; © vyzo
 ;;; tool to run tests without the need of glue code
 (import :gerbil/expander
-        :gerbil/gambit
         :std/cli/getopt
-        :std/format
-        :std/misc/ports
+        :std/error
         :std/iter
-        :std/pregexp
-        :std/sort
-        :std/srfi/13
-        :std/sugar
-        :std/test
+        :std/hash/misc
+        :std/io
+        :std/os/process
+        :std/sync/wg
+        :std/text/pregexp
+        :std/test/base
         ./env)
 (export main)
 
-(extern namespace: "std/test"
-  !test-suite-error)
+(def (features->list features)
+  (map string->symbol (string-split features #\,)))
 
 (def (main . args)
   (call-with-getopt gxtest-main args
     program: "gxtest"
-    help: "run Gerbil tests in the command line"
+    help: "run Gerbil tests"
     global-env-flag
-    (flag 'verbose "-v"
-          help: "run in verbose mode where all test execution progress is displayed in stdout.")
-    (flag 'quiet "-q" "--quiet"
-	  help: "run in in quiet mode where only errors are displayed")
+    (option 'verbosity "-v" "--verbosity"
+            value: string->number
+            default: 3
+            help: "set the test verobisyt mode")
     (option 'run "-r" "--run"
             help: "only run test suites whose name matches a given regex")
-     ;; TODO this should be a multi-option for multiple features
+    (flag 'isolate "--isolate"
+          help: "run each test module in a fresh subprocess")
+    (option 'cgroup "--cgroup"
+            help: "run isolated modules in a delegated Linux cgroup v2 directory")
+    (option 'parallel "--parallel"
+            value: parse-parallelism
+            help: "run up to N test module subprocesses concurrently (implies --isolate)")
+    ;; TODO this should be a multi-option for multiple feature when getopt supports it
     (option 'features "-D"
+            value: features->list
+            default: []
             help: "define one or more conditional expansion feature (comma separated) for enabling tests that require external services")
     (rest-arguments 'args
                     help: "test files or directories to execute tests in; appending /... to a directory will recursively execute or tests in it. If no arguments are passed, all tests in the current directory are executed.")))
@@ -38,68 +46,124 @@
 (def (gxtest-main opt)
   (setup-local-env! opt)
   (let-hash opt
-    (cond
-     ((null? .args)
-      (run-tests ["."] .run .features .?verbose .?quiet))
-     (else
-      (run-tests .args .run .features .?verbose .?quiet)))))
+    (let (args (if (null? .args) ["."] .args))
+      (exit
+       (if (or .?isolate .?parallel .?cgroup)
+         (run-isolated-tests args .?run .features .verbosity .?global-env
+                             (or .?parallel 1) .?cgroup)
+         (run-tests args .?run .features .verbosity))))))
 
-(def (run-tests args filter features verbose? quiet?)
+(def (parse-parallelism (value : :string))
+  => :fixnum
+  (let (cores (string->number value))
+    (if (and (fixnum? cores) (fxpositive? cores))
+      cores
+      (raise-bad-argument gxtest "positive integer for --parallel" value))))
+
+(def (run-isolated-tests (args : :list) (filter :? :string)
+                        (features : :list) (verbosity : :fixnum)
+                        (global? : :boolean) (cores : :fixnum) (cgroup :? :string))
+  => :fixnum
+  (def files (collect-files args))
+  (def program (path-expand "~~bin/gxtest"))
+  (def options
+    [program "-v" (number->string verbosity)
+     (if global? ["-g"] []) ...
+     (if filter ["-r" filter] []) ...
+     (if (pair? features)
+       ["-D" (string-join (map symbol->string features) ",")]
+       [])
+     ...])
+  (def failures [])
+  (def output-lock (make-mutex 'gxtest-output))
+  (def (relay-output (child : Process) (file : :string))
+    (def prefix (string-append "[" file "] "))
+    (def (emit! (bytes : :u8vector))
+      (with-lock output-lock
+        (lambda ()
+          (display prefix)
+          (write-u8vector bytes (current-output-port))
+          (write-u8 10)
+          (force-output))))
+    (with-buffered-reader (reader (child.stdout))
+      ;; get-output-u8vector drains the bytes accumulated since the last line.
+      (let (line (open-output-u8vector))
+        (let loop ()
+          (let (byte (reader.read-u8))
+            (cond
+             ((eof-object? byte)
+              (let (tail (get-output-u8vector line))
+                (unless (fxzero? (u8vector-length tail)) (emit! tail))))
+             ((eqv? byte 10)
+              (emit! (get-output-u8vector line))
+              (loop))
+             (else
+              (write-u8 byte line)
+              (loop))))))))
+  (def (failed! (file : :string) (detail : :string))
+    (with-lock output-lock
+      (lambda ()
+        (set! failures (cons (cons file detail) failures))
+        (displayln "ERROR MODULE " file " " detail)
+        (force-output))))
+  (def wg (and (fx> cores 1) (pair? files) (make-wg (min cores (length files)))))
+  (for (file files)
+    (wg-add! wg
+      (lambda ()
+        (try
+         (using (child (start-process! program [options ... "--" file]
+                         gxexec: #t cgroup: cgroup
+                         stdin-redirection: #f stderr-to-stdout: #t) : Process)
+           (unwind-protect!
+             (begin
+               (relay-output child file)
+               (using (result (child.wait) : ProcessExit)
+                 (cond
+                  (result.signal (failed! file (string-append "signal " (number->string result.signal))))
+                  ((not (eqv? result.code 0))
+                   (failed! file (string-append "exit status " (number->string result.code)))))))
+             (child.close)))
+         (catch (e)
+           (failed! file (exception->string e)))))))
+  (wg-wait! wg)
+  (if (null? failures)
+    0
+    (begin
+      (displayln "FAILED MODULES (" (length failures) "):")
+      (for-each
+        (lambda (failure)
+          (displayln "  " (car failure) ": " (cdr failure)))
+        (reverse! failures))
+      (force-output)
+      42)))
+
+(def (run-tests args filter features verbosity)
   (def import-errors [])
-  (def filter-rx (and filter (pregexp filter)))
+
+  (def (display-test-result result)
+    (if (test-result-ok? result)
+     (begin
+       (displayln 'OK)
+       (force-output))
+     (notice-error `(HARNESS ,args) result)))
 
   (when features
-    (let* ((features (string-split features #\,))
-           (features (map string->symbol features))
-           (root (core-context-root)))
+    (let (root (core-context-root))
       (for (feature features)
         (core-bind-feature! feature #f 0 root))))
 
-  (set-test-verbose! verbose?)
-  (test-begin!)
-
-  (let* ((files (collect-files args))
-         ((values suites errors) (prepare-suites files)))
-    (set! import-errors errors)
-    (for ([file setup! cleanup! suites] suites)
-      (let (suites (if filter (apply-filter filter-rx suites) suites))
-        (unless (null? suites)
-          (try
-           (displayln "=== " file)
-           (force-output)
-           (when setup!
-             (displayln ">>> setup")
-             (force-output)
-             (setup!))
-           (for ([name . suite] suites)
-             (displayln ">>> run " name)
-	     (let (buf (and quiet? (open-string "")))
-	       (parameterize ((current-error-port
-			       (or buf (current-error-port)))
-			      (current-output-port
-			       (or buf (current-output-port))))
-		 (run-test-suite! suite))
-	       (when buf (close-port buf))
-	       (when (and quiet? (!test-suite-error suite))
-		 (copy-port buf (current-output-port)))))
-           (finally
-            (when cleanup!
-              (displayln ">>> cleanup")
-              (force-output)
-              (cleanup!)))))))
-
-    (let (result (test-result))
-      (unless (null? import-errors)
-        (displayln "*** ERROR: there were errors importing the following test files, which were not run:")
-        (for-each displayln import-errors)
-        (exit 42))
-
-      (displayln result)
-      (unless (eq? result 'OK)
-        (exit 42)))))
+  (let* ((files   (collect-files args))
+         (allow   (if filter
+                    (let (rx (pregexp filter))
+                      (lambda (sym) (pregexp-match rx (if (symbol? sym) (symbol->string sym) sym))))
+                    (lambda (sym) #t)))
+         (harness (prepare-harness files allow verbosity))
+         (result  (test-run! harness)))
+    (display-test-result result)
+    (if (test-result-ok? result) 0 42)))
 
 (def (collect-files args)
-  (reverse
+  (reverse!
    (for/fold (result []) (arg args)
      (cond
       ((string-suffix? "/..." arg)
@@ -124,60 +188,65 @@
      (else result))))
 
 (def (get-directory-files dir)
-  (sort (directory-files dir) string<?))
+  (list-sort string<? (directory-files dir)))
 
-(def (prepare-suites files)
-  (def errors [])
-  (values
-   (reverse
-    (for/fold (result []) (file files)
-      (let (ctx (try-import-module file))
-        (if ctx
-          (cons (cons file (prepare-suites-for-module ctx)) result)
-          (begin
-            (set! errors (cons file errors))
-            result)))))
-   errors))
+(def (prepare-harness (files : :list) (allow? : :procedure) (verbosity : :fixnum))
+  => TestHarness
+  (let* ((modules
+          (for/fold (r []) (file files : :string)
+            (cons (prepare-module file allow?) r)))
+         (desc
+          (object->string files))
+         (config
+          (TestConfig verbosity: verbosity capture-output?: #f)))
+    (TestHarness desc config modules)))
 
-(def (prepare-suites-for-module ctx)
-  (def setup! #f)
-  (def cleanup! #f)
-  (let (suites
-        (for/fold (suites []) (exported (module-context-export ctx))
-          (cond
-           ((and (runtime-export? exported)
-                 (string-suffix? "-test" (symbol->string (module-export-name exported))))
-            (cons (cons (module-export-name exported) (eval-export exported))
-                  suites))
-           ((and (runtime-export? exported)
-                 (eq? (module-export-name exported) 'test-setup!))
-            (set! setup! (eval-export exported))
-            suites)
-           ((and (runtime-export? exported)
-                 (eq? (module-export-name exported) 'test-cleanup!))
-            (set! cleanup! (eval-export exported))
-            suites)
-           (else suites))))
-    [setup! cleanup! suites]))
+(def (prepare-module (file : :string) (accept? : :procedure))
+  => TestModule
+  (try
+   (let* ((ctx     (import-module file #f #t))
+          (exports (module-context-export ctx)))
+     (let loop ((rest exports) (init #f) (finish #f) (suites []))
+       (match rest
+         ([export . rest]
+          (if (runtime-export? export)
+            (let (name (module-export-name export))
+              (cond
+               ((eq? name 'test-setup!)
+                (loop rest
+                      (: (eval-export export) :procedure)
+                      finish
+                      suites))
+               ((eq? name 'test-cleanup!)
+                (loop rest
+                      init
+                      (: (eval-export export) :procedure)
+                      suites))
+               (else
+                (let (name-str (symbol->string name))
+                  (if (and (string-suffix? "-test" name-str)
+                           (accept? name-str))
+                    (loop rest init finish
+                          (cons (: (eval-export export) TestSuite) suites))
+                    (loop rest init finish suites))))))
+            (loop rest init finish suites)))
+         (else
+          (TestModule file
+                      (reverse! suites)
+                      []
+                      (or init void)
+                      (or finish void))))))
+   (catch (e)
+      ;; import failed
+      (TestModule file
+                  []
+                  []
+                  (lambda () (raise e))
+                  void))))
 
 (def (runtime-export? exported)
-  (= (module-export-phi exported) 0))
+  (fx= (module-export-phi exported) 0))
 
 (def (eval-export exported)
   (let (bind (core-resolve-module-export exported))
     (eval (binding-id bind))))
-
-(def (try-import-module file)
-  (try
-   (import-module file #f #t)
-   (catch (e)
-     (eprintf "*** Error importing ~a: " file)
-     (display-exception e (current-error-port))
-     #f)))
-
-(def (apply-filter filter-rx suites)
-  (filter-map
-   (lambda (s)
-     (with ([name . suite] s)
-       (and (pregexp-match filter-rx (symbol->string name)) s)))
-   suites))

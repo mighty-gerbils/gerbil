@@ -1,12 +1,12 @@
 ;;; -*- Gerbil -*-
-;;; (C) vyzo at hackzen.org
+;;; (C) Gerbil contributors
 ;;; Linux signalfd for signal handling
 
 (require linux)
-(import :std/foreign
+(import :std/ffi
+        :std/time/timeout
         ./error
-        ./fd
-        ./fdio
+        ./device
         ./signal)
 (export signalfd signalfd?
         signalfd-reset!
@@ -29,100 +29,111 @@
         signalfd-siginfo-stime
         signalfd-siginfo-addr)
 
-(def (signalfd sigset)
-  (let (fd (check-os-error (_signalfd -1 sigset (##fxior SFD_NONBLOCK SFD_CLOEXEC))
-             (signalfd sigset)))
-    (fdopen fd 'in 'signalfd)))
+(defstruct (SignalFD OSDevice) ())
 
-(def (signalfd? obj)
-  (fd-type? obj 'signalfd))
+(C-ffi-macrology)
+(C-include "<signal.h>"
+           "<sys/signalfd.h>"
+           "<errno.h>")
 
-(def (signalfd-reset! sfd sigset)
-  (check-os-error (_signalfd (fd-e sfd) sigset 0)
-    (signalfd-reset! sfd sigset)))
+(def-C-const* SFD_NONBLOCK SFD_CLOEXEC)
+(def-C-type/pointer sigset_t release: "ffi_free")
+(def-C-struct signalfd_siginfo)
 
-(def (signalfd-read sfd (buf (make-signalfd-siginfo)))
-  (let lp ()
-    (let (rd (fdread sfd buf))
-      (if rd
-        buf
+(def-C-lambda (ffi-signalfd (fd    : int)
+                            (mask  : sigset_t*)
+                            (flags : int))
+  => int
+  "___return (___TRAP_ERRNO(signalfd(___arg1, ___arg2, ___arg3)));")
+
+(def (signalfd (sigset :~ sigset_t? :- :foreign))
+  => SignalFD
+  (let* ((fd (do-syscall
+              (ffi-signalfd -1 sigset (fxior SFD_NONBLOCK SFD_CLOEXEC))))
+         (raw (with-error (__close-fd fd)
+                (__open-raw-device 'signalfd fd DIRECTION-IN))))
+    (SignalFD raw fd DIRECTION-IN)))
+
+(def (signalfd? (obj : :t))
+  => :boolean
+  (SignalFD? obj))
+
+(def (signalfd-reset! (sfd :~ SignalFD? :- OSDevice)
+                      (sigset :~ sigset_t? :- :foreign))
+  => :void
+  (do-check-device-open signalfd-reset! sfd
+    (do-syscall (ffi-signalfd sfd.fd sigset 0))))
+
+(def (signalfd-read (sfd :~ SignalFD? :- OSDevice)
+                    (info : signalfd_siginfo := (make-signalfd-siginfo)))
+  => signalfd_siginfo
+  (let loop ()
+    (let (read (device-read sfd info.body 0 (u8vector-length info.body)))
+      (if (fxnegative? read)
         (begin
-          (##wait-for-io! (fd-io-in sfd) #t)
-          (lp))))))
+          (device-wait-input! sfd !NoTimeout)
+          (loop))
+        info))))
 
 (def (make-signalfd-siginfo)
-  (make-u8vector (size-of-signalfd-siginfo)))
+  => signalfd_siginfo
+  (make-signalfd_siginfo))
 
-(begin-ffi (SFD_NONBLOCK SFD_CLOEXEC
-            size-of-signalfd-siginfo
-            signalfd-siginfo-signo
-            signalfd-siginfo-errno
-            signalfd-siginfo-code
-            signalfd-siginfo-pid
-            signalfd-siginfo-uid
-            signalfd-siginfo-fd
-            signalfd-siginfo-tid
-            signalfd-siginfo-band
-            signalfd-siginfo-overrun
-            signalfd-siginfo-trapno
-            signalfd-siginfo-status
-            signalfd-siginfo-int
-            signalfd-siginfo-ptr
-            signalfd-siginfo-utime
-            signalfd-siginfo-stime
-            signalfd-siginfo-addr
-            _signalfd)
-  (c-declare "#include <signal.h>")
-  (c-declare "#include <sys/signalfd.h>")
+(def-C (signalfd-siginfo-signo (info : signalfd_siginfo))
+  => :fixnum
+  "___arg1->ssi_signo")
+(def-C (signalfd-siginfo-errno (info : signalfd_siginfo))
+  => :fixnum
+  "___arg1->ssi_errno")
+(def-C (signalfd-siginfo-code (info : signalfd_siginfo))
+  => :fixnum
+  "___arg1->ssi_code")
+(def-C (signalfd-siginfo-pid (info : signalfd_siginfo))
+  => :fixnum
+  "___arg1->ssi_pid")
+(def-C (signalfd-siginfo-uid (info : signalfd_siginfo))
+  => :fixnum
+  "___arg1->ssi_uid")
+(def-C (signalfd-siginfo-fd (info : signalfd_siginfo))
+  => :fixnum
+  "___arg1->ssi_fd")
+(def-C (signalfd-siginfo-tid (info : signalfd_siginfo))
+  => :fixnum
+  "___arg1->ssi_tid")
+(def-C (signalfd-siginfo-band (info : signalfd_siginfo))
+  => :fixnum
+  "___arg1->ssi_band")
+(def-C (signalfd-siginfo-overrun (info : signalfd_siginfo))
+  => :fixnum
+  "___arg1->ssi_overrun")
+(def-C (signalfd-siginfo-trapno (info : signalfd_siginfo))
+  => :fixnum
+  "___arg1->ssi_trapno")
+(def-C (signalfd-siginfo-status (info : signalfd_siginfo))
+  => :fixnum
+  "___arg1->ssi_status")
+(def-C (signalfd-siginfo-int (info : signalfd_siginfo))
+  => :fixnum
+  "___arg1->ssi_int")
 
-  ;; private
-  (namespace ("std/os/signalfd#" __signalfd))
+(def (signalfd-siginfo-ptr (info : signalfd_siginfo))
+  => :integer
+  (:- (ffi-signalfd-siginfo-ptr info.body) :integer))
+(def (signalfd-siginfo-utime (info : signalfd_siginfo))
+  => :integer
+  (:- (ffi-signalfd-siginfo-utime info.body) :integer))
+(def (signalfd-siginfo-stime (info : signalfd_siginfo))
+  => :integer
+  (:- (ffi-signalfd-siginfo-stime info.body) :integer))
+(def (signalfd-siginfo-addr (info : signalfd_siginfo))
+  => :integer
+  (:- (ffi-signalfd-siginfo-addr info.body) :integer))
 
-  (define-const SFD_NONBLOCK)
-  (define-const SFD_CLOEXEC)
-
-  (define-guard ffi-have-sigset
-    (c-define-type sigset_t "sigset_t"))
-  (define-guard ffi-have-sigset*
-    (c-define-type sigset_t*
-      (pointer "sigset_t" (sigset_t*) "ffi_free")))
-
-  (define-c-lambda __signalfd (int sigset_t* int) int
-    "signalfd")
-  (define-with-errno _signalfd __signalfd (fd mask flags))
-
-  (define-c-lambda size-of-signalfd-siginfo () int
-    "___return (sizeof (struct signalfd_siginfo));")
-
-  (define-c-lambda signalfd-siginfo-signo (scheme-object) unsigned-int32
-    "___return (((struct signalfd_siginfo*)U8_DATA (___arg1))->ssi_signo);")
-  (define-c-lambda signalfd-siginfo-errno (scheme-object) int32
-    "___return (((struct signalfd_siginfo*)U8_DATA (___arg1))->ssi_errno);")
-  (define-c-lambda signalfd-siginfo-code (scheme-object) int32
-    "___return (((struct signalfd_siginfo*)U8_DATA (___arg1))->ssi_code);")
-  (define-c-lambda signalfd-siginfo-pid (scheme-object) unsigned-int32
-    "___return (((struct signalfd_siginfo*)U8_DATA (___arg1))->ssi_pid);")
-  (define-c-lambda signalfd-siginfo-uid (scheme-object) unsigned-int32
-    "___return (((struct signalfd_siginfo*)U8_DATA (___arg1))->ssi_uid);")
-  (define-c-lambda signalfd-siginfo-fd (scheme-object) int32
-    "___return (((struct signalfd_siginfo*)U8_DATA (___arg1))->ssi_fd);")
-  (define-c-lambda signalfd-siginfo-tid (scheme-object) unsigned-int32
-    "___return (((struct signalfd_siginfo*)U8_DATA (___arg1))->ssi_tid);")
-  (define-c-lambda signalfd-siginfo-band (scheme-object) unsigned-int32
-    "___return (((struct signalfd_siginfo*)U8_DATA (___arg1))->ssi_band);")
-  (define-c-lambda signalfd-siginfo-overrun (scheme-object) unsigned-int32
-    "___return (((struct signalfd_siginfo*)U8_DATA (___arg1))->ssi_overrun);")
-  (define-c-lambda signalfd-siginfo-trapno (scheme-object) unsigned-int32
-    "___return (((struct signalfd_siginfo*)U8_DATA (___arg1))->ssi_trapno);")
-  (define-c-lambda signalfd-siginfo-status (scheme-object) int32
-    "___return (((struct signalfd_siginfo*)U8_DATA (___arg1))->ssi_status);")
-  (define-c-lambda signalfd-siginfo-int (scheme-object) int32
-    "___return (((struct signalfd_siginfo*)U8_DATA (___arg1))->ssi_int);")
-  (define-c-lambda signalfd-siginfo-ptr (scheme-object) unsigned-int64
-    "___return (((struct signalfd_siginfo*)U8_DATA (___arg1))->ssi_ptr);")
-  (define-c-lambda signalfd-siginfo-utime (scheme-object) unsigned-int64
-    "___return (((struct signalfd_siginfo*)U8_DATA (___arg1))->ssi_utime);")
-  (define-c-lambda signalfd-siginfo-stime (scheme-object) unsigned-int64
-    "___return (((struct signalfd_siginfo*)U8_DATA (___arg1))->ssi_stime);")
-  (define-c-lambda signalfd-siginfo-addr (scheme-object) unsigned-int64
-    "___return (((struct signalfd_siginfo*)U8_DATA (___arg1))->ssi_addr);"))
+(def-C-lambda ffi-signalfd-siginfo-ptr (scheme-object) unsigned-int64
+  "___return (((struct signalfd_siginfo*)U8_DATA(___arg1))->ssi_ptr);")
+(def-C-lambda ffi-signalfd-siginfo-utime (scheme-object) unsigned-int64
+  "___return (((struct signalfd_siginfo*)U8_DATA(___arg1))->ssi_utime);")
+(def-C-lambda ffi-signalfd-siginfo-stime (scheme-object) unsigned-int64
+  "___return (((struct signalfd_siginfo*)U8_DATA(___arg1))->ssi_stime);")
+(def-C-lambda ffi-signalfd-siginfo-addr (scheme-object) unsigned-int64
+  "___return (((struct signalfd_siginfo*)U8_DATA(___arg1))->ssi_addr);")

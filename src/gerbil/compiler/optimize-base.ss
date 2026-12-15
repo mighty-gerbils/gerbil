@@ -39,6 +39,17 @@ namespace: gxc
 (defstruct (!alias !type) ()
   equal: #t)
 
+;; A value type, not a class or a callable descriptor.
+(defstruct (!nullable-type !type) (base)
+  equal: #t)
+
+(def (nullable-type type)
+  (cond
+   ((not type) #f)
+   ((!nullable-type? type) type)
+   ((memq (!type-id type) '(t false)) type)
+   (else (make-!nullable-type 'nullable type))))
+
 (defclass !signature (return effect arguments unchecked origin)
   final: #t equal: #t print: #t)
 
@@ -185,7 +196,7 @@ namespace: gxc
                     (foldl cons '(object::t t::t) head)))))))
             (fields
              ;; 4. compute slot->field mapping for direct instances/structs
-             (compute-class-fields `(!class ,id) base-struct precedence-list slots)))
+             (compute-class-fields `(!class ,id) precedence-list slots)))
        (set! self.id id)
        (set! self.super super)
        (set! self.precedence-list precedence-list)
@@ -210,29 +221,12 @@ namespace: gxc
      (when methods
        (set! self.methods (list->hash-table-eq methods))))))
 
-(def (compute-class-fields where base-struct precedence-list direct-slots)
-  ;; TODO this has to become a base utility in :gerbil/runtime/c4
-  (let* ((base-fields
-          (if base-struct
-            (!class-fields (optimizer-resolve-class where base-struct))
-            []))
-         (r-fields (reverse base-fields))
-         (seen-slots
-          (let (tab (make-hash-table-eq))
-            (for-each (cut hash-put! tab <> #t) base-fields)
-            tab))
-         (process-slot
-          (lambda (slot)
-            (unless (hash-get seen-slots slot)
-              (hash-put! seen-slots slot #t)
-              (set! r-fields (cons slot r-fields))))))
-    (for-each (lambda (mixin)
-                (let (klass (optimizer-resolve-class where mixin))
-                  (unless (!class-struct? klass)
-                    (for-each process-slot (!class-fields klass)))))
-              precedence-list)
-    (for-each process-slot direct-slots)
-    (reverse r-fields)))
+(def (compute-class-fields where precedence-list direct-slots)
+  (c4-compute-class-slots precedence-list direct-slots
+    (lambda (mixin)
+      (!class-fields (optimizer-resolve-class where mixin)))
+    (lambda (slot-list slot-table)
+      (cdr slot-list))))
 
 (def (!class-slot->field-offset klass slot)
   (let lp ((rest (!class-fields klass)) (offset 1))
@@ -351,12 +345,27 @@ namespace: gxc
 (def (!type-subtype? type-a type-b)
   (and type-a type-b
        (or (eq? type-a type-b)
-           (eq? (!type-id type-b) 't)
+            (eq? (!type-id type-b) 't)
+            (and (!nullable-type? type-a)
+                 (not (!nullable-type? type-b))
+                 (!type-subtype? (!nullable-type-base type-a) type-b)
+                 (!type-subtype? (optimizer-resolve-class 'subtype 'false::t) type-b))
+            (and (!nullable-type? type-b)
+                 (or (eq? (!type-id type-a) 'false)
+                     (!type-subtype?
+                      (if (!nullable-type? type-a)
+                        (!nullable-type-base type-a)
+                        type-a)
+                      (!nullable-type-base type-b))))
            (and (!procedure? type-a)
                 (eq? (!type-id type-b) 'procedure))
            (and (!class? type-a)
                 (!class? type-b)
-                (!class-subclass? type-a type-b)))))
+                (!class-subclass? type-a type-b))
+           ;; ugly, need to unify interfaces and classes
+           (and (!interface? type-a)
+                (eq? (!type-id type-b) 'interface-descriptor::t))
+           )))
 
 (def (!class-subclass? klass-a klass-b)
   (or (eq? (!type-id klass-a) (!type-id klass-b))
@@ -369,6 +378,52 @@ namespace: gxc
                       klass-id-b)
                  (loop rest)))
             (else #f))))))
+
+;; These are concrete primitive representations, not extensible class families.
+;; In particular, number, integer, boolean, immediate and sequence are NOT leaves:
+;; the system hierarchy itself has multiple inheritance.
+(def (!class-primitive-leaf? klass)
+  (memq (!type-id klass)
+        '(char true false eof void null fixnum bignum ratnum cpxnum
+          stflonum haflonum symbol keyword pair vector string
+          u8vector s8vector u16vector s16vector u32vector s32vector
+          u64vector s64vector f32vector f64vector)))
+
+(def (!class-struct-base klass)
+  (if (!class-struct? klass)
+    klass
+    (let loop ((rest (!class-precedence-list klass)))
+      (match rest
+        ([name . rest]
+         (let (super (optimizer-resolve-class 'struct-base name))
+           (if (!class-struct? super) super (loop rest))))
+        (else #f)))))
+
+;; Lack of a subtype relationship is not a disjointness proof. An unknown
+;; intersection must retain its runtime check, even if no common subclass has
+;; been declared in this compilation unit yet.
+(def (!type-disjoint? type-a type-b)
+  (cond
+   ((or (not type-a) (not type-b)
+        (!abort? type-a) (!abort? type-b)
+        (!nullable-type? type-a) (!nullable-type? type-b)) #f)
+   ((or (!type-subtype? type-a type-b) (!type-subtype? type-b type-a)) #f)
+   ((!procedure? type-a)
+    (!type-disjoint? (optimizer-resolve-class 'disjoint 'procedure::t) type-b))
+   ((!procedure? type-b)
+    (!type-disjoint? type-a (optimizer-resolve-class 'disjoint 'procedure::t)))
+   ((and (!class? type-a) (!class? type-b))
+    (cond
+     ((or (!class-final? type-a) (!class-final? type-b)
+          (!class-primitive-leaf? type-a) (!class-primitive-leaf? type-b)) #t)
+     (else
+      (let ((base-a (!class-struct-base type-a))
+            (base-b (!class-struct-base type-b)))
+        ;; C4 requires a single compatible struct tail, including through mixins.
+        (and base-a base-b
+             (not (!class-subclass? base-a base-b))
+             (not (!class-subclass? base-b base-a)))))))
+   (else #f)))
 
 (def (!interface-instance? type)
   (and (!class? type)
@@ -461,6 +516,40 @@ namespace: gxc
 (def (optimizer-lookup-class-name klass)
   (hash-get (optimizer-info-classes (current-compile-optimizer-info)) klass))
 
+;; Type expressions are deliberately separate from class descriptor names.
+(def (optimizer-resolve-type-expression where expr)
+  (match expr
+    (['nullable base]
+     (nullable-type (optimizer-resolve-type-expression where base)))
+    (#f #f)
+    (else (optimizer-resolve-class where expr))))
+
+(def (optimizer-type-expression type)
+  (cond
+   ((!nullable-type? type)
+    (alet (base (optimizer-type-expression (!nullable-type-base type)))
+      ['nullable base]))
+   ((!procedure? type) 'procedure::t)
+   (else (optimizer-lookup-class-name type))))
+
+(def (type-expression->datum stx)
+  (ast-case stx ()
+    ((head base)
+     (eq? (stx-e #'head) 'nullable)
+     ['nullable (type-expression->datum #'base)])
+    (_ (identifier-symbol stx))))
+
+;; A compound rest type is one type expression, not two positional entries.
+(def (map-type-expressions proc types)
+  (ast-case types ()
+    ((head base)
+     (eq? (stx-e #'head) 'nullable)
+     (proc types))
+    ((head . tail)
+     (cons (proc #'head) (map-type-expressions proc #'tail)))
+    (() [])
+    (_ (proc types))))
+
 (def (optimizer-lookup-method type-t method)
   (!class-lookup-method (optimizer-resolve-class 'lookup-method type-t) method))
 
@@ -482,6 +571,8 @@ namespace: gxc
       (cons 'procedure
             (using (t :- !procedure)
               (and t.signature t.signature.return))))
+     ((!nullable-type? t)
+      (optimizer-type-expression t))
      ((!type? t)
       (!type-id t))
      (else #f)))

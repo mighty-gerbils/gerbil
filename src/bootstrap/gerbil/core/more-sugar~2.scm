@@ -1,104 +1,104 @@
 (declare (block) (standard-bindings) (extended-bindings) (inlining-limit 200))
 (begin
-  (define |gerbil/core/more-sugar[2]#_g45070_|
+  (define |gerbil/core/more-sugar[2]#_g49302_|
     (##structure
      gx#syntax-quote::t
      'macro-object
      #f
      (gx#current-expander-context)
      '()))
-  (define |gerbil/core/more-sugar[2]#_g45072_|
+  (define |gerbil/core/more-sugar[2]#_g49304_|
     (##structure
      gx#syntax-quote::t
      'setq-macro::t
      #f
      (gx#current-expander-context)
      '()))
-  (define |gerbil/core/more-sugar[2]#_g45074_|
+  (define |gerbil/core/more-sugar[2]#_g49306_|
     (##structure
      gx#syntax-quote::t
      'make-setq-macro
      #f
      (gx#current-expander-context)
      '()))
-  (define |gerbil/core/more-sugar[2]#_g45076_|
+  (define |gerbil/core/more-sugar[2]#_g49308_|
     (##structure
      gx#syntax-quote::t
      'setq-macro?
      #f
      (gx#current-expander-context)
      '()))
-  (define |gerbil/core/more-sugar[2]#_g45078_|
+  (define |gerbil/core/more-sugar[2]#_g49310_|
     (##structure
      gx#syntax-quote::t
      'setq-macro-macro
      #f
      (gx#current-expander-context)
      '()))
-  (define |gerbil/core/more-sugar[2]#_g45080_|
+  (define |gerbil/core/more-sugar[2]#_g49312_|
     (##structure
      gx#syntax-quote::t
      'setq-macro-macro-set!
      #f
      (gx#current-expander-context)
      '()))
-  (define |gerbil/core/more-sugar[2]#_g45082_|
+  (define |gerbil/core/more-sugar[2]#_g49314_|
     (##structure
      gx#syntax-quote::t
      '&setq-macro-macro
      #f
      (gx#current-expander-context)
      '()))
-  (define |gerbil/core/more-sugar[2]#_g45084_|
+  (define |gerbil/core/more-sugar[2]#_g49316_|
     (##structure
      gx#syntax-quote::t
      '&setq-macro-macro-set!
      #f
      (gx#current-expander-context)
      '()))
-  (define |gerbil/core/more-sugar[2]#_g45087_|
+  (define |gerbil/core/more-sugar[2]#_g49319_|
     (##structure
      gx#syntax-quote::t
      'setf-macro::t
      #f
      (gx#current-expander-context)
      '()))
-  (define |gerbil/core/more-sugar[2]#_g45089_|
+  (define |gerbil/core/more-sugar[2]#_g49321_|
     (##structure
      gx#syntax-quote::t
      'make-setf-macro
      #f
      (gx#current-expander-context)
      '()))
-  (define |gerbil/core/more-sugar[2]#_g45091_|
+  (define |gerbil/core/more-sugar[2]#_g49323_|
     (##structure
      gx#syntax-quote::t
      'setf-macro?
      #f
      (gx#current-expander-context)
      '()))
-  (define |gerbil/core/more-sugar[2]#_g45093_|
+  (define |gerbil/core/more-sugar[2]#_g49325_|
     (##structure
      gx#syntax-quote::t
      'setf-macro-macro
      #f
      (gx#current-expander-context)
      '()))
-  (define |gerbil/core/more-sugar[2]#_g45095_|
+  (define |gerbil/core/more-sugar[2]#_g49327_|
     (##structure
      gx#syntax-quote::t
      'setf-macro-macro-set!
      #f
      (gx#current-expander-context)
      '()))
-  (define |gerbil/core/more-sugar[2]#_g45097_|
+  (define |gerbil/core/more-sugar[2]#_g49329_|
     (##structure
      gx#syntax-quote::t
      '&setf-macro-macro
      #f
      (gx#current-expander-context)
      '()))
-  (define |gerbil/core/more-sugar[2]#_g45099_|
+  (define |gerbil/core/more-sugar[2]#_g49331_|
     (##structure
      gx#syntax-quote::t
      '&setf-macro-macro-set!
@@ -107,7 +107,7 @@
      '()))
   (begin
     (define |gerbil/core/more-sugar[:1:]#setq-macro|
-      (let ((__obj45013
+      (let ((__obj49234
              (let ()
                (declare (not safe))
                (##structure
@@ -132,64 +132,66 @@
                 '#f
                 '#f
                 '#f
+                '#f
+                '#f
                 '#f))))
         (let ()
           (declare (not safe))
           (##unchecked-structure-set!
-           __obj45013
+           __obj49234
            'gerbil/core/more-sugar#setq-macro::t
-           '1
+           '2
            '#f
            '#f))
         (let ()
           (declare (not safe))
-          (##unchecked-structure-set! __obj45013 'setq-macro '2 '#f '#f))
+          (##unchecked-structure-set! __obj49234 'setq-macro '3 '#f '#f))
         (let ()
           (declare (not safe))
-          (##unchecked-structure-set! __obj45013 '() '4 '#f '#f))
-        (let ((__tmp45069 (cons |gerbil/core/more-sugar[2]#_g45070_| '())))
+          (##unchecked-structure-set! __obj49234 '() '6 '#f '#f))
+        (let ((__tmp49301 (cons |gerbil/core/more-sugar[2]#_g49302_| '())))
           (declare (not safe))
-          (##unchecked-structure-set! __obj45013 __tmp45069 '3 '#f '#f))
+          (##unchecked-structure-set! __obj49234 __tmp49301 '5 '#f '#f))
         (let ()
           (declare (not safe))
-          (##unchecked-structure-set! __obj45013 '#f '7 '#f '#f))
+          (##unchecked-structure-set! __obj49234 '#f '9 '#f '#f))
         (let ()
           (declare (not safe))
-          (##unchecked-structure-set! __obj45013 '#f '8 '#f '#f))
+          (##unchecked-structure-set! __obj49234 '#f '10 '#f '#f))
         (let ()
           (declare (not safe))
-          (##unchecked-structure-set! __obj45013 '#f '10 '#f '#f))
+          (##unchecked-structure-set! __obj49234 '#f '12 '#f '#f))
         (let ()
           (declare (not safe))
-          (##unchecked-structure-set! __obj45013 '#f '11 '#f '#f))
-        (let ((__tmp45071 |gerbil/core/more-sugar[2]#_g45072_|))
+          (##unchecked-structure-set! __obj49234 '#f '13 '#f '#f))
+        (let ((__tmp49303 |gerbil/core/more-sugar[2]#_g49304_|))
           (declare (not safe))
-          (##unchecked-structure-set! __obj45013 __tmp45071 '12 '#f '#f))
-        (let ((__tmp45073 |gerbil/core/more-sugar[2]#_g45074_|))
+          (##unchecked-structure-set! __obj49234 __tmp49303 '4 '#f '#f))
+        (let ((__tmp49305 |gerbil/core/more-sugar[2]#_g49306_|))
           (declare (not safe))
-          (##unchecked-structure-set! __obj45013 __tmp45073 '13 '#f '#f))
-        (let ((__tmp45075 |gerbil/core/more-sugar[2]#_g45076_|))
+          (##unchecked-structure-set! __obj49234 __tmp49305 '14 '#f '#f))
+        (let ((__tmp49307 |gerbil/core/more-sugar[2]#_g49308_|))
           (declare (not safe))
-          (##unchecked-structure-set! __obj45013 __tmp45075 '14 '#f '#f))
-        (let ((__tmp45077
-               (cons (cons 'macro |gerbil/core/more-sugar[2]#_g45078_|) '())))
+          (##unchecked-structure-set! __obj49234 __tmp49307 '15 '#f '#f))
+        (let ((__tmp49309
+               (cons (cons 'macro |gerbil/core/more-sugar[2]#_g49310_|) '())))
           (declare (not safe))
-          (##unchecked-structure-set! __obj45013 __tmp45077 '15 '#f '#f))
-        (let ((__tmp45079
-               (cons (cons 'macro |gerbil/core/more-sugar[2]#_g45080_|) '())))
+          (##unchecked-structure-set! __obj49234 __tmp49309 '16 '#f '#f))
+        (let ((__tmp49311
+               (cons (cons 'macro |gerbil/core/more-sugar[2]#_g49312_|) '())))
           (declare (not safe))
-          (##unchecked-structure-set! __obj45013 __tmp45079 '16 '#f '#f))
-        (let ((__tmp45081
-               (cons (cons 'macro |gerbil/core/more-sugar[2]#_g45082_|) '())))
+          (##unchecked-structure-set! __obj49234 __tmp49311 '17 '#f '#f))
+        (let ((__tmp49313
+               (cons (cons 'macro |gerbil/core/more-sugar[2]#_g49314_|) '())))
           (declare (not safe))
-          (##unchecked-structure-set! __obj45013 __tmp45081 '17 '#f '#f))
-        (let ((__tmp45083
-               (cons (cons 'macro |gerbil/core/more-sugar[2]#_g45084_|) '())))
+          (##unchecked-structure-set! __obj49234 __tmp49313 '18 '#f '#f))
+        (let ((__tmp49315
+               (cons (cons 'macro |gerbil/core/more-sugar[2]#_g49316_|) '())))
           (declare (not safe))
-          (##unchecked-structure-set! __obj45013 __tmp45083 '18 '#f '#f))
-        __obj45013))
+          (##unchecked-structure-set! __obj49234 __tmp49315 '19 '#f '#f))
+        __obj49234))
     (define |gerbil/core/more-sugar[:1:]#setf-macro|
-      (let ((__obj45014
+      (let ((__obj49235
              (let ()
                (declare (not safe))
                (##structure
@@ -214,59 +216,61 @@
                 '#f
                 '#f
                 '#f
+                '#f
+                '#f
                 '#f))))
         (let ()
           (declare (not safe))
           (##unchecked-structure-set!
-           __obj45014
+           __obj49235
            'gerbil/core/more-sugar#setf-macro::t
-           '1
+           '2
            '#f
            '#f))
         (let ()
           (declare (not safe))
-          (##unchecked-structure-set! __obj45014 'setf-macro '2 '#f '#f))
+          (##unchecked-structure-set! __obj49235 'setf-macro '3 '#f '#f))
         (let ()
           (declare (not safe))
-          (##unchecked-structure-set! __obj45014 '() '4 '#f '#f))
-        (let ((__tmp45085 (cons |gerbil/core/more-sugar[2]#_g45070_| '())))
+          (##unchecked-structure-set! __obj49235 '() '6 '#f '#f))
+        (let ((__tmp49317 (cons |gerbil/core/more-sugar[2]#_g49302_| '())))
           (declare (not safe))
-          (##unchecked-structure-set! __obj45014 __tmp45085 '3 '#f '#f))
+          (##unchecked-structure-set! __obj49235 __tmp49317 '5 '#f '#f))
         (let ()
           (declare (not safe))
-          (##unchecked-structure-set! __obj45014 '#f '7 '#f '#f))
+          (##unchecked-structure-set! __obj49235 '#f '9 '#f '#f))
         (let ()
           (declare (not safe))
-          (##unchecked-structure-set! __obj45014 '#f '8 '#f '#f))
+          (##unchecked-structure-set! __obj49235 '#f '10 '#f '#f))
         (let ()
           (declare (not safe))
-          (##unchecked-structure-set! __obj45014 '#f '10 '#f '#f))
+          (##unchecked-structure-set! __obj49235 '#f '12 '#f '#f))
         (let ()
           (declare (not safe))
-          (##unchecked-structure-set! __obj45014 '#f '11 '#f '#f))
-        (let ((__tmp45086 |gerbil/core/more-sugar[2]#_g45087_|))
+          (##unchecked-structure-set! __obj49235 '#f '13 '#f '#f))
+        (let ((__tmp49318 |gerbil/core/more-sugar[2]#_g49319_|))
           (declare (not safe))
-          (##unchecked-structure-set! __obj45014 __tmp45086 '12 '#f '#f))
-        (let ((__tmp45088 |gerbil/core/more-sugar[2]#_g45089_|))
+          (##unchecked-structure-set! __obj49235 __tmp49318 '4 '#f '#f))
+        (let ((__tmp49320 |gerbil/core/more-sugar[2]#_g49321_|))
           (declare (not safe))
-          (##unchecked-structure-set! __obj45014 __tmp45088 '13 '#f '#f))
-        (let ((__tmp45090 |gerbil/core/more-sugar[2]#_g45091_|))
+          (##unchecked-structure-set! __obj49235 __tmp49320 '14 '#f '#f))
+        (let ((__tmp49322 |gerbil/core/more-sugar[2]#_g49323_|))
           (declare (not safe))
-          (##unchecked-structure-set! __obj45014 __tmp45090 '14 '#f '#f))
-        (let ((__tmp45092
-               (cons (cons 'macro |gerbil/core/more-sugar[2]#_g45093_|) '())))
+          (##unchecked-structure-set! __obj49235 __tmp49322 '15 '#f '#f))
+        (let ((__tmp49324
+               (cons (cons 'macro |gerbil/core/more-sugar[2]#_g49325_|) '())))
           (declare (not safe))
-          (##unchecked-structure-set! __obj45014 __tmp45092 '15 '#f '#f))
-        (let ((__tmp45094
-               (cons (cons 'macro |gerbil/core/more-sugar[2]#_g45095_|) '())))
+          (##unchecked-structure-set! __obj49235 __tmp49324 '16 '#f '#f))
+        (let ((__tmp49326
+               (cons (cons 'macro |gerbil/core/more-sugar[2]#_g49327_|) '())))
           (declare (not safe))
-          (##unchecked-structure-set! __obj45014 __tmp45094 '16 '#f '#f))
-        (let ((__tmp45096
-               (cons (cons 'macro |gerbil/core/more-sugar[2]#_g45097_|) '())))
+          (##unchecked-structure-set! __obj49235 __tmp49326 '17 '#f '#f))
+        (let ((__tmp49328
+               (cons (cons 'macro |gerbil/core/more-sugar[2]#_g49329_|) '())))
           (declare (not safe))
-          (##unchecked-structure-set! __obj45014 __tmp45096 '17 '#f '#f))
-        (let ((__tmp45098
-               (cons (cons 'macro |gerbil/core/more-sugar[2]#_g45099_|) '())))
+          (##unchecked-structure-set! __obj49235 __tmp49328 '18 '#f '#f))
+        (let ((__tmp49330
+               (cons (cons 'macro |gerbil/core/more-sugar[2]#_g49331_|) '())))
           (declare (not safe))
-          (##unchecked-structure-set! __obj45014 __tmp45098 '18 '#f '#f))
-        __obj45014))))
+          (##unchecked-structure-set! __obj49235 __tmp49330 '19 '#f '#f))
+        __obj49235))))

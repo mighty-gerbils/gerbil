@@ -1,8 +1,8 @@
 ;;; -*- Gerbil -*-
-;;; (C) vyzo at hackzen.org
+;;; (C) Gerbil contributors
 ;;; OS signal primitives
 
-(import :std/foreign
+(import :std/ffi
         ./error)
 
 (export
@@ -37,167 +37,136 @@
   sigdelset
   sigismember)
 
-(def (kill pid signo)
-  (check-os-error (_kill pid signo)
-    (kill pid signo)))
+(def (kill (pid : :fixnum) (signo : :fixnum))
+  => :void
+  (do-syscall (ffi-kill pid signo)))
 
-(def (sigprocmask how sigset old-sigset)
-  (check-os-error (_sigprocmask how sigset old-sigset)
-    (sigprocmask how sigset old-sigset)))
+(def (sigprocmask (how        :  :fixnum)
+                  (sigset     :? :foreign)
+                  (old-sigset :? :foreign))
+  => :void
+  (do-syscall (ffi-sigprocmask how sigset old-sigset)))
 
-(extern SIGHUP SIGINT SIGQUIT SIGILL SIGTRAP SIGABRT SIGBUS SIGFPE
-  SIGKILL SIGUSR1 SIGSEGV SIGUSR2 SIGPIPE SIGALRM SIGTERM
-  SIGCHLD SIGCONT SIGSTOP SIGTSTP SIGTTIN SIGTTOU SIGURG
-  SIGXCPU SIGXFSZ SIGVTALRM SIGPROF SIGWINCH SIGIO SIGSYS
-  SIG_BLOCK SIG_UNBLOCK SIG_SETMASK)
+(def (make_sigset)
+  => :foreign
+  (check-pointer make_sigset (ffi-make-sigset)))
+
+(def (sigemptyset (sigset :~ sigset_t? :- :foreign))
+  => :void
+  (do-syscall (ffi-sigemptyset sigset)))
+
+(def (sigfillset (sigset :~ sigset_t? :- :foreign))
+  => :void
+  (do-syscall (ffi-sigfillset sigset)))
+
+(def (sigaddset (sigset :~ sigset_t? :- :foreign) (signo : :fixnum))
+  => :void
+  (do-syscall (ffi-sigaddset sigset signo)))
+
+(def (sigdelset (sigset :~ sigset_t? :- :foreign) (signo : :fixnum))
+  => :void
+  (do-syscall (ffi-sigdelset sigset signo)))
+
+(def (sigismember (sigset :~ sigset_t? :- :foreign) (signo : :fixnum))
+  => :fixnum
+  (do-syscall (ffi-sigismember sigset signo)))
+
+(C-ffi-macrology)
+(C-include "<sys/types.h>"
+           "<signal.h>"
+           "<errno.h>")
+
+(def-C-const*
+  SIGHUP
+  SIGINT
+  SIGQUIT
+  SIGILL
+  SIGTRAP
+  SIGABRT
+  SIGBUS
+  SIGFPE
+  SIGKILL
+  SIGUSR1
+  SIGSEGV
+  SIGUSR2
+  SIGPIPE
+  SIGALRM
+  SIGTERM
+  SIGCHLD
+  SIGCONT
+  SIGSTOP
+  SIGTSTP
+  SIGTTIN
+  SIGTTOU
+  SIGURG
+  SIGXCPU
+  SIGXFSZ
+  SIGVTALRM
+  SIGPROF
+  SIGWINCH
+  SIGIO
+  SIGSYS
+
+  SIG_BLOCK
+  SIG_UNBLOCK
+  SIG_SETMASK)
 
 (cond-expand
   (linux
-   (extern SIGIOT SIGSTKFLT SIGPOLL SIGPWR SIGRTMIN SIGRTMAX))
+   (def-C-const*
+     SIGIOT
+     SIGSTKFLT
+     SIGPOLL
+     SIGPWR
+     SIGRTMIN
+     SIGRTMAX))
   (bsd
-   (extern SIGEMT SIGINFO NSIG)))
+   (def-C-const*
+     SIGEMT
+     SIGINFO
+     NSIG)))
 
 (cond-expand
   (openbsd
-   (extern SIGTHR))
+   (def-C-const SIGTHR))
   (netbsd
-   (extern SIGPWR #;SIGRTMIN #;SIGRTMAX))
+   (def-C-const SIGPWR)
+   #;(def-C-const SIGRTMIN)
+   #;(def-C-const SIGRTMAX))
   (darwin
-   (extern SIGPOLL SIGIOT)))
+   (def-C-const SIGIOT)))
 
-(cond-expand
-  (linux
-   (begin-foreign
-     (define-cond-expand-feature linux)))
-  (bsd
-   (begin-foreign
-     (define-cond-expand-feature bsd))))
+(def-C-type/pointer sigset_t release: "ffi_free")
 
-(cond-expand
-  (openbsd
-   (begin-foreign
-     (define-cond-expand-feature openbsd)))
-  (netbsd
-   (begin-foreign
-     (define-cond-expand-feature netbsd)))
-  (freebsd
-   (begin-foreign
-     (define-cond-expand-feature freebsd)))
-  (darwin
-   (begin-foreign
-     (define-cond-expand-feature darwin))))
+(def-C-lambda (ffi-kill (pid   : int)
+                        (signo : int))
+  => int
+  "___return (___TRAP_ERRNO(kill(___arg1, ___arg2)));")
 
-(begin-ffi (_kill
-            _sigprocmask
-            make_sigset
-            sigemptyset
-            sigfillset
-            sigaddset
-            sigdelset
-            sigismember)
-  (c-declare "#include <sys/types.h>")
-  (c-declare "#include <signal.h>")
+(def-C-lambda (ffi-sigprocmask (how        : int)
+                               (sigset     : sigset_t*)
+                               (old-sigset : sigset_t*))
+  => int
+  "___return (___TRAP_ERRNO(sigprocmask(___arg1, ___arg2, ___arg3)));")
 
-  (namespace ("std/os/signal#"
-              SIGHUP SIGINT SIGQUIT SIGILL SIGTRAP SIGABRT SIGBUS
-              SIGFPE SIGKILL SIGUSR1 SIGSEGV SIGUSR2 SIGPIPE SIGALRM
-              SIGTERM SIGCHLD SIGCONT SIGSTOP SIGTSTP SIGTTIN SIGTTOU
-              SIGURG SIGXCPU SIGXFSZ SIGVTALRM SIGPROF SIGWINCH SIGIO
-              SIGSYS SIGSTKFLT SIGPOLL SIGPWR SIGIOT SIGRTMIN
-              SIGRTMAX SIGEMT SIGINFO NSIG SIGTHR SIGPWR
+(def-C-lambda ffi-make-sigset () sigset_t*
+  "___return ((sigset_t*)malloc(sizeof(sigset_t)));")
 
-              SIG_BLOCK SIG_UNBLOCK SIG_SETMASK
-
-              __kill
-              __sigprocmask))
-
-  (define-const SIGHUP)
-  (define-const SIGINT)
-  (define-const SIGQUIT)
-  (define-const SIGILL)
-  (define-const SIGTRAP)
-  (define-const SIGABRT)
-  (define-const SIGBUS)
-  (define-const SIGFPE)
-  (define-const SIGKILL)
-  (define-const SIGUSR1)
-  (define-const SIGSEGV)
-  (define-const SIGUSR2)
-  (define-const SIGPIPE)
-  (define-const SIGALRM)
-  (define-const SIGTERM)
-  (define-const SIGCHLD)
-  (define-const SIGCONT)
-  (define-const SIGSTOP)
-  (define-const SIGTSTP)
-  (define-const SIGTTIN)
-  (define-const SIGTTOU)
-  (define-const SIGURG)
-  (define-const SIGXCPU)
-  (define-const SIGXFSZ)
-  (define-const SIGVTALRM)
-  (define-const SIGPROF)
-  (define-const SIGWINCH)
-  (define-const SIGIO)
-  (define-const SIGSYS)
-
-  (define-const SIG_BLOCK)
-  (define-const SIG_UNBLOCK)
-  (define-const SIG_SETMASK)
-
-  (cond-expand
-    (linux
-     (define-const SIGIOT)
-     (define-const SIGSTKFLT)
-     (define-const SIGPOLL)
-     (define-const SIGPWR)
-     (define-const SIGRTMIN)
-     (define-const SIGRTMAX))
-    (bsd
-     (define-const SIGEMT)
-     (define-const SIGINFO)
-     (define-const NSIG))
-    (else ))
-
-  (cond-expand
-    (openbsd
-     (define-const SIGTHR))
-    (netbsd
-     (define-const SIGPWR)
-     #;(define-const SIGRTMIN)
-     #;(define-const SIGRTMAX))
-    (freebsd)
-    (darwin)
-    (linux)
-    (else))
-
-  (define-c-lambda __kill (int int) int
-    "kill")
-  (define-with-errno _kill __kill (pid signo))
-
-  (define-guard ffi-have-sigset
-    (c-define-type sigset_t "sigset_t"))
-  (define-guard ffi-have-sigset*
-    (c-define-type sigset_t*
-      (pointer "sigset_t" (sigset_t*) "ffi_free")))
-
-  (define-c-lambda __sigprocmask (int sigset_t* sigset_t*) int
-    "sigprocmask")
-  (define-with-errno _sigprocmask __sigprocmask (how sigset old-sigset))
-
-  (define-c-lambda make_sigset () sigset_t*
-    "___return ((sigset_t*) malloc (sizeof (sigset_t))); ")
-
-  (define-c-lambda sigemptyset (sigset_t*) int)
-  (define-c-lambda sigfillset (sigset_t*) int)
-  (define-c-lambda sigaddset (sigset_t* int) int)
-  (define-c-lambda sigdelset (sigset_t* int) int)
-  (define-c-lambda sigismember (sigset_t* int) int))
+(def-C-lambda ffi-sigemptyset (sigset_t*) int
+  "___return (___TRAP_ERRNO(sigemptyset(___arg1)));")
+(def-C-lambda ffi-sigfillset (sigset_t*) int
+  "___return (___TRAP_ERRNO(sigfillset(___arg1)));")
+(def-C-lambda ffi-sigaddset (sigset_t* int) int
+  "___return (___TRAP_ERRNO(sigaddset(___arg1, ___arg2)));")
+(def-C-lambda ffi-sigdelset (sigset_t* int) int
+  "___return (___TRAP_ERRNO(sigdelset(___arg1, ___arg2)));")
+(def-C-lambda ffi-sigismember (sigset_t* int) int
+  "___return (___TRAP_ERRNO(sigismember(___arg1, ___arg2)));")
 
 (def SIGMAX
   (cond-expand
     (linux
-     (+ SIGRTMAX 1))
+     (fx1+ SIGRTMAX))
     (bsd
      NSIG)
     (else #f)))

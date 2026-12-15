@@ -1,0 +1,11 @@
+#+TITLE: Markup languages
+#+EXPORT_FILE_NAME: ../../../doc/reference/std/markup/README.md
+#+OPTIONS: toc:nil
+
+* Markup Languages
+
+- [[file:xml.md][XML]]  :: typed XML trees, reader and writer
+- [[file:html.md][HTML]] :: typed HTML trees, reader and writer
+- [[file:tal.md][TAL]]  :: Template Attribute Language
+- [[file:djot.md][Djot]] :: Native semantic markup parser and HTML renderer
+- [[file:sxml/README.org][SXML]] :: the deprecated S-expression XML and HTML modules
