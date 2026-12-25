@@ -198,7 +198,7 @@ directly on each machine.
 
 ### Prepare the garden
 
-We copy the [garden example](https://git.cons.io/mighty-gerbils/gerbil/src/branch/v0.19-staging/src/tutorial/ensemble) into its own project.
+We copy the [garden example](https://git.cons.io/mighty-gerbils/gerbil/src/tag/v0.19/src/tutorial/ensemble) into its own project.
 On our LAN, the workstation running `dev` is `thinker0.lan`. The production
 machine running `site` is `spark.lan` (or simply `spark`). On another LAN,
 set the hostname in `dev.ss` and `site.ss` to the DNS name of each machine.

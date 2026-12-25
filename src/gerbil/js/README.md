@@ -31,8 +31,9 @@ pnpm test
 
 The major and minor version are those of Gambit or Gerbil. The patch is their patch times
 100, plus the number of our own releases since. So for Gambit 4.9.8, gambit-scheme is
-4.9.800, then 4.9.801 and so on, and for Gambit 4.9.9 it is 4.9.900. While a version of
-Gerbil isn't released yet, gerbil-scheme is a prerelease of it, such as 0.19.0-dev.0.
+4.9.800, then 4.9.801 and so on, and for Gambit 4.9.9 it is 4.9.900. For Gerbil v0.19, the
+corresponding release version of `gerbil-scheme` is `0.19.0`. Development
+builds carry a prerelease suffix, as in `0.19.0-dev.0`.
 
 gerbil-scheme needs the exact gambit-scheme that is built with it, as compiled code only
 runs with the same version of Gambit. The loaders work with any and have versions of their

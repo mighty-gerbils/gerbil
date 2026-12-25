@@ -14,7 +14,7 @@ reads `/posts` to display recent observations and posts the contents of a
 text box to the same URL. We can exercise the entire application with
 `curl` before opening a browser.
 
-We copy the [example project](https://git.cons.io/mighty-gerbils/gerbil/src/branch/v0.19-staging/src/tutorial/httpd) into its own
+We copy the [example project](https://git.cons.io/mighty-gerbils/gerbil/src/tag/v0.19/src/tutorial/httpd) into its own
 directory and work there throughout the tutorial. We use a Gerbil
 installation, rootless Podman with pasta networking, `setsid` (from util-linux), and curl. We keep the database and HTTP worker in separate
 terminals so we can see their output and stop either one.

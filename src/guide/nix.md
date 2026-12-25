@@ -1,13 +1,12 @@
 # Gerbil with Nix
 
-For the development tree, use a Nix shell to supply the native tools
-and libraries. The Gerbil checkout selects the matching Gambit revision
-during configuration. This keeps the compiler and runtime in sync when
-you switch branches.
+Use a Nix shell to supply the native tools and libraries for a Gerbil
+source build. The v0.19 source archive includes the matching Gambit
+revision. In a Git checkout, `./configure` fetches that revision for you.
 
 ## A development shell
 
-Run this in a checkout with `nixpkgs` on your Nix search path.
+Run this in the Gerbil source directory with `nixpkgs` on your Nix search path.
 
 ```sh
 nix-shell -p bash git gnumake gcc pkg-config openssl zlib sqlite

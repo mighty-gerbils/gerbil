@@ -1,4 +1,312 @@
-# Gerbil Release Notes
+# Gerbil Changelog
+
+## Gerbil v0.19, Benko
+
+December 26, 2026
+
+See the [release notes](src/release-notes/v0.19.md) for highlights, examples and migration advice.
+
+### Gerbil pull requests
+
+These changes landed on `v0.19-staging`. Credits follow the author of each pull request
+and the co-authors named in its commit. Pull requests merged into an integration branch
+are listed separately below.
+
+| PR | Description | Author | Co-authors |
+| --- | --- | --- | --- |
+| [#1393](https://github.com/mighty-gerbils/gerbil/pull/1393) | Start the v0.19 development line with the logging and runtime rework. | @vyzo | @fare |
+| [#1431](https://git.cons.io/mighty-gerbils/gerbil/pulls/1431) | Reorganize the source tree and bring up `gxtest`. | @vyzo | @fare |
+| [#1432](https://git.cons.io/mighty-gerbils/gerbil/pulls/1432) | Introduce the new `:std/format` library. | @vyzo | — |
+| [#1433](https://git.cons.io/mighty-gerbils/gerbil/pulls/1433) | Improve abstract evaluation of lifted contract checks. | @vyzo | — |
+| [#1434](https://git.cons.io/mighty-gerbils/gerbil/pulls/1434) | Implement formatted output through the generic serialization protocol. | @vyzo | — |
+| [#1435](https://git.cons.io/mighty-gerbils/gerbil/pulls/1435) | Add the format reader and generic deserializer. | @vyzo | — |
+| [#1440](https://git.cons.io/mighty-gerbils/gerbil/pulls/1440) | Add a binary representation for serialized Gerbil values. | @vyzo | — |
+| [#1442](https://git.cons.io/mighty-gerbils/gerbil/pulls/1442) | Remove quadratic work from serialization. | @vyzo | — |
+| [#1443](https://git.cons.io/mighty-gerbils/gerbil/pulls/1443) | Connect the new I/O interfaces to system devices. | @vyzo | — |
+| [#1447](https://git.cons.io/mighty-gerbils/gerbil/pulls/1447) | Include `<string.h>` for socket address and option code that calls `memcpy`. | @HMarcien | — |
+| [#1448](https://git.cons.io/mighty-gerbils/gerbil/pulls/1448) | Export `FD_CLOEXEC` for FreeBSD builds. | @HMarcien | — |
+| [#1446](https://git.cons.io/mighty-gerbils/gerbil/pulls/1446) | Port the TLS library to the new I/O interfaces. | @vyzo | @fare |
+| [#1451](https://git.cons.io/mighty-gerbils/gerbil/pulls/1451) | Port the HTTP client. | @vyzo | — |
+| [#1455](https://git.cons.io/mighty-gerbils/gerbil/pulls/1455) | Correct URL parsing and add regression tests. | @HMarcien | — |
+| [#1456](https://git.cons.io/mighty-gerbils/gerbil/pulls/1456) | Recognize fresh identifiers for optional and keyword lambdas during bootstrap. | @vyzo | — |
+| [#1457](https://git.cons.io/mighty-gerbils/gerbil/pulls/1457) | Regenerate the bootstrap after the identifier fix. | @vyzo | — |
+| [#1454](https://git.cons.io/mighty-gerbils/gerbil/pulls/1454) | Port the HTTP server. | @vyzo | — |
+| [#1458](https://git.cons.io/mighty-gerbils/gerbil/pulls/1458) | Expand the libcrypto bindings for ciphers, digests, HMAC and key derivation. | @vyzo | — |
+| [#1461](https://git.cons.io/mighty-gerbils/gerbil/pulls/1461) | Correct URI handling and add tests. | @HMarcien | — |
+| [#1463](https://git.cons.io/mighty-gerbils/gerbil/pulls/1463) | Make the server log available to each HTTP request. | @vyzo | — |
+| [#1464](https://git.cons.io/mighty-gerbils/gerbil/pulls/1464) | Allocate the URI conversion buffer directly. | @HMarcien | — |
+| [#1465](https://git.cons.io/mighty-gerbils/gerbil/pulls/1465) | Correct the buffer name in the URI implementation. | @HMarcien | — |
+| [#1468](https://git.cons.io/mighty-gerbils/gerbil/pulls/1468) | Add the database interface and port the SQLite driver. | @vyzo | — |
+| [#1467](https://git.cons.io/mighty-gerbils/gerbil/pulls/1467) | Implement C4 linearization and its supporting procedures. | @fare | — |
+| [#1470](https://git.cons.io/mighty-gerbils/gerbil/pulls/1470) | Fix core contracts, the object system and tables, and add the checkout’s `run.sh`. | @fare | — |
+| [#1473](https://git.cons.io/mighty-gerbils/gerbil/pulls/1473) | Reimplement quasiquotation. | @fare | — |
+| [#1459](https://git.cons.io/mighty-gerbils/gerbil/pulls/1459) | Introduce Gerbil Ensembles. | @vyzo | @fare |
+| [#1469](https://git.cons.io/mighty-gerbils/gerbil/pulls/1469) | Implement JSON encoding and decoding. | @fare | @vyzo |
+| [#1475](https://git.cons.io/mighty-gerbils/gerbil/pulls/1475) | Port more of the standard library, including Base58, CSV and Protobuf. | @fare | @vyzo, @jay |
+| [#1480](https://git.cons.io/mighty-gerbils/gerbil/pulls/1480) | Add repository instructions for coding agents. | @vyzo | — |
+| [#1477](https://git.cons.io/mighty-gerbils/gerbil/pulls/1477) | Register logging sources created after logger initialization. | @jay | — |
+| [#1478](https://git.cons.io/mighty-gerbils/gerbil/pulls/1478) | Correct HTTP server startup and shutdown. | @jay | — |
+| [#1481](https://git.cons.io/mighty-gerbils/gerbil/pulls/1481) | Port WebSockets. | @vyzo | — |
+| [#1482](https://git.cons.io/mighty-gerbils/gerbil/pulls/1482) | Port UTF-16 and UTF-32 codecs. | @jay | — |
+| [#1483](https://git.cons.io/mighty-gerbils/gerbil/pulls/1483) | Port the actor primitives and PostgreSQL driver. | @vyzo | — |
+| [#1487](https://git.cons.io/mighty-gerbils/gerbil/pulls/1487) | Document the contribution policy for LLM-assisted work. | @vyzo | — |
+| [#1484](https://git.cons.io/mighty-gerbils/gerbil/pulls/1484) | Port operating system signal handling. | @jay | — |
+| [#1485](https://git.cons.io/mighty-gerbils/gerbil/pulls/1485) | Port the remaining `:std/os` modules. | @vyzo | — |
+| [#1486](https://git.cons.io/mighty-gerbils/gerbil/pulls/1486) | Port `:std/instance`, remote evaluation, S3 and SMTP. | @vyzo | — |
+| [#1488](https://git.cons.io/mighty-gerbils/gerbil/pulls/1488) | Port the `gxtags` source indexer. | @jay | — |
+| [#1494](https://git.cons.io/mighty-gerbils/gerbil/pulls/1494) | Recheck dependency freshness during incremental builds. | @vyzo | — |
+| [#1492](https://git.cons.io/mighty-gerbils/gerbil/pulls/1492) | Fix signal initialization, argument bounds and kqueue declarations. | @jay | — |
+| [#1495](https://git.cons.io/mighty-gerbils/gerbil/pulls/1495) | Update the vendored Gambit tree and adapt Gerbil to it. Later superseded by the submodule. | @fare | — |
+| [#1497](https://git.cons.io/mighty-gerbils/gerbil/pulls/1497) | Correct the Gambit submodule revision. | @jay | — |
+| [#1496](https://git.cons.io/mighty-gerbils/gerbil/pulls/1496) | Add native support for nullable types. | @vyzo | — |
+| [#1499](https://git.cons.io/mighty-gerbils/gerbil/pulls/1499) | Add HTTP/1.1 conformance tests and a server benchmark. | @jay | — |
+| [#1498](https://git.cons.io/mighty-gerbils/gerbil/pulls/1498) | Restore release manifests. | @fare | — |
+| [#1501](https://git.cons.io/mighty-gerbils/gerbil/pulls/1501) | Document repository-wide editing and build procedures. | @vyzo | — |
+| [#1500](https://git.cons.io/mighty-gerbils/gerbil/pulls/1500) | Correct optimizer reasoning about disjoint types. | @vyzo | — |
+| [#1503](https://git.cons.io/mighty-gerbils/gerbil/pulls/1503) | Validate HTTP request lines, headers and framing, and distinguish malformed requests from handler errors. | @jay | — |
+| [#1506](https://git.cons.io/mighty-gerbils/gerbil/pulls/1506) | Fix variadic interface signatures and `interface-out` exports. | @vyzo | — |
+| [#1505](https://git.cons.io/mighty-gerbils/gerbil/pulls/1505) | Add Pi MCP configuration and setup instructions. | @vyzo | — |
+| [#1493](https://git.cons.io/mighty-gerbils/gerbil/pulls/1493) | Implement networking for Ensembles. | @vyzo | — |
+| [#1510](https://git.cons.io/mighty-gerbils/gerbil/pulls/1510) | Select the Gambit fork’s `gerbil-patches` branch. | @vyzo | — |
+| [#1509](https://git.cons.io/mighty-gerbils/gerbil/pulls/1509) | Add a Djot parser and renderer. | @jay | — |
+| [#1511](https://git.cons.io/mighty-gerbils/gerbil/pulls/1511) | Update Gambit to inline explicit internal primitives in safe code. | @vyzo | — |
+| [#1513](https://git.cons.io/mighty-gerbils/gerbil/pulls/1513) | Preserve `append-map` order and fix channel deadlines, package handling and library builds. | @jay | — |
+| [#1517](https://git.cons.io/mighty-gerbils/gerbil/pulls/1517) | Pick up the upstream stack overflow recovery fix. | @vyzo | — |
+| [#1518](https://git.cons.io/mighty-gerbils/gerbil/pulls/1518) | Update Gambit for direct POSIX process devices. | @vyzo | — |
+| [#1515](https://git.cons.io/mighty-gerbils/gerbil/pulls/1515) | Add typed XML and HTML nodes and deprecate SXML. | @jay | @vyzo |
+| [#1526](https://git.cons.io/mighty-gerbils/gerbil/pulls/1526) | Add a bounded shell-style glob matcher. | @fare | — |
+| [#1532](https://git.cons.io/mighty-gerbils/gerbil/pulls/1532) | Extract `gxexec` and native process supervision from Ensemble. | @vyzo | — |
+| [#1523](https://git.cons.io/mighty-gerbils/gerbil/pulls/1523) | Add lenient Base32 decoding. | @fare | — |
+| [#1525](https://git.cons.io/mighty-gerbils/gerbil/pulls/1525) | Bring the option type from gerbil-utils into the standard library. | @fare | — |
+| [#1531](https://git.cons.io/mighty-gerbils/gerbil/pulls/1531) | Let `gxtest` isolate modules and run them in parallel. | @vyzo | — |
+| [#1534](https://git.cons.io/mighty-gerbils/gerbil/pulls/1534) | Fix CSV parsing and update the tests and reference. | @fare | — |
+| [#1522](https://git.cons.io/mighty-gerbils/gerbil/pulls/1522) | Extend command-line option parsing and update the CLI modules. | @fare | @vyzo |
+| [#1533](https://git.cons.io/mighty-gerbils/gerbil/pulls/1533) | Add `:std/shell` for pipelines and Gerbil port handlers. | @vyzo | — |
+| [#1528](https://git.cons.io/mighty-gerbils/gerbil/pulls/1528) | Make multicall fallback opt-in and report the recognized command path. | @fare | — |
+| [#1551](https://git.cons.io/mighty-gerbils/gerbil/pulls/1551) | Use Gambit’s setter for a script language’s readtable. | @vyzo | — |
+| [#1530](https://git.cons.io/mighty-gerbils/gerbil/pulls/1530) | Compile Gerbil source modules in parallel in `:std/make`. | @vyzo | — |
+| [#1572](https://git.cons.io/mighty-gerbils/gerbil/pulls/1572) | Match the configured Gambit revision to the readtable update. | @fare | — |
+| [#1571](https://git.cons.io/mighty-gerbils/gerbil/pulls/1571) | Retry interrupted wakeups and child error writes in `gxexec`. | @fare | — |
+| [#1552](https://git.cons.io/mighty-gerbils/gerbil/pulls/1552) | Extend primality testing and correct edge cases. | @fare | — |
+| [#1507](https://git.cons.io/mighty-gerbils/gerbil/pulls/1507) | Introduce Typed Gerbil, parametric types, dotted access, contract verification and type-directed optimization. | @vyzo | @drewc |
+| [#1601](https://git.cons.io/mighty-gerbils/gerbil/pulls/1601) | Preserve evidence about fresh lists across multiple-value expressions. | @vyzo | — |
+| [#1502](https://git.cons.io/mighty-gerbils/gerbil/pulls/1502) | Add Ensemble Hosts, services, deployment and administration. | @vyzo | — |
+| [#1594](https://git.cons.io/mighty-gerbils/gerbil/pulls/1594) | Fix `take-while`, `unique` and multi-argument `atom-swap!`. | @drewc | — |
+| [#1595](https://git.cons.io/mighty-gerbils/gerbil/pulls/1595) | Require byte ports for `read-u8vector` and `write-u8vector`. | @drewc | — |
+| [#1593](https://git.cons.io/mighty-gerbils/gerbil/pulls/1593) | Update the reference for format directives, JSON and relocated utility modules. | @drewc | — |
+| [#1592](https://git.cons.io/mighty-gerbils/gerbil/pulls/1592) | Add the JavaScript target to the runtime, expander and compiler. | @drewc | @vyzo |
+| [#1596](https://git.cons.io/mighty-gerbils/gerbil/pulls/1596) | Add the JavaScript build, npm packages, browser REPL and standard library support. | @drewc | — |
+| [#1597](https://git.cons.io/mighty-gerbils/gerbil/pulls/1597) | Add monads and parser combinators. | @drewc | — |
+| [#1598](https://git.cons.io/mighty-gerbils/gerbil/pulls/1598) | Introduce a shared markup model and a Markdown parser. | @drewc | — |
+| [#1599](https://git.cons.io/mighty-gerbils/gerbil/pulls/1599) | Add `#lang :javascript` and an ECMAScript 2026 parser. | @drewc | — |
+| [#1604](https://git.cons.io/mighty-gerbils/gerbil/pulls/1604) | Document `unique`, `take-while` and `take-until`. | @drewc | — |
+| [#1606](https://git.cons.io/mighty-gerbils/gerbil/pulls/1606) | Support typed definitions at nested prompts. | @drewc | — |
+| [#1605](https://git.cons.io/mighty-gerbils/gerbil/pulls/1605) | Parse Texinfo and document the Gambit primitives exported by Gerbil. | @drewc | — |
+| [#1607](https://git.cons.io/mighty-gerbils/gerbil/pulls/1607) | Keep linker diagnostics out of the Ensemble server readiness pipe. | @drewc | — |
+| [#1609](https://git.cons.io/mighty-gerbils/gerbil/pulls/1609) | Declare the string result of both `create-temporary-directory` arities. | @vyzo | — |
+| [#1616](https://git.cons.io/mighty-gerbils/gerbil/pulls/1616) | Restore `C-initialize` and preserve the order of C fragments. | @drewc | — |
+| [#1614](https://git.cons.io/mighty-gerbils/gerbil/pulls/1614) | Compile embedded JavaScript in `:std/js` without `eval`. | @drewc | — |
+| [#1615](https://git.cons.io/mighty-gerbils/gerbil/pulls/1615) | Run scrypt jobs on a native worker pool. | @drewc | — |
+| [#1611](https://git.cons.io/mighty-gerbils/gerbil/pulls/1611) | Correct thread priority signatures and remove unbound exports. | @vyzo | — |
+| [#1612](https://git.cons.io/mighty-gerbils/gerbil/pulls/1612) | Remove the obsolete R7RS interactive initializer. | @vyzo | — |
+| [#1618](https://git.cons.io/mighty-gerbils/gerbil/pulls/1618) | Use structural list contracts and declare multiple-value results. | @vyzo | — |
+| [#1617](https://git.cons.io/mighty-gerbils/gerbil/pulls/1617) | Test cleanup of descriptors and input buffers when an scrypt job fails. | @drewc | — |
+| [#1619](https://git.cons.io/mighty-gerbils/gerbil/pulls/1619) | Guard Linux-specific cgroup setup in the process library. | @vyzo | — |
+| [#1620](https://git.cons.io/mighty-gerbils/gerbil/pulls/1620) | Type native integer reads from byte vectors on the JavaScript target. | @drewc | — |
+| [#1600](https://git.cons.io/mighty-gerbils/gerbil/pulls/1600) | Rebuild the documentation site in Gerbil with a browser REPL, new guides, tutorials and reference pages. | @drewc | @vyzo |
+| [#1613](https://git.cons.io/mighty-gerbils/gerbil/pulls/1613) | Port the thread diagnostics and retire the v0.19 work-in-progress tree. | @vyzo | — |
+| [#1624](https://git.cons.io/mighty-gerbils/gerbil/pulls/1624) | Preserve the launcher’s CPU affinity when starting Gambit. | @vyzo | — |
+| [#1621](https://git.cons.io/mighty-gerbils/gerbil/pulls/1621) | Return HTTP 414 or 431 for oversized requests and preserve URLs inside query strings. | @drewc | — |
+| [#1622](https://git.cons.io/mighty-gerbils/gerbil/pulls/1622) | Add HTTP idle timeouts, an access log and configurable parsing leniencies. | @drewc | — |
+| [#1623](https://git.cons.io/mighty-gerbils/gerbil/pulls/1623) | Support per-context TLS server names and certificate chains. | @drewc | — |
+| [#1625](https://git.cons.io/mighty-gerbils/gerbil/pulls/1625) | Check standard library reference signatures against the source and fill gaps. | @drewc | — |
+| [#1626](https://git.cons.io/mighty-gerbils/gerbil/pulls/1626) | Add an HTTP reverse proxy and response relay. | @drewc | — |
+| [#1627](https://git.cons.io/mighty-gerbils/gerbil/pulls/1627) | Correct foreign contracts, copy bounds and resource handling. | @drewc | — |
+| [#1630](https://git.cons.io/mighty-gerbils/gerbil/pulls/1630) | Add the non-backtracking `rx` engine and use it in standard library parsers. | @drewc | — |
+| [#1632](https://git.cons.io/mighty-gerbils/gerbil/pulls/1632) | Support explicit SHAKE output lengths. | @drewc | — |
+| [#1634](https://git.cons.io/mighty-gerbils/gerbil/pulls/1634) | Check digest availability by initializing the digest. | @drewc | — |
+| [#1636](https://git.cons.io/mighty-gerbils/gerbil/pulls/1636) | Open the Ensemble client profile book read-only. | @drewc | — |
+| [#1637](https://git.cons.io/mighty-gerbils/gerbil/pulls/1637) | Fix Markdown footnotes, HTML block detection and task lists. | @drewc | — |
+| [#1548](https://git.cons.io/mighty-gerbils/gerbil/pulls/1548) | Fix Darwin socket, process and byte-order handling and add macOS CI. Applied in [`5fc907d51`](https://git.cons.io/mighty-gerbils/gerbil/commit/5fc907d5173d88b9430f730e35e9f2746369a938). | @guangtao | — |
+| [#1638](https://git.cons.io/mighty-gerbils/gerbil/pulls/1638) | Add string and line diffs and unified patches. | @drewc | — |
+| [#1639](https://git.cons.io/mighty-gerbils/gerbil/pulls/1639) | Report the file and SQLite diagnostic when opening a database fails. | @drewc | — |
+| [#1640](https://git.cons.io/mighty-gerbils/gerbil/pulls/1640) | Return status 1 for an unknown multicall command. | @drewc | — |
+| [#1642](https://git.cons.io/mighty-gerbils/gerbil/pulls/1642) | Check extension method signatures and correct reference entries. | @drewc | — |
+| [#1643](https://git.cons.io/mighty-gerbils/gerbil/pulls/1643) | Size floating-point formatting buffers and reject oversized fields. | @drewc | — |
+| [#1628](https://git.cons.io/mighty-gerbils/gerbil/pulls/1628) | Add file-backed shared memory and atomic operations. | @drewc | — |
+| [#1631](https://git.cons.io/mighty-gerbils/gerbil/pulls/1631) | Add libinjection detection and generated tables for the HTTP firewall. | @drewc | — |
+| [#1633](https://git.cons.io/mighty-gerbils/gerbil/pulls/1633) | Implement a SecLang web application firewall. | @drewc | — |
+| [#1635](https://git.cons.io/mighty-gerbils/gerbil/pulls/1635) | Add an opt-in firewall handler and preserve the original HTTP request target. | @drewc | — |
+| [#1646](https://git.cons.io/mighty-gerbils/gerbil/pulls/1646) | Pick up the Gambit heap pointer fix for foreign calls that can trigger collection. | @vyzo | — |
+| [#1651](https://git.cons.io/mighty-gerbils/gerbil/pulls/1651) | Document the default XOF output length and digest availability. | @drewc | — |
+| [#1652](https://git.cons.io/mighty-gerbils/gerbil/pulls/1652) | Normalize single-member unions in documented signatures. | @drewc | — |
+| [#1654](https://git.cons.io/mighty-gerbils/gerbil/pulls/1654) | Make the firewall examples self-contained. | @drewc | — |
+| [#1655](https://git.cons.io/mighty-gerbils/gerbil/pulls/1655) | Return void from public hash table mutators and `hash-for-each`. | @drewc | — |
+| [#1656](https://git.cons.io/mighty-gerbils/gerbil/pulls/1656) | Resolve TAL’s default output port when rendering. | @drewc | — |
+| [#1647](https://git.cons.io/mighty-gerbils/gerbil/pulls/1647) | Avoid passing user compiler options and the inlining override to synthetic type sections. | @guangtao | — |
+| [#1649](https://git.cons.io/mighty-gerbils/gerbil/pulls/1649) | Prioritize critical dependencies and share worker slots with native build jobs. | @guangtao | — |
+| [#1658](https://git.cons.io/mighty-gerbils/gerbil/pulls/1658) | Update Gambit for decimal conversion on x86-64. | @vyzo | — |
+| [#1708](https://git.cons.io/mighty-gerbils/gerbil/pulls/1708) | Enable split C entry points on supported x86-64 Linux builds. | @vyzo | — |
+| [#1657](https://git.cons.io/mighty-gerbils/gerbil/pulls/1657) | Reduce HTTP worker memory use, speed up JSON, Markdown and regular expression captures, and move pregexp out of tree. | @vyzo | — |
+| [#1709](https://git.cons.io/mighty-gerbils/gerbil/pulls/1709) | Fix bootstrapping from an older Gambit header with split C entries. | @vyzo | — |
+| [#1716](https://git.cons.io/mighty-gerbils/gerbil/pulls/1716) | Make bootstrap generation reproducible. | @vyzo | — |
+| [#1697](https://git.cons.io/mighty-gerbils/gerbil/pulls/1697) | Show how to run a project entry point directly from source. | @drewc | — |
+| [#1707](https://git.cons.io/mighty-gerbils/gerbil/pulls/1707) | Document the Scheme forms of compiler commands. | @drewc | — |
+| [#1705](https://git.cons.io/mighty-gerbils/gerbil/pulls/1705) | Improve configuration diagnostics for source trees missing Git metadata or Gambit. | @drewc | — |
+| [#1704](https://git.cons.io/mighty-gerbils/gerbil/pulls/1704) | Print complete progress lines during parallel builds. | @drewc | — |
+| [#1682](https://git.cons.io/mighty-gerbils/gerbil/pulls/1682) | Accept an empty `(import)` in the interpreter. | @drewc | — |
+| [#1664](https://git.cons.io/mighty-gerbils/gerbil/pulls/1664) | Define the OpenSSL key release helper only once across crypto and TLS. | @drewc | — |
+| [#1661](https://git.cons.io/mighty-gerbils/gerbil/pulls/1661) | Report a missing TLS context as an error. | @drewc | — |
+| [#1694](https://git.cons.io/mighty-gerbils/gerbil/pulls/1694) | Accept empty input in `encrypt-update!` and `decrypt-update!`. | @drewc | — |
+| [#1691](https://git.cons.io/mighty-gerbils/gerbil/pulls/1691) | Report option value parser failures as usage errors. | @drewc | — |
+| [#1669](https://git.cons.io/mighty-gerbils/gerbil/pulls/1669) | Read across HTTP chunk boundaries when a caller requests more data. | @drewc | — |
+| [#1671](https://git.cons.io/mighty-gerbils/gerbil/pulls/1671) | Represent HTTP firewall handler IDs in hexadecimal for JavaScript. | @drewc | — |
+| [#1680](https://git.cons.io/mighty-gerbils/gerbil/pulls/1680) | Handle Windows paths with more than 8,192 segments in the firewall. | @drewc | — |
+| [#1641](https://git.cons.io/mighty-gerbils/gerbil/pulls/1641) | Perform TLS handshakes in connection threads so the listener can keep accepting. | @drewc | — |
+| [#1629](https://git.cons.io/mighty-gerbils/gerbil/pulls/1629) | Add HTTP rate limiting and bans with optional shared state across workers. | @drewc | — |
+| [#1717](https://git.cons.io/mighty-gerbils/gerbil/pulls/1717) | Preserve per-module C compiler options in whole-program builds. | @vyzo | — |
+| [#1718](https://git.cons.io/mighty-gerbils/gerbil/pulls/1718) | Preserve tail calls through split and grouped C entry wrappers. | @vyzo | — |
+| [#1700](https://git.cons.io/mighty-gerbils/gerbil/pulls/1700) | Handle a TLS client disconnect during a proxied response quietly. | @drewc | — |
+| [#1672](https://git.cons.io/mighty-gerbils/gerbil/pulls/1672) | Restrict package names to the package root. | @drewc | — |
+| [#1677](https://git.cons.io/mighty-gerbils/gerbil/pulls/1677) | Identify the dependency whose manifest is missing. | @drewc | — |
+| [#1695](https://git.cons.io/mighty-gerbils/gerbil/pulls/1695) | Run non-executable package build scripts through `gxi`. | @drewc | — |
+| [#1713](https://git.cons.io/mighty-gerbils/gerbil/pulls/1713) | Build packages outside Git checkouts. | @drewc | — |
+| [#1676](https://git.cons.io/mighty-gerbils/gerbil/pulls/1676) | Link with the C compiler selected when configuring Gambit. | @drewc | — |
+| [#1674](https://git.cons.io/mighty-gerbils/gerbil/pulls/1674) | Honor configured linker flags when building executables. | @drewc | — |
+| [#1715](https://git.cons.io/mighty-gerbils/gerbil/pulls/1715) | Keep intermediate files out of the executable output directory. | @drewc | — |
+| [#1645](https://git.cons.io/mighty-gerbils/gerbil/pulls/1645) | Wait for nonblocking socket connections to finish after interrupted waits. | @guangtao | — |
+| [#1648](https://git.cons.io/mighty-gerbils/gerbil/pulls/1648) | Reduce GCC memory use when compiling generated C by disabling macro expansion tracking where supported. | @guangtao | — |
+| [#1670](https://git.cons.io/mighty-gerbils/gerbil/pulls/1670) | Show reference documentation in the REPL with `,h` and `(help id)`. | @drewc | — |
+| [#1706](https://git.cons.io/mighty-gerbils/gerbil/pulls/1706) | Match quoted data inside quasiquoted patterns. | @drewc | — |
+| [#1701](https://git.cons.io/mighty-gerbils/gerbil/pulls/1701) | Compile nested modules whose names are marked identifiers. | @drewc | — |
+| [#1703](https://git.cons.io/mighty-gerbils/gerbil/pulls/1703) | Resolve extensionless string imports using the library path rules. | @drewc | — |
+| [#1696](https://git.cons.io/mighty-gerbils/gerbil/pulls/1696) | Support rest arguments in interpreted `let-values` bindings. | @drewc | — |
+| [#1663](https://git.cons.io/mighty-gerbils/gerbil/pulls/1663) | Bring Gambit’s Scheme infix syntax to Gerbil with an explicit import of `:std/six`. | @drewc | — |
+| [#1667](https://git.cons.io/mighty-gerbils/gerbil/pulls/1667) | Infer constructor signatures from initializer methods and check calls against them. | @drewc | @vyzo |
+| [#1725](https://git.cons.io/mighty-gerbils/gerbil/pulls/1725) | Allow packages to add modules under `:std` and protect distribution modules at link time. | @vyzo | @guangtao, @drewc |
+| [#1726](https://git.cons.io/mighty-gerbils/gerbil/pulls/1726) | Parse long Markdown texts in linear time. | @drewc | @vyzo |
+| [#1673](https://git.cons.io/mighty-gerbils/gerbil/pulls/1673) | Preserve regular files when updating version symlinks during installation. | @drewc | @vyzo |
+| [#1687](https://git.cons.io/mighty-gerbils/gerbil/pulls/1687) | Accept the BSD forms of IPv4 addresses with `inet-aton`. | @drewc | @vyzo |
+| [#1688](https://git.cons.io/mighty-gerbils/gerbil/pulls/1688) | Limit log retention by age and tolerate externally removed log files. | @drewc | @vyzo |
+| [#1730](https://git.cons.io/mighty-gerbils/gerbil/pulls/1730) | Narrow the I/O dependencies of the I/O and markup libraries. | @drewc | — |
+| [#1720](https://git.cons.io/mighty-gerbils/gerbil/pulls/1720) | Resolve interface extensions by binding and expose table operations as dotted calls on `Table` instances. | @vyzo | — |
+| [#1738](https://git.cons.io/mighty-gerbils/gerbil/pulls/1738) | Update Gambit to preserve the effects of inline host expressions whose results are discarded. | @vyzo | — |
+| [#1734](https://git.cons.io/mighty-gerbils/gerbil/pulls/1734) | Pass keyword literals as values to extensions without keyword parameters. | @drewc | @vyzo |
+| [#1733](https://git.cons.io/mighty-gerbils/gerbil/pulls/1733) | Keep macro phases out of JavaScript runtime modules. | @drewc | — |
+| [#1731](https://git.cons.io/mighty-gerbils/gerbil/pulls/1731) | Check required slots in custom constructors and add scoped warning pragmas. | @vyzo | @drewc |
+| [#1728](https://git.cons.io/mighty-gerbils/gerbil/pulls/1728) | Document how `:init!` determines the constructor signature. | @drewc | — |
+| [#1739](https://git.cons.io/mighty-gerbils/gerbil/pulls/1739) | Fix the macOS build and produce self-contained source tarballs that build without Git. | @drewc | — |
+| [#1678](https://git.cons.io/mighty-gerbils/gerbil/pulls/1678) | Honor caller-supplied HTTP headers in place of client defaults. | @drewc | @vyzo |
+| [#1679](https://git.cons.io/mighty-gerbils/gerbil/pulls/1679) | Strip credentials and cookies on cross-origin HTTP redirects. | @drewc | @vyzo |
+| [#1662](https://git.cons.io/mighty-gerbils/gerbil/pulls/1662) | Read and write Gambit records through the serialization and format libraries. | @drewc | @vyzo |
+| [#1666](https://git.cons.io/mighty-gerbils/gerbil/pulls/1666) | Verify the PostgreSQL server certificate by default when using TLS and accept a custom client context. | @drewc | — |
+| [#1737](https://git.cons.io/mighty-gerbils/gerbil/pulls/1737) | Add a navigation drawer for the documentation site on narrow screens. | @drewc | @vyzo |
+| [#1702](https://git.cons.io/mighty-gerbils/gerbil/pulls/1702) | Honor `gxpkg build -d` and `-r` and build packages in dependency order. | @drewc | @vyzo |
+| [#1714](https://git.cons.io/mighty-gerbils/gerbil/pulls/1714) | Record module linker options for executables built by `:std/make`. | @drewc | — |
+| [#1689](https://git.cons.io/mighty-gerbils/gerbil/pulls/1689) | Add CRC-32 and raw DEFLATE streams to the zlib library. | @drewc | — |
+| [#1685](https://git.cons.io/mighty-gerbils/gerbil/pulls/1685) | Allow an HTTP server to select a TLS context for each handshake. | @drewc | @vyzo |
+| [#1742](https://git.cons.io/mighty-gerbils/gerbil/pulls/1742) | Check Gerbil version ranges in package manifests and support opt-in community directory searches. | @vyzo | — |
+| [#1743](https://git.cons.io/mighty-gerbils/gerbil/pulls/1743) | NUL-terminate the UTF-8 input to `strptime`. | @vyzo | @fare |
+| [#1744](https://git.cons.io/mighty-gerbils/gerbil/pulls/1744) | Skip hygienic names when indexing wildcard exports with `gxtags`. | @vyzo | — |
+| [#1653](https://git.cons.io/mighty-gerbils/gerbil/pulls/1653) | Check standard library reference examples in the REPL. | @drewc | — |
+| [#1659](https://git.cons.io/mighty-gerbils/gerbil/pulls/1659) | Extend REPL example checks to the runtime and guide. | @drewc | — |
+| [#1683](https://git.cons.io/mighty-gerbils/gerbil/pulls/1683) | Link documented definitions to their source lines. | @drewc | @vyzo |
+| [#1745](https://git.cons.io/mighty-gerbils/gerbil/pulls/1745) | Add Homebrew formulae with bottle support and a MacPorts port. | @drewc | @vyzo |
+| [#1675](https://git.cons.io/mighty-gerbils/gerbil/pulls/1675) | Add `-no-fast-call` and a build-wide opt-out for reloading compiled callers during development. | @drewc | @vyzo |
+| [#1747](https://git.cons.io/mighty-gerbils/gerbil/pulls/1747) | Reuse indexed write checks and prove loop bounds for equality exits. | @vyzo | @guangtao |
+| [#1746](https://git.cons.io/mighty-gerbils/gerbil/pulls/1746) | Lower numeric predicates and unary flonum operations when their argument types are known. | @vyzo | @guangtao |
+| [#1684](https://git.cons.io/mighty-gerbils/gerbil/pulls/1684) | Use OpenSSL 3 APIs for HMAC, digest lookup and error reporting. | @drewc | — |
+| [#1692](https://git.cons.io/mighty-gerbils/gerbil/pulls/1692) | Support AES-GCM authentication tags and additional authenticated data. | @drewc | @vyzo |
+| [#1681](https://git.cons.io/mighty-gerbils/gerbil/pulls/1681) | Read S3 credentials and regions from AWS profiles. | @drewc | @vyzo |
+| [#1735](https://git.cons.io/mighty-gerbils/gerbil/pulls/1735) | Add lookaround, finite backreferences and repetition counts up to 10,000 to `:std/text/rx`. | @drewc | @vyzo |
+| [#1736](https://git.cons.io/mighty-gerbils/gerbil/pulls/1736) | Offer bounded backtracking for general backreferences in `:std/text/rx`. | @drewc | @vyzo |
+| [#1665](https://git.cons.io/mighty-gerbils/gerbil/pulls/1665) | Support SMTP authentication and implicit TLS. | @drewc | @vyzo |
+| [#1693](https://git.cons.io/mighty-gerbils/gerbil/pulls/1693) | Issue TLS certificates on demand for development and internal services. | @drewc | @vyzo |
+| [#1740](https://git.cons.io/mighty-gerbils/gerbil/pulls/1740) | Build and test Linux images and native packages for seven distributions with Podman or Docker. | @drewc | @vyzo |
+| [#1751](https://git.cons.io/mighty-gerbils/gerbil/pulls/1751) | Update CLI and logger error tests and give the proxy and rate-limit tests separate ports. | @vyzo | — |
+| [#1748](https://git.cons.io/mighty-gerbils/gerbil/pulls/1748) | Regenerate the portable bootstrap and verify that the compiler reproduces it byte for byte. | @vyzo | — |
+| [#1723](https://git.cons.io/mighty-gerbils/gerbil/pulls/1723) | Publish the Benko release notes, v0.18 porting guide and changelog. | @vyzo | @drewc |
+
+### Gerbil integration branches
+
+The first two changes landed on `v0.19-std`. The others landed on `v0.19-typed-gerbil` before it was squashed into staging.
+
+| PR | Description | Author | Co-authors |
+| --- | --- | --- | --- |
+| [#1476](https://git.cons.io/mighty-gerbils/gerbil/pulls/1476) | Terminate chunked HTTP responses with the complete final delimiter. | @jay | — |
+| [#1479](https://git.cons.io/mighty-gerbils/gerbil/pulls/1479) | Standardize destructive and copying queue iterators and add red-black tree key and value iterators. | @vyzo | — |
+| [#1578](https://git.cons.io/mighty-gerbils/gerbil/pulls/1578) | Fix serialization of long lists. | @drewc | — |
+| [#1580](https://git.cons.io/mighty-gerbils/gerbil/pulls/1580) | Allow calls through variables assigned a procedure after initialization. | @drewc | — |
+| [#1581](https://git.cons.io/mighty-gerbils/gerbil/pulls/1581) | Let mutually dependent result types converge during inference. | @drewc | — |
+| [#1582](https://git.cons.io/mighty-gerbils/gerbil/pulls/1582) | Add interpolated and tagged string templates. | @drewc | — |
+| [#1586](https://git.cons.io/mighty-gerbils/gerbil/pulls/1586) | Use Gambit’s byte type in FFI declarations for musl compatibility. | @drewc | — |
+| [#1588](https://git.cons.io/mighty-gerbils/gerbil/pulls/1588) | Lower keyword calls directly when the expander identifies a suitable entry. | @drewc | — |
+| [#1590](https://git.cons.io/mighty-gerbils/gerbil/pulls/1590) | Return the total byte count from generated Protobuf message writers. | @drewc | — |
+
+### Direct commits to Gerbil
+
+| Commit | Description | Author |
+| --- | --- | --- |
+| [`a717fe273`](https://git.cons.io/mighty-gerbils/gerbil/commit/a717fe2739d89fd186b8297684e4a00f741bd6fd) | Start v0.19 development. | @vyzo |
+| [`49505cb17`](https://git.cons.io/mighty-gerbils/gerbil/commit/49505cb17328a64dcf49ae683096e407b897804a) | Regenerate the bootstrap compiler. | @fare |
+| [`ccc0caaf6`](https://git.cons.io/mighty-gerbils/gerbil/commit/ccc0caaf68bd9b9e1d0e94708e4ae119a173b632) | Remove duplicate entries in the build specification. | @fare |
+| [`4a4d1a305`](https://git.cons.io/mighty-gerbils/gerbil/commit/4a4d1a3059824adf6319105bde496bef00d09834) | Restore a missing module to the standard library build. | @fare |
+| [`d8afcf5df`](https://git.cons.io/mighty-gerbils/gerbil/commit/d8afcf5dff552e748385aeb8e84e4b8c73d9f933) | Update the build script and Git exclusions. | @fare |
+| [`b2d2e8ab8`](https://git.cons.io/mighty-gerbils/gerbil/commit/b2d2e8ab8cebca28bce083096373aa223073bea5) | Use Gambit’s `(##greatest-fixnum)` in place of `##max-fixnum`. | @fare |
+| [`0a7dea15e`](https://git.cons.io/mighty-gerbils/gerbil/commit/0a7dea15e7f65d57362f01ea9671b607bf1d9abd) | Preserve opacity through class inheritance. | @fare |
+| [`819e665f5`](https://git.cons.io/mighty-gerbils/gerbil/commit/819e665f5f4be77e6de056b4d6d2f5101f50291c) | Refresh the bootstrap sources. | @fare |
+| [`2b4d4c83a`](https://git.cons.io/mighty-gerbils/gerbil/commit/2b4d4c83a0d708c05c476bc374b3c81ea5105598) | Remove the vendored Gambit sources ahead of the switch to a submodule. | @fare |
+| [`2817daa4f`](https://git.cons.io/mighty-gerbils/gerbil/commit/2817daa4fb531893efe13d9d78c8c5a67b4d21f6) | Pin the Gambit submodule to `dcd677c`. | @fare |
+| [`2f48c6417`](https://git.cons.io/mighty-gerbils/gerbil/commit/2f48c64173857854a532f9b17c22b9a9667e347e) | Require peer verification in mutual TLS contexts. | @drewc |
+| [`d43ac6c25`](https://git.cons.io/mighty-gerbils/gerbil/commit/d43ac6c25d39fa31d8693f32329cda922bddb3d7) | Index thread diagnostics and remove the obsolete archive exclusion from the documentation build. | @vyzo |
+| [`a1ff569ac`](https://git.cons.io/mighty-gerbils/gerbil/commit/a1ff569acc928fbf55ffe46394b08ba6438cb800) | Record split entry measurements and isolate the effect of link layout. | @vyzo |
+
+### Mighty Gerbils Gambit
+
+Gerbil pins the [fork](https://git.cons.io/mighty-gerbils/gambit/src/commit/05c60954211d6cde021e82f5341b6b05a967a8d6/gambit-patches/README.md)
+at [`05c609542`](https://git.cons.io/mighty-gerbils/gambit/commit/05c60954211d6cde021e82f5341b6b05a967a8d6). Each row records a change on `gerbil-patches`.
+A merged PR appears once, at its integration commit. Upstream syncs identify the
+Gambit revision they brought in.
+
+| Commit | PR or origin | Description | Author | Co-authors |
+| --- | --- | --- | --- | --- |
+| [`0d67c5fbe`](https://git.cons.io/mighty-gerbils/gambit/commit/0d67c5fbee88d26c32addaed8aea8c154695941e) | Direct | Inline explicitly requested internal primitives regardless of safety declarations. | @vyzo | — |
+| [`b3ff304f1`](https://git.cons.io/mighty-gerbils/gambit/commit/b3ff304f1bf49e58ead5f848dc81b3e0d4c75228) | Direct | Add POSIX process devices for native child launchers. | @vyzo | — |
+| [`a7a9034cf`](https://git.cons.io/mighty-gerbils/gambit/commit/a7a9034cf0ad5e672058719ae551d8d893d26288) | Direct | Let languages install their own readtable setup procedure. | @vyzo | — |
+| [`a5de6a72b`](https://git.cons.io/mighty-gerbils/gambit/commit/a5de6a72b98a37f53a53b6bcdbcb3ece59c7cf29) | Upstream sync | Merge Gambit through `f3cc78fb`. | @vyzo | — |
+| [`c9249526e`](https://git.cons.io/mighty-gerbils/gambit/commit/c9249526ed9ee9b6db51e410b7ca791e1d85fd77) | Direct | Tail-call known local C hosts and simplify returns in multiple-host builds. | @vyzo | — |
+| [`f8d6beaf4`](https://git.cons.io/mighty-gerbils/gambit/commit/f8d6beaf440b28ea5bc425cb3cdb89730ead72ac) | Direct | Reload the result register after calls to C procedures with no arguments. | @vyzo | — |
+| [`c60bd4ed9`](https://git.cons.io/mighty-gerbils/gambit/commit/c60bd4ed9fdf767e3d3e9f1306b0ebd91cca378d) | Direct | Remove the configure warning recommending single-host compilation. | @vyzo | — |
+| [`4eb2baacf`](https://git.cons.io/mighty-gerbils/gambit/commit/4eb2baacf0752be36825a2cbb2666d5fa463fcae) | Direct | Skip redundant host comparisons on indirect tail calls in multiple-host builds. | @vyzo | — |
+| [`97e5e0bc3`](https://git.cons.io/mighty-gerbils/gambit/commit/97e5e0bc339ebde6371c6ccd3968ea92d0bfaac2) | Direct | Match primitive call patterns against optional and rest parameters. | @vyzo | — |
+| [`c3e7bdb7b`](https://git.cons.io/mighty-gerbils/gambit/commit/c3e7bdb7b953e5212f82eb7b0a9ccf43ad415640) | Direct | Honor the default increment when calling `##vector-inc!` as a first-class procedure. | @vyzo | — |
+| [`efd274afd`](https://git.cons.io/mighty-gerbils/gambit/commit/efd274afda668a41ebdcd82392e0be7ca4826551) | Direct | Use fixed entries for known primitives and explicit `##fast-call` globals. | @vyzo | — |
+| [`39d71195c`](https://git.cons.io/mighty-gerbils/gambit/commit/39d71195c0c69622b5e6cf4fddd1b1687dd00286) | Upstream sync | Merge Gambit through `0963b4f0`. | @vyzo | — |
+| [`2a77f2f4b`](https://git.cons.io/mighty-gerbils/gambit/commit/2a77f2f4ba57862dde1c85d7aa72ad69b42d8557) | Direct | Resolve fixed entries at module load time in both C host modes. | @vyzo | — |
+| [`cabec280e`](https://git.cons.io/mighty-gerbils/gambit/commit/cabec280e12c6784349f599562b66f37d4af6274) | Upstream sync | Merge Gambit through `1f40206f`. | @vyzo | — |
+| [`70f4f2a61`](https://git.cons.io/mighty-gerbils/gambit/commit/70f4f2a61cf0c2f2d3c10920fe96e2e459f0c635) | Direct | Adopt the upstream result register write for C procedures. | @vyzo | — |
+| [`fcf51315a`](https://git.cons.io/mighty-gerbils/gambit/commit/fcf51315a2507c919f0a355fc82203af8cce024d) | Direct | Use Gambit’s jump switch for multiple-host tail calls. | @vyzo | — |
+| [`5c31db7c7`](https://git.cons.io/mighty-gerbils/gambit/commit/5c31db7c784e5721eb6420d4ad207ed600e9d9b0) | Direct | Use the `INTRO` program counter for local and external fixed calls. | @vyzo | — |
+| [`e79860974`](https://git.cons.io/mighty-gerbils/gambit/commit/e79860974bc48e29ae1df46511ef1b55d404fd0e) | Upstream sync | Merge Gambit through `5f62b8c8`. | @vyzo | — |
+| [`bb6e40aed`](https://git.cons.io/mighty-gerbils/gambit/commit/bb6e40aedf76f545ffed6db31a21f322d5b786d6) | [#3](https://git.cons.io/mighty-gerbils/gambit/pulls/3) | Move Gerbil’s universal backend fixes and their regression tests into the fork. | @drewc | — |
+| [`4f3b1963e`](https://git.cons.io/mighty-gerbils/gambit/commit/4f3b1963ef1b16639358e2f7a8b8280047bef480) | Direct | Use GCC’s `preserve_none` calling convention where supported on x86-64 and AArch64 Linux. | @vyzo | — |
+| [`0bcf4f90f`](https://git.cons.io/mighty-gerbils/gambit/commit/0bcf4f90ff0b98da04bcc8057ed638bfa7df65ad) | Direct | Document the host calling convention and how to test it. | @vyzo | — |
+| [`c36d71d23`](https://git.cons.io/mighty-gerbils/gambit/commit/c36d71d23f17e7a69607fa0bc18d51a83b507f78) | [#4](https://git.cons.io/mighty-gerbils/gambit/pulls/4) | Add the `#!missing-argument` immediate for optional and keyword arguments. | @drewc | — |
+| [`672aeb764`](https://git.cons.io/mighty-gerbils/gambit/commit/672aeb764651fbb88e37e208020a4aeacc633f25) | [#5](https://git.cons.io/mighty-gerbils/gambit/pulls/5) | Use the target’s numeric bounds when converting flonums to exact integers. | @drewc | — |
+| [`cc9c63590`](https://git.cons.io/mighty-gerbils/gambit/commit/cc9c635901a6c988ce9a3de19b6aead361a52ea6) | [#7](https://git.cons.io/mighty-gerbils/gambit/pulls/7) | Extend SIX with JavaScript object literals, spread syntax, arrow functions and optional chaining. | @drewc | — |
+| [`d2090a6cc`](https://git.cons.io/mighty-gerbils/gambit/commit/d2090a6cc9344c5bae03b6871862b655676eab9f) | Direct | Allow 64-bit targets to dedicate the vector tag to structures. | @vyzo | — |
+| [`5490de8ad`](https://git.cons.io/mighty-gerbils/gambit/commit/5490de8ad116de58d274d23453888be777773dd7) | Direct | Add optional x86-64 branch alignment when the assembler supports it. | @vyzo | — |
+| [`c54de01e3`](https://git.cons.io/mighty-gerbils/gambit/commit/c54de01e361d890b92800c9aaa53fd4206f21008) | [#9](https://git.cons.io/mighty-gerbils/gambit/pulls/9) | Use a single backslash to escape to Scheme in SIX and a backquote to open a JavaScript template. | @drewc | — |
+| [`d83fd690f`](https://git.cons.io/mighty-gerbils/gambit/commit/d83fd690fc43fe9818711a9000e925ef8e6ee59a) | Direct | Use GC hash table accessors in the checked-in bootstrap C sources. | @vyzo | — |
+| [`a309fcc06`](https://git.cons.io/mighty-gerbils/gambit/commit/a309fcc06bb0dda84fce3663c4733e77ad884759) | [#11](https://git.cons.io/mighty-gerbils/gambit/pulls/11) | Update the fork documentation to link to the rewritten history. | @drewc | — |
+| [`e566b3d70`](https://git.cons.io/mighty-gerbils/gambit/commit/e566b3d70b55d391903c7dee92f483ae11c7d961) | [#12](https://git.cons.io/mighty-gerbils/gambit/pulls/12) | Make `equal?` terminate on cyclic objects in JavaScript. | @drewc | — |
+| [`a07997577`](https://git.cons.io/mighty-gerbils/gambit/commit/a07997577b66f59cce60fd6d2b57892c1dd748c6) | [#14](https://git.cons.io/mighty-gerbils/gambit/pulls/14) | Preserve CPU affinity in single-threaded VMs and their children. | @vyzo | — |
+| [`0d3bc1d67`](https://git.cons.io/mighty-gerbils/gambit/commit/0d3bc1d6789daca413d35338274b4126c269f130) | [#15](https://git.cons.io/mighty-gerbils/gambit/pulls/15) | Synchronize the heap pointer across foreign calls that can trigger garbage collection. | @vyzo | — |
+| [`eb48a8e61`](https://git.cons.io/mighty-gerbils/gambit/commit/eb48a8e6197bba1d0e641c99ef846b78785be06b) | [#16](https://git.cons.io/mighty-gerbils/gambit/pulls/16) | Restrict `-mpc64` to 32-bit x86. | @drewc | — |
+| [`d9eda84cf`](https://git.cons.io/mighty-gerbils/gambit/commit/d9eda84cfd59992e01d000410ce0cec34274c28f) | [#17](https://git.cons.io/mighty-gerbils/gambit/pulls/17) | Add configurable split C entry points for multiple-host builds. | @vyzo | — |
+| [`e46b88bbd`](https://git.cons.io/mighty-gerbils/gambit/commit/e46b88bbdf5a69d8e586447ac8d73b3d49fba0dd) | [#18](https://git.cons.io/mighty-gerbils/gambit/pulls/18) | Support clean builds with a previous release’s Gambit header. | @vyzo | — |
+| [`7e8280b2c`](https://git.cons.io/mighty-gerbils/gambit/commit/7e8280b2cd5c7f4d07c024c5ed3a51c9b5114e12) | [#19](https://git.cons.io/mighty-gerbils/gambit/pulls/19) | Preserve tail calls through split and grouped C entry wrappers. | @vyzo | — |
+| [`05c609542`](https://git.cons.io/mighty-gerbils/gambit/commit/05c60954211d6cde021e82f5341b6b05a967a8d6) | [#20](https://git.cons.io/mighty-gerbils/gambit/pulls/20) | Preserve the side effects of inline host expressions whose results are discarded on universal targets. | @drewc | @vyzo |
 
 ## Gerbil v0.18.1, NimzoLarsen
 

@@ -86,7 +86,8 @@ key and the remaining 32 bytes form an HMAC-SHA256 key. Every new snapshot has
 a fresh random 16-byte IV. The MAC covers the entire header and ciphertext
 and is checked with OpenSSL's constant-time comparison before decryption.
 
-All integers are unsigned big-endian. This development version reads and writes snapshot version 2.
+Gerbil v0.19 reads and writes version 2 snapshots. All integers are unsigned
+and stored in big-endian order.
 
 | Offset | Field |
 | --- | --- |

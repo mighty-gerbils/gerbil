@@ -7,7 +7,7 @@
 ;;; paths: place a source subtree in the navigation independently of its URLs.
 ;;; sections: (id title (page ...)) in reading order. Unlisted chapters follow
 ;;; in alphabetical order. A section without a landing page opens its first chapter.
-((source-url . "https://git.cons.io/mighty-gerbils/gerbil/src/branch/v0.19-staging/")
+((source-url . "https://git.cons.io/mighty-gerbils/gerbil/src/tag/v0.19/")
  (exclude "src/notes")
  (paths
   ("std" . "std")
@@ -84,4 +84,5 @@
     "gerbil/runtime/syntax-objects" "gerbil/expander/syntax-objects"
     "gerbil/expander/identifiers" "gerbil/expander/utilities" "gerbil/expander/syntax-errors"
     "tools/gxi" "tools/gxc" "tools/gxrun" "tools/gxpkg" "tools/gxtest" "tools/gxprof"
-    "tools/gxdoc" "tools/gxtags" "tools/gxhttpd" "tools/gxensemble"))))
+    "tools/gxdoc" "tools/gxtags" "tools/gxhttpd" "tools/gxensemble"))
+  ("release-notes" "Release Notes" ("release-notes/v0.19" "release-notes/porting-to-v0.19"))))

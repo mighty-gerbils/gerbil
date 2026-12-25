@@ -36,11 +36,10 @@ DIDs therefore deduplicate and remove the same identity. Invalid roots raise a
 contract violation before SQL or cache mutation. Listings return sorted canonical
 strings. Root strings are borrowed/read-only and must not be mutated.
 
-This is the initial, unreleased schema policy: no schema bump, identity projection
-tables, migration, or opening-time repair is provided. Opening rejects
-noncanonical stored roots rather than normalizing or rewriting them. Context
-methods still require canonical DID arguments; this lower-level unsigned root
-API deliberately retains its normalization boundary.
+The schema upgrade leaves stored root DIDs unchanged. When `open-ucan-db`
+loads the roots, it rejects any noncanonical DID. Only the database
+operations for adding and removing roots normalize their arguments.
+The capability context requires canonical DIDs.
 
 `ucan_tokens` uses a composite primary key of category and serialized token.
 Category 0 stores saved tokens, 1 input anchors, and 2 output anchors. The same

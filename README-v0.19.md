@@ -1,5 +1,8 @@
-# This is the v0.19 development branch
+# Gerbil v0.19, Benko
 
-there are many changes coming, many of them source breaking, so we
-decided it to keep master as is (it is in a good shape) until v0.19 is
-read.
+We developed v0.19 on a separate branch so that applications could
+stay on v0.18 while we made source-breaking changes.
+
+Read the [release notes](src/release-notes/v0.19.md) for highlights
+and the [porting guide](src/release-notes/porting-to-v0.19.md) for
+help updating an existing project.

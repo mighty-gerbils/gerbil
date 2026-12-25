@@ -8,8 +8,7 @@
 
 (definstance TemplateVariables (Table :string :string))
 
-;; NB: order of first two argument swapped since v0.18.
-;; v0.18 (apply-template template args ...) is now just (write-template #t template args ...)
+;; The writer now comes first. Use #f to return a string as v0.18 apply-template did.
 (def (write-template writer
                      (template : :string) . args)
   => :t

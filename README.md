@@ -58,7 +58,13 @@ You can install them in ubuntu with:
 $ sudo apt install libssl-dev zlib1g-dev libsqlite3-dev
 ```
 
-**Note** If you want to install the latest release (v0.18.2), you can also use the precompiled binary packages for Ubuntu, Debian, Fedora, and CentOS. They are available in the [v0.18.2 release](https://github.com/mighty-gerbils/gerbil/releases/tag/v0.18.2) page.
+See the [release page](https://git.cons.io/mighty-gerbils/gerbil/releases)
+for binary packages and the source distribution. For v0.19, download
+`gerbil-v0.19.tar.gz` to build without Git. It includes the pinned Gambit
+sources, which the forge's automatic archives omit.
+
+Upgrading from v0.18? Read the [Benko release notes](src/release-notes/v0.19.md)
+and the [porting guide](src/release-notes/porting-to-v0.19.md).
 
 **If you are on MacOS** you can install Gerbil using our [Homebrew tap](https://git.cons.io/mighty-gerbils/homebrew-gerbil):
 

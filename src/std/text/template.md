@@ -13,8 +13,11 @@ application. The program supplies the named values when it renders the text.
 
 ## Migration notes
 
-In v0.18 this was `(apply-template template args ...)`; it is now
-`(write-template #t template args ...)`.
+Replace `(apply-template template args ...)` from `:std/misc/template`
+with `(write-template #f template args ...)` to return a string.
+For output, the destination now comes first. Use
+`(write-template port template args ...)` or pass `#t` for the
+current output port.
 
 ## Exports
 

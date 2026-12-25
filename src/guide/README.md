@@ -53,10 +53,10 @@ and needs no annotation. Try `"/logo"` and a path that never appears.
 
 ## Installation
 
-This guide describes the v0.19 development tree. Check `gerbil version`
-before using a [release package](https://git.cons.io/mighty-gerbils/gerbil/releases)
-with the examples. The typed prelude and several library paths have changed
-since v0.18.
+The examples in this guide use Gerbil v0.19. Run `gerbil version` to
+check your installation, or download a [release package](https://git.cons.io/mighty-gerbils/gerbil/releases).
+If you’re upgrading from v0.18, see the [porting guide](../release-notes/porting-to-v0.19.md)
+for changes to the prelude and standard library imports.
 
 Coming from Scheme? Install the [R7RS prelude](./r7rs.md) to use
 `define-library` and Scheme import sets. The [SRFI libraries](./srfi.md)
@@ -64,9 +64,9 @@ also work directly in Gerbil programs. Both are separate packages in v0.19.
 
 ### Dependencies
 
-A source build needs Git, Bash, Make, a C toolchain and the OpenSSL headers
-and libraries. The standard library also builds with zlib and SQLite by
-default. On Debian or Ubuntu, install the build dependencies with
+A source build needs Bash, Make, a C toolchain and the OpenSSL headers
+and libraries. If you build from a checkout, you also need Git. The
+standard library uses zlib and SQLite by default. On Debian or Ubuntu, install the build dependencies with
 
 ```sh
 sudo apt install build-essential git libssl-dev zlib1g-dev libsqlite3-dev
@@ -85,9 +85,14 @@ other build options.
 ### Build from source
 
 ```sh
-git clone --branch v0.19-staging https://git.cons.io/mighty-gerbils/gerbil.git
+git clone --branch v0.19 https://git.cons.io/mighty-gerbils/gerbil.git
 cd gerbil
 ```
+
+For an offline build, extract `gerbil-v0.19.tar.gz` from the
+[release page](https://git.cons.io/mighty-gerbils/gerbil/releases)
+and change into the extracted directory instead. This archive includes
+Gambit. The automatic source archives on the same page omit it.
 
 From a Git checkout,
 `./configure` initializes the Gambit submodule and checks out the
