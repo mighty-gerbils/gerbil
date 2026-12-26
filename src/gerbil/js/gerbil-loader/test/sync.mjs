@@ -67,6 +67,20 @@ check('caught inside', ['caught', 6, 6], call(() => m.syncNested((x) => {
 }, 3)));
 check('a call after nested ones', 42, m.syncAdd(20, 22));
 
+// a function of JavaScript as an argument goes back to JavaScript as itself
+const triple = (x) => x * 3;
+check('an argument back in js', 16, call(() => m.syncArgJs(triple, 5)));
+check('an argument back in js-call', 16, call(() => m.syncArgJsCall(triple, 5)));
+check('a bound function back', 16, call(() => m.syncArgJs(triple.bind(null), 5)));
+check('the same function', true, m.syncArgSame(triple) === triple);
+await test('an argument back in js, async', 16, () => timely(m.asyncArgJs(triple, 5)));
+await test('the same function, async', true, async () => (await timely(m.asyncArgSame(triple))) === triple);
+check('a js-sync procedure as an argument', 50, call(() => m.syncProcArg((h, x) => h(x), 5)));
+// null is #!absent, which isn't #f, and undefined is #!void
+check('null', '#<absent>', m.syncShow(null));
+check('undefined', '#!void', m.syncShow(undefined));
+check('a call after arguments', 6, m.syncAdd(3, 3));
+
 // parameters
 check('a parameter', 'top', m.syncParam());
 check('parameterize inside', ['inner', 'top'], m.syncParamInner());
@@ -112,6 +126,7 @@ if (!guarded) {
   check('mutex-lock!', wouldBlock, call(() => m.syncLock()));
   check('thread-join!', wouldBlock, call(() => m.syncJoin()));
   check('a promise', wouldBlock, call(() => m.syncAwait()));
+  check('an async function', wouldBlock, call(() => m.syncArgJs(async (x) => x, 5)));
   check('a call after blocking', 7, call(() => m.syncAdd(3, 4)));
   const throws = (f) => () => {
     try { return f(); } catch (exn) { return `threw ${exn instanceof Error} ${exn.message}`; }
@@ -131,6 +146,21 @@ if (!guarded) {
   await test('threads later', 45, () => timely(m.asyncThreadSum(10)));
   await test('a promise later', 2, () => timely(m.asyncPromise(1)));
   await test('the threads that were waited for', ['holder', 'sleeper'], () => timely(m.stopOthers()));
+}
+
+// JavaScript that calls a procedure during a synchronous call: the calls run afterwards, and
+// not on the stack of the synchronous call (the setter of _os_condvar_select_resume)
+if (guarded) {
+  check('calls from JavaScript', 'fired', call(() => m.syncFire()));
+  check('a call after them', 3, call(() => m.syncAdd(1, 2)));
+  // each queued call runs in a thread of its own, so wait for all three
+  await test('the calls ran', 6, () => timely((async () => {
+    let sum;
+    while ((sum = await m.fired()) !== 6) await sleep(5);
+    return sum;
+  })()));
+  await test('an async call after them', 3, () => timely(m.asyncSleepAdd(1, 2)));
+  check('a call later', 5, call(() => m.syncAdd(2, 3)));
 }
 
 await sleep(100);

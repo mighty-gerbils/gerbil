@@ -273,6 +273,10 @@
    ;; ones raise "would block in a synchronous call" in place of the waiting operation, and
    ;; a yield returns at once; the heartbeat is off, so there is no preemption either.
    ;; Without that, a call that waits breaks the state of Gerbil.
+   ;;
+   ;; The bridge also makes a function of JavaScript that became a procedure go back to
+   ;; JavaScript as itself, everywhere, so that a call can use a function it receives,
+   ;; and it delays the scheduler that a call from JavaScript wakes during a synchronous call.
 
    ;; the parent of the return point of a call, for backtraces
    (def (js-sync-boundary) #f)
@@ -317,6 +321,8 @@
     state.guard = ['_thread_save1', '_thread_save2', '_thread_save3', '_thread_save4',
                    '_heartbeat_time'].every(settable);
     if (state.guard) install();
+    if (settable('_os_condvar_select_resume')) deferResume();
+    if (['_function2scm', '_procedure2host'].every(settable)) unwrapFunctions();
   }
   function refuseInSync(n) {
     var name = '_thread_save' + n, save = names[name];
@@ -334,6 +340,32 @@
     refuseInSync(2);
     refuseInSync(3);
     refuseInSync(4);
+  }
+  // JavaScript that calls a procedure during a synchronous call, as forEach does with
+  // a procedure for its callback, queues the call, and that wakes the idle scheduler,
+  // which would run Gerbil's threads at once, on the stack of the synchronous call.
+  // The scheduler resumes when JavaScript is back in its event loop instead.
+  function deferResume() {
+    var resume = names._os_condvar_select_resume;
+    names._os_condvar_select_resume = function () {
+      if (state.depth > 0) setTimeout(names._os_condvar_select_resume, 0);
+      else resume();
+    };
+  }
+  // A function of JavaScript that became a procedure goes back to JavaScript as itself,
+  // and not as a new function that calls it in a thread and returns a promise, which a
+  // synchronous call can't wait for.
+  function unwrapFunctions() {
+    var function2scm = names._function2scm, procedure2host = names._procedure2host;
+    names._function2scm = function (fn) {
+      var proc = function2scm(fn);
+      proc.hostFunction = fn;
+      return proc;
+    };
+    names._procedure2host = function (proc) {
+      var fn = proc.hostFunction;
+      return fn !== undefined ? fn : procedure2host(proc);
+    };
   }
   // names is large and slow, so the heartbeat is set through its accessors
   var heartbeatAccessor = Object.getOwnPropertyDescriptor(names, '_heartbeat_time');

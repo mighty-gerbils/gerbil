@@ -186,6 +186,36 @@ promise. A `js` form also waits the first time it runs in interpreted code, at
 the prompt, because its code is evaluated then. In a compiled module the code
 is ready when the module loads.
 
+A JavaScript function that `proc` receives as an argument is a Scheme
+procedure. Call it directly or hand it back to `js`, `js-call` or `js-apply`,
+where it is the original function again. If it is an `async` function, or
+returns a promise, then its result cannot be awaited in a synchronous call and
+raises "would block in a synchronous call".
+
+JavaScript that calls a procedure that `proc` hands to it gets a promise, and
+the call runs only after the synchronous call returns, as for any procedure
+converted with a promise. If the JavaScript code needs the value, then pass
+`(js-sync other-proc)` instead:
+
+```scheme
+(def with-scale
+  (js-sync (lambda (f x) (f (js-sync (lambda (y) (* y 10))) x))))
+;; from JavaScript: withScale((h, x) => h(x), 5) => 50
+```
+
+A JavaScript `null` arrives as `#<absent>` and `undefined` arrives as `#!void`.
+Both values are true in Scheme, so `(or x default)` does not replace them. Test
+for the expected type with `string?` or another predicate instead.
+
+`proc` receives every argument that JavaScript passes, and JavaScript often
+passes more than a listener uses: an `IntersectionObserver` calls its callback
+with the entries and the observer. Accept the rest with a rest argument, or the
+call raises a wrong number of arguments:
+
+```scheme
+(def on-intersect (js-sync (lambda (entries . _) (vector-for-each show! entries))))
+```
+
 A synchronous call takes about 0.1 µs, plus the conversion of its arguments and
 value. An awaited call of a procedure converted with a promise takes about 7 to
 12 µs, and a plain JavaScript call about 5 ns. An exception makes a call slower,

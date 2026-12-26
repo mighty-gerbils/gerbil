@@ -6,6 +6,8 @@
         sync-js sync-nested sync-nested-param sync-param sync-param-inner call-with-p
         sync-sleep sync-lock sync-join sync-await sync-wind-fail sync-wind-sleep wound-count
         async-add async-sleep-add async-thread-sum async-promise call-js
+        sync-arg-js sync-arg-js-call sync-arg-same sync-proc-arg sync-show
+        async-arg-js async-arg-same sync-fire fired
         start-others stop-others ticks
         add sync-noop sync-call-loop scheme-call-loop)
 
@@ -39,6 +41,25 @@
 (def sync-nested-param
   (js-sync (lambda (f) (parameterize ((p 'outer)) (let (y (f)) (list y (p)))))))
 (def (call-with-p value f) (parameterize ((p value)) (f)))
+
+;; a function of JavaScript as an argument, handed back to JavaScript, where it is itself
+(def sync-arg-js (js-sync (lambda (f x) (+ 1 (js "@1@(@2@)" f x)))))
+(def sync-arg-js-call (js-sync (lambda (f x) (+ 1 (js-call f "call" #f x)))))
+(def sync-arg-same (js-sync (lambda (f) f)))
+(def (async-arg-js f x) (+ 1 (js "@1@(@2@)" f x)))
+(def (async-arg-same f) f)
+;; JavaScript that uses the value of a procedure it gets needs a js-sync one
+(def sync-proc-arg (js-sync (lambda (f x) (f (js-sync (lambda (y) (* y 10))) x))))
+;; how a value of JavaScript looks in Gerbil
+(def sync-show (js-sync (lambda (x) (object->string x))))
+
+;; JavaScript that calls a procedure during a synchronous call queues the call
+(def fire-sum 0)
+(def (fired) fire-sum)
+(def sync-fire
+  (js-sync (lambda ()
+             (js! "[1, 2, 3].forEach(@1@)" (lambda (x . _) (set! fire-sum (+ fire-sum x))))
+             'fired)))
 
 ;; blocking, which a synchronous call can't do
 (def mx (make-mutex 'held))
