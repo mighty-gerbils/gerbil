@@ -125,6 +125,14 @@ Gerbil's compiler makes Scheme, and the one in
 [gambit-scheme](https://www.npmjs.com/package/gambit-scheme) turns that into JavaScript.
 They are only loaded on the first call of `compile`.
 
+`compileFile(file, options)` compiles a file of `gerbil.fs`, and first the files that it
+imports, and returns the parts: the interfaces, the Scheme and the JavaScript. With
+`{ macros: false }`, the JavaScript is only the code that runs, as for a bundle. With a disk,
+`createGerbil({ disk: fs })`, and `{ cache: dir }`, it keeps what it compiles in `dir`: a
+later process takes a file and its imports from there, without compiling them, as long as
+they, the files that they include, the load path and gerbil-scheme are the same.
+gerbil-loader uses both.
+
 ## Limits
 
 - It is large: 1.4 MB for the runtime and 1 MB for the expander, compressed. Starting it

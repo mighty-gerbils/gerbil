@@ -1,6 +1,7 @@
 // What the loaders for the bundlers have in common: compile a Gerbil file to a JavaScript
 // module with the same exports
 import fs from 'fs';
+import os from 'os';
 import path from 'path';
 import { createGerbil } from 'gerbil-scheme';
 import { modulesSource, phaseOf } from 'gerbil-scheme/module';
@@ -16,6 +17,25 @@ const loadPath = new Set();             // the directories that are on its load 
 export const loadPathOption = (option) =>
   (option ?? (process.env.GERBIL_LOADPATH ?? '').split(path.delimiter))
     .filter((dir) => dir).map((dir) => path.resolve(dir));
+
+/**
+ * The directory to keep compiled files in, so that the next build doesn't compile them again:
+ * the option cache, or else GERBIL_LOADER_CACHE, or else node_modules/.cache/gerbil-loader in
+ * the package of the working directory, or else gerbil-loader in XDG_CACHE_HOME or ~/.cache;
+ * undefined without a cache, with false, '' or 'false'.
+ */
+export function cacheOption(option = process.env.GERBIL_LOADER_CACHE) {
+  if (option === false || option === '' || option === 'false') return undefined;
+  if (typeof option === 'string') return path.resolve(option);
+  for (let dir = process.cwd(); ; dir = path.dirname(dir)) {
+    if (fs.existsSync(path.join(dir, 'package.json'))) {
+      return path.join(dir, 'node_modules', '.cache', 'gerbil-loader');
+    }
+    if (path.dirname(dir) === dir) break;
+  }
+  const home = process.env.XDG_CACHE_HOME || path.join(os.homedir(), '.cache');
+  return path.join(home, 'gerbil-loader');
+}
 
 // is this the code of a later phase, for macros, such as foo~1 or the types foo~0~types?
 // JavaScript only needs the rest
@@ -83,7 +103,7 @@ export { ${exports.join(', ')} };
 `;
 }
 
-async function compileFile(file, dirs) {
+async function compileFile(file, dirs, cache) {
   const log = (text) => { output += text; };
   gerbil ??= createGerbil({ disk: fs, stdout: log, stderr: log });
   output = '';
@@ -93,7 +113,7 @@ async function compileFile(file, dirs) {
       loadPath.add(dir);
     }
     // the bundle has no use for the code for macros: the expander here has them from the source
-    const compiled = await (await gerbil).compileFile(file, { macros: false });
+    const compiled = await (await gerbil).compileFile(file, { macros: false, cache });
     return {
       code: moduleCode(file, compiled),
       dependencies: Object.keys(compiled.sources).filter((other) => other !== file)
@@ -108,13 +128,14 @@ let last = Promise.resolve();
 /**
  * Compile one file after the other, so that each gets its own messages.
  * @param {string} file its path
- * @param {{loadPath?: string[]}} [options] loadPath: see loadPathOption
+ * @param {{loadPath?: string[], cache?: string | false}} [options] loadPath: see
+ *   loadPathOption; cache: see cacheOption
  * @returns {Promise<{code: string, dependencies: string[]}>} the source of the JavaScript
  *   module, and the other files that it depends on, such as those with its macros
  */
 export function compile(file, options = {}) {
   const dirs = loadPathOption(options.loadPath);
-  const result = last.then(() => compileFile(file, dirs));
+  const result = last.then(() => compileFile(file, dirs, cacheOption(options.cache)));
   last = result.catch(() => {});
   return result;
 }

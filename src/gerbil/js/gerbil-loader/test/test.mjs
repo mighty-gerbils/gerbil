@@ -13,6 +13,8 @@ const write = (name, text) => {
   fs.mkdirSync(path.dirname(path.join(tmp, name)), { recursive: true });
   fs.writeFileSync(path.join(tmp, name), text);
 };
+// the cache of compiled files, see the tests of the cache at the end
+process.env.GERBIL_LOADER_CACHE = path.join(tmp, 'cache');
 let failures = 0;
 
 async function test(name, expected, run) {
@@ -247,6 +249,84 @@ await test('vite', true, async () =>
     .includes('"macroState"'));
 await test('vite, files to watch', ['app/state.ss', 'app/util/macros.ss'], () => watched.sort());
 await test('vite, another file', null, () => plugin().transform.call(context, '', '/a.js'));
+
+// The cache: a later process takes what an earlier one compiled, as long as the files, those that
+// they import and include, and the compiler are the same
+const cache = path.join(tmp, 'cache-test');
+const inProcess = async (...steps) => JSON.parse((await promisify(execFile)(
+  process.execPath, [path.join(import.meta.dirname, 'cache.mjs'), JSON.stringify({ dir: tmp, cache, steps })],
+  { timeout: 300_000 })).stdout);
+// when the entry of a file was written
+const written = (name) => {
+  const dir = path.join(cache, 'v1');
+  for (const file of fs.existsSync(dir) ? fs.readdirSync(dir) : []) {
+    if (JSON.parse(fs.readFileSync(path.join(dir, file), 'utf8')).path === path.join(tmp, name)) {
+      return fs.statSync(path.join(dir, file)).mtimeMs;
+    }
+  }
+};
+const cell = (word) => `
+(export cell-set! from-cell data)
+(include "data.scm")
+(def (cell-set! v i x style: (style #f)) (vector-set! v i (list x style)))
+(defrules from-cell () ((_) '${word}))
+`;
+write('cached/gerbil.pkg', '(package: cached)\n');
+write('cached/data.scm', "(def data 'data-1)\n");
+write('cached/cell.ss', cell('one'));
+write('cached/sheet.ss', `
+(import "cell")
+(export go)
+(def (go x s)
+  (let (v (make-vector 1 #f))
+    (cell-set! v 0 x style: s)
+    [(vector-ref v 0) (symbol->string (from-cell)) (symbol->string data)]))
+`);
+const sheet = { file: 'cached/sheet.ss' };
+const [first] = await inProcess(sheet);
+await test('cache, the first process', [true, true], () =>
+  [first.includes('"one"'), first.includes('cached/cell#cell-set!__%')]);
+await test('cache, the next process takes it', [true, true], async () => {
+  const before = [written('cached/sheet.ss'), written('cached/cell.ss')];
+  const [code] = await inProcess(sheet);
+  return [code === first,
+          JSON.stringify([written('cached/sheet.ss'), written('cached/cell.ss')]) === JSON.stringify(before)];
+});
+await test('cache, and it runs', [[1, 'bold'], 'one', 'data-1'], async () =>
+  (await build('cached/sheet.ss', { cache })).go(1, 'bold'));
+await test('cache, a changed file, and its import from the cache', [true, true, true], async () => {
+  write('cached/sheet.ss', `${fs.readFileSync(path.join(tmp, 'cached/sheet.ss'), 'utf8')}(def unused 1)\n`);
+  const before = written('cached/cell.ss');
+  const [code] = await inProcess(sheet);
+  return [code !== first, code.includes('cached/cell#cell-set!__%'), written('cached/cell.ss') === before];
+});
+await test('cache, an import that changes in the same process', [true, true], async () => {
+  const [before, after] = await inProcess(sheet, { write: 'cached/cell.ss', text: cell('two') }, sheet);
+  return [before.includes('"one"'), after.includes('"two"')];
+});
+await test('cache, an import that changed before', [true, false], async () => {
+  write('cached/cell.ss', cell('three'));
+  const [code] = await inProcess(sheet);
+  return [code.includes('"three"'), code.includes('"two"')];
+});
+await test('cache, an included file that changed', [true, false], async () => {
+  write('cached/data.scm', "(def data 'data-2)\n");
+  const [, code] = await inProcess(sheet, { file: 'cached/cell.ss' });
+  return [code.includes('"data-2"'), code.includes('"data-1"')];
+});
+
+// Two directories providing the same library. Both remain on disk between builds.
+await test('cache, a different load path', [true, true, false], async () => {
+  for (const dir of ['left', 'right']) {
+    write(`${dir}/gerbil.pkg`, '(package: provider)\n');
+    write(`${dir}/words.ss`, `(export word) (defrules word () ((_) '${dir}))`);
+  }
+  write('consumer.ss', '(import :provider/words) (export result) (def result (word))');
+  const from = (dir) => inProcess({ file: 'consumer.ss', loadPath: [path.join(tmp, dir)] });
+  const [left] = await from('left');
+  const [right] = await from('right');
+  return [left.includes('"left"'), right.includes('"right"'), right.includes('"left"')];
+});
 
 // js-sync, in a process of its own, as a call that goes wrong can break the whole Gerbil
 await test('js-sync', 'all ok', async () => {

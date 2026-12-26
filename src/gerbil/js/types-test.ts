@@ -23,6 +23,8 @@ gerbilPlugin().name.length;
 const fib = (await shared.import({ files: {}, modules: {}, id: 'a', exports: {} })).fib;
 (await gerbil.compileFile('a.ss')).sources;
 const phase: number = phaseOf('a~0~types');
+(await gerbil.compileFile('a.ss', { macros: false, cache: '.cache' })).code;
+gerbilPlugin({ cache: false, loadPath: [] }).name.length;
 plugin({ gsc: 'gsc' }).name.length;
 loader.call({}, '');
 // @ts-expect-error

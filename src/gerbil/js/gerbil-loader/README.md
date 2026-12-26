@@ -63,6 +63,24 @@ gerbil({ loadPath: ['../gerbil-xlsx', '../gerbil-zip'] })   // vite and rollup
 
 Without the option, the loader takes `GERBIL_LOADPATH`, separated by colons.
 
+## The cache
+
+The loader keeps what it compiles in `node_modules/.cache/gerbil-loader`, in the package of
+the working directory. The next build, or the next start of the dev server, takes a file
+from there instead of compiling it again, as long as it, the files that it imports or
+includes, the load path and gerbil-scheme are the same. When you change one file, only it and
+the files that import it are compiled again. Another directory, or none:
+
+```js
+gerbil({ cache: '.cache/gerbil' })                     // vite and rollup
+gerbil({ cache: false })
+{ loader: 'gerbil-loader', options: { cache: false } } // webpack
+```
+
+Without the option, the loader takes `GERBIL_LOADER_CACHE`, where `false` means none. Outside
+of a package, the cache is `gerbil-loader` in `XDG_CACHE_HOME` or `~/.cache`. Delete the
+directory to start over; a CI can keep it between runs.
+
 ## What you get
 
 - **Functions** return promises. You can give them JavaScript functions as callbacks.

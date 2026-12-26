@@ -4,6 +4,7 @@
 import { createGerbil as createRuntime } from './runtime.js';
 import { addExpander } from './expander.js';
 import { library } from './std/index.js';
+import { recordingDisk } from './compile-cache.js';
 
 /**
  * Start a new Gerbil.
@@ -12,13 +13,16 @@ import { library } from './std/index.js';
  *   compile: (code: string, name?: string, options?: object) => Promise<string>
  *   compileFile: (file: string, options?: object) => Promise<object>
  */
-export async function createGerbil(options) {
-  const gerbil = await createRuntime({ library, ...options });
+export async function createGerbil(options = {}) {
+  // with a disk, the compiler can keep what it compiled there (the option cache), and needs
+  // to know what it read
+  const disk = options.disk && recordingDisk(options.disk);
+  const gerbil = await createRuntime({ library, ...options, ...(disk && { disk: disk.disk }) });
   await addExpander(gerbil);
 
   let compiler;                         // a promise, as it is only loaded on first use
   const loadCompiler = () =>
-    compiler ??= import('./compile.js').then(({ createCompiler }) => createCompiler(gerbil));
+    compiler ??= import('./compile.js').then(({ createCompiler }) => createCompiler({ ...gerbil, disk }));
   const { compiler: _, ...rest } = gerbil;
   return {
     ...rest,

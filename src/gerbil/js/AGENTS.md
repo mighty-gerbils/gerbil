@@ -65,6 +65,14 @@ Don't reopen these without asking.
 - Only node's timers have `hasRef` and may be unref'ed. In gjs, `unref` frees the timer, and
   it crashes later during garbage collection.
 - The expander caches modules by path. `gerbil-loader/src/compile.js` reloads changed ones.
+- The cache of `compileFile` (`gerbil-scheme/src/compile-cache.js`) has an entry for each file:
+  what compiling it gave, the files that Gerbil read or looked for on the disk meanwhile
+  (`recordingDisk` sees them, as `fs.js` asks the disk each time), and the keys of the entries of
+  its imports. A file from the cache is its `.ssi` in `/compile/cache/`, in the registry of the
+  expander under its path and `:<id>`; `load-module` finds the code of its phases there as
+  `.scm`, which the interpreter runs, as it runs the macros of a file that it expands. Where the
+  interface doesn't import (for now those of `#lang :std/encoding/protobuf/lang`, whose types
+  call `list`, which that prelude doesn't have, also in C), the file is compiled as before.
 - The namespace of the compiler is `gxc#`, not `gerbil/compiler/driver#`.
 - `module.js` takes every name that starts with `_` as one of Gambit's, so JavaScript in
   `##inline-host-expression` can't use such names for its own variables.

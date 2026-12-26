@@ -10,6 +10,12 @@ export interface CompileOptions {
    * import this one. On by default; without it, `code` only has the code that runs.
    */
   macros?: boolean;
+  /**
+   * A directory on the disk (the option `disk` of `createGerbil`) to keep what `compileFile`
+   * compiles in: a later Gerbil takes a file and the files that it imports from there, while
+   * they, what they include and the compiler are the same.
+   */
+  cache?: string;
 }
 
 export interface CompiledFile extends Required<CompiledCode> {
