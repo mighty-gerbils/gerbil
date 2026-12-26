@@ -93,6 +93,24 @@ await test('not optimized', results(3), async () => {
     await compile(sample(3), 'sample', { optimize: false })));
   return other.eval(tests);
 });
+// the code for macros when it is asked for, also later for a file that was compiled without
+const { phaseOf, toModules } = await import('gerbil-scheme/module');
+const forMacros = (compiled) => Object.keys(compiled.code).some((path) => phaseOf(path) > 0);
+const separate = await createGerbil();
+separate.fs.writeFileSync('/macros/sample.ss', sample(4));
+const withoutMacros = await separate.compileFile('/macros/sample.ss', { macros: false });
+await test('without the code for macros', false, () => forMacros(withoutMacros));
+await test('and with it', [true, results(4)], async () => {
+  const compiled = await separate.compileFile('/macros/sample.ss');
+  const other = await createGerbil();
+  await other.load(await importCode(toModules(compiled)));
+  return [forMacros(compiled), await other.eval(tests)];
+});
+
+await test('asking for macros leaves runtime-only results alone', [false, false], async () => {
+  const again = await separate.compileFile('/macros/sample.ss', { macros: false });
+  return [forMacros(withoutMacros), forMacros(again)];
+});
 
 await test('library', ['{"a":[1,2]}', '2024-02-29', 'ba7816bf'], () => evaluate(`
   (import :std/encoding/json :std/time/date :std/crypto/digest :std/encoding/hex)

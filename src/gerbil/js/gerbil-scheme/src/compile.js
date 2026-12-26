@@ -3,7 +3,7 @@
 
 import { createGambit } from 'gambit-scheme';
 import compilerModules from './compiler-modules.js';
-import { toModules } from './modules.js';
+import { phaseOf, toModules } from './modules.js';
 
 const OUTPUT = '/compile/lib/';
 
@@ -75,13 +75,13 @@ export async function createCompiler({ fs, load, eval: evaluate, compiler }) {
   const { compileFile: compileToScheme, reloadSource, moduleInfo } = compiler;
   const [gambit] = await Promise.all([createGambit(), load(compilerModules)]);
   const { refresh, record, version } = trackSources({ fs, reloadSource });
-  const compiled = new Map();           // path -> { version, optimize, result }
+  const compiled = new Map();           // path -> { version, optimize, macros, result }
 
   // The optimizer only knows what a module has, such as the entry of a function without
   // its keywords, after compiling it, and doesn't forget it. So compile the files that a
   // file imports before it, unless they are compiled as they are now.
   async function compileNow(file, options = {}) {
-    const { optimize = true } = options;
+    const { optimize = true, macros = true } = options;
     if (await refresh(file) === 0) {    // new: expand it for js, as compileToScheme would
       const root = packageRoot(fs, file);
       if (root) await evaluate(`(unless (member ${JSON.stringify(root)} (load-path))
@@ -98,18 +98,43 @@ export async function createCompiler({ fs, load, eval: evaluate, compiler }) {
       if (await refresh(file) === now) break;
     }
     const before = compiled.get(file);
-    if (before?.version === version(file) && before.optimize === optimize) return before.result;
+    if (before?.version === version(file) && before.optimize === optimize) {
+      return withMacros(before, macros);
+    }
     if (optimize) {
       for (const other of sources.find(([path]) => path === file).slice(2)) {
         await compileNow(other, options);
       }
     }
-    const result = await compileOne(file, optimize);
-    compiled.set(file, { version: version(file), optimize, result });
+    const result = await compileOne(file, optimize, macros);
+    compiled.set(file, { version: version(file), optimize, macros, result });
     return result;
   }
 
-  async function compileOne(file, optimize) {
+  // The caller can keep either result. Adding macro code must not change an earlier one.
+  async function withMacros(entry, macros) {
+    if (entry.macros === macros) return entry.result;
+    if (!macros) {
+      const code = Object.fromEntries(
+        Object.entries(entry.result.code).filter(([path]) => phaseOf(path) === 0));
+      return { ...entry.result, code };
+    }
+    const result = await toJs({ ...entry.result, code: { ...entry.result.code } }, true);
+    entry.result = result;
+    entry.macros = true;
+    return result;
+  }
+
+  // compile the Scheme to JavaScript, without the code for macros unless asked to
+  async function toJs(result, macros) {
+    for (const [path, text] of Object.entries(result.scheme)) {
+      if (path in result.code || (!macros && phaseOf(path) > 0)) continue;
+      result.code[path] = await gambit.compileToJs(text, path.replaceAll('/', '__'));
+    }
+    return result;
+  }
+
+  async function compileOne(file, optimize, macros) {
     const files = {};
     const scheme = {};
     try {
@@ -125,15 +150,11 @@ export async function createCompiler({ fs, load, eval: evaluate, compiler }) {
       }
     }
     const [exports, sources] = await moduleInfo(file);
-    const code = {};
-    for (const [path, text] of Object.entries(scheme)) {
-      code[path] = await gambit.compileToJs(text, path.replaceAll('/', '__'));
-    }
-    return {
-      files, code, scheme, exports: Object.fromEntries(exports),
+    return toJs({
+      files, code: {}, scheme, exports: Object.fromEntries(exports),
       id: sources.find(([path]) => path === file)[1],
       sources: Object.fromEntries(sources.map(([path, id]) => [path, id]))
-    };
+    }, macros);
   }
 
   // the compiler isn't reentrant, so compile one module after the other

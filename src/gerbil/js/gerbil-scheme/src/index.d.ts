@@ -5,6 +5,11 @@ export type * from './runtime.js';
 export interface CompileOptions {
   /** On by default. */
   optimize?: boolean;
+  /**
+   * Also compile the code for macros to JavaScript, which `load` needs to expand modules that
+   * import this one. On by default; without it, `code` only has the code that runs.
+   */
+  macros?: boolean;
 }
 
 export interface CompiledFile extends Required<CompiledCode> {

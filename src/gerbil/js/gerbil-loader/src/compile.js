@@ -92,7 +92,8 @@ async function compileFile(file, dirs) {
       await (await gerbil).eval(`(add-load-path! ${JSON.stringify(dir)})`);
       loadPath.add(dir);
     }
-    const compiled = await (await gerbil).compileFile(file);
+    // the bundle has no use for the code for macros: the expander here has them from the source
+    const compiled = await (await gerbil).compileFile(file, { macros: false });
     return {
       code: moduleCode(file, compiled),
       dependencies: Object.keys(compiled.sources).filter((other) => other !== file)
