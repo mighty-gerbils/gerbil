@@ -150,7 +150,7 @@
     "format/env"
     "format/ioutil"
     "format/float"
-    "format/writer"
+    (gxc: "format/writer" (extra-inputs: ("format/print-float.h")))
     (gxc: "format/reader" ,@(include-gambit-sharp))
     "format/io"
     "format/format"
@@ -323,7 +323,7 @@
     "encoding/base58"
     "encoding/hex"
     "encoding/json/env"
-    "encoding/json/writer"
+    (gxc: "encoding/json/writer" (extra-inputs: ("format/print-float.h")))
     "encoding/json/reader"
     "encoding/json/io"
     "encoding/json/util"

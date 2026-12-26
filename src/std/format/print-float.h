@@ -1,5 +1,7 @@
 /* Gambit sets the x87 FPU to double precision. musl printf needs the
    extended precision of long double to round the last digit correctly. */
+#ifndef GERBIL_PRINT_FLOAT_H
+#define GERBIL_PRINT_FLOAT_H
 #include <stdio.h>
 
 static int ffi_print_float (char *buf, size_t len, const char *fmt, double num)
@@ -16,3 +18,4 @@ static int ffi_print_float (char *buf, size_t len, const char *fmt, double num)
 #endif
  return r;
 }
+#endif

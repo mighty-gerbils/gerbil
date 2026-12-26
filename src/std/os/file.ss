@@ -117,8 +117,12 @@
 
    (cond-expand
      (linux
-      (C-include "<linux/stat.h>" "<sys/syscall.h>")
+      (C-include "<sys/stat.h>" "<sys/syscall.h>")
       (C-declare #<<END-C
+/* musl has struct statx in <sys/stat.h>, and glibc too since 2.28 */
+#ifndef STATX_TYPE
+#include <linux/stat.h>
+#endif
 static int gerbil_same_mount(const char *first, const char *second)
 {
 #if defined(SYS_statx) && defined(STATX_MNT_ID)
