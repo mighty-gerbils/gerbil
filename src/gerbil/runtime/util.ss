@@ -14,6 +14,12 @@ namespace: #f
   : :procedure)
 (set! raise-contract-violation-error raise-contract-violation-error)
 
+(def __raise-contract-violation
+  (lambda (ctx contract-expr value)
+    (error "contract violation" context: ctx contract: contract-expr value: value))
+  : :procedure)
+(set! __raise-contract-violation __raise-contract-violation)
+
 (defrules declare-inline ()
   ((_ proc inline-rules)
    (begin-annotation (@inline proc) 'inline-rules)))

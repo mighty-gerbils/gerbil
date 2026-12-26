@@ -64,7 +64,14 @@ namespace: #f
                       where: ctx
                       irritants: [contract: contract-expr value: value])))
 
+(def (__raise-contract-violation-impl ctx contract-expr value)
+  (raise
+   (ContractViolation "contract violation"
+                      where: ctx
+                      irritants: [contract: contract-expr value: value])))
+
 (set! raise-contract-violation-error __raise-contract-violation-error)
+(set! __raise-contract-violation __raise-contract-violation-impl)
 
 (def contract-violation-error? ContractViolation?)
 

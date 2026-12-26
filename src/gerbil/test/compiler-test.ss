@@ -7,7 +7,8 @@
         (only-in :std/misc/process run-process)
         :gerbil/compiler
         :gerbil/expander
-        (only-in :gerbil/runtime/error Error::t)
+        (only-in :gerbil/runtime/error Error::t contract-violation-error?
+                 Error-message Error-where Error-irritants)
         :gerbil/expander/ast
         :gerbil/runtime/init)
 (export compiler-object-lock-test
@@ -599,7 +600,7 @@
                 (check (length (forms 'class-instance? body)) => (cadr spec))
                 (check (forms 'cast body) => [])
                 (check (length (forms 'cast-adapt body)) => (caddr spec))
-                (check (length (forms 'raise-contract-violation-error body)) => (cadddr spec))
+                (check (length (forms '__raise-contract-violation body)) => (cadddr spec))
                 (check (length (forms '##structure-direct-instance-of? body))
                        => (if (member name '("view-predicate-guard" "view-open")) 1 0))
                 (when (member name '("class-guard" "view-guard"
@@ -663,7 +664,7 @@
           (def main (body "main"))
           (let (code (body "__maybe-item"))
             (check (length (forms 'if code)) => 1)
-            (check (forms 'raise-contract-violation-error code) => []))
+            (check (forms '__raise-contract-violation code) => []))
           (for-each
             (lambda (spec)
               (let* ((name (car spec))
@@ -677,7 +678,7 @@
                 (check (length (forms '##structure-direct-instance-of? unchecked)) => (caddr spec))
                 (check (forms 'cast unchecked) => [])
                 (check (length (forms 'cast-adapt unchecked)) => (cadddr spec))
-                (check (length (forms 'raise-contract-violation-error unchecked))
+                (check (length (forms '__raise-contract-violation unchecked))
                        => (list-ref spec 4))
                 (for-each
                   (lambda (op) (check (forms (binding op) unchecked) => []))
@@ -770,6 +771,30 @@
           (check (length (forms '##vector? entry)) => 1))))
     (test-case "deep dots"
       (must-compile-and-execute "compiler-test-support/deep-dots.ss"))
+    (test-case "compact generated contract violation calls"
+      (call-with-temporary-directory "compact-contract"
+        (lambda (out)
+          (def modpath (path-expand "compact-contract.ss" out))
+          (call-with-output-file modpath
+            (lambda (port)
+              (display "package: test\n(export check-fixnum)\n(def (check-fixnum (x : :fixnum)) x)\n" port)))
+          (compile-module modpath [output-dir: out optimize: #t keep-scm: #t invoke-gsc: #f])
+          (let* ((source (call-with-input-file (path-expand "test/compact-contract~0.scm" out) read-all))
+                 (calls (forms '__raise-contract-violation source)))
+            (check (pair? calls) => #t)
+            (check (forms 'raise-contract-violation-error source) => [])
+            (for-each
+              (lambda (call)
+                (check (length call) => 4))
+              calls))
+          (let (exn (with-catch values
+                      (lambda ()
+                        (__raise-contract-violation 'test-ctx ':fixnum 'bad)
+                        #f)))
+            (check (contract-violation-error? exn) => #t)
+            (check (Error-message exn) => "contract violation")
+            (check (Error-where exn) => 'test-ctx)
+            (check (Error-irritants exn) => [contract: ':fixnum value: 'bad])))))
     (test-case "interface mixins"
       (must-compile-and-execute "compiler-test-support/interface-mixin.ss"))))
 

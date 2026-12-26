@@ -1424,6 +1424,7 @@ package: gerbil/core
 
     ;; :gerbil/runtime/util
     raise-contract-violation-error
+    __raise-contract-violation
     displayln
     display*
     file-newer?

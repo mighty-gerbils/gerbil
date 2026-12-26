@@ -1772,18 +1772,14 @@ package: gerbil/core
        (with-syntax ((src-ctx (contract-source-location #'ctx stx #'macro)))
          #'(begin-annotation (@contract-violation src-ctx contract-expr value)
              (abort!
-              (raise-contract-violation-error
-               "contract violation"
-               context: 'src-ctx contract: 'contract-expr value: value)))))))
+              (__raise-contract-violation 'src-ctx 'contract-expr value)))))))
 
   (defsyntax (runtime-contract-violation! stx)
     (syntax-case stx ()
       ((macro ctx contract-expr value)
        (with-syntax ((src-ctx (contract-source-location #'ctx stx #'macro)))
          #'(abort!
-            (raise-contract-violation-error
-             "contract violation"
-             context: 'src-ctx contract: 'contract-expr value: value))))))
+            (__raise-contract-violation 'src-ctx 'contract-expr value))))))
 
   (defsyntax (nil-dereference! stx)
     (syntax-case stx ()
