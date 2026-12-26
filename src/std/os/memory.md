@@ -37,7 +37,9 @@ All byte arithmetic uses exact integers, including values beyond fixnum range.
 - There is no fallback to total physical memory or a guessed capacity.
 
 The cgroup calculation is deliberately conservative: charged reclaimable pages
-are not added back to headroom, and swap capacity is not counted. Reads are not
+are not added back to headroom, and swap capacity is not counted. A process that
+reads and writes many files fills its cgroup with page cache, so little seems to
+be left. With `reclaimable?`, the file pages in `memory.stat` don't count as used. Reads are not
 atomic; another process can consume memory immediately after the snapshot.
 
 **Namespace limitation:** a cgroup namespace can conceal ancestor limits even
@@ -113,11 +115,12 @@ The Scheme wrapper retries `EINTR` and raises `OSError` for native failures.
 #### available-memory
 
 ```scheme def
-(def (available-memory)
+(def (available-memory (reclaimable? : :boolean := #f))
   => :integer)
 ```
 
-Return a nonnegative exact byte count, possibly zero. Every call probes anew;
+Return a nonnegative exact byte count, possibly zero. `reclaimable?` leaves the
+page cache out of the usage of Linux cgroups; it has no effect elsewhere. Every call probes anew;
 callers may retain a snapshot for their own configuration lifetime. Unsupported
 Linux layouts and malformed accounting raise `IOError`; underlying file-access
 exceptions propagate unchanged. Darwin/BSD errors and unsupported native platforms

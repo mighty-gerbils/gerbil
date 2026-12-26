@@ -11,10 +11,11 @@
 
 ;; A snapshot, not a reservation. Unsupported platforms and layouts raise errors;
 ;; no total-RAM fallback. Cgroup namespaces may conceal tighter ancestor limits.
-(def (available-memory)
+;; Cgroups charge the page cache; reclaimable? doesn't count it as used.
+(def (available-memory (reclaimable? : :boolean := #f))
   => :integer
   (cond-expand
-    (linux (linux-available-memory memory-read-file))
+    (linux (linux-available-memory memory-read-file reclaimable?))
     (else (native-available-memory))))
 
 ;; Only ENOENT is optional; permission and other IO failures propagate.
@@ -57,9 +58,25 @@
                (or (equal? path "/") (not (string-suffix? "/" path))))
     (raise-io-error available-memory "Unsupported cgroup path" path)))
 
+;; Bytes of files in the page cache, from the hierarchical counters of memory.stat.
+(def (memory-file-cache (text : :string) (v2? : :boolean))
+  => :integer
+  (let (names (if v2?
+                '("inactive_file" "active_file")
+                '("total_inactive_file" "total_active_file")))
+    (def total 0)
+    (for-each
+     (lambda (line)
+       (let (words (memory-words line))
+         (when (and (= (length words) 2) (member (car words) names))
+           (set! total (+ total (memory-natural (cadr words)))))))
+     (string-split text #\newline))
+    (:- total :integer)))
+
 ;; File-reader injection is private: fixtures exercise the real parser and walk.
 ;; v1 memory membership takes precedence over v2 on hybrid systems.
-(def (linux-available-memory (read-file : :procedure))
+(def (linux-available-memory (read-file : :procedure)
+                             (reclaimable? : :boolean := #f))
   => :integer
   (def (fail)
     (raise-io-error available-memory "Unsupported or malformed memory accounting layout"))
@@ -127,8 +144,13 @@
                   (let ((limit (memory-natural limit))
                         (used (memory-natural
                                (read-file (string-append dir
-                                            (if v2? "/memory.current" "/memory.usage_in_bytes"))))))
-                    (set! available (min available (max 0 (- limit used)))))))))
+                                            (if v2? "/memory.current" "/memory.usage_in_bytes")))))
+                        (cache (if reclaimable?
+                                 (memory-file-cache
+                                  (read-file (string-append dir "/memory.stat")) v2?)
+                                 0)))
+                    (set! available
+                      (min available (max 0 (- limit (max 0 (- used cache)))))))))))
           (unless (equal? path "/")
             (let (slash (string-index-right path #\/))
               (loop (if (fxzero? slash) "/" (substring path 0 slash)))))))))

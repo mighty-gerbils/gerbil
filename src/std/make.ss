@@ -16,6 +16,9 @@
         :std/list/plist
         :std/string/path
         :std/iter)
+(cond-expand
+  (linux (import :std/os/memory))
+  (else (begin)))
 (export make
         make-clean
         shell-config
@@ -80,6 +83,7 @@ TODO:
    (build-deps                : :string)
    (libdir-prefix             : :string)
    (parallelize               : :integer)
+   (memory                    :~ (? (or boolean? exact-integer?)))
    (processes                 : :boolean)
    (dependency-processes      :~ (? (or boolean? symbol?)))
    (full-program-optimization : :boolean)
@@ -97,6 +101,7 @@ TODO:
       target: (target 'C)
       verbose: (verbose_ #f) build-deps: (build-deps_ #f)
       parallelize: (parallelize_ #t)
+      memory: (memory #t)
       processes: (processes #t)
       dependency-processes: (dependency-processes #f)
       full-program-optimization: (full-program-optimization #f)
@@ -137,6 +142,7 @@ TODO:
     (set! self.build-deps build-deps)
     (set! self.libdir-prefix libdir-prefix)
     (set! self.parallelize parallelize)
+    (set! self.memory memory)
     (set! self.processes processes)
     (set! self.dependency-processes dependency-processes)
     (set! self.full-program-optimization full-program-optimization)
@@ -145,10 +151,8 @@ TODO:
     (set! self.target target)))
 
 (def (gerbil-build-cores (cpu-count-spec #t))
-  ;; TODO: for the default (catch) case, use something like
-  ;; (min (##cpu-count) (/ (available-memory) (memory-per-compilation-cpu)))
-  ;; Except we need to compute (available-memory) and calibrate (memory-per-compilation-cpu)...
-  ;; Until then, we disable the parallel build as it confuses a lot of beginners.
+  ;; TODO: default to (##cpu-count), now that the scheduler keeps the jobs within
+  ;; the available memory. Until then, the parallel build is opt-in.
   (cond
    ((integer? cpu-count-spec) cpu-count-spec)
    ((eq? cpu-count-spec #t)
@@ -287,6 +291,60 @@ TODO:
     (['gsc 1 path directory . _]
      (safe-file-size (path-expand path directory)))
     (else 0)))
+
+;; Estimates of the peak memory of a job, from all jobs of a build of the stdlib
+;; with GCC on x86-64: at most 670 MB for gxc, and for gsc with its C compiler
+;; mostly less than this, from the size of the Scheme code that gxc generated.
+;; With 192 C entries in Gambit's configuration a few need up to 2 GB, whatever
+;; their size.
+(def source-task-memory (* 650 1024 1024))
+(def native-task-memory (* 200 1024 1024))
+(def native-task-memory/byte 2048)
+
+(def (task-memory task)
+  => :integer
+  (if (NativeTask? task)
+    (+ native-task-memory (* native-task-memory/byte (NativeTask-weight task)))
+    source-task-memory))
+
+;; Linux: what is available now, within the limits of the cgroup, whose page
+;; cache a build fills with the files it reads and writes. The stdlib build
+;; runs this from source, and elsewhere :std/os/memory needs compiled C; there,
+;; take the memory of the machine. #f if it isn't known.
+(def (build-memory)
+  => (Maybe :integer)
+  (with-catch
+   (lambda (_) #f)
+   (lambda ()
+     (cond-expand
+       (linux (available-memory #t))
+       (else
+        (or (sysctl-memory "hw.memsize")     ; macOS
+            (sysctl-memory "hw.physmem64")   ; NetBSD, where hw.physmem has 32 bits
+            (sysctl-memory "hw.physmem")))))))
+
+;; What is available at this moment, or #f where build-memory only knows the total.
+(def (free-build-memory)
+  => (Maybe :integer)
+  (cond-expand
+    (linux (build-memory))
+    (else #f)))
+
+(cond-expand
+  (linux (begin))
+  (else
+   (def (sysctl-memory (name : :string))
+     => (Maybe :integer)
+     (with-catch
+      (lambda (_) #f)
+      (lambda ()
+        (let* ((program (if (file-exists? "/usr/sbin/sysctl") "/usr/sbin/sysctl" "/sbin/sysctl"))
+               (port (open-process [path: program arguments: ["-n" name]
+                                    stderr-redirection: #t]))
+               (line (read-line port))
+               (memory (and (string? line) (string->number line))))
+          (close-port port)
+          (and (exact-integer? memory) (> memory 0) memory)))))))
 
 (def (priority>? (h1 : :fixnum) (d1 : :fixnum) (w1 : :integer)
                  (h2 : :fixnum) (d2 : :fixnum) (w2 : :integer))
@@ -650,6 +708,16 @@ exec \"$@\" \"$dir/lock\" /bin/sh -c 'echo locked; IFS= read -r line || :'"
     (def leaf-native-q [])
     (def pending-coordinators (length buildspec))
     (def active-workers 0)
+    ;; bytes for all running tasks together, or #f for no limit; set after discovery
+    (def memory-limit #f)
+    (def active-memory 0)
+    ;; Some jobs need several times their estimate. Unless the limit was given, a job
+    ;; must also fit in what is really free, with a reserve for the growth of others.
+    (def memory-reserve #f)
+    (def (memory-free? (needed : :integer))
+      (let (free (and memory-reserve (free-build-memory)))
+        (or (not free)
+            (<= (+ needed memory-reserve) free))))
     (def sched-cancelled? #f)
     (def failure-mx (make-mutex 'make-failure))
     (def failure #f)
@@ -748,6 +816,32 @@ exec \"$@\" \"$dir/lock\" /bin/sh -c 'echo locked; IFS= read -r line || :'"
                 (condition-variable-broadcast! sched-cv))))
           provider?)))
 
+    ;; Take the first task of the highest tier, with sched-mx held. If it doesn't
+    ;; fit in memory, take none: smaller ones overtaking it could keep it waiting
+    ;; until the end. With nothing else running, it starts whatever its size.
+    (def (take-task!)
+      (let (task (cond
+                  ((pair? provider-native-q) (car provider-native-q))
+                  ((pair? source-q) (car source-q))
+                  ((pair? leaf-native-q) (car leaf-native-q))
+                  (else #f)))
+        (and task
+             (or (not memory-limit)
+                 (fxzero? active-workers)
+                 (and (<= (+ active-memory (task-memory task)) memory-limit)
+                      (memory-free? (task-memory task))))
+             (begin
+               (cond
+                ((pair? provider-native-q)
+                 (set! provider-native-q (cdr provider-native-q)))
+                ((pair? source-q)
+                 (set! source-q (cdr source-q)))
+                (else
+                 (set! leaf-native-q (cdr leaf-native-q))))
+               (set! active-workers (fx1+ active-workers))
+               (set! active-memory (+ active-memory (task-memory task)))
+               task))))
+
     (def (pop-task!)
       (mutex-lock! sched-mx)
       (let loop ()
@@ -755,26 +849,13 @@ exec \"$@\" \"$dir/lock\" /bin/sh -c 'echo locked; IFS= read -r line || :'"
          (sched-cancelled?
           (mutex-unlock! sched-mx)
           #f)
-         ((pair? provider-native-q)
-          (let (task (car provider-native-q))
-            (set! provider-native-q (cdr provider-native-q))
-            (set! active-workers (fx1+ active-workers))
-            (mutex-unlock! sched-mx)
-            task))
-         ((pair? source-q)
-          (let (task (car source-q))
-            (set! source-q (cdr source-q))
-            (set! active-workers (fx1+ active-workers))
-            (mutex-unlock! sched-mx)
-            task))
-         ((pair? leaf-native-q)
-          (let (task (car leaf-native-q))
-            (set! leaf-native-q (cdr leaf-native-q))
-            (set! active-workers (fx1+ active-workers))
-            (mutex-unlock! sched-mx)
-            task))
+         ((take-task!)
+          => (lambda (task)
+               (mutex-unlock! sched-mx)
+               task))
          ((and (fxzero? pending-coordinators)
                (fxzero? active-workers))
+          ;; a task always starts when none is running, so the queues are empty
           (condition-variable-broadcast! sched-cv)
           (mutex-unlock! sched-mx)
           #f)
@@ -783,15 +864,18 @@ exec \"$@\" \"$dir/lock\" /bin/sh -c 'echo locked; IFS= read -r line || :'"
           (mutex-lock! sched-mx)
           (loop)))))
 
-    (def (finish-task!)
+    (def (finish-task! task)
       (with-lock sched-mx
         (lambda ()
           (set! active-workers (fx1- active-workers))
-          (when (and (fxzero? pending-coordinators)
-                     (fxzero? active-workers)
-                     (null? provider-native-q)
-                     (null? source-q)
-                     (null? leaf-native-q))
+          (set! active-memory (- active-memory (task-memory task)))
+          (when (if (and (null? provider-native-q)
+                         (null? source-q)
+                         (null? leaf-native-q))
+                  (and (fxzero? pending-coordinators)
+                       (fxzero? active-workers))
+                  ;; workers may be waiting for this memory
+                  memory-limit)
             (condition-variable-broadcast! sched-cv)))))
 
     ;; Bound discovery concurrency just like compilation concurrency. No source
@@ -924,7 +1008,7 @@ exec \"$@\" \"$dir/lock\" /bin/sh -c 'echo locked; IFS= read -r line || :'"
                   (alet (done! task.on-done)
                     (done!))))))
             (finally
-             (finish-task!)))
+             (finish-task! task)))
            (loop)))
        (catch (e)
          (fail-build! e))))
@@ -995,6 +1079,15 @@ exec \"$@\" \"$dir/lock\" /bin/sh -c 'echo locked; IFS= read -r line || :'"
                    (let (spec (car entry))
                      (spawn/name `(build ,(spec-file spec config)) build-coordinator spec)))
                  ordered-specs)))
+      ;; The builder and what else runs are using their memory by now.
+      (let (memory (settings-memory config))
+        (set! memory-limit (if (eq? memory #t) (build-memory) memory))
+        (when (and (eq? memory #t) memory-limit)
+          (set! memory-reserve (quotient memory-limit 5))))
+      (when (settings-verbose>=? config 1)
+        (if memory-limit
+          (message "... memory for jobs: " (quotient memory-limit (* 1024 1024)) " MB")
+          (message "... memory for jobs: no limit")))
       ;; Give immediately-ready coordinators a turn to populate source-q
       ;; before workers begin popping tasks.
       (thread-yield!)

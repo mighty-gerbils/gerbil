@@ -22,7 +22,7 @@
       ["/cg/parent/memory.max" . "4194304\n"]
       ["/cg/parent/memory.current" . "1048576\n"]])
 
-   (def (probe (overrides : List := []))
+   (def (probe (overrides : List := []) (reclaimable? #f))
      => :integer
      (linux-available-memory
       (lambda (path (optional? #f))
@@ -30,7 +30,8 @@
           (cond
            (entry (cdr entry))
            (optional? #f)
-           (else (error "Unexpected fixture read" path)))))))
+           (else (error "Unexpected fixture read" path)))))
+      reclaimable?))
 
    (def memory-test
      (test-suite "test :std/os/memory"
@@ -41,6 +42,16 @@
        (test-case "unlimited hierarchy uses MemAvailable"
          (check (probe [["/cg/parent/child/memory.max" . "max\n"]
                         ["/cg/parent/memory.max" . "max\n"]]) => 8388608))
+       (test-case "the page cache counts as used, unless reclaimable"
+         (def stats
+           [["/cg/parent/child/memory.stat" . "anon 1\nfile 9\n"]
+            ["/cg/parent/memory.stat"
+             . "anon 1\nfile 900000\ninactive_file 262144\nactive_file 262144\n"]])
+         (check (probe stats) => 3145728)
+         (check (probe stats #t) => 3670016)
+         ;; counters aren't read at the same moment
+         (check (probe (cons ["/cg/parent/memory.current" . "4096"] stats) #t) => 4194304)
+         (check-exception (probe [] #t) Error?))
        (test-case "usage at or above limit saturates to zero"
          (check (probe [["/cg/parent/memory.current" . "4194304"]]) => 0)
          (check (probe [["/cg/parent/memory.current" . "9999999"]]) => 0))
@@ -92,5 +103,12 @@
             ["/cg/memory.limit_in_bytes" . "4194304"]
             ["/cg/memory.usage_in_bytes" . "1048576"]])
          (check (probe files) => 3145728)
+         ;; v1 has separate counters for the cgroup without its children
+         (check (probe (append [["/cg/child/memory.stat" . "inactive_file 7\n"]
+                                ["/cg/memory.stat"
+                                 . "inactive_file 7\ntotal_inactive_file 524288\ntotal_active_file 4096\n"]]
+                               files)
+                       #t)
+                => 3674112)
          (check-exception
           (probe (cons ["/cg/memory.use_hierarchy" . "0"] files)) IOError?))))))

@@ -201,15 +201,22 @@ Use these keyword arguments with `make` or the [`defbuild-script` macro](build-s
     An older release of Gerbil (v0.16) did use `(##cpu-count)` by default, but this was disabled
     and the current behavior is to default to `0` because parallelism has
     known failure modes with rough edges when you try to compile on a machine with a lot of cores
-    but not a lot of memory, as seems to be frequent enough these days:
-    Gerbil will spawn off a lot of GCC processes via Gambit, and these may try to allocate
-    more memory than is available, and die in bad ways that Gambit and Gerbil don't handle
-    in a very user-friendly way). If you have enough memory
-    (e.g. I am fine with 16GB of memory on 4 cores), you could use:
+    but not a lot of memory. `memory:` now keeps the jobs within the memory, but
+    parallelism is still disabled by default. To use all cores:
     `export GERBIL_BUILD_CORES="$(gsi -e '(display (##cpu-count)) (newline)')"`
-    In the future, we may try to automatically estimate how many cores to use,
-    and/or implement more robust handling of this failure mode.
-    But for now, we disable parallelism. by default.
+
+  - `memory:` limits the memory of the jobs that run at the same time. The default,
+    `#t`, uses what is available when the first job starts: on Linux the available
+    memory within the limits of the cgroup, elsewhere the memory of the machine.
+    If that can't be determined, there is no limit; `verbose: 1` shows it.
+    A number is a limit in bytes, and `#f` is no limit. It is a limit on estimates:
+    650 MB for a source job, and for a native job 200 MB and 2 KB for each byte
+    of its generated Scheme code. The next job waits until it fits, or until no
+    other is running, so a job larger than the limit runs alone. With `#t` on Linux
+    it must also fit in the memory that is free at that moment, less a reserve of a
+    fifth of the limit, as some jobs need more than their estimate. Swap doesn't
+    count. The limit doesn't cover dependency discovery, or native jobs of source
+    compiled in the coordinator.
 
   - `processes:` controls whether a positive `parallelize:` count uses separate
     Gerbil source compiler processes. The default is `#t`. Set it to `#f` for

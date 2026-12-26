@@ -639,7 +639,7 @@
              (make '("dependent" "failure" "blocked")
                    srcdir: srcdir libdir: (path-expand "lib" directory)
                    bindir: (path-expand "bin" directory) parallelize: 2
-                   dependency-processes: dependency-processes)))
+                   memory: #f dependency-processes: dependency-processes)))
          (lambda (exn)
            (and (error? exn)
                 (equal? (Error-message exn) "source compiler process failed")))))
@@ -809,7 +809,7 @@
         (lambda ()
           (make '("top" "mid" "root")
                 srcdir: srcdir libdir: libdir bindir: bindir
-                parallelize: 2)))
+                parallelize: 2 memory: #f)))
       (check (file-exists? (path-expand "root-native-parallel" state)) => #t)
       (with-output-to-string
         (lambda ()
@@ -822,7 +822,22 @@
         (check (> peak 0) => #t)
         (check (<= peak 2) => #t))
       (check (compiled-answer libdir (make-symbol ":" prefix "/top")) => 42)
-      ;; 3. Leaf native failure preserves the pending marker and recovers on retry.
+      ;; 3. Two source jobs of 650 MB fit in 1.5 GB; a job that never fits runs alone.
+      (let (peak-within
+            (lambda (memory)
+              (delete-file (path-expand "counts.log" state))
+              (with-output-to-string
+                (lambda ()
+                  (make '("leaf1" "leaf2")
+                        srcdir: srcdir libdir: libdir bindir: bindir
+                        parallelize: 2 memory: memory force: #t)))
+              (foldl max 0
+                     (filter-map string->number
+                       (call-with-input-file (path-expand "counts.log" state)
+                         (lambda (p) (read-all p read-line)))))))
+        (check (peak-within (* 1500 1024 1024)) => 2)
+        (check (peak-within 1) => 1))
+      ;; 4. Leaf native failure preserves the pending marker and recovers on retry.
       (let ((leaf-marker (path-expand (string-append ".make/pending/" prefix "/leaf1.pending") libdir))
             (diagnostics (open-output-string)))
         (try
