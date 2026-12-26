@@ -167,32 +167,37 @@
 (def (subst-helper-nonempty-old (str : :string) (old : :string) (new : :string) (count : :fixnum)) => :string
   (declare (fixnum))
   (def len-str (string-length str))
-  (def size-old (1- (string-length old)))
-  (def size-str (1- (string-length str)))
+  (def len-old (string-length old))
+  ;; On a partial match, keep the longest suffix that is also a prefix
+  ;; of old. Only build the KMP table if a partial match needs it.
+  (def (prefix-lengths)
+    (let (lengths (make-vector len-old 0))
+      (let loop ((i 1) (j 0))
+        (cond
+         ((= i len-old) lengths)
+         ((char=? (string-ref old i) (string-ref old j))
+          (vector-set! lengths i (1+ j))
+          (loop (1+ i) (1+ j)))
+         ((zero? j) (loop (1+ i) 0))
+         (else (loop i (vector-ref lengths (1- j))))))))
   (call-with-output-string
    (lambda (port)
-     (let loop ((i 0)       ; position in str
-		(matches 0)
-		(last 0)    ; position after last match in str
-		(j 0))      ; position in old
+     (let loop ((i 0) (j 0) (matches 0) (last 0) (prefixes #f))
        (cond
-	((= matches count)  ; stop, limit reached
-	 (write-substring str i len-str port))
-	((= i size-str)     ; stop, end of str
-	 (if (and (eq? (string-ref str i) (string-ref old j))
-                  (= j size-old))
-	   (write-string new port)
-	   (write-substring str last len-str port)))
-	(else
-	 (if (eq? (string-ref str i) (string-ref old j))
-           (if (= j size-old)                        ; match of old in str
-	     (begin
-	       (write-string new port)
-	       (loop (1+ i) (1+ matches) (1+ i) 0))
-	     (loop (1+ i) matches last (1+ j)))      ; char equal, not yet a match
-	   (begin
-	     (write-substring str last (1+ i) port)  ; no match, continue search
-	     (loop (1+ i) matches (1+ i) 0)))))))))
+        ((or (= matches count) (> (- i j) (- len-str len-old)))
+         (write-substring str last len-str port))
+        ((char=? (string-ref str i) (string-ref old j))
+         (if (= (1+ j) len-old)
+           (begin
+             (when (< last (- i j)) (write-substring str last (- i j) port))
+             (write-string new port)
+             (loop (1+ i) 0 (1+ matches) (1+ i) prefixes))
+           (loop (1+ i) (1+ j) matches last prefixes)))
+        ((zero? j) (loop (1+ i) 0 matches last prefixes))
+        ((= j 1) (loop i 0 matches last prefixes))
+        (else
+         (let (table (or prefixes (prefix-lengths)))
+           (loop i (vector-ref table (1- j)) matches last table))))))))
 
 
 ;; In str replace the string old with string new.

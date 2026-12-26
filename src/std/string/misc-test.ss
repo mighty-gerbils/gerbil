@@ -60,7 +60,18 @@
          "abc"   "b"  "_" count: 2  => "a_c"
          "abbcb" "b"  "_" count: 2  => "a__cb"
          "abbcb" "b"  "_" count: 3  => "a__c_"
-         "abbcb" "bb" "_" count: #f => "a_cb"))
+         "abbcb" "bb" "_" count: #f => "a_cb"
+         ;; a match that begins within an attempt that failed
+         "aab"     "ab"   "_" count: #f => "a_"
+         "aabaab"  "aab"  "_" count: #f => "__"
+         "\r\r\n" "\r\n" "_" count: #f => "\r_"
+         "ababac"  "abac" "_" count: #f => "ab_"
+         ;; a match at the end, or its beginning only
+         "xabab"   "ab"   ""  count: #f => "x"
+         "xaba"    "ab"   "_" count: #f => "x_a"
+         "ab"      "abc"  "_" count: #f => "ab"
+         "aaa"     "aa"   "_" count: #f => "_a"
+         "aaaa"    "aa"   "_" count: 1  => "_aa"))
     (test-case "string-whitespace?"
       (check-function string-whitespace?
          "" => #t
