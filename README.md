@@ -24,6 +24,16 @@ ahead of time compilation and compiled macros.
 
 # Installation
 
+**The quickest way to try it** is with Docker or Podman, on x86-64 or ARM64:
+
+```shell
+$ docker run --rm -it gerbil/gerbil
+```
+
+This starts the interactive shell. The image has the compiler and the
+standard library too. There are [others](src/guide/docker.md) for Alpine, Ubuntu,
+Fedora, CentOS, Amazon Linux and Arch.
+
 The source code for Gerbil is hosted on [git.cons.io](https://git.cons.io/mighty-gerbils/gerbil),
 our self-hosted [gitea](https://about.gitea.com/) server,
 with the latest release available in [releases](https://git.cons.io/mighty-gerbils/gerbil/releases)
