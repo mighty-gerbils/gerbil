@@ -19,11 +19,15 @@
 
 ;; a server of the directory dir at /, for the time of exercise
 (def (with-file-server dir exercise)
+  (with-mux-server (new-static-mux dir: "" dir) exercise))
+
+;; a server of mux, for the time of exercise
+(def (with-mux-server mux exercise)
   (let* ((log (stderr-log-sink))
          (server
           (new-http-server
            (ServerConfig
-            mux: (new-static-mux dir: "" dir)
+            mux: mux
             log: log
             listen: [(string-append "inet4:127.0.0.1:" (number->string port))]))))
     (LogSink-set-level! log ERROR)
@@ -176,6 +180,61 @@
           (check (count-fields head "Content-Encoding") => 1)
           (check (field head "Transfer-Encoding") => "chunked")
           (check body => big)))))
+
+    (test-case "the caching handler reads a file again when another replaces it"
+      (call-with-temporary-directory "gerbil-file-test-"
+        (lambda (dir)
+          (def (in-dir name) (path-expand name dir))
+          (def page (in-dir "page.html"))
+          (def (page-text) (utf8->string (cadr (get "/page.html"))))
+          (def (write-page! path text seconds)
+            (write-bytes! path (string->utf8 text))
+            (let (time (seconds->time seconds))
+              (file-last-access-and-modification-times-set! path time time)))
+          (def (replace-page! text seconds)
+            (write-page! (in-dir "new") text seconds)
+            (rename-file (in-dir "new") page #t))
+          (write-page! page "release 2" 1700000010.)
+          (with-mux-server (new-static-mux path: "/page.html" (new-caching-file-handler page))
+            (lambda ()
+              (check (page-text) => "release 2")
+              (check (page-text) => "release 2")
+              ;; A rollback, then a different inode at the same time and size.
+              (replace-page! "release 1" 1700000000.25)
+              (check (page-text) => "release 1")
+              (replace-page! "release 3" 1700000000.25)
+              (check (page-text) => "release 3")
+              ;; Rewrite in place, changing only the size.
+              (write-page! page "release 3.1" 1700000000.25)
+              (check (page-text) => "release 3.1")
+              ;; Same size and second, where the filesystem supports it.
+              (let (before (time->seconds (file-last-modification-time page)))
+                (write-page! page "release 3.2" 1700000000.75)
+                (unless (= before (time->seconds (file-last-modification-time page)))
+                  (check (page-text) => "release 3.2"))))))))
+
+    (test-case "the caching handler finds new copies within a second, and sees others go at once"
+      (call-with-temporary-directory "gerbil-file-test-"
+        (lambda (dir)
+          (def (in-dir name) (path-expand name dir))
+          (def page (in-dir "page.js"))
+          (def (fetch)
+            (let ((values head body) (apply values (get "/page.js" "Accept-Encoding: br, gzip")))
+              [(field head "Content-Encoding") (field head "Vary") (utf8->string body)]))
+          (write-bytes! page (string->utf8 "page"))
+          (with-mux-server (new-static-mux path: "/page.js" (new-caching-file-handler page))
+            (lambda ()
+              (check (fetch) => ["identity" #f "page"])
+              (write-bytes! (in-dir "page.js.br") (string->utf8 "BR"))
+              (thread-sleep! 1.1)
+              (check (fetch) => ["br" "Accept-Encoding" "BR"])
+              ;; a copy found is looked at on each request
+              (delete-file (in-dir "page.js.br"))
+              (check (fetch) => ["identity" #f "page"])
+              ;; a change to the file looks for all the copies again, at once
+              (write-bytes! page (string->utf8 "page 2"))
+              (write-bytes! (in-dir "page.js.gz") (string->utf8 "GZ"))
+              (check (fetch) => ["gzip" "Accept-Encoding" "GZ"]))))))
 
     (test-case "a refused coding is not sent, from a copy or compressed"
       (with-site

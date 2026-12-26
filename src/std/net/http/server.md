@@ -368,9 +368,13 @@ Match the path itself or the path followed by a slash and a suffix. For example,
   => RequestHandler)
 ```
 
-Serve a file with a cache for small responses. Like `new-file-handler`, it sends
-a [precompressed copy](server/handlers/file.md#precompressed-copies) when there
-is one the request accepts; the copies are not cached.
+Cache the original file in memory up to 32 KiB. Each request checks the
+device, inode, size and modification time. Replacing a file with an older
+release invalidates the cache too.
+
+Like `new-file-handler`, this handler can serve a [precompressed
+copy](server/handlers/file.md#precompressed-copies). It remembers which
+copies exist for up to one second and reads their contents on demand.
 
 #### new-ban-handler
 

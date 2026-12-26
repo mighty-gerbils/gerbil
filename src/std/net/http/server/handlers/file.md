@@ -7,6 +7,12 @@ Use a single-file route when the public URL and the file's location have
 little in common. A frequently requested, rarely changed asset such as a logo
 is a candidate for caching.
 
+The caching variant checks the file on each request, and serves its cached
+contents only while the file has the same inode, modification time and size
+as when it read them. A file that another one replaces is read again, even
+when the new one is older, as after `rsync -t` or after switching a symlink
+from one release of a site to another.
+
 ```scheme
 (import :std/net/http/server/handlers/file)
 ```
@@ -30,6 +36,11 @@ gets the file itself. The response has the `Content-Type` of `app.js`, `Content-
 of the coding, and `Vary: Accept-Encoding`, as does the uncompressed file when it has a
 copy. A copy older than its file is ignored, so an edit to `app.js` is served even before
 the copies are made again. The server does not compress a copy again.
+
+The plain handler looks for all three copies on each request. The caching
+handler checks known copies on each request and looks for new ones once a
+second or when the original file changes. Removing a known copy takes
+effect on the next request.
 
 | `Accept-Encoding` of a request for `app.js` | Sent |
 | --- | --- |
@@ -79,7 +90,15 @@ See also [HTTP request handlers](../handlers.md).
   => RequestHandler)
 ```
 
-See [`new-caching-file-handler`](../../server.md#new-caching-file-handler) in the HTTP request handlers reference.
+The handler caches the original bytes of files up to 32 KiB. It compares
+the device, inode, size and modification time on every request and again
+after reading a file before caching it. An in-place rewrite that preserves
+both size and modification time can go unnoticed. For reliable updates,
+write a new file and rename it over the old one.
+
+When deploying [precompressed copies](#precompressed-copies), replace or
+remove them along with the original. A rollback can leave a copy from a
+different release with a newer timestamp than the original.
 
 #### new-file-handler
 
