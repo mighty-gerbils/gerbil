@@ -391,6 +391,7 @@
 
     "net/http/server/interface"
     "net/http/server/status"
+    "net/http/server/encoding"
     "net/http/server/handlers/empty"
     "net/http/server/handlers/file"
     "net/http/server/handlers/directory"

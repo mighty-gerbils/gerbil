@@ -68,8 +68,8 @@
     "guide/package-manager" "guide/docker" "guide/macos" "guide/homebrew" "guide/nix"
     "guide/r7rs" "guide/srfi" "guide/hacking-on-the-stdlib" "guide/community"))
   ("tutorials" "Tutorials"
-   ("tutorials/javascript" "tutorials/webapp" "tutorials/fullstack" "tutorials/languages"
-    "tutorials/proxy" "tutorials/httpd" "tutorials/ensemble" "tutorials/kvstore"))
+   ("tutorials/webapp" "tutorials/fullstack" "tutorials/httpd" "tutorials/ensemble"
+    "tutorials/javascript" "tutorials/languages" "tutorials/proxy" "tutorials/kvstore"))
   ("reference" "Reference"
    ("gerbil" "gerbil/prelude" "gerbil/runtime" "gerbil/expander" "gerbil/interpreter" "gerbil/compiler" "gambit" "gambit/c-interface"
     "std" "tools" "dev" "gerbil/js"

@@ -101,6 +101,9 @@ and the body is read by its chunks. The server passes its configuration's
 ```
 
 Associate the response with its request context, target and redirect procedure.
+`headers` are the request's: `write!` and `begin!` choose whether to compress
+the body by [content coding negotiation](encoding.md) with their
+`Accept-Encoding` fields.
 
 #### request-content-length
 

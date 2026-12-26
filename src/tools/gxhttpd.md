@@ -23,6 +23,23 @@ Open `http://127.0.0.1:8000/index.html` in a browser. Stop the worker
 with Ctrl-C. See the [HTTP Server Tutorial](../tutorial/httpd/README.md)
 for dynamic handlers, servlets and deployment.
 
+### Compressed files
+
+The worker sends a precompressed copy of a file when one is beside it in the
+content root and the browser accepts its coding: the coding the browser gives
+the highest quality, then `app.js.br` (brotli), `app.js.zst` (zstd) and
+`app.js.gz` (gzip) in that order. A copy older than its file is ignored. Make the copies when the site is built:
+
+```sh
+find www -type f \( -name '*.js' -o -name '*.css' -o -name '*.html' \) \
+  -exec brotli -kf -q 11 {} \; -exec gzip -kf9 {} \;
+```
+
+When no copy is selected, the server can compress files over 4 KiB
+with gzip or deflate if the browser accepts that coding. Large JavaScript, such as a [web app in Gerbil](../tutorial/webapp/README.md#serving-it),
+is the case for copies: brotli makes it a tenth of its size, but is too slow to
+run on each request. See [precompressed copies](../std/net/http/server/handlers/file.md#precompressed-copies).
+
 ## Configuration
 
 Place `-g` (global environment) or `-G dir` (explicit `GERBIL_PATH`)

@@ -1,4 +1,7 @@
-# A Web App in Gerbil
+# 1. A Web App in Gerbil
+
+Chapter 1 of [Building a web service in Gerbil](../README.md#building-a-web-service-in-gerbil) ·
+Next: [2. An End-to-End Web App](../fullstack.md)
 
 This site is a web app written in Gerbil, compiled to JavaScript. The pages, the navigation,
 the search and the REPL at the bottom are all Gerbil modules. This tutorial goes through how
@@ -7,6 +10,13 @@ the documentation app grows from that.
 
 The smaller app is in `src/tutorial/webapp`: a button that counts, and a list of things to do
 that is kept in the browser and shows a tip it fetches. The documentation app is in `doc/app`.
+
+**Where this fits.** This is the first of four chapters that build a web service in Gerbil,
+from the page in the browser to servers that you run and command from your workstation. This
+chapter is the browser: everything here runs in the page, and the only server it needs is one
+that hands out files. [Chapter 2](../fullstack.md) gives an app like this one a server of its
+own, with an API and a database. [Chapter 3](../httpd/README.md) goes into the HTTP server, and
+[Chapter 4](../ensemble/README.md) into the ensembles that run it on other machines.
 
 ## The idea
 
@@ -29,7 +39,7 @@ Gerbil code what only the bundler has: stylesheets, and the URLs of images.
 
 ## What you need
 
-The JavaScript target is new in Gerbil v0.19, and it still takes a few steps to set up.
+The JavaScript target is new in Gerbil v0.19, and it takes two steps to set up.
 
 1. A Gerbil with the JavaScript target, built from source:
 
@@ -38,8 +48,8 @@ The JavaScript target is new in Gerbil v0.19, and it still takes a few steps to 
    make -j8
    ```
 
-2. The runtime and the compiler in JavaScript, and the npm packages. From the top of the
-   source tree:
+2. The runtime, the compiler and the standard library in JavaScript, and the npm packages.
+   From the top of the source tree:
 
    ```sh
    ./run.sh src/gerbil/js/build.sh "$PWD/build-js"
@@ -48,22 +58,16 @@ The JavaScript target is new in Gerbil v0.19, and it still takes a few steps to 
    BUILD_DIR="$OLDPWD/build-js" pnpm build
    ```
 
-   See `src/gerbil/js/README.md` for more.
+   `build.sh` also compiles `:std` into `build-js/lib/std`. That takes a while and a few GB of
+   memory. See `src/gerbil/js/README.md` for more.
 
-3. The standard library, `:std`, compiled to JavaScript, in `build-js/lib/std`. `build.sh`
-   doesn't make it yet, and this is the step that took the most work. It has two phases:
-   - `compile-module` from `:gerbil/compiler`, with `target: 'js`, on each module of
-     `src/std`, in the order of their imports.
-   - `gsc -target js` on the `.scm` files the first phase writes.
+   The compiled library has to come from the same Gerbil and Gambit as the runtime that
+   loads it. A library from another build loads, then fails at the first call into a
+   procedure of the runtime that changed, with errors such as `Wv is not a function`. After
+   you update the source tree, run both commands again.
 
-   Both run in the environment of `./run.sh`. The compiled library has to come from the
-   same Gerbil and Gambit as the runtime that loads it. A library from another build loads,
-   then fails at the first call into a procedure of the runtime that changed, with errors
-   such as `Wv is not a function`. Run `pnpm build` again after you copy it in.
-
-4. For the newer JavaScript syntax used below (objects, arrow functions, `?.`, `??` and
-   template literals), a Gambit with the patch of its reader that adds them. Without it, the
-   `:std/js` forms work, and so does the simpler syntax.
+The Gambit of the v0.19 source tree reads the newer JavaScript syntax used below: objects,
+arrow functions, `?.`, `??` and template literals.
 
 Then, in `src/tutorial/webapp`:
 
@@ -358,10 +362,39 @@ tells Tailwind to look there:
 @source "./*.ss";
 ```
 
+### Serving it
+
+`make doc` writes plain files to `build/doc`: the pages, the indexes, the built app and the
+REPL. There is no server code in it, and no `.ss` file that a server could run, so any HTTP
+server can serve it. Gerbil's own does:
+
+```sh
+gerbil httpd config --root "$PWD/build/doc"
+gerbil httpd server
+```
+
+The JavaScript is large: the REPL's compiler alone is about 14 MB. It is also repetitive,
+so it compresses to a tenth of that. Compress the files once, after `make doc`, and the
+server sends a copy that the browser accepts:
+
+```sh
+find build/doc -type f \( -name '*.js' -o -name '*.css' -o -name '*.html' -o -name '*.json' \) \
+  -exec brotli -kf -q 11 {} \; -exec gzip -kf9 {} \;
+```
+
+For each `app.js` there is now an `app.js.br` and an `app.js.gz`. A browser that accepts brotli
+gets the first, one that only accepts gzip the second, and any other the file itself. A copy
+older than its file is ignored, so a stale copy is never sent. The server would gzip a file
+for each request anyway, but brotli at its best level is too slow to do per request, and
+compressing once costs nothing afterwards. See [precompressed files](../../std/net/http/server/handlers/file.md#precompressed-copies).
+
+[Chapter 3](../httpd/README.md#part-2-develop-with-gxhttpd) explains that server, and
+[Chapter 4](../ensemble/README.md) runs one on another machine.
+
 ## What was hard
 
-- **The standard library.** The JavaScript `:std` isn't built with the rest yet, and it has
-  to match the runtime exactly (see [What you need](#what-you-need)).
+- **The standard library.** The JavaScript `:std` has to match the runtime exactly (see
+  [What you need](#what-you-need)).
 - **Events.** Gerbil procedures run later, as promises do, hence the filters.
 - **Errors.** An error that reaches JavaScript stops the runtime, so every procedure that
   JavaScript calls is wrapped.
@@ -371,3 +404,11 @@ tells Tailwind to look there:
 - **Testing.** The app runs in [happy-dom](https://github.com/capricorn86/happy-dom) for
   tests, as a headless browser is heavy. happy-dom is close to a browser, but not the same,
   so check in a real browser at the end.
+
+## Next: a server of its own
+
+The to-do list keeps its items in the browser, and the documentation app only reads files. An
+app that people share needs a server that decides what is true, and keeps it.
+[Chapter 2, An End-to-End Web App](../fullstack.md), starts from a copy of this project and
+builds a shared shopping list: the same elements and `:std/js` in the browser, an API in
+between, and a Gerbil server with a database behind it.

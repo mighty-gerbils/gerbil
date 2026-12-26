@@ -11,6 +11,47 @@ is a candidate for caching.
 (import :std/net/http/server/handlers/file)
 ```
 
+## Precompressed copies
+
+Both handlers, and so a [`dir:`](../mux.md) rule and `gerbil httpd`, send a compressed copy
+of the file when there is one beside it that the request accepts:
+
+| Copy | Coding |
+| --- | --- |
+| `app.js.br` | `br` |
+| `app.js.zst` | `zstd` |
+| `app.js.gz` | `gzip` |
+
+The copy is chosen by [content coding negotiation](../encoding.md), among the copies
+there are: the coding with the highest quality in the request's `Accept-Encoding` fields,
+taken together, wins; brotli, then zstd, then gzip, on a tie. `q=0` refuses a coding even
+when `*` accepts the others, and `identity` with a higher quality than the copies' codings
+gets the file itself. The response has the `Content-Type` of `app.js`, `Content-Encoding`
+of the coding, and `Vary: Accept-Encoding`, as does the uncompressed file when it has a
+copy. A copy older than its file is ignored, so an edit to `app.js` is served even before
+the copies are made again. The server does not compress a copy again.
+
+| `Accept-Encoding` of a request for `app.js` | Sent |
+| --- | --- |
+| `gzip, deflate, br, zstd` | `app.js.br` |
+| `br;q=0.1, gzip;q=1` | `app.js.gz` |
+| `deflate`, then `gzip` in another field | `app.js.gz` |
+| `br;q=0, *` | `app.js.zst` |
+| `gzip;q=0` | `app.js` |
+
+Make the copies once, when the files are built. Brotli at its best level makes the smallest
+files, but is too slow to run for each request:
+
+```sh
+find www -type f \( -name '*.js' -o -name '*.css' -o -name '*.html' \) \
+  -exec brotli -kf -q 11 {} \; -exec gzip -kf9 {} \;
+```
+
+If no copy is selected, the server can still compress files over 4 KiB
+with gzip or deflate as it sends them. It includes `Vary: Accept-Encoding`
+whenever the encoding can change, even if the request gets the original
+bytes. A request with only `gzip;q=0` gets neither a copy nor compression.
+
 ## Exports
 
 | Binding | Description |

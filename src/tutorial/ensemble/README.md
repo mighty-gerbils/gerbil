@@ -1,4 +1,7 @@
-# Ensemble Tutorial
+# 4. Ensembles
+
+Chapter 4 of [Building a web service in Gerbil](../README.md#building-a-web-service-in-gerbil) ·
+Previous: [3. The HTTP Server](../httpd/README.md)
 
 This tutorial introduces Gerbil Ensembles through a small network deployment.
 Let’s build a site for our internal network, with a development server on our
@@ -6,6 +9,16 @@ workstation and a production server on a second machine with a different
 architecture. From the workstation, we’ll test a change against the running
 development server, then build and publish the release on the production
 machine.
+
+**Where this fits.** The earlier chapters went from a page in the browser
+([Chapter 1](../webapp/README.md)) to an app with an API and a database
+([Chapter 2](../fullstack.md)), and to HTTP workers on a second machine
+([Chapter 3](../httpd/README.md)). Chapters 2 and 3 used ensemble commands
+as they needed them: `identity new`, `agent`, `server create`, `deploy`,
+`client logs`. This chapter explains what is underneath them. With it, the
+servers become one system that we command from our workstation, as with a
+cloud, but on machines that are ours. It uses a smaller site, the garden,
+and can be read without the earlier chapters.
 
 ## An introduction to Gerbil Ensembles
 
@@ -728,9 +741,15 @@ covers profiles, clients and deployment. For the rules behind the grants
 we used, see the
 [Ensemble capability and verification rules](../../std/ensemble/ucan.md).
 
-- **Go beyond the garden.** The HTTP tutorial rewrite will walk through
-  [a more complex containerized web application](../httpd/README.md) backed by
-  PostgreSQL.
+- **Go beyond the garden.** [Chapter 3](../httpd/README.md#part-3-deploy-the-journal-on-spark)
+  deploys a journal to Spark with four HTTP workers and PostgreSQL in a
+  Podman pod, both supervised by Exec. [Chapter 2](../fullstack.md#an-ensemble)
+  runs a shopping list with sign-in as three workers on one machine.
+- **Serve a Gerbil web app.** The garden serves one HTML file. To serve an
+  app built with Vite, such as the one in [Chapter 1](../webapp/README.md),
+  put its `dist/` in the `content` clause and add
+  `dir: "/assets" "www/assets"` to the mux in `web.ss`, as the shopping list's
+  [service](../fullstack.md#the-app-as-a-service) does.
 - **Turn the inventory script into a standalone Gerbil program.** Use
   `call-with-client` to open the named profile for the duration of the job.
   The Inspect guide shows how to list services and their status through the

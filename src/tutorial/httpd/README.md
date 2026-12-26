@@ -1,4 +1,8 @@
-# HTTP Server Tutorial
+# 3. The HTTP Server
+
+Chapter 3 of [Building a web service in Gerbil](../README.md#building-a-web-service-in-gerbil) ·
+Previous: [2. An End-to-End Web App](../fullstack.md) ·
+Next: [4. Ensembles](../ensemble/README.md)
 
 Let’s build a journal for our greenhouse. We’ll write an HTTP handler that
 publishes an observation to PostgreSQL and reads back the latest entries.
@@ -6,6 +10,14 @@ We’ll use that handler in an embedded server, develop a servlet with
 `gxhttpd`, then deploy the journal to a second machine. By the end we’ll
 be able to replace a web worker while the other three continue serving the
 same journal.
+
+**Where this fits.** [Chapter 2](../fullstack.md) wrote a handler for a
+shopping list, ran it in a program of its own and under `gerbil httpd`, and
+put three workers on one machine. This chapter takes the server by itself:
+what a handler gets, how a mux picks one, servlets, the request log and the
+heap. Then it deploys to a second machine. You can read it without Chapter 2,
+since the journal is a smaller app, with a page of plain HTML.
+[Chapter 4](../ensemble/README.md) explains the ensemble that Part 3 uses.
 
 ## Part 1. Write an HTTP application
 
@@ -97,7 +109,9 @@ apostrophe in a gardener’s observation is part of the value. We send
 ```
 
 The factory turns our two-argument procedure into the object the mux
-expects. The dynamic mux can route a whole URL subtree to one handler,
+expects. It is the same `new-closure-handler` as in the
+[shopping list](../fullstack.md#answering-a-request), which writes JSON
+instead of text. The dynamic mux can route a whole URL subtree to one handler,
 so we check the exact path here. A request for `/posts/drafts` gets a
 404. A DELETE on `/posts` gets a 405 and the allowed methods.
 
@@ -155,6 +169,10 @@ the program is ours. In this example we sleep until interrupted and call
 doing its work after `start!` returns.
 [Embedded server](simpled.ss)
 
+The shopping list's `main.ss` in [Chapter 2](../fullstack.md#starting-it-1)
+is the same kind of program, with a `dir:` rule for the files of a built
+page.
+
 In the second terminal, from the project directory, we run the compiled
 module. We export the project library path for `gerbil run`.
 
@@ -199,6 +217,11 @@ use this mux in an embedded application by importing
 `:std/net/http/server/mux/dynamic` explicitly. The static mux in Part 1
 has no dependency on the expander.
 [Dynamic mux](../../std/net/http/server/mux/dynamic.md)
+
+Without `--handlers`, `gerbil httpd` serves the files under its root, and
+runs any `.ss` file there as a servlet (see below). A built web app, such as
+the one in [Chapter 1](../webapp/README.md#serving-it) or this documentation
+site, has no `.ss` files, so its files are all that is served.
 
 ### Try a change without rebuilding
 
@@ -271,10 +294,14 @@ architecture and runs it. On another LAN, use the deployment machine’s
 hostname in the commands below and in the `announce` address in
 [`journal.ss`](journal.ss).
 
-We use the workstation profile and agent set up in the
-[Ensemble Tutorial](../ensemble/README.md). It explains how to create an operator
-identity, authorize a console, and provision a server. If we followed
-that walkthrough, `journal` can run alongside the garden server on Spark.
+We need an operator identity on the workstation and its agent running. If
+we ran the shopping list as an ensemble in
+[Chapter 2](../fullstack.md#an-ensemble), we have both. Otherwise
+`gerbil ensemble identity new` creates the identity, and
+`gerbil ensemble agent` runs the agent in a terminal of its own.
+[Chapter 4](../ensemble/README.md#part-1-start-with-our-identity) explains
+what they are, and the grants we approve below. If we followed Chapter 4
+first, `journal` can run alongside its garden server on Spark.
 
 A browser connects to `spark.lan:18080`, where four HTTP workers serve
 the journal. The workers share one PostgreSQL database over Spark’s
@@ -466,5 +493,13 @@ issuance and renewal with Let’s Encrypt are a follow-up to this internal
 HTTP deployment.
 
 For deployment planning, access grants, persistent volumes and shared
-administration, see the [Ensemble tutorial](../ensemble/README.md) and the
-[Ensemble cookbook](../../std/ensemble/cookbook.md).
+administration, see the [Ensemble cookbook](../../std/ensemble/cookbook.md).
+
+## Next: ensembles
+
+Part 3 provisioned Spark, followed a worker's log and restarted a group
+from the workstation, and the agent asked us to approve each step.
+[Chapter 4, Ensembles](../ensemble/README.md), explains what is underneath:
+the identities of the servers and the console, the grants the agent signs,
+the registry that lets servers find one another, and a REPL and a shell on a
+running server. It uses a smaller site on two machines, the garden.

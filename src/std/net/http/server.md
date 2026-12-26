@@ -157,7 +157,17 @@ never a second one after it. Either way the exception is logged.
   (status) => :fixnum)
 ```
 
-`write!` sends a complete byte vector. `begin!` starts a chunked body. `redirect!` redirects internally. `upgrade!` and `proxy!` transfer connection state. `relay!` passes on another server's response as it was framed, and `timeouts!` extends the connection's deadlines; see [below](#relay-and-timeouts).
+`write!` sends a complete byte vector. `begin!` starts a chunked body. Both
+compress the body with gzip or deflate (`write!` only above 4 KB) when
+[content coding negotiation](server/encoding.md) with the request's
+`Accept-Encoding` fields chooses one: the coding of the highest quality, gzip
+on a tie, never one refused with `q=0`, and none without `Accept-Encoding`.
+Both paths include `Vary: Accept-Encoding` whenever they negotiate compression,
+even when the client gets the uncompressed body. They preserve any other
+`Vary` fields supplied by the handler. A handler that sets `Content-Encoding`
+supplies its own encoded body and is responsible for its own `Vary` fields.
+
+`redirect!` redirects internally. `upgrade!` and `proxy!` transfer connection state. `relay!` passes on another server's response as it was framed, and `timeouts!` extends the connection's deadlines; see [below](#relay-and-timeouts).
 
 `status` is not a response: it returns the code of the response begun, the
 status given to `write!` or `begin!`, or 101 after `upgrade!`. It is 0 before
@@ -358,7 +368,9 @@ Match the path itself or the path followed by a slash and a suffix. For example,
   => RequestHandler)
 ```
 
-Serve a file with a cache for small responses.
+Serve a file with a cache for small responses. Like `new-file-handler`, it sends
+a [precompressed copy](server/handlers/file.md#precompressed-copies) when there
+is one the request accepts; the copies are not cached.
 
 #### new-ban-handler
 
@@ -413,7 +425,9 @@ This procedure is currently unimplemented.
   => RequestHandler)
 ```
 
-Determine the response media type from the file path.
+Determine the response media type from the file path. Send a precompressed
+copy beside the file, such as `app.js.br`, when the request accepts its coding;
+see [precompressed copies](server/handlers/file.md#precompressed-copies).
 
 #### new-http-server
 

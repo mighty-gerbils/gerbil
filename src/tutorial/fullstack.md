@@ -1,4 +1,8 @@
-# An End-to-End Web App in Gerbil
+# 2. An End-to-End Web App in Gerbil
+
+Chapter 2 of [Building a web service in Gerbil](README.md#building-a-web-service-in-gerbil) ·
+Previous: [1. A Web App in Gerbil](webapp/README.md) ·
+Next: [3. The HTTP Server](httpd/README.md)
 
 This tutorial builds one small web app from the browser to the database, in Gerbil on both
 sides: a shared shopping list. Everyone who opens the page sees the same list, and can add
@@ -9,8 +13,12 @@ The tutorial isn't finished. The browser, the server, the database, running seve
 servers and signing in are here, and work together. What follows is listed in [Still to come](#still-to-come).
 :::
 
-Read [A Web App in Gerbil](webapp/README.md) first. It covers what this one builds on: setting up
-the JavaScript target, `:std/js`, and the elements of `element.ss`.
+**Where this fits.** Read [Chapter 1, A Web App in Gerbil](webapp/README.md) first. It covers
+what this one builds on: setting up the JavaScript target, `:std/js`, and the elements of
+`element.ss`. This chapter adds what a shared app needs behind the page: an API, a server and a
+database, then several servers, and sign-in. It touches each of the server's tools once, as
+the app needs it. [Chapter 3](httpd/README.md) goes deeper into the HTTP server, and
+[Chapter 4](ensemble/README.md) into the ensembles that run it.
 
 ## The shape
 
@@ -471,8 +479,9 @@ browser:
 
 ### Answering a request
 
-A handler gets the request and an object to answer with. This one works out the answer
-first, as a status and a value, and writes it in one place:
+A handler gets the request and an object to answer with. [Chapter 3](httpd/README.md#write-the-handler)
+has more on both, and on the muxes that choose a handler for each address. This one works
+out the answer first, as a status and a value, and writes it in one place:
 
 ```scheme
 ;;; server.ss: the API, as a handler for gerbil httpd
@@ -814,8 +823,10 @@ those and keep the rest, or with `--print` to see all of them.
 Which of the two? `shopping` is a single program that you can copy to a machine without Gerbil
 (it needs the libraries of SQLite and OpenSSL), and what it serves is code. `gerbil httpd` needs
 Gerbil there, and has nothing to compile when an address is added. The handler is the same, so
-you can change your mind. The [HTTP server tutorial](httpd/README.md) has more about both, and about
-servlets.
+you can change your mind. Chapter 3 does both with another app: an
+[embedded server](httpd/README.md#embed-the-server) and
+[`gerbil httpd`](httpd/README.md#part-2-develop-with-gxhttpd), with
+[servlets](httpd/README.md#try-a-change-without-rebuilding).
 
 ### More than one
 
@@ -849,8 +860,8 @@ count in it, and because of that, a second server needs no change to the code.
 
 Two terminals are fine for a try. After that, something has to start the servers, start one
 again when it dies, and tell you how they are. In Gerbil that is an *ensemble server*: a process
-that runs services, which you ask and command from another terminal, or another machine. The
-[Ensemble tutorial](ensemble/README.md) explains the ideas, and does this with two machines. Here is
+that runs services, which you ask and command from another terminal, or another machine.
+[Chapter 4](ensemble/README.md) explains the ideas, and does this with two machines. Here is
 the shopping list, with three workers, on one.
 
 ### The app as a service
@@ -916,8 +927,9 @@ mkdir -p ~/.config/shopping
 ### Starting it
 
 An ensemble server only takes commands from those who can show that they may give them. So you
-need an identity first, which is a key with a passphrase, and an *agent* that holds it. If you
-did the Ensemble tutorial, you have both, and the first command isn't needed:
+need an identity first, which is a key with a passphrase, and an *agent* that holds it.
+[Chapter 4](ensemble/README.md#part-1-start-with-our-identity) explains both. If you have
+already made an identity, the first command isn't needed:
 
 ```sh
 gerbil ensemble identity new
@@ -979,9 +991,10 @@ gerbil ensemble server revert --server shopping
 allow it again, use `server stop` and then `server create shopping.ss`.
 
 Three workers on one machine help when a process dies, and use more of its cores. They don't help
-when the machine is off, or the database. The [Ensemble tutorial](ensemble/README.md) goes on to a second
-machine, and the [HTTP server tutorial](httpd/README.md) has the ensemble run PostgreSQL too, with a
-backup.
+when the machine is off, or the database. [Chapter 3](httpd/README.md#part-3-deploy-the-journal-on-spark)
+deploys to a second machine, and has the ensemble run PostgreSQL too, with a backup.
+[Chapter 4](ensemble/README.md) explains what the agent signed for you here, and how to
+command servers on several machines from one console.
 
 ## Signing in
 
@@ -1479,3 +1492,12 @@ In the browser:
 - **The proxy**: TLS, the built page and the API behind one address; first nginx, then a proxy
   in Gerbil.
 - **Deployment**: running it all as a service, and tests from end to end.
+
+## Next: the HTTP server
+
+This chapter used the HTTP server as the shopping list needed it. [Chapter 3, The HTTP
+Server](httpd/README.md), takes it on by itself, with a journal that is simpler than the
+shopping list: the `Request` and `ResponseHandler` that every handler gets, an embedded server
+and `gerbil httpd` side by side, servlets, the request log and the heap of a worker. It ends
+with the journal on a second machine, four workers and its database run by an ensemble server
+there.

@@ -15,6 +15,7 @@
         :std/time/timeout
         ../common/ioutil
         ../common/chunked
+        ./encoding
         ./interface
         ./status)
 (export new-request
@@ -264,27 +265,50 @@
 
 (def compress-threshold 4096)
 
+;; The codings the server compresses a body with as it is sent, in its order
+;; of preference.
+(def compress-codings
+  ["gzip" "deflate"])
+
+;; A handler that sets Content-Encoding has encoded the body itself, as a file
+;; handler does with a precompressed copy: the server leaves it as it is.
+(def (content-encoding? (headers : (AList :string :string)))
+  => :boolean
+  (and (find (lambda (field) (string-ci=? (car field) "Content-Encoding")) headers) #t))
+
+(def (varies-by-encoding? (field : (Pair :string :string)))
+  => :boolean
+  (and (string-ci=? (car field) "Vary")
+       (ormap (lambda (item)
+                (let (token (string-trim item))
+                  (or (equal? token "*") (string-ci=? token "Accept-Encoding"))))
+              (string-split (cdr field) #\,))))
+
+;; A cache must distinguish requests even when this one gets identity.
+;; A separate Vary field preserves any other dimensions the handler supplied.
+(def (write-encoding-vary! (self    : response-handler)
+                           (headers : (AList :string :string)))
+  => :void
+  (unless (ormap varies-by-encoding? headers)
+    (write-header! self.ctx.writer "Vary" "Accept-Encoding")))
+
+(def (response-compress-method (self : response-handler))
+  => (Maybe :string)
+  (negotiate-content-coding (request-accept-encoding self.request-headers)
+                            compress-codings))
+
 ;; ResponseHandler checks caller-supplied headers before the first write.
 (implement ResponseHandler response-handler
   (write!
    (lambda (self status headers body)
      (response-handler-act! self 'write! status.code)
      (let* ((body-length (u8vector-length body))
-            (compress-method
-             (cond
-              ((fx<= body-length compress-threshold)
-               #f)
-              ((aget "Accept-Encoding" self.request-headers)
-               => (lambda (accept-encoding)
-                    (cond
-                     ((string-contains accept-encoding "gzip")
-                      "gzip")
-                     ((string-contains accept-encoding "deflate")
-                      "deflate")
-                     (else #f))))
-              (else #f))))
+            (encoded? (content-encoding? headers))
+            (negotiate? (and (not encoded?) (fx> body-length compress-threshold)))
+            (compress-method (and negotiate? (response-compress-method self))))
        (write-status-line! self.ctx.writer self.proto status.code status.text)
        (write-connection! self headers)
+       (when negotiate? (write-encoding-vary! self headers))
        (when (and (fxzero? body-length) (fx>= status.code 200)
                   (not (memv status.code '(204 304))))
          (write-header! self.ctx.writer "Content-Length" "0"))
@@ -301,9 +325,10 @@
              (write-header! self.ctx.writer
                             "Content-Length"
                             (number->string (u8vector-length body)))
-             (write-header! self.ctx.writer
-                            "Content-Encoding"
-                            "identity"))))
+             (unless encoded?
+               (write-header! self.ctx.writer
+                              "Content-Encoding"
+                              "identity")))))
      (__write-headers! self.ctx.writer headers)
      (write-newline! self.ctx.writer)
      (when (and (not self.head?) (fx> body-length 0))
@@ -324,28 +349,23 @@
   (begin!
    (lambda (self status headers)
      (response-handler-act! self 'begin! status.code)
-     (let* ((accept-encoding
-             (aget "Accept-Encoding" self.request-headers))
-            (compress-method
-             (and accept-encoding
-                  (cond
-                   ((string-contains accept-encoding "gzip")
-                    "gzip")
-                   ((string-contains accept-encoding "deflate")
-                    "deflate")
-                   (else #f)))))
+     (let* ((encoded? (content-encoding? headers))
+            (compress-method (and (not encoded?) (response-compress-method self))))
        (write-status-line! self.ctx.writer self.proto status.code status.text)
        (write-connection! self headers)
+       (unless encoded? (write-encoding-vary! self headers))
        (write-header! self.ctx.writer
                       "Transfer-Encoding"
                       "chunked")
-       (if compress-method
+       (cond
+        (compress-method
          (write-header! self.ctx.writer
                         "Content-Encoding"
-                        compress-method)
+                        compress-method))
+        ((not encoded?)
          (write-header! self.ctx.writer
                         "Content-Encoding"
-                        "identity"))
+                        "identity")))
        (__write-headers! self.ctx.writer headers)
        (write-newline! self.ctx.writer)
        (self.ctx.writer.flush)
