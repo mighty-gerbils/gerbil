@@ -798,24 +798,26 @@
 (def (url-at (str : :string) (i : :fixnum) (before : :char)) => :t
   (and (or (char-whitespace? before) (memv before '(#\( #\* #\_ #\~)))
        (let (prefix (find (cut string-at? str i <>) '("https://" "http://" "www.")))
+         ;; What follows the prefix is looked at first: a URL is scanned to its end only
+         ;; when there is one, and then the text goes on after it.
          (and prefix
-              (let* ((end (let scan ((j i))
-                            (if (and (fx< j (string-length str))
-                                     (not (char-whitespace? (string-ref str j)))
-                                     (not (char=? (string-ref str j) #\<)))
-                              (scan (fx+ j 1)) j)))
-                     (end (let trim ((end end))
-                            (let (last (string-ref str (fx- end 1)))
-                              (cond
-                               ((memv last '(#\? #\! #\. #\, #\: #\* #\_ #\~ #\' #\"))
-                                (trim (fx- end 1)))
-                               ((and (char=? last #\))
-                                     (fx> (count-char str i end #\)) (count-char str i end #\()))
-                                (trim (fx- end 1)))
-                               (else end))))))
-                (and (fx> end (fx+ i (string-length prefix)))
-                     (alnum? (string-ref str (fx+ i (string-length prefix))))
-                     end))))))
+              (fx< (fx+ i (string-length prefix)) (string-length str))
+              (alnum? (string-ref str (fx+ i (string-length prefix))))
+              (let (end (let scan ((j i))
+                          (if (and (fx< j (string-length str))
+                                   (not (char-whitespace? (string-ref str j)))
+                                   (not (char=? (string-ref str j) #\<)))
+                            (scan (fx+ j 1)) j)))
+                ;; more: how many ) there are more than (, up to end
+                (let trim ((end  end)
+                           (more (fx- (count-char str i end #\)) (count-char str i end #\())))
+                  (let (last (string-ref str (fx- end 1)))
+                    (cond
+                     ((memv last '(#\? #\! #\. #\, #\: #\* #\_ #\~ #\' #\"))
+                      (trim (fx- end 1) more))
+                     ((and (char=? last #\)) (fx> more 0))
+                      (trim (fx- end 1) (fx- more 1)))
+                     (else end)))))))))
 
 (def (count-char (str : :string) (start : :fixnum) (end : :fixnum) (c : :char)) => :fixnum
   (let loop ((i start : :fixnum) (k 0 : :fixnum)) => :fixnum

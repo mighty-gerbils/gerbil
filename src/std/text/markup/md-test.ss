@@ -124,6 +124,18 @@
       (check (html "[a\\](x)") => "<p>[a](x)</p>\n")
       (check (html "[[a](x)") => "<p>[<a href=\"x\">a</a></p>\n")
       (check (html "[![a](x)](y)") => "<p><a href=\"y\"><img alt=\"a\" src=\"x\"></a></p>\n"))
+    (test-case "the end of an autolink"
+      (check (html "(http://a.b/c_(d)) x" dialect: gfm)
+             => "<p>(<a href=\"http://a.b/c_(d)\">http://a.b/c_(d)</a>) x</p>\n")
+      (check (html "http://a.b/).)," dialect: gfm)
+             => "<p><a href=\"http://a.b/\">http://a.b/</a>).),</p>\n")
+      (check (html "http://( https:// www." dialect: gfm)
+             => "<p>http://( https:// www.</p>\n")
+      ;; in linear time: these took minutes
+      (check (string-length (html (string-append "http://a" (make-string 200000 #\))) dialect: gfm))
+             => 200039)
+      (check (string-length (html (apply string-append (make-list 5000 "(http://")) dialect: gfm))
+             => 40008))
     (test-case "extensions"
       (check (html "see https://cons.io. and www.cons.io" dialect: gfm)
              => "<p>see <a href=\"https://cons.io\">https://cons.io</a>. and <a href=\"http://www.cons.io\">www.cons.io</a></p>\n")
