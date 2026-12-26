@@ -116,6 +116,7 @@ namespace: #f
 (def __modstate-cv (make-condition-variable 'import))
 
 (def (__eval-import in)
+  (def first-visit? (make-import-visitor))
   (def (import1 in phi)
     (cond
      ((module-import? in)
@@ -132,7 +133,7 @@ namespace: #f
         (cond
          ((fxzero? iphi)
           (eval1 (import-set-source in)))
-         ((fxpositive? iphi)
+         ((and (fxpositive? iphi) (first-visit? (import-set-source in) iphi))
           (for-each (lambda (in) (import1 in iphi))
                     (module-context-import (import-set-source in)))))))
      (else

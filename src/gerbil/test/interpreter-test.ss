@@ -1,5 +1,6 @@
 ;;; Run through the installed BACH hooks even when gxtest compiles this suite.
-(import :std/test :std/io/tempfile (only-in :std/misc/process run-process))
+(import :gerbil/expander :gerbil/compiler/compile
+        :std/test :std/io/tempfile (only-in :std/misc/process run-process))
 (export interpreter-test)
 
 (def interpreter-test
@@ -12,6 +13,47 @@
          "-e" "(import example)"
          "-e" "(let (h (make-hash-table)) (hash-put! h 'x 42) (display (lookup h)))"])
        => "42"))
+
+    (test-case "template imports keep their accumulated phase and initialization order"
+      (def (context id . imports)
+        (let (ctx (make-module-context id #f #f #f))
+          (set! (module-context-import ctx) imports)
+          ctx))
+      (def (edge ctx (phi 0)) (make-import-set ctx phi []))
+      (def (select ctx phi)
+        (make-module-import (make-module-export ctx 'value 0 'value #f) 'value phi #f))
+      (def (check-loads imports ids)
+        (let (deps (fold-runtime-imports
+                    (lambda (ctx r) (cons (expander-context-id ctx) r))
+                    [] (apply context 'root imports)))
+          (check (reverse deps) => ids))
+        (check (gxc#generate-runtime-loader-import% #f (cons '%#import imports))
+               => (cons 'begin (map (lambda (id) ['load-module (symbol->string id)]) ids))))
+      (def x (context 'x))
+      (def y (context 'y))
+      ;; Both paths reach the same selective import at +1. Only x is at zero.
+      (def shared (context 'shared (select x -1) (select y 0)))
+      (def direct (edge (context 'direct (edge shared)) 1))
+      (def shifted (edge (context 'shifted (edge shared -1)) 2))
+      (check-loads [direct shifted] '(x))
+      (check-loads [shifted direct] '(x))
+      ;; Each phase has its own visit. Visiting at +2 must not mask +1.
+      (check-loads [(edge shared 2) (edge shared 1)] '(x))
+      ;; Reverse the outer fold only after determining which visit is first.
+      (let* ((s (context 's (edge x -1)))
+             (b (context 'b (edge (context 'd (edge s)))
+                            (edge (context 'g (edge y -1)))
+                            (edge (context 'e (edge s))))))
+        (check-loads [(edge (context 'a (edge b)) 1)] '(x y))))
+
+    (test-case "a syntax import of a large library"
+      ;; Without a record of the visited modules this takes many minutes.
+      (check
+       (run-process
+        ["gxi" "-e" "(import (for-syntax :std/encoding/json))"
+         "-e" "(defsyntax (encoded stx) (json->string (list 1 2 3)))"
+         "-e" "(display (encoded))"])
+       => "[1,2,3]"))
 
     (test-case "reloading an extension provider replaces the old context"
       (call-with-temporary-directory "reload"

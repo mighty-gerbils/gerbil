@@ -151,66 +151,70 @@ namespace: gx
      ((prelude-context? e) e)
      (else #f))))
 
-;; The linker and extension lookup follow the same runtime edges. A syntax
-;; import can itself import a template at the caller's phase.
-(def (fold-runtime-imports proc init ctx)
-  (def (import-set-template in phi)
-    (let ((iphi (fx+ phi (import-set-phi in)))
-          (imports (module-context-import (import-set-source in))))
-      (let lp ((rest imports) (r []))
-        (match rest
-          ([in . rest]
-           (cond
-            ((module-context? in)
-             (if (fxzero? iphi)
-               (lp rest (cons in r))
-               (lp rest r)))
-            ((module-import? in)
-             (let (iphi (fx+ phi (module-import-phi in)))
-               (if (fxzero? iphi)
-                 (lp rest (cons (module-export-context (module-import-source in)) r))
-                 (lp rest r))))
-            ((import-set? in)
-             (let (xphi (fx+ iphi (import-set-phi in)))
-               (cond
-                ((fxzero? xphi)
-                 (lp rest (cons (import-set-source in) r)))
-                ((fxpositive? xphi)
-                 (lp rest (foldl cons r (import-set-template in iphi))))
-                (else
-                 (lp rest r)))))
-            (else
-             (lp rest r))))
-          (else r)))))
+;; A syntax import can itself import a template at the caller's phase, so the
+;; walks of the imports go through the modules it imports. A module can be
+;; reached in very many ways, as with (for-syntax :std/io): this makes a
+;; predicate that is true once for each module in each phase.
+(def (make-import-visitor)
+  (def seen [])
+  (def (phase-table phi)
+    (cond
+     ((assq phi seen) => cdr)
+     (else
+      (let (ht (make-hash-table-eq))
+        (set! seen (cons (cons phi ht) seen))
+        ht))))
+  (lambda (ctx phi)
+    (let (ht (phase-table phi))
+      (if (hash-get ht ctx)
+        #f
+        (begin
+          (hash-put! ht ctx #t)
+          #t)))))
 
-  (let loop ((rest (if (prelude-context? ctx)
-                    (prelude-context-import ctx)
-                    (let (imports (module-context-import ctx))
-                      (cond
-                       ((core-context-prelude ctx) => (cut cons <> imports))
-                       (else imports)))))
-             (r init))
-    (match rest
-      ([hd . rest]
-       (cond
-        ((or (module-context? hd) (prelude-context? hd))
-         (loop rest (proc hd r)))
-        ((module-import? hd)
-         (if (fxzero? (module-import-phi hd))
-           (loop (cons (module-import-source hd) rest) r)
-           (loop rest r)))
-        ((module-export? hd)
-         (loop (cons (module-export-context hd) rest) r))
-        ((import-set? hd)
+;; The linker and extension lookup start at a context. The compiler supplies
+;; the imports of a single %#import form, already in source order.
+(def (fold-runtime-imports proc init source)
+  (def first-visit? (make-import-visitor))
+  (def (walk imports phi backwards? r)
+    (let lp ((rest imports) (r r))
+      (match rest
+        ([in . rest]
          (cond
-          ((fxzero? (import-set-phi hd))
-           (loop (cons (import-set-source hd) rest) r))
-          ((fxpositive? (import-set-phi hd))
-           (loop (foldl cons rest (import-set-template hd 0)) r))
-          (else (loop rest r))))
-        (else
-         (error "Unexpected module import" hd))))
-      (else r))))
+          ((module-import? in)
+           (if (fxzero? (fx+ phi (module-import-phi in)))
+             (lp rest (proc (module-export-context (module-import-source in)) r))
+             (lp rest r)))
+          ((import-set? in)
+           (let ((ctx (import-set-source in))
+                 (iphi (fx+ phi (import-set-phi in))))
+             (cond
+              ((fxzero? iphi)
+               (lp rest (proc ctx r)))
+              ((and (fxpositive? iphi) (first-visit? ctx iphi))
+               ;; The old template fold reversed each nested result. Visit
+               ;; in that effective order before pruning shared subgraphs,
+               ;; or a later import can displace an earlier initializer.
+               (let (nested (module-context-import ctx))
+                 (lp rest (walk (if backwards? (reverse nested) nested)
+                                iphi (not backwards?) r))))
+              (else (lp rest r)))))
+          ((or (module-context? in) (prelude-context? in))
+           (lp rest (if (fxzero? phi) (proc in r) r)))
+          ((module-export? in)
+           (lp rest (if (fxzero? phi) (proc (module-export-context in) r) r)))
+          (else
+           (error "Unexpected module import" in))))
+        (else r))))
+
+  (cond
+   ((prelude-context? source)
+    (walk (prelude-context-import source) 0 #f init))
+   ((module-context? source)
+    (let (prelude (core-context-prelude source))
+      (walk (module-context-import source) 0 #f
+            (if prelude (proc prelude init) init))))
+   (else (walk source 0 #f init))))
 
 ;; Link dependencies before their users. A prelude can import its own
 ;; module under the same id, in which case the module takes precedence.

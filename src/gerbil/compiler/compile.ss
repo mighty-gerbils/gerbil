@@ -1214,73 +1214,19 @@ namespace: gxc
                                   '(quote #f)])))
 
 ;;; loader
-;; Follow phase shifts through import sets. The loader needs the dependencies
-;; that arrive at phase zero, including those reached via template imports.
+;; Use the linker's traversal, emitting one load per runtime module id.
 (def (generate-runtime-loader-import% self stx)
-  (def (import-set-template (in :- import-set) phi)
-    (let ((iphi (fx+ phi (import-set-phi in)))
-          (imports (module-context-import (import-set-source in))))
-      (let lp ((rest imports) (r []))
-        (match rest
-          ([in . rest]
-           (cond
-            ((module-context? in)
-             (if (fxzero? iphi)
-               (lp rest (cons in r))
-               (lp rest r)))
-            ((module-import? in)
-             (let (iphi (fx+ phi (module-import-phi in)))
-               (if (fxzero? iphi)
-                 (lp rest (cons (module-export-context (module-import-source in)) r))
-                 (lp rest r))))
-            ((import-set? in)
-             (let (xphi (fx+ iphi (import-set-phi in)))
-               (cond
-                ((fxzero? xphi)
-                 (lp rest (cons (import-set-source in) r)))
-                ((fxpositive? xphi)
-                 (lp rest (foldl cons r (import-set-template in iphi))))
-                (else
-                 (lp rest r)))))
-            (else
-             (lp rest r))))
-          (else r)))))
-
+  (def seen (make-hash-table-eq))
+  (def (load ctx loads)
+    (let (id (expander-context-id ctx))
+      (if (hash-get seen id)
+        loads
+        (begin
+          (hash-put! seen id #t)
+          (cons ['load-module (module-id->path-string id)] loads)))))
   (ast-case stx ()
     ((_ . imports)
-     (let (ht (make-hash-table-eq))
-       (let lp ((rest #'imports) (loads []))
-         (def (K ctx rest)
-           (let (id (expander-context-id ctx))
-             (if (hash-get ht id)
-               (lp rest loads)
-               (let (rt (module-id->path-string id))
-                 (hash-put! ht id rt)
-                 (lp rest (cons rt loads))))))
-
-         (match rest
-           ([in . rest]
-            (cond
-             ((module-context? in)
-              (K in rest))
-             ((module-import? in)
-              (if (fxzero? (module-import-phi in))
-                (K (module-export-context (module-import-source in)) rest)
-                (lp rest loads)))
-             ((import-set? in)
-              (let (phi (import-set-phi in))
-                (cond
-                 ((fxzero? phi)
-                  (K (import-set-source in) rest))
-                 ((fxpositive? phi)
-                  (let (deps (import-set-template in 0))
-                    (lp (foldl cons rest deps) loads)))
-                 (else
-                  (lp rest loads)))))
-             (else
-              (raise-compile-error "Unexpected import" stx in))))
-           (else
-            ['begin (map (cut list 'load-module <>) (reverse loads)) ...])))))))
+     (cons 'begin (reverse (fold-runtime-imports load [] #'imports))))))
 
 ;;; runtime-phi
 (def (generate-runtime-phi stx)
