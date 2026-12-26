@@ -42,6 +42,16 @@
     "javascript/builtins"
     "javascript"
     "javascript/repl"
+    ;; C: the parser, and (import (c "header.h"))
+    "c/parser/ast"
+    "c/parser/lexical"
+    "c/parser/syntax"
+    "c/parser/grammar"
+    "c/parser"
+    "c/pointer"
+    "c/header"
+    "c/ffi"
+    "c/import"
     )
   libdir: (path-expand "lib" (getenv "GERBIL_BUILD_PREFIX" (gerbil-home)))
   debug: 'src)
