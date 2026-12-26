@@ -11,8 +11,12 @@
 ;;; so that it can go back: call it with js-apply, or make an object with js-new, which also
 ;;; takes the name of a global, as in (js-new 'Date 0).
 ;;;
+;;; A procedure that becomes a function returns a promise of its value. (js-sync proc) is a
+;;; function that runs proc at once and returns the value itself, for event handlers, getters
+;;; and comparators; proc must not wait for anything, which raises an error instead.
+;;;
 ;;; In C the objects are hash tables with string keys, so code that only makes and reads
-;;; objects works in both; the rest raises an error there.
+;;; objects works in both; js-sync returns the procedure, and the rest raises an error there.
 ;;;
 ;;; The reader reads \expr, JavaScript in infix syntax (SIX), as (six.infix ast), and this
 ;;; module has the macro for it: \(document.title = \title) is the same as
@@ -21,7 +25,7 @@
 ;;; \(`${\n} left`). Outside parentheses the infix ends at a space, and \ reads one datum,
 ;;; so \a.b is the symbol a.b: write \(\x + 2) and \((\o).name).
 (export js js! js-object js-object* js-get js-put! js-call js-apply js-new js-global
-        js-key six.infix)
+        js-sync js-key six.infix)
 
 
 ;; The name of a property: a string, from a string, a symbol or a keyword, or an integer.
@@ -85,7 +89,11 @@
      (error "JavaScript is only in the js target" constructor))
 
    (def (js-global name)
-     (error "JavaScript is only in the js target" name)))
+     (error "JavaScript is only in the js target" name))
+
+   ;; in C, a procedure is called synchronously anyway
+   (def (js-sync proc)
+     proc))
 
   (,(compilation-target? js)
    ;; Mark the use of a descriptor in gsc's output. A quoted box in user
@@ -249,4 +257,157 @@
    (def (js-global name)
      (##inline-host-expression
       "((x) => typeof x === 'function' ? @host2foreign@(x) : @host2scm@(x))(globalThis[@scm2host@(@1@)])"
-      (js-key name)))))
+      (js-key name)))
+
+   ;; (js-sync proc): a function of JavaScript that runs proc at once, in a trampoline of
+   ;; its own on a fresh stack, and returns its value instead of a promise. The bridge
+   ;; below is compiled and evaluated once; it saves the registers of the virtual machine,
+   ;; the current thread and its dynamic environment, and restores them afterwards.
+   ;; proc returns straight to the bridge. Its dynamic environment has js-sync-fail as
+   ;; the exception handler, which costs nothing until an exception: a catcher would
+   ;; capture the continuation in every call, which made a call 10 times slower.
+   ;;
+   ;; Everything that waits (sleep, join, I/O, a lock, a condition variable, a promise)
+   ;; starts in the runtime's thread_save2 to thread_save4, and a yield in thread_save1.
+   ;; With a runtime that lets us replace them, while a synchronous call runs the first
+   ;; ones raise "would block in a synchronous call" in place of the waiting operation, and
+   ;; a yield returns at once; the heartbeat is off, so there is no preemption either.
+   ;; Without that, a call that waits breaks the state of Gerbil.
+
+   ;; the parent of the return point of a call, for backtraces
+   (def (js-sync-boundary) #f)
+
+   ;; the thread of a call when the current one has terminated
+   (def js-sync-thread (make-thread void 'js-sync))
+
+   ;; the text of display-exception
+   (def (js-sync-message e)
+     (with-catch
+      (lambda (_) "an exception that display-exception can't show")
+      (lambda () (call-with-output-string (cut display-exception e <>)))))
+
+   ;; the exception handler of a call: it runs the after thunks of dynamic-wind down to
+   ;; those of the caller, and throws an Error of JavaScript out of the trampoline
+   (def (js-sync-fail e)
+     (let ((message (js-sync-message e))
+           (src (##inline-host-expression "@current_processor@.@slots@[14].@slots@[24][1]"))
+           (dst (##inline-host-expression "RTS.names.jsSync.dynwind")))
+       (def (abort)
+         (##inline-host-statement "throw new Error(@scm2host@(@1@).trimEnd());" message))
+       (if (eq? src dst)
+         (abort)
+         (##continuation-unwind-wind src dst abort))))
+
+   ;; thread_save2 to thread_save4 jump here instead, with their arguments
+   (def (js-sync-refuse . args)
+     (error "would block in a synchronous call"))
+
+   (def js-sync-bridge
+     (##inline-host-expression "(function (idle, boundary, refuse, fail, handlerParameter) {
+  // one state per runtime, even if this module is loaded more than once
+  var names = RTS.names;
+  var state = names.jsSync ||
+      (names.jsSync = { depth: 0, guard: false, installed: false, dynwind: null });
+  function settable(name) {
+    var descriptor = Object.getOwnPropertyDescriptor(names, name);
+    return descriptor !== undefined && descriptor.set !== undefined;
+  }
+  if (!state.installed) {
+    state.installed = true;
+    state.guard = ['_thread_save1', '_thread_save2', '_thread_save3', '_thread_save4',
+                   '_heartbeat_time'].every(settable);
+    if (state.guard) install();
+  }
+  function refuseInSync(n) {
+    var name = '_thread_save' + n, save = names[name];
+    names[name] = function () {
+      if (state.depth > 0) { @nargs@ = n; return refuse; }
+      return save();
+    };
+  }
+  function install() {
+    var reschedule = names._thread_save1;
+    names._thread_save1 = function () {
+      if (state.depth > 0) { @r1@ = void 0; return @r0@; }
+      return reschedule();
+    };
+    refuseInSync(2);
+    refuseInSync(3);
+    refuseInSync(4);
+  }
+  // names is large and slow, so the heartbeat is set through its accessors
+  var heartbeatAccessor = Object.getOwnPropertyDescriptor(names, '_heartbeat_time');
+  var getHeartbeat = state.guard ? heartbeatAccessor.get : function () { return Infinity; };
+  var setHeartbeat = state.guard ? heartbeatAccessor.set : null;
+  var denvCache = null, boundCache = null;
+  var returned = false, value = void 0;
+  function syncReturn() {
+    returned = true;
+    value = @r1@;
+    return null; // leaves the trampoline
+  }
+  syncReturn.@id@ = 0;
+  syncReturn.@parent@ = boundary; // null breaks ##subprocedure-info
+  syncReturn.@fs@ = 2;
+  syncReturn.@link@ = 2;
+  return @host2foreign@(function (proc) {
+    return @host2foreign@(function (a, b, c) {
+      var n = arguments.length;
+      var r0 = @r0@, r1 = @r1@, r2 = @r2@, r3 = @r3@, r4 = @r4@, nargs = @nargs@,
+          stack = @stack@, sp = @sp@, pollcount = @pollcount@, returncount = @returncount@,
+          heartbeat = getHeartbeat(),
+          dynwind = state.dynwind;
+      var processor = @current_processor@, current = processor.@slots@[14];
+      var thread = current.@slots@[24] === false ? idle : current, slots = thread.@slots@;
+      var denv = slots[24], cache1 = slots[25], cache2 = slots[26], cache3 = slots[27];
+      // the dynamic environment of the call has fail as its exception handler
+      var bound = boundCache;
+      if (denvCache !== denv || bound[4].@cdr@ !== fail) {
+        bound = denv.slice();
+        bound[4] = new @Pair@(handlerParameter, fail);
+        denvCache = denv; boundCache = bound;
+      }
+      state.depth++;
+      state.dynwind = denv[1];
+      returned = false;
+      try {
+        processor.@slots@[14] = thread;
+        slots[24] = bound;
+        if (heartbeat !== Infinity) setHeartbeat(Infinity);
+        @pollcount@ = 0x3fffffff;
+        @stack@ = [void 0, null, @underflow@];
+        @sp@ = 2;
+        if (n > 3) {
+          var args = new Array(n);
+          for (var i = 0; i < n; i++) args[i] = @host2scm@(arguments[i]);
+          @call_start@(proc, args, syncReturn);
+        } else {
+          if (n > 0) @r1@ = @host2scm@(a);
+          if (n > 1) @r2@ = @host2scm@(b);
+          if (n > 2) @r3@ = @host2scm@(c);
+          @nargs@ = n;
+          @r0@ = syncReturn;
+          @trampoline@(proc);
+        }
+      } finally {
+        state.depth--;
+        state.dynwind = dynwind;
+        @r0@ = r0; @r1@ = r1; @r2@ = r2; @r3@ = r3; @r4@ = r4; @nargs@ = nargs;
+        @stack@ = stack; @sp@ = sp; @pollcount@ = pollcount; @returncount@ = returncount;
+        if (heartbeat !== Infinity) setHeartbeat(heartbeat);
+        processor.@slots@[14] = current;
+        slots[24] = denv; slots[25] = cache1; slots[26] = cache2; slots[27] = cache3;
+      }
+      if (!returned) throw new Error('escaped from a synchronous call');
+      returned = false;
+      var result = value;
+      value = void 0;
+      return typeof result === 'number' || typeof result === 'boolean'
+        ? result : @scm2host@(result);
+    });
+  });
+})(@1@, @2@, @3@, @4@, @5@)" js-sync-thread js-sync-boundary js-sync-refuse js-sync-fail
+   ##current-exception-handler))
+
+   (def (js-sync proc)
+     (##inline-host-expression "@foreign2host@(@1@)(@2@)" js-sync-bridge proc))))

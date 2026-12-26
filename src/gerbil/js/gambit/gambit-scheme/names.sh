@@ -41,15 +41,16 @@ share_registers() {
 }
 
 # runtime_names: the procedures of gambit's runtime, also for modules that are loaded later.
-# They are in an object of their own, as RTS is only fast when it is small.
+# They are in an object of their own, as RTS is only fast when it is small. The setters let
+# a module replace one for the runtime, as in RTS.names._thread_save2 = wrapper.
 runtime_names() {
     echo "RTS.names = {"
     { grep -oE '^_[A-Za-z0-9_$]+ = ' "${link_js}"
-      # and what the library has for the operating system
-      grep -oE '^ *_(os|Device|async|callback)_[A-Za-z0-9_]+ = ' "${gambit_js}"
+      # and what the library has for the operating system and the heartbeat
+      grep -oE '^ *_((os|Device|async|callback)_[A-Za-z0-9_]+|heartbeat_time) = ' "${gambit_js}"
     } | tr -d ' =' | sort -u |
     grep -vE "^_[$(register_names)]\$" |
-    sed 's/.*/get & () { return &; },/'
+    sed 's/.*/get & () { return &; }, set & (v) { & = v; },/'
     echo "};"
 }
 
