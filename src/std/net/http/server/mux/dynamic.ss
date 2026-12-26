@@ -139,7 +139,7 @@
                       (file-cache-entry file-path expire now
                                         (find-servlet-handler self.servlets self.mx file-path self.cfg))
                       (file-cache-entry file-path expire now
-                                        (file-handler file-path)))
+                                        (file-handler file-path path)))
                     (not-found-cache-entry expire))))))))
       (hash-put! self.cache path entry)
       (&cache-entry-handler entry))))
@@ -172,15 +172,44 @@
      (else
       (servlet-handler (load-servlet! file-path #f))))))
 
-(def (file-handler path)
+;; A directory is served as its index.html when the request path ends in a
+;; slash. Without the slash, relative links in the page would resolve against
+;; the parent directory, so the request is redirected to the path with one.
+(def (file-handler (path         : :string)
+                   (request-path : :string))
   => RequestHandler
   (let (info (file-info path #t))
-    (if (eq? (file-info-type info) 'directory)
+    (cond
+     ((not (eq? (file-info-type info) 'directory))
+      (new-caching-file-handler path))
+     ((not (string-suffix? "/" request-path))
+      (directory-redirect-handler request-path))
+     (else
       (let (index-html-path (path-expand "index.html" path))
         (if (file-exists? index-html-path)
           (new-caching-file-handler index-html-path)
-          Forbidden-handler))
-      (new-caching-file-handler path))))
+          Forbidden-handler))))))
+
+;; Redirects to the directory with a trailing slash. The Location is the last
+;; component of the request path and a slash, relative to the request, so it
+;; stays right behind a proxy that serves the site under another prefix.
+(def (directory-redirect-handler (request-path : :string))
+  => RequestHandler
+  (let* ((slash (string-rindex request-path #\/))
+         (name (substring request-path (if slash (fx1+ slash) 0)
+                          (string-length request-path)))
+         ;; A colon in the first segment would introduce a URI scheme.
+         (location (string-append (if (string-index name #\:) "./" "") name "/"))
+         (headers [(cons "Location" location)]))
+    ;; The mux caches by path. Each request supplies its own query.
+    (new-closure-handler
+     (lambda ((req : Request) (res : ResponseHandler))
+       (let (query req.url.query)
+         (res.write! Moved-Permanently
+                     (if query
+                       [(cons "Location" (string-append location "?" query))]
+                       headers)
+                     #u8()))))))
 
 (def (find-handler tab server-path)
   (let loop ((path server-path))

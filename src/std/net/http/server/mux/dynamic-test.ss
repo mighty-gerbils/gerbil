@@ -5,6 +5,7 @@
         :std/io/tempfile
         :std/log
         :std/net/address
+        (prefix-in :std/net/http/client client.)
         :std/net/http/server
         :std/net/url
         :std/sync/channel
@@ -37,6 +38,32 @@ GERBIL
        (Request (URL (string-append "http://localhost" path)) "HTTP/1.1" "GET" []
                 body (InetAddress localhost4 0) (Logger (stderr-log-sink)) path))
       (body.close))))
+
+;; a server of the dynamic mux of dir, for the time of exercise, which gets
+;; the server's URL
+(def (with-dynamic-server dir exercise)
+  (let* ((log (stderr-log-sink))
+         (server
+          (new-http-server
+           (ServerConfig
+            mux: (new-dynamic-mux (DynamicConfig root: dir))
+            log: log
+            listen: ["inet4:127.0.0.1:20032"]))))
+    (LogSink-set-level! log ERROR)
+    (using (server : Server)
+      (server.start!)
+      (try
+       (exercise "http://127.0.0.1:20032")
+       (finally (server.stop!))))))
+
+;; the status, Location and content of a GET of url
+(def (get url follow?)
+  (let (req (client.http-get url follow-redirects: follow?))
+    (try
+     [(client.Request-status req)
+      (aget "Location" (client.Request-headers req))
+      (utf8->string (client.Request-content req))]
+     (finally (client.Request-close req)))))
 
 (def dynamic-mux-test
   (test-suite "dynamic HTTP mux"
@@ -81,4 +108,30 @@ GERBIL
                  (completion-post! release #t)
                  (check (eq? (thread-join!/error first 5) (thread-join!/error second 5)) => #t)
                  (check (channel-try-get entered) => #f)))
-             (completion-try-post! release #t))))))))
+             (completion-try-post! release #t))))))
+
+    (test-case "a directory without a trailing slash redirects to the path with one"
+      (call-with-temporary-directory "dynamic-mux-"
+        (lambda (dir)
+          (create-directory* (path-expand "v1/docs" dir))
+          (create-directory* (path-expand "v1/a:b" dir))
+          (write-file-string (path-expand "index.html" dir) "root")
+          (write-file-string (path-expand "v1/index.html" dir) "v1")
+          (write-file-string (path-expand "v1/docs/index.html" dir) "docs")
+          (write-file-string (path-expand "v1/app.js" dir) "app")
+          (with-dynamic-server dir
+            (lambda (url)
+              ;; the Location is relative, so it holds under any prefix
+              (check (get (string-append url "/v1") #f) => [301 "v1/" ""])
+              (check (get (string-append url "/v1/docs") #f) => [301 "docs/" ""])
+              (check (get (string-append url "/v1/docs?lang=en") #f)
+                     => [301 "docs/?lang=en" ""])
+              (check (get (string-append url "/v1/docs?lang=fr&v=%2F") #f)
+                     => [301 "docs/?lang=fr&v=%2F" ""])
+              (check (get (string-append url "/v1/a:b") #f) => [301 "./a:b/" ""])
+              (check (get (string-append url "/v1") #t) => [200 #f "v1"])
+              (check (get (string-append url "/v1/docs") #t) => [200 #f "docs"])
+              (check (get (string-append url "/v1/") #f) => [200 #f "v1"])
+              (check (get (string-append url "/") #f) => [200 #f "root"])
+              (check (get (string-append url "/v1/app.js") #f) => [200 #f "app"])
+              (check (get (string-append url "/v1/none") #f) => [404 #f ""]))))))))

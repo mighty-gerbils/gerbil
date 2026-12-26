@@ -41,6 +41,13 @@ See also [HTTP request routing](../mux.md).
 Configures the document root, handler selection and cache lifetime of a dynamic
 multiplexer. Servlets are disabled by default.
 
+A request for a directory serves its `index.html`, or `403 Forbidden` when it
+has none. When the request path lacks the trailing slash, as in `/docs`, the
+response is instead `301 Moved Permanently` with `Location: docs/`, so that
+the page's relative links resolve under `/docs/` and not under its parent.
+The location is relative, so it also holds when a proxy serves the root under
+another prefix.
+
 ### Procedures
 
 #### new-dynamic-mux
