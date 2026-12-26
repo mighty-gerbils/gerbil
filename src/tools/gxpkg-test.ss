@@ -104,6 +104,17 @@
           (lambda (e) (and (Error? e)
                            (equal? (error-message e)
                                    "Package incompatible with this Gerbil release"))))))
+    (test-case "only whole version tags are compared as versions"
+      (check (pkg-tag-incompatible? "v0.18" "v0.19") => #f)
+      (check (pkg-tag-choose "v0.9" "v0.10") => "v0.10")
+      (check (pkg-tag-choose "v1.2.1" "v1.2") => "v1.2.1")
+      ;; These contain a version, but comparing them as numbers was an error.
+      (for-each (lambda (tag)
+                  (check (pkg-tag-incompatible? tag "v0.18") => #t)
+                  (check (pkg-tag-incompatible? "v0.18" tag) => #t)
+                  (check (pkg-tag-incompatible? tag tag) => #f)
+                  (check (pkg-tag-incompatible? tag "main") => #f))
+                ["gerbil-v0.19" "v1.2.3-rc1" "dev2"]))
     (test-case "package names stay in the package root"
       (check (valid-pkg-name? "github.com/user/repo") => #t)
       (check (valid-pkg-name? "repo") => #t)

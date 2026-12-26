@@ -45,6 +45,7 @@
         pkg-retag
         pkg-plist pkg-dependents pkg-dependents*
         pkg-compatible? pkg-search-results pkg-directory-urls
+        pkg-tag-incompatible? pkg-tag-choose
         valid-pkg-name?)
 
 ;; TODO: have a generic version command, and a DSL to describe the API
@@ -652,7 +653,7 @@
           (else other)))))))
 
 (def +rx-semver+
-  (compile-rx "v(\\d+\\.)*\\d+"))
+  (compile-rx "^v(\\d+\\.)*\\d+$"))
 
 (def (pkg-tag-semver? tag)
   (rx-match? +rx-semver+ tag))
