@@ -85,14 +85,15 @@
     (test-case "native reload retains the same artifact and replaces it once"
       (call-with-temporary-directory "core-loader-"
         (lambda (dir)
-          (let ((source (path-expand "entry.scm" dir))
-                (object (path-expand "entry.o1" dir))
-                (renamed (path-expand "stored.o2" dir))
-                (next-object (path-expand "entry.o2" dir))
-                (next-renamed (path-expand "stored.o3" dir))
-                (marker (path-expand "marker" dir))
-                (module (string-append "test/" (path-strip-directory dir)))
-                (paths (load-path)))
+          (let* ((dir (path-normalize dir)) ; the loader resolves links, as in the /var of macOS
+                 (source (path-expand "entry.scm" dir))
+                 (object (path-expand "entry.o1" dir))
+                 (renamed (path-expand "stored.o2" dir))
+                 (next-object (path-expand "entry.o2" dir))
+                 (next-renamed (path-expand "stored.o3" dir))
+                 (marker (path-expand "marker" dir))
+                 (module (string-append "test/" (path-strip-directory dir)))
+                 (paths (load-path)))
             (write-source source `(call-with-output-file ,marker (lambda (port) (display "native" port))))
             (invoke (path-expand "~~bin/gsc") ["-o" object source])
             (rename-file object renamed)

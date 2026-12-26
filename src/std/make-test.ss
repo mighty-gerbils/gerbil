@@ -165,7 +165,7 @@
       (def (changed-input? exn)
         (and (error? exn)
              (equal? (Error-message exn) "Declared input changed since dependency discovery")
-             (equal? (Error-irritants exn) [owner edges])))
+             (equal? (map path-normalize (Error-irritants exn)) (map path-normalize [owner edges]))))
       (def (build isolated? (workers 2) (processes? #t) (foreground? #f))
         (with-output-to-string
           (lambda ()
@@ -246,7 +246,7 @@
         (lambda (e)
           (and (error? e)
                (equal? (Error-message e) "Module source changed since expansion. Restart make in a fresh process.")
-               (equal? (Error-irritants e) [file]))))
+               (equal? (map path-normalize (Error-irritants e)) [(path-normalize file)]))))
       (def (build (isolated? #t))
         (make ["owner" "left" "west"] srcdir: directory libdir: libdir
               bindir: (path-expand "bin" directory) parallelize: 0 dependency-processes: isolated?))
