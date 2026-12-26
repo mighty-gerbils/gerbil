@@ -45,6 +45,7 @@ as a property can be passed back to `js-apply`.
 | [`js-new`](#js-new) | Construct an instance. |
 | [`js-object*`](#js-object-1) | Construct from pairs. |
 | [`js-put!`](#js-put) | Assign a property. |
+| [`js-sync`](#js-sync) | Make a function that JavaScript calls synchronously. |
 
 ## Reference
 
@@ -147,3 +148,47 @@ Supply a list of `(key . value)` pairs when the property names are determined at
 ```
 
 Set one property on the supplied object.
+
+#### js-sync
+
+```scheme def
+(def (js-sync proc))
+=> a JavaScript function
+```
+
+Return a JavaScript function that calls `proc` at once and returns its value,
+converted as for any other result. A Scheme exception in `proc` becomes a
+JavaScript `Error` with the message that `display-exception` prints.
+
+A Scheme procedure converted to a function in any other way returns a promise:
+its call is queued and runs when JavaScript next waits. Use `js-sync` when the
+caller needs the value before it continues. Examples are an event handler that
+must call `preventDefault`, a getter, and a comparator for `Array.prototype.sort`.
+
+```scheme
+(def by-length
+  (js-sync (lambda (a b) (- (string-length a) (string-length b)))))
+(js "['ccc', 'a', 'bb'].sort(@1@)" by-length)   ; => #("a" "bb" "ccc")
+
+(js-call (js-global 'document) 'addEventListener "submit"
+         (js-sync (lambda (event) (js-call event 'preventDefault))))
+```
+
+`proc` must not wait. A call to `thread-sleep!`, `thread-join!`, a contended
+`mutex-lock!`, a wait on a condition variable, I/O that would wait, or a
+JavaScript promise raises the error "would block in a synchronous call" at that
+point, in `proc`. Other threads do not run during the call, and a yield returns
+at once. With an older runtime that does not support this check, a call that
+waits leaves Gerbil in a broken state.
+
+The same applies to a `js` form whose code uses `await`, as its value is a
+promise. A `js` form also waits the first time it runs in interpreted code, at
+the prompt, because its code is evaluated then. In a compiled module the code
+is ready when the module loads.
+
+A synchronous call takes about 0.1 µs, plus the conversion of its arguments and
+value. An awaited call of a procedure converted with a promise takes about 7 to
+12 µs, and a plain JavaScript call about 5 ns. An exception makes a call slower,
+but only that call.
+
+On the C target `js-sync` returns `proc`.

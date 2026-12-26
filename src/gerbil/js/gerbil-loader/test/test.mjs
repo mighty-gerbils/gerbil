@@ -165,5 +165,16 @@ await test('vite', true, async () =>
 await test('vite, files to watch', ['app/state.ss', 'app/util/macros.ss'], () => watched.sort());
 await test('vite, another file', null, () => plugin().transform.call(context, '', '/a.js'));
 
+// js-sync, in a process of its own, as a call that goes wrong can break the whole Gerbil
+await test('js-sync', 'all ok', async () => {
+  const { stdout, stderr } = await promisify(execFile)(
+    process.execPath, [...(globalThis.Deno ? ['run', '-A'] : []), path.join(import.meta.dirname, 'sync.mjs')],
+    { timeout: 120_000 }).catch((exn) => exn);
+  console.log((stdout ?? '').replace(/^(?!all ok$)(.+)$/gm, '  $1').replace(/\n?all ok\n?$/, ''));
+  const result = stdout?.match(/^(all ok|\d+ FAILED)$/m)?.[0];
+  if (!result) console.log((stderr ?? '').slice(0, 3000));
+  return result ?? 'no result';
+});
+
 console.log(failures ? `${failures} FAILED` : 'all ok');
 process.exitCode = failures ? 1 : 0;
