@@ -51,28 +51,67 @@ function trackSources({ fs, reloadSource }) {
     return source.version;
   }
 
+  // The versions of its imports that a file was last expanded with change only when refresh
+  // expands it again. Here an import that it didn't have before gets the version there is
+  // now, and one that it had keeps its own: that another file, new here, imports one changed
+  // since doesn't make this one up to date with it.
   function record(files) {              // from moduleInfo
     for (const [path] of files) {
       if (!sources.has(path)) sources.set(path, { text: fs.readFileSync(path), version: 1 });
     }
     for (const [path, , ...imports] of files) {
-      sources.get(path).imports =
-        new Map(imports.map((path) => [path, sources.get(path).version]));
+      const source = sources.get(path);
+      const before = source.imports ?? new Map();
+      source.imports = new Map(imports.map((path) =>
+        [path, before.get(path) ?? sources.get(path).version]));
     }
   }
-  return { refresh, record };
+  const version = (path) => sources.get(path)?.version ?? 0;
+  return { refresh, record, version };
 }
 
 /** Add compile and compileFile to a Gerbil from runtime.js that has the expander. */
-export async function createCompiler({ fs, load, compiler }) {
+export async function createCompiler({ fs, load, eval: evaluate, compiler }) {
   const { compileFile: compileToScheme, reloadSource, moduleInfo } = compiler;
   const [gambit] = await Promise.all([createGambit(), load(compilerModules)]);
-  const { refresh, record } = trackSources({ fs, reloadSource });
+  const { refresh, record, version } = trackSources({ fs, reloadSource });
+  const compiled = new Map();           // path -> { version, optimize, result }
 
-  async function compileNow(file, { optimize = true } = {}) {
+  // The optimizer only knows what a module has, such as the entry of a function without
+  // its keywords, after compiling it, and doesn't forget it. So compile the files that a
+  // file imports before it, unless they are compiled as they are now.
+  async function compileNow(file, options = {}) {
+    const { optimize = true } = options;
+    if (await refresh(file) === 0) {    // new: expand it for js, as compileToScheme would
+      const root = packageRoot(fs, file);
+      if (root) await evaluate(`(unless (member ${JSON.stringify(root)} (load-path))
+                                  (add-load-path! ${JSON.stringify(root)}))`);
+      await reloadSource(file);
+    }
+    // A file new here, or with a new import, was expanded with what the expander had of its
+    // imports, which may be older than the files: refresh it until it is up to date.
+    let sources;
+    for (;;) {
+      const now = version(file);
+      [, sources] = await moduleInfo(file);
+      record(sources);
+      if (await refresh(file) === now) break;
+    }
+    const before = compiled.get(file);
+    if (before?.version === version(file) && before.optimize === optimize) return before.result;
+    if (optimize) {
+      for (const other of sources.find(([path]) => path === file).slice(2)) {
+        await compileNow(other, options);
+      }
+    }
+    const result = await compileOne(file, optimize);
+    compiled.set(file, { version: version(file), optimize, result });
+    return result;
+  }
+
+  async function compileOne(file, optimize) {
     const files = {};
     const scheme = {};
-    await refresh(file);
     try {
       await compileToScheme(file, packageRoot(fs, file), OUTPUT, optimize);
     } finally {
@@ -86,7 +125,6 @@ export async function createCompiler({ fs, load, compiler }) {
       }
     }
     const [exports, sources] = await moduleInfo(file);
-    record(sources);
     const code = {};
     for (const [path, text] of Object.entries(scheme)) {
       code[path] = await gambit.compileToJs(text, path.replaceAll('/', '__'));

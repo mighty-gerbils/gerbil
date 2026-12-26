@@ -130,6 +130,57 @@ write('app/util/macros.ss', `
 `);
 await test('a repaired import', true, async () =>
   (await webpack('app/main.ss')).code.includes('"repaired"'));
+// a bundler compiles a file before those that it imports; the optimizer must still know them
+write('kw/gerbil.pkg', '(package: kw)\n');
+write('kw/cell.ss', `
+(export cell-set!)
+(def (cell-set! v i x style: (style #f)) (vector-set! v i (list x style)))
+`);
+write('kw/sheet.ss', `
+(import "cell")
+(export go)
+(def (go x s) (let (v (make-vector 1 #f)) (cell-set! v 0 x style: s) (vector-ref v 0)))
+`);
+await test('an import is compiled first', true, async () =>
+  (await webpack('kw/sheet.ss')).code.includes('kw/cell#cell-set!__%'));
+await test('and runs', [1, 'bold'], async () => (await build('kw/sheet.ss')).go(1, 'bold'));
+write('kw/cell.ss', `
+(export cell-set!)
+(def (cell-set! v i x . rest) (vector-set! v i (cons x rest)))
+`);
+await test('a changed import is compiled again', false, async () =>
+  (await webpack('kw/sheet.ss')).code.includes('kw/cell#cell-set!__%'));
+
+// A imports B and C imports A. After A, B changes and is compiled by itself, then C, new
+// here, is compiled: A must still be compiled again against the B there is now (review of
+// #1752).
+write('order/gerbil.pkg', '(package: order)\n');
+const cellWithStyle = `
+(export cell-set!)
+(def (cell-set! v i x style: (style #f)) (vector-set! v i (list x style)))
+`;
+write('order/b.ss', cellWithStyle);
+write('order/a.ss', `
+(import "b")
+(export go)
+(def (go x s) (let (v (make-vector 1 #f)) (cell-set! v 0 x style: s) (vector-ref v 0)))
+`);
+write('order/c.ss', `
+(import "a")
+(export go2)
+(def (go2 x) (go x 'c))
+`);
+const keywordCall = async (name) => (await webpack(name)).code.includes('order/b#cell-set!__%');
+await test('A, then B changes, then C, new: A again', [true, false], async () => {
+  const before = await keywordCall('order/a.ss');
+  write('order/b.ss', `
+(export cell-set!)
+(def (cell-set! v i x . rest) (vector-set! v i (cons x rest)))
+`);
+  await webpack('order/b.ss');
+  await webpack('order/c.ss');
+  return [before, await keywordCall('order/a.ss')];
+});
 write('bad.ss', '(export f) (def (f) (if))');
 await test('compile error', /bad\.ss/, () => webpack('bad.ss'));
 
