@@ -300,15 +300,15 @@
 ;; Flags: #\- left-align, #\0 zero-pad, #\+ always-sign, #\# Scheme prefix (#x/#o/#b).
 ;; precision suppresses #\0 zero-pad (C rule): %.6x 42→ "00002a"; suppresses #\0 zero-pad flag.
 (defsyntax-case do-write-integer ()
-  ((_ writer int flags width precision prefix-char base upper-case?)
+  ((_ writer value flags width precision prefix-char base upper-case?)
    (with-identifiers ((writer.write-sharp          #'writer #'writer ".write-sharp")
                       (writer.write-u8             #'writer #'writer ".write-u8")
                       (writer.write-spaces         #'writer #'writer ".write-spaces")
                       (writer.write-fixnum-decimal #'writer #'writer ".write-fixnum-decimal")
                       (writer.write-string-utf8    #'writer #'writer ".write-string-utf8"))
-     #'(let-syntax ((getflag
-                     (syntax-rules ()
-                       ((_ c) (and flags (memq c flags))))))
+     ;; The format argument can be an expression. Test, size and print the same value.
+     #'(let (int value)
+         (defrule (getflag c) (and flags (memq c flags)))
          (if (and (not flags) (not width) (not precision)
                   (fx= base 10))
            ;; Fast path: plain decimal, no flags/width/precision
@@ -319,7 +319,8 @@
            (let* ((left-align  (getflag #\-))
                   (always-sign (and (getflag #\+) #t))
                   ;; #\# flag: Scheme-style prefix (#x/#o/#b); no prefix for decimal
-                  (prefix (and prefix-char (getflag #\#) (char->integer prefix-char)))
+                  (prefix      (alet (ch prefix-char)
+                                 (and (getflag #\#) (char->integer ch))))
                   ;; C rule: precision (min-digits) suppresses the zero-pad flag
                   (zero-pad    (and (getflag #\0) (not precision))))
 

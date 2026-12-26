@@ -52,6 +52,13 @@
              "%a" worker => "#0=#{thread name: (worker . #0#)}")))
        [(lambda (name) (spawn-thread void name))
         (lambda (name) (spawn/name name void))]))
+    (test-case "integer directives evaluate the argument once"
+      (let (calls 0)
+        (def (next!) (set! calls (+ calls 1)) calls)
+        (check (format "%d" (next!)) => "1")
+        (check (format "%#05x" (next!)) => "#x002")
+        (check (format "%4d" (next!)) => "   3")
+        (check calls => 3)))
     (test-case "format integers"
       (check-format
         ;; decimal
