@@ -1,6 +1,7 @@
 ;;; -*- Gerbil -*-
 ;;; © Gerbil contributors
 (import :std/test
+        (only-in :std/string/misc string-concatenate)
         (only-in ./base/ast markup-document? markup-paragraph?)
         (only-in ./djot djot-document?)
         ./md)
@@ -124,6 +125,17 @@
       (check (html "[a\\](x)") => "<p>[a](x)</p>\n")
       (check (html "[[a](x)") => "<p>[<a href=\"x\">a</a></p>\n")
       (check (html "[![a](x)](y)") => "<p><a href=\"y\"><img alt=\"a\" src=\"x\"></a></p>\n"))
+    (test-case "heading classes are joined in order at the first class"
+      (check (html "# Title {.a #top .b .c}" dialect: pandoc)
+             => "<h1 class=\"a b c\" id=\"top\">Title</h1>\n")
+      (let (classes (make-list 4096 "wide"))
+        (check (html (string-append "# Title {#top ." (string-join classes " .") "}")
+                     dialect: pandoc)
+               => (string-append "<h1 id=\"top\" class=\"" (string-join classes " ")
+                                 "\">Title</h1>\n"))))
+    (test-case "a paragraph of many lines, in linear time"
+      (let (text (string-concatenate (make-list 200000 "a\n")))
+        (check (string-length (html text dialect: gfm)) => 400007)))
     (test-case "the end of an autolink"
       (check (html "(http://a.b/c_(d)) x" dialect: gfm)
              => "<p>(<a href=\"http://a.b/c_(d)\">http://a.b/c_(d)</a>) x</p>\n")

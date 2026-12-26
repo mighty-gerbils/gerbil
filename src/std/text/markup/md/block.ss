@@ -426,21 +426,14 @@
               (loop (cdr rest) (if done? result (cons class result)) #t))
              (else (loop (cdr rest) (cons (car rest) result) done?))))))))
 
-(def (string-join (strings : List) (separator : :string)) => :string
-  (if (null? strings) ""
-      (: (foldl (lambda (s acc) (string-append acc separator s)) (car strings) (cdr strings))
-         :string)))
-
 (def (code-block (lines    : List)
                  (language :? :string)) => markup-node
   (make-md-code-block [] [] #f
                         (lines->string lines)
                         language))
 
-(def (join-lines (lines : List)) => :string
-  (if (null? lines) ""
-      (: (foldl (lambda (line text) (string-append text "\n" line)) (car lines) (cdr lines))
-         :string)))
+(def (join-lines (lines :^ (List :string))) => :string
+  (string-join lines "\n"))
 
 ;;; The parser. Each takes the lines from where a block starts, and returns its node and
 ;;; the lines after it.
