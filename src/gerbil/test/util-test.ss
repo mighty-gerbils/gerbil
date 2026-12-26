@@ -7,6 +7,7 @@
 (import
   :gerbil/runtime
   :std/text/parser/char-set
+  (only-in :std/io/tempfile call-with-temporary-directory)
   (only-in :std/test test-suite test-case check check-exception check-function))
 
 (def (slash? c)
@@ -20,6 +21,34 @@
 
 (def util-test
   (test-suite "test :gerbil/runtime/util"
+    (test-case "create-directory* accepts a directory that another process creates first"
+      (call-with-temporary-directory "create-directory-"
+        (lambda (dir)
+          ;; Each process waits for the others, then they create the same directories.
+          (def (program n)
+            (object->string
+             `(begin
+                (call-with-output-file ,(path-expand (string-append "ready" (number->string n)) dir) void)
+                (let wait ((remaining 3000))
+                  (unless (andmap (lambda (n) (file-exists? (string-append ,dir "/ready" (number->string n)))) '(0 1 2 3))
+                    (when (zero? remaining)
+                      (error "Timed out waiting for directory creators"))
+                    (thread-sleep! 0.01)
+                    (wait (- remaining 1))))
+                (let loop ((i 0))
+                  (when (< i 300)
+                    (create-directory* (string-append ,dir "/" (number->string i) "/a/b"))
+                    (loop (+ i 1)))))))
+          (def processes
+            (map (lambda (n)
+                   (open-process [path: "gxi" arguments: ["-e" (program n)]
+                                  stdin-redirection: #f stdout-redirection: #f stderr-redirection: #f]))
+                 '(0 1 2 3)))
+          (check (map process-status processes) => '(0 0 0 0))
+          (for-each close-port processes)
+          (check (file-exists? (path-expand "299/a/b" dir)) => #t)
+          (call-with-output-file (path-expand "file" dir) void)
+          (check-exception (create-directory* (path-expand "file/a" dir)) true))))
     (test-case "box-of? checks the boxed value"
       (check ((box-of? symbol?) (box 'key)) => #t)
       (check (box-of? symbol? (box 1)) => #f)
