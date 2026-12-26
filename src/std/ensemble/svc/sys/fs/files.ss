@@ -40,6 +40,12 @@
   (or (find (lambda ((root :- fs-root)) (string=? name root.name)) roots)
       (raise-bad-argument FS "configured root name" name)))
 
+;; Names from clients and from directories are literal. path-expand would give
+;; a leading ~ a meaning, also with an origin.
+(def (fs-join (directory : :string) (name : :string))
+  => :string
+  (string-append directory "/" name))
+
 ;; Local services sharing a root must coordinate directory mutation. These checks
 ;; reject client traversal/symlinks, not adversarial concurrent OS namespace edits.
 (def (fs-path (root : fs-root)
@@ -63,8 +69,8 @@
           (raise-contract-violation FS "path parent is not a directory" path)))
       (match parts
         ([] base)
-        ([part] (path-expand part base))
-        ([part . rest] (loop (path-expand part base) rest))))))
+        ([part] (fs-join base part))
+        ([part . rest] (loop (fs-join base part) rest))))))
 
 (def (fs-entry (name : :string)
                (path : :string))
@@ -100,8 +106,21 @@
              ((and (fxpositive? limit) (fx>= count limit))
               (raise-io-error FS.list "directory entry limit exceeded" limit: limit))
              (else
-              (loop (cons (fs-entry name (path-expand name directory)) entries) (fx1+ count))))))
+              (loop (cons (fs-entry name (fs-join directory name)) entries) (fx1+ count))))))
         (close-port port)))))
+
+;; Not delete-file-or-directory, which expands the names of the entries.
+(def (fs-delete-path (path      : :string)
+                     (recursive : :boolean))
+  => :void
+  (if (eq? (file-info-type (file-info path #f)) 'directory)
+    (begin
+      (when recursive
+        (for-each
+         (lambda ((name :- :string)) (fs-delete-path (fs-join path name) #t))
+         (directory-files [path: path ignore-hidden: 'dot-and-dot-dot])))
+      (delete-directory path))
+    (delete-file path)))
 
 (defclass fs-upload
   ((root        : fs-root)

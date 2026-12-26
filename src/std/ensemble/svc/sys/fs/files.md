@@ -18,8 +18,10 @@ operations.
 | [`fs-root`](#fs-root) | Associate a root name with a directory and access policy. |
 | [`fs-upload`](#fs-upload) | Receive an upload into a staging file. |
 | [`fs-staging-prefix`](#fs-staging-prefix) | Identify reserved names for staged uploads. |
+| [`fs-delete-path`](#fs-delete-path) | Delete a file, link or directory without following links. |
 | [`fs-entry`](#fs-entry) | Read entry metadata without following the final symlink. |
 | [`fs-find-root`](#fs-find-root) | Look up a configured root by name. |
+| [`fs-join`](#fs-join) | Append a literal name to a directory. |
 | [`fs-list-files`](#fs-list-files) | List entries in a directory up to the configured limit. |
 | [`fs-open-roots`](#fs-open-roots) | Resolve and validate configured root directories. |
 | [`fs-path`](#fs-path) | Resolve a relative path under a configured root. |
@@ -74,6 +76,17 @@ the transfer wrapper establishes a single cleanup owner.
 
 ### Procedures
 
+#### fs-delete-path
+
+```scheme def
+(def (fs-delete-path (path      : :string)
+                     (recursive : :boolean))
+  => :void)
+```
+
+Deletes a file, a link itself, or a directory. A nonempty directory requires
+`recursive`. The names of the entries are literal.
+
 #### fs-entry
 
 ```scheme def
@@ -94,6 +107,15 @@ or symlink. Other file kinds raise an error. Name is supplied by the caller.
 ```
 
 Returns the configured root for a name or raises a contract error.
+
+#### fs-join
+
+```scheme def
+(def (fs-join (directory : :string) (name : :string))
+  => :string)
+```
+
+Appends a name to a directory without expanding `~`.
 
 #### fs-list-files
 
@@ -130,6 +152,7 @@ A false directory resolves through `server-share-path`.
 
 Resolves a relative path under a root. Rejects absolute paths, traversal, empty
 components, reserved staging names, and existing parents that are not directories.
+Other components are literal, also those that begin with `~`.
 The `write:` flag rejects read-only roots and mutation of the root itself.
 Absent parents leave a computed path, so stat/delete can report absence while
 creation/open operations raise their normal missing-parent errors. These checks

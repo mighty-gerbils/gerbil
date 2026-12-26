@@ -195,6 +195,56 @@
                         roots: [(FSRootConfig directory: ".")
                                 (FSRootConfig name: "ro" directory: "readonly" read-only: #t)])))))
 
+      (test-case "names that begin with a tilde are literal"
+        ;; HOME is a temporary directory until the root is gone too, so that
+        ;; nothing that expands a tilde can reach the real one.
+        (call-with-temporary-directory "fs-home-"
+          (lambda (home)
+            (let (old-home (getenv "HOME"))
+              (def (names files)
+                (list-sort string<? (map (lambda ((entry :- FSEntry)) entry.name) files)))
+              (def (attempt thunk)
+                (try (thunk) (catch (ActorError? _) 'error)))
+              (write-bytes (path-expand "private" home) #u8(1 2 3))
+              ;; Everything below that could go wrong does so in this directory.
+              (setenv "HOME" home)
+              (unwind-protect
+                (call-with-temporary-directory "fs-test-"
+                  (lambda (root)
+                    (call-with-fs-hosts root
+                      (lambda ((client : Host) (server : Host) (fs : FS) a b)
+                        (for-each
+                         (lambda (name)
+                           (check [name (attempt (lambda () (names (fs.list "share" name))))] => [name 'error])
+                           (check [name (attempt (lambda () (fs.stat "share" name)))] => [name #f]))
+                         ["~" "~root" "~~"])
+                        (check-exception (fs.get-file "share" "~/private") ActorError?)
+                        (check-exception (fs.put-file "share" "~/new" 1) ActorError?)
+                        (check-exception (fs.touch "share" "~/new") ActorError?)
+                        (check-exception (fs.mkdir "share" "~/new") ActorError?)
+                        (check (fs.delete "share" "~/private") => #f)
+                        (check (fs.delete "share" "~" recursive: #t) => #f)
+                        (check (directory-files home) => ["private"])
+                        ;; They are ordinary names in the root, at any depth.
+                        (fs.mkdir "share" "tree")
+                        (fs.mkdir "share" "tree/~")
+                        (upload-bytes client b (fs.put-file "share" "tree/~/file" 2) #u8(7 8))
+                        (fs.touch "share" "tree/~no-such-user")
+                        (check (read-bytes (string-append root "/tree/~/file")) => #u8(7 8))
+                        (check (names (fs.list "share" "tree")) => ["~" "~no-such-user"])
+                        (check (names (fs.list "share" "tree/~")) => ["file"])
+                        (using ((download (fs.get-file "share" "tree/~/file") : FSDownload)
+                                (reader (open-data-reader client b download.transfer) : Reader))
+                          (unwind-protect!
+                            (check (read-all-from-reader reader) => #u8(7 8))
+                            (reader.close)))
+                        (create-symbolic-link home (string-append root "/tree/link"))
+                        (check-exception (fs.delete "share" "tree") ActorError?)
+                        (check (fs.delete "share" "tree" recursive: #t) => #t)
+                        (check (directory-files root) => [])
+                        (check (directory-files home) => ["private"])))))
+                (setenv "HOME" old-home))))))
+
       (test-case "expiry and service stop discard unclaimed uploads and release reservations"
         (call-with-temporary-directory "fs-test-"
           (lambda (dir)

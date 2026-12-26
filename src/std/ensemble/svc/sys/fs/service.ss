@@ -164,7 +164,7 @@
     (fs-check-reservations! self file)
     (and (file-exists? file #f)
          (begin
-           (delete-file-or-directory file recursive)
+           (fs-delete-path file recursive)
            (log.debug "path deleted" root: name path: path recursive: recursive)
            #t))))
 

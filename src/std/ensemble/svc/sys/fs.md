@@ -31,7 +31,8 @@ callers see names and modes, not backing paths, and cannot configure new roots.
 
 Client paths use `/` separators relative to the named root. Empty paths denote the
 root for listing/stat. Absolute paths, empty components, `.` and `..`, and components
-beginning with the reserved staging prefix `.fs-upload-` are rejected. Parent
+beginning with the reserved staging prefix `.fs-upload-` are rejected. Other names
+are literal: `~` is an ordinary character and is never expanded. Parent
 components must be directories, not symlinks. Downloads and replacement uploads
 require regular files. Stat/list can report symlinks; deletion removes the link
 itself and never follows it. Special files are not downloadable or upload targets.
