@@ -9,6 +9,7 @@
 ;;; doc/nav.ss controls exclusions, stable ids and reading order.
 ;;; The output, by default build/doc:
 ;;;   <id>.html     the page, a whole HTML document that works without JavaScript
+;;;   index.html    the front page, inside the index.html of the app once Vite has built it
 ;;;   index.json    the pages in order: id, navigation path, title, source and headings
 ;;;   search.json   the text of each page, for searching
 (import "highlight"
@@ -444,9 +445,9 @@
                  (link (hash-get links path)))
             (loop (cdr parts) path (if link (cons link crumbs) crumbs)))))))
 
-;; The files that are in doc/ and go to the root of the site as they are.
+;; The files under doc/ that go to the root of the site as they are.
 (def icons '("favicon.svg" "favicon.png" "apple-touch-icon.png"))
-(def assets (cons "highlight.css" icons))
+(def assets (cons* "highlight.css" "app/src/assets/gerbil.svg" icons))
 
 (def (write-icons out id)
   (fprintf out "<link rel=\"icon\" href=\"%a\" type=\"image/svg+xml\">\n" (asset-url id "favicon.svg"))
@@ -504,18 +505,195 @@ p.source-link { margin-top: -0.5rem; font-size: 0.8rem; text-align: right; }
 END
 )
 
-(def (write-index out pages)
-  (fprintf out "<!doctype html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n")
-  (fprintf out "<title>Gerbil Scheme documentation</title>\n<link rel=\"stylesheet\" href=\"doc.css\">\n")
-  (write-icons out "index")
-  (fprintf out "</head>\n<body>\n<main id=\"content\" data-page=\"index\">\n<h1>Gerbil Scheme</h1>\n<ul>\n")
+;; The front page as static HTML. In the app's index.html it is the content of
+;; <gerbil-doc>, which shows until the app renders, so it looks like the app's
+;; front page (app.ss, home.ss): the same header and text, in the same places.
+;; Below those it has what the app has in its navigation, the sections and their pages.
+(def features   ; as home.ss has them
+  '(("Written in Itself" text: "The Macro is the Compiler.")
+    ("Actor Language" text: "Concurrent and Distributed to the core.")
+    ("Objective Language"
+     items: ("Integrated MetaObject Protocol" "Class-based Object Orientation"
+             "Interfaces with Runtime Specialization" "Gradual Typing"))
+    ("Systems Language"
+     items: ("Integrated FFI" "Optimizing Native Compiler" "Static Binaries"))
+    ("Modern Scheme"
+     items: ("State of the Art Macro and Module System"
+             "Fully exposes itself to the programmer"
+             "Supports current R*RS standards and common SRFIs"))
+    ("It speaks with a LISP" code: "(with-a 'lisp\n  (speak))")))
+
+(def header-links
+  '(("guide" . "Guide") ("tutorials" . "Tutorials") ("reference" . "Reference")
+    ("guide/community" . "Community")))
+
+(def community
+  '(("Source" . "https://git.cons.io/mighty-gerbils/gerbil")
+    ("Chat on Matrix" . "https://matrix.to/#/#gerbil-scheme_community:gitter.im")
+    ("Community and contributing" . "guide/community.html")))
+
+(def (write-feature out feature)
+  (with ([title kind value] feature)
+    (fprintf out "<div><h2>%a</h2>" (escape-html title))
+    (case kind
+      ((text:) (fprintf out "<p>%a</p>" (escape-html value)))
+      ((items:)
+       (fprintf out "<ul>%a</ul>"
+                (apply string-append
+                  (map (lambda (item) (format "<li>%a</li>" (escape-html item))) value))))
+      ((code:) (fprintf out "<pre><code>%a</code></pre>" (escape-html value))))
+    (fprintf out "</div>\n")))
+
+(def gerbil-image "gerbil.svg")   ; or the app's copy, which the app shows (main)
+
+(def (write-front out pages section-pages repl?)
+  (fprintf out "<div class=\"front\">\n<header><a class=\"menu\" href=\"#contents\" aria-label=\"menu\" title=\"Menu\">☰</a><a class=\"brand\" href=\"index.html\"><img src=\"favicon.svg\" alt=\"\"><span>Gerbil Scheme</span></a>\n<nav>")
+  (for-each (lambda (link) (fprintf out "<a href=\"%a.html\">%a</a>" (car link) (cdr link)))
+            header-links)
+  (fprintf out "</nav></header>\n<main id=\"content\" data-page=\"index\">\n<section class=\"hero\">\n")
+  (fprintf out "<div class=\"halo\"><div></div><img src=\"%a\" alt=\"The Gerbil Scheme gerbil, in a wizard's hat\"></div>\n" gerbil-image)
+  (fprintf out "<h1>Gerbil Scheme</h1>\n<p class=\"tagline\">A LISP for the 21st Century</p>\n")
+  (fprintf out "<div class=\"actions\"><a class=\"start\" href=\"guide.html\">Get Started →</a>")
+  (when repl?
+    (fprintf out "<a class=\"repl\" href=\"repl/index.html\">Try it in the REPL</a>"))
+  (fprintf out "</div>\n")
+  (fprintf out "<p class=\"loading\" role=\"status\">Loading…</p>\n</section>\n<section class=\"features\">\n")
+  (for-each (cut write-feature out <>) features)
+  (fprintf out "</section>\n<nav class=\"community\">")
+  (for-each (lambda (link) (fprintf out "<a href=\"%a\">%a</a>" (cdr link) (car link)))
+            community)
+  (fprintf out "</nav>\n<section class=\"contents\" id=\"contents\">\n<p>The search and the REPL need JavaScript; without it, here are the pages.</p>\n")
   (for-each
-    (lambda (page)
-      (let (id (car page))
-        (fprintf out "<li><a href=\"%a.html\">%a</a> <small>%a</small></li>\n"
-                 id (escape-html (cadr page)) id)))
-    pages)
-  (fprintf out "</ul>\n</main>\n</body>\n</html>\n"))
+    (lambda (section)
+      (with ([id title _] section)
+        (let (members (filter (lambda (page) (equal? (section-id (car page)) id)) pages))
+          (when (pair? members)
+            (if (member id section-pages)
+              (fprintf out "<h2><a href=\"%a.html\">%a</a></h2>\n<ul>\n" id (escape-html title))
+              (fprintf out "<h2>%a</h2>\n<ul>\n" (escape-html title)))
+            (for-each
+              (lambda (page)
+                (fprintf out "<li><a href=\"%a.html\">%a</a> <small>%a</small></li>\n"
+                         (car page) (escape-html (cadr page)) (car page)))
+              members)
+            (fprintf out "</ul>\n")))))
+    sections)
+  (fprintf out "</section>\n</main>\n</div>\n"))
+
+;; The style of the front page, after the app's Tailwind classes, and a class on <html>
+;; for a link to a page of the app (#/guide/intro), which shows "Loading…" until the
+;; app comes. The theme is the app's: data-theme on <html> (app/index.html), or the
+;; system's without JavaScript.
+(def front-head #<<END
+<!-- the front page (make-doc.ss) -->
+<style>
+html, body { margin: 0; }
+.front { --bg: #fff; --fg: oklch(20.8% .042 265.755); --muted: oklch(44.6% .043 257.281);
+  --strong: oklch(27.9% .041 260.031); --line: oklch(92.9% .013 255.508); --brand: oklch(47.3% .137 46.201);
+  --link: oklch(44.6% .043 257.281); --start: oklch(55.5% .163 48.998); --halo: oklch(96.2% .059 95.617);
+  --button: oklch(86.9% .022 252.894); --button-fg: oklch(37.2% .044 257.287); --code: oklch(96.8% .007 247.896);
+  --title: oklch(20.8% .042 265.755);
+  min-height: 100vh; background: var(--bg); color: var(--fg); line-height: 1.5;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", "Noto Sans", Arial, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji"; }
+.front * { box-sizing: border-box; margin: 0; }
+.front a { color: inherit; text-decoration: none; }
+.front header { display: flex; align-items: center; gap: .75rem; height: 49px; padding: .5rem 1rem; border-bottom: 1px solid var(--line); }
+.front .menu { border-radius: .375rem; padding: .125rem .5rem; font-size: 1.25rem; line-height: 1; color: var(--button-fg); }
+.front .brand { display: flex; align-items: center; gap: .5rem; font-weight: 700; color: var(--brand); }
+.front .brand img { display: block; width: 1.75rem; height: 1.75rem; }
+.front header nav { display: none; gap: 1rem; margin-left: 1rem; font-size: .875rem; line-height: 1.25rem; }
+.front header nav a { color: var(--link); }
+.front main { max-width: 64rem; margin: 0 auto; padding: 3rem 1.5rem; }
+.front .hero { display: flex; flex-direction: column; align-items: center; text-align: center; }
+.front .halo { position: relative; }
+.front .halo div { position: absolute; inset: 1rem; border-radius: 9999px; background: var(--halo); filter: blur(40px); }
+.front .halo img { position: relative; display: block; height: 16rem; width: auto; }
+.front h1 { margin-top: 1.5rem; color: var(--title); font-size: 3rem; line-height: 1; font-weight: 700; letter-spacing: -.025em; }
+.front .tagline { margin-top: .75rem; font-size: 1.5rem; line-height: 2rem; color: var(--muted); }
+.front .actions { margin-top: 2rem; display: flex; flex-wrap: wrap; justify-content: center; gap: .75rem; }
+.front .actions a { border-radius: .375rem; padding: .75rem 1.5rem; font-size: 1.125rem; line-height: 1.75rem; font-weight: 500; }
+.front .start { background: var(--start); color: #fff; box-shadow: 0 1px 3px 0 #0000001a, 0 1px 2px -1px #0000001a; }
+.front .actions .repl { border: 1px solid var(--button); color: var(--button-fg); }
+.front .loading { display: none; margin-top: 1.5rem; color: var(--muted); }
+html.front-route .front .loading { display: block; }
+.front .features { margin-top: 4rem; display: grid; gap: 2.5rem; border-top: 1px solid var(--line); padding-top: 2.5rem; }
+.front .features h2 { margin-bottom: .5rem; border-bottom: 1px solid var(--line); padding-bottom: .25rem; font-size: 1.25rem; line-height: 1.75rem; font-weight: 600; color: var(--strong); }
+.front .features p, .front .features ul { color: var(--muted); }
+.front .features ul { padding-left: 1.25rem; list-style: disc; }
+.front .features li + li { margin-top: .125rem; }
+.front pre { border-radius: .375rem; background: var(--code); padding: .75rem 1rem; font-size: .875rem; line-height: 1.25rem; color: var(--strong);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace; }
+.front .community { margin-top: 4rem; display: flex; flex-wrap: wrap; justify-content: center; gap: .5rem 2rem; border-top: 1px solid var(--line); padding-top: 1.5rem; font-size: .875rem; line-height: 1.25rem; color: var(--muted); }
+.front .contents { margin-top: 4rem; border-top: 1px solid var(--line); padding-top: 1.5rem; color: var(--muted); }
+.front .contents h2 { margin: 1.5rem 0 .5rem; font-size: 1.25rem; color: var(--strong); }
+.front .contents a { color: var(--brand); }
+.front .contents a:hover, .front .community a:hover, .front header nav a:hover { color: var(--brand); text-decoration: underline; }
+.front .contents ul { padding-left: 1.25rem; }
+@media (max-width: 639px) { .front .brand span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; } }
+@media (min-width: 640px) { .front .features { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (min-width: 768px) { .front header nav { display: flex; } .front .menu { display: none; } }
+@media (min-width: 1024px) { .front .features { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+html[data-theme=dark] .front { --bg: oklch(12.9% .042 264.695); --fg: oklch(96.8% .007 247.896); --muted: oklch(70.4% .04 256.788);
+  --strong: oklch(96.8% .007 247.896); --line: oklch(27.9% .041 260.031); --brand: oklch(82.8% .189 84.429);
+  --link: oklch(86.9% .022 252.894); --start: oklch(66.6% .179 58.318); --halo: oklch(92.4% .12 95.746 / .2);
+  --button: oklch(37.2% .044 257.287); --button-fg: oklch(92.9% .013 255.508); --code: oklch(20.8% .042 265.755);
+  --title: oklch(98.4% .003 247.858); }
+@media (prefers-color-scheme: dark) {
+  html:not([data-theme]) { color-scheme: dark; background: oklch(12.9% .042 264.695); }
+  html:not([data-theme]) .front { --bg: oklch(12.9% .042 264.695); --fg: oklch(96.8% .007 247.896); --muted: oklch(70.4% .04 256.788);
+    --strong: oklch(96.8% .007 247.896); --line: oklch(27.9% .041 260.031); --brand: oklch(82.8% .189 84.429);
+    --link: oklch(86.9% .022 252.894); --start: oklch(66.6% .179 58.318); --halo: oklch(92.4% .12 95.746 / .2);
+    --button: oklch(37.2% .044 257.287); --button-fg: oklch(92.9% .013 255.508); --code: oklch(20.8% .042 265.755); --title: oklch(98.4% .003 247.858); }
+}
+</style>
+<script>if (/^#\/./.test(location.hash)) document.documentElement.classList.add('front-route');</script>
+<!-- end of the front page -->
+
+END
+)
+
+(def (write-index out pages section-pages repl?)
+  (fprintf out "<!doctype html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n")
+  (fprintf out "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n")
+  (fprintf out "<title>Gerbil Scheme</title>\n")
+  (write-icons out "index")
+  (write-string front-head out)
+  (fprintf out "</head>\n<body>\n")
+  (write-front out pages section-pages repl?)
+  (fprintf out "</body>\n</html>\n"))
+
+;; Replaces what is between the first open after from and the next close in html
+;; with insert, or #f when there is none.
+(def (splice-between html from open close insert)
+  (let* ((from (string-contains html from))
+         (start (and from (string-contains html open from)))
+         (end (and start (string-contains html close (+ start (string-length open))))))
+    (and end
+         (string-append (substring html 0 (+ start (string-length open)))
+                        insert
+                        (substring html end (string-length html))))))
+
+;; html without the first part from open to close, if it has one.
+(def (cut-out html open close)
+  (let* ((start (string-contains html open))
+         (end (and start (string-contains html close start))))
+    (if end
+      (string-append (substring html 0 start)
+                     (substring html (+ end (string-length close)) (string-length html)))
+      html)))
+
+;; The index.html of the app, if Vite has built it, with the front page in its
+;; <gerbil-doc> and its style at the end of the <head>; again, when it has them.
+(def (app-index html pages section-pages repl?)
+  (let* ((html (cut-out html "<!-- the front page (make-doc.ss) -->"
+                        "<!-- end of the front page -->\n"))
+         (html (splice-between html "<body" "<gerbil-doc>" "</gerbil-doc>"
+                               (call-with-output-string
+                                 (lambda (out) (newline out) (write-front out pages section-pages repl?)))))
+         (head (and html (string-contains html "</head>"))))
+    (and head
+         (string-append (substring html 0 head) front-head
+                        (substring html head (string-length html))))))
 
 ;;; The site
 
@@ -586,15 +764,27 @@ END
                           (lambda (out)
                             (write-page out links id title source headings (md->html document)))))))
         pages)
-      ;; The static index is a fallback. Once Vite builds the app it owns
-      ;; index.html, even when we regenerate the pages on their own.
-      (let (index (string-append output "/index.html"))
-        (unless (and (file-exists? index) (file-exists? (string-append output "/app")))
-          (write-file index (call-with-output-string (cut write-index <> pages)))))
+      ;; The front page: in the app's index.html once Vite has built it (make doc
+      ;; runs this after the app), else a page of its own.
+      ;; the gerbil that the app built, so that it is loaded once and shows at once in the app
+      (let (app (string-append output "/app"))
+        (when (file-exists? app)
+          (cond
+           ((find (lambda (name) (and (prefix? "gerbil-" name) (suffix? ".svg" name)))
+                  (directory-files app))
+            => (lambda (name) (set! gerbil-image (string-append "app/" name)))))))
+      (let* ((index (string-append output "/index.html"))
+             (section-pages (map car (append bare pages)))
+             (repl? (file-exists? (string-append output "/repl/index.html")))
+             (app (and (file-exists? index)
+                       (app-index (read-file-string index) pages section-pages repl?))))
+        (write-file index
+                    (or app (call-with-output-string
+                              (cut write-index <> pages section-pages repl?)))))
       (write-file (string-append output "/doc.css") stylesheet)
       (for-each
         (lambda (icon)
-          (let (target (string-append output "/" icon))
+          (let (target (string-append output "/" (path-strip-directory icon)))
             (when (file-exists? target) (delete-file target))
             (copy-file (string-append "doc/" icon) target)))
         assets)

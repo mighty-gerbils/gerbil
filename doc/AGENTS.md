@@ -77,9 +77,16 @@ and a REPL for running examples.
 - `favicon.svg`, `favicon.png`, `apple-touch-icon.png`: the gerbil drawn again for small sizes.
 - `app/`: the app. `#/` is the front page (`home.ss`, after cons.io), `#/<id>` a page,
   `#/<id>#<heading>` a heading. It loads the `<main>` of the static page.
-- `make doc` is `doc-pages` (the generator) then `doc-app`: it copies `build-js/repl` into
-  `build/doc/repl` when there is one, empties `build/doc/app`, and builds the app into
-  `build/doc`.
+- `make doc` is `doc-app` then `doc-pages` (the generator). `doc-app` copies `build-js/repl`
+  into `build/doc/repl` when there is one, empties `build/doc/app`, and builds the app into
+  `build/doc`. The generator then puts a static front page inside the `<gerbil-doc>` of the
+  app's `index.html`, and its style in the `<head>` (`write-front` and `front-head` in
+  `make-doc.ss`; without the app it writes `index.html` itself). It is the page without
+  JavaScript, and what shows while the app loads: `define-element` gives each shadow root a
+  `<slot>` until the first render, so there is no blank page between the two. It looks like
+  the app's front page (`app.ss`, `home.ss`) in the same places, so keep them in step, and
+  lists the sections and their pages below. Regenerate the pages after building the app on
+  its own.
 
 ## The JavaScript build
 

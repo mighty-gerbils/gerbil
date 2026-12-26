@@ -189,6 +189,8 @@
               this.gid = globalThis.gerbilElementCount = (globalThis.gerbilElementCount ?? 0) + 1;
               this.attachShadow({ mode: 'open' });
               this.shadowRoot.adoptedStyleSheets = globalThis.gerbilDoc?.sheets ?? [];
+              /* the light DOM, such as the static front page of gerbil-doc, shows until the first render */
+              this.shadowRoot.append(document.createElement('slot'));
             }
             connectedCallback() { @2@(this); }
             disconnectedCallback() { for (const off of this._off?.splice(0) ?? []) off(); @3@(this); }
