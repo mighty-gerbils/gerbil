@@ -313,6 +313,12 @@ namespace: #f
 (def (make-generic-hash-table table count free hash test seed (lock #f))
   (##structure hash-table::t table count free hash test seed (ensure-lock lock)))
 
+(def (make-raw-hash-storage size-hint kons hash test seed)
+  (let* ((size (raw-table-size-hint->size size-hint))
+         (table (make-vector size (macro-unused-obj))))
+    (kons table 0 (fxquotient size 2) hash test
+          (if (fixnum? seed) seed (random-integer (macro-max-fixnum32))) #f)))
+
 (def (make-hash-storage size: (size-hint #f)
                         seed: (seed #f)
                         test: (test equal?)
@@ -322,18 +328,11 @@ namespace: #f
                         weak-keys: (weak-keys #f)
                         weak-values: (weak-values #f))
 
-  (def (table-seed)
-    (if (fixnum? seed)
-      seed
-      (random-integer (macro-max-fixnum32))))
-
   (def (finish raw)
     (if lock (make-locked-hash-table (HashTable raw) lock) raw))
 
   (def (make kons hash test)
-    (let* ((size (raw-table-size-hint->size size-hint))
-           (table (make-vector size (macro-unused-obj))))
-      (finish (kons table 0 (fxquotient size 2) hash test (table-seed) #f))))
+    (finish (make-raw-hash-storage size-hint kons hash test seed)))
 
   (def (make-gc-hash-table)
     (finish (make-gc-table size-hint gc-hash-table::t)))
@@ -386,6 +385,14 @@ namespace: #f
    (else
     (make make-generic-hash-table hash test))))
 
+(def (fast-hash-size-arg args)
+  (and (pair? args)
+       (eq? (car args) size:)
+       (pair? (cdr args))
+       (null? (cddr args))
+       (let (v (cadr args))
+         (and (fixnum? v) (fx> v 0) v))))
+
 (def {K V :> Result : (Table K V) := HashTable}
   (make-hash-table size: (size #f) seed: (seed #f) test: (test equal?) hash: (hash #f)
                    lock: (lock #f) weak-keys: (weak-keys #f) weak-values: (weak-values #f))
@@ -394,17 +401,33 @@ namespace: #f
                              weak-keys: weak-keys weak-values: weak-values)))
 
 (defrules defhash-constructor ()
-  ((_ name (param ...) family default options ...)
+  ((_ name (param ...) family default (fast-expr size-hint) options ...)
    (def {param ... :> Result : family := default} (name . args)
      => Result
-     (Result (apply make-hash-storage options ... args)))))
+     (Result
+      (cond
+       ((null? args)
+        (let (size-hint #f) fast-expr))
+       ((fast-hash-size-arg args)
+        => (lambda (size-hint) fast-expr))
+       (else
+        (apply make-hash-storage options ... args)))))))
 
-(defhash-constructor make-hash-table-eq (K V) (Table K V) HashTable test: eq?)
-(defhash-constructor make-hash-table-eqv (K V) (Table K V) HashTable test: eqv?)
-(defhash-constructor make-hash-table-immediate (K V) (Table K V) HashTable test: eq? hash: immediate-hash)
+(defhash-constructor make-hash-table-eq (K V) (Table K V) HashTable
+  ((make-gc-table size-hint gc-hash-table::t) size-hint)
+  test: eq?)
+(defhash-constructor make-hash-table-eqv (K V) (Table K V) HashTable
+  ((make-raw-hash-storage size-hint make-eqv-hash-table eqv-hash eqv? #f) size-hint)
+  test: eqv?)
+(defhash-constructor make-hash-table-immediate (K V) (Table K V) HashTable
+  ((make-raw-hash-storage size-hint make-immediate-hash-table immediate-hash eq? #f) size-hint)
+  test: eq? hash: immediate-hash)
 (defhash-constructor make-hash-table-symbolic (V) (Table :symbolic V) SymbolicTable
+  ((make-raw-hash-storage size-hint make-symbol-hash-table symbolic-hash eq? #f) size-hint)
   test: eq? hash: symbolic-hash)
-(defhash-constructor make-hash-table-string (V) (Table :string V) StringTable test: string=? hash: string-hash)
+(defhash-constructor make-hash-table-string (V) (Table :string V) StringTable
+  ((make-raw-hash-storage size-hint make-string-hash-table string-hash ##string=? #f) size-hint)
+  test: string=? hash: string-hash)
 
 (defrule (fill-alist! lst h (key value) store)
   (begin
