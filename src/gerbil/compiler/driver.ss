@@ -1184,7 +1184,19 @@ namespace: gxc
   (let (user-staticdir
         (path-expand
             (path-expand "lib/static" (gerbil-path))))
-    ["-cc-options" (string-append "-I " staticdir " -I "  user-staticdir)]))
+    ["-cc-options" (string-append "-I " (shell-quote staticdir)
+                                  " -I " (shell-quote user-staticdir))]))
+
+;; Gambit evaluates -cc-options in a shell command, so a path in them must be
+;; quoted: it can have spaces.
+(def (shell-quote (str : :string))
+  => :string
+  (string-append
+   "'"
+   (apply string-append
+     (map (lambda (c) (if (eqv? c #\') "'\\''" (string c)))
+          (string->list str)))
+   "'"))
 
 (def (gcc-ld-options)
     (let lp ((rest (current-compile-gsc-options)) (opts []))

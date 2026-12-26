@@ -906,6 +906,20 @@
         (check (exe-leftovers bin) => [])
         (check (execute bin) => (string-append "hello " (gerbil-system-version-string)))))
 
+    (test-case "executable with a GERBIL_PATH that needs quotes in the shell"
+      (let ((bin (string-append (path-strip-extension program-source-file) ".bin-quote"))
+            (path (path-expand "it's a path" gerbil-path)))
+        (unwind-protect
+          (begin
+            (setenv "GERBIL_PATH" path)
+            (check (compile-module module-source-file) => 0)
+            (for-each
+              (lambda (opts)
+                (check (apply compile-exe program-source-file bin opts) => 0)
+                (check (execute bin) => (string-append "hello " (gerbil-system-version-string))))
+              [[] ["-full-program-optimization"]]))
+          (setenv "GERBIL_PATH" gerbil-path))))
+
     (unless (member "--enable-shared" (string-split (configure-command-string) #\'))
       (test-case "static executable"
         (let (bin (string-append (path-strip-extension program-source-file) ".static-bin"))
