@@ -98,6 +98,15 @@
          (catch (e)
            (if (and (os-error? e) (fx= (OSError-errno e) ESRCH)) #t (raise e)))))
 
+  ;; Rollback can stop the child before it publishes its pid. For a
+  ;; normal shutdown, wait for publication before closing the server.
+  (def (wait-for-pid pid-file)
+    (let wait ((attempts 100))
+      (cond
+       ((file-exists? pid-file) (call-with-input-file pid-file read))
+       ((zero? attempts) #f)
+       (else (thread-sleep! .02) (wait (fx1- attempts))))))
+
   (def (read-exact (source : Reader) count)
     (let (bytes (make-u8vector count))
       (source.read bytes 0 count count)
@@ -662,18 +671,20 @@
                    (system [(cons actor:/sys/exec new-exec-params)])
                    (base (ExecutionSpec name: "base"
                            params: (ExecParams program: "/bin/sh"
-                                     arguments: ["-c" "echo $$ > \"$1\"; exec sleep 60" "sh" pid-file]))))
+                                     arguments: ["-c" "echo $$ > \"$1.new\" && mv \"$1.new\" \"$1\" && exec sleep 60" "sh" pid-file]))))
               (create-server! "rollback.example" pass directory: home)
               (write-service-config! actor:/sys/exec
                 (ExecConfig executions: [base (ExecutionSpec name: "bad" dependencies: ["base"]
                                                 params: (ExecParams program: "/missing-startup-program"))])
                 home)
               (check-exception (new-server home pass system: system logger-on-error: void) actor-error?)
-              (check (process-gone? (call-with-input-file pid-file read)) => #t)
+              (alet (pid (wait-for-pid pid-file))
+                (check (process-gone? pid) => #t))
+              (when (file-exists? pid-file) (delete-file pid-file))
               (write-service-config! actor:/sys/exec (ExecConfig executions: [base]) home)
               (using (server (new-server home pass system: system logger-on-error: void) : Server)
-                (server.close))
-              (check (process-gone? (call-with-input-file pid-file read)) => #t)))))
+                (let (pid (try (wait-for-pid pid-file) (finally (server.close))))
+                  (check (and pid (process-gone? pid)) => #t)))))))
 
       (test-case "supervised slots replace one worker and shutdown reaps the whole pool"
         (with-exec-temp-dir "exec-pool-"
