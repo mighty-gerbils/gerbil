@@ -112,21 +112,94 @@ build_prepare() {
   target_setup "${GERBIL_BUILD_PREFIX}"
 }
 
+# Gambit's bootstrap C: the first bootstrap compiles it as it is on disk.
+# A build regenerates it, maybe with an older Gambit, and marks it
+# skip-worktree so git status hides it. So each build seeds from the
+# committed C, restoring only what a build of ours wrote: what is marked
+# skip-worktree and has the content recorded after that build. A staged
+# change or any other difference stops the build, also C left by a build
+# from before records, as a mark alone can't tell it from a later edit.
+# Without .git (a source tarball) or git there is nothing to restore or
+# record.
+GAMBIT_SEED="gsc/_*.c gsi/_*.c lib/_*.c"
+
+gambit_seed_git() {
+  [ -e gambit/.git ] && command -v git >/dev/null 2>&1
+}
+
+gambit_seed_record() {
+  gambit_seed_git || return 0
+  (set -f; cd gambit &&
+    record=$(git rev-parse --git-path gerbil-seed-built) &&
+    git ls-files -- $GAMBIT_SEED > "$record.paths" &&
+    git hash-object --stdin-paths < "$record.paths" |
+      paste -d ' ' - "$record.paths" > "$record" &&
+    rm -f "$record.paths")
+}
+
+gambit_seed_restore() {
+  gambit_seed_git || return 0
+  (set -f; cd gambit || exit 1
+    record=$(git rev-parse --git-path gerbil-seed-built)
+    staged=$(git diff --cached --name-only HEAD -- $GAMBIT_SEED) || exit 1
+    if [ -n "$staged" ]; then
+      feedback_err "staged changes to Gambit's bootstrap C in src/gambit:"
+      printf '  %s\n' $staged >&2
+      feedback_err "the build seeds from the committed C; commit or unstage them"
+      exit 1
+    fi
+    ours=; edited=
+    for line in $(git ls-files -t -- $GAMBIT_SEED | tr ' ' :); do
+      tag=${line%%:*}; path=${line#*:}
+      want=$(git rev-parse "HEAD:$path") || exit 1
+      have=$(git hash-object -- "$path" 2>/dev/null) || have=none
+      [ "$have" = "$want" ] && continue
+      if [ "$tag" = S ] &&
+         [ -e "$record" ] && grep -qxF "$have $path" "$record"; then
+        ours="$ours $path"
+      else
+        edited="$edited $path"
+      fi
+    done
+    if [ -n "$edited" ]; then
+      feedback_err "changes to Gambit's bootstrap C in src/gambit that no recorded build of ours wrote:"
+      printf '  %s\n' $edited >&2
+      feedback_err "the build would overwrite them; commit them, or, if they are"
+      feedback_err "output of an earlier build, or edits to give up, discard them with"
+      feedback_err "  git -C src/gambit update-index --no-skip-worktree --$edited &&"
+      feedback_err "  git -C src/gambit checkout HEAD --$edited"
+      exit 1
+    fi
+    if [ -n "$ours" ]; then
+      feedback_low "seeding Gambit's bootstrap from the committed C"
+      git update-index --no-skip-worktree -- $ours &&
+        git checkout HEAD -- $ours
+    fi)
+}
+
 build_gambit() {
   feedback_low "Building Gambit in ${GERBIL_BUILD_PREFIX}/gambit"
   feedback_mid "Building core gambit"
   (cd gambit && rm -rf boot gsc-boot) || die
+  gambit_seed_restore || die
   # Both the checked-in C and the C emitted by that compiler predate
-  # host register maps. Enable register passing on the final rebuild.
+  # host register maps, so both bootstraps keep host procedure parameters
+  # out of registers. The final core build passes them in registers.
   # gsi and gsc can finish together. Run their Git index updates serially
   # after compilation, including when bootstrapping from a submodule.
-  (cd gambit && m="make -j ${GERBIL_BUILD_CORES:-1} RC=:" &&
+  # The C the build leaves, also when it fails, is recorded as its own.
+  if ! (cd gambit && m="make -j ${GERBIL_BUILD_CORES:-1} RC=:" &&
     $m bootstrap DEFS_OBJ=-D___HOST_PROC_PARAMS_IN_REGS=1 &&
     $m bootclean &&
     $m bootstrap DEFS_OBJ=-D___HOST_PROC_PARAMS_IN_REGS=1 &&
     $m bootclean &&
     $m core &&
-    make -j1 deselect-gen-for-commit) || die
+    make -j1 deselect-gen-for-commit); then
+    (cd gambit && make -j1 deselect-gen-for-commit >/dev/null 2>&1) || :
+    gambit_seed_record || :
+    die
+  fi
+  gambit_seed_record || die
 
   feedback_mid "Installing Gambit to ${GERBIL_BUILD_PREFIX}"
   cp -v gambit/gsi/gsi "${GERBIL_STAGE0}/bin"
