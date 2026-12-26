@@ -463,14 +463,28 @@
       tables = [encodeTable(lengths), encodeTable(lengths2)];
     }
     const [{ codes: c, lengths: l }, { codes: c2, lengths: l2 }] = tables;
+    // as put, with the bits in locals; reserve made the room for the block
+    const ready = z.ready;
+    let hold = z.hold, count = z.count, made = z.made;
     for (let i = 0; i < n; i++) {
       const symbol = symbols[i];
-      if (symbol < 65536) { put(z, c[symbol], l[symbol]); continue; }
+      if (symbol < 65536) {
+        hold |= c[symbol] << count; count += l[symbol];
+        while (count >= 8) { ready[made++] = hold; hold >>>= 8; count -= 8; }
+        continue;
+      }
       const length = symbol >> 16, distance = symbol & 65535;
       const a = lengthCode[length], b = codeOfDistance(distance);
-      put(z, c[257 + a], l[257 + a]); put(z, length - lengthBase[a], lengthBits[a]);
-      put(z, c2[b], l2[b]); put(z, distance - distanceBase[b], distanceBits[b]);
+      hold |= c[257 + a] << count; count += l[257 + a];
+      while (count >= 8) { ready[made++] = hold; hold >>>= 8; count -= 8; }
+      hold |= (length - lengthBase[a]) << count; count += lengthBits[a];
+      while (count >= 8) { ready[made++] = hold; hold >>>= 8; count -= 8; }
+      hold |= c2[b] << count; count += l2[b];
+      while (count >= 8) { ready[made++] = hold; hold >>>= 8; count -= 8; }
+      hold |= (distance - distanceBase[b]) << count; count += distanceBits[b];
+      while (count >= 8) { ready[made++] = hold; hold >>>= 8; count -= 8; }
     }
+    z.hold = hold; z.count = count; z.made = made;
     put(z, c[256], l[256]);
   };
 
