@@ -68,8 +68,10 @@ You can install them in ubuntu with:
 $ sudo apt install libssl-dev zlib1g-dev libsqlite3-dev
 ```
 
-See the [release page](https://git.cons.io/mighty-gerbils/gerbil/releases)
-for binary packages and the source distribution. For v0.19, download
+There are [packages](src/guide/README.md#linux-packages) for Debian, Ubuntu, Fedora,
+CentOS and RHEL, Amazon Linux, Alpine and Arch on the
+[release page](https://git.cons.io/mighty-gerbils/gerbil/releases), and
+the source distribution. For v0.19, download
 `gerbil-v0.19.tar.gz` to build without Git. It includes the pinned Gambit
 sources, which the forge's automatic archives omit.
 

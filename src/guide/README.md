@@ -63,13 +63,53 @@ This starts the [interactive shell](./shell.md). See [Docker](./docker.md) for t
 images of other distributions, and for building a project with them.
 
 The examples in this guide use Gerbil v0.19. Run `gerbil version` to
-check your installation, or download a [release package](https://git.cons.io/mighty-gerbils/gerbil/releases).
+check your installation, or install a [Linux package](#linux-packages) or
+[Homebrew's](#homebrew), for macOS.
 If you’re upgrading from v0.18, see the [porting guide](../release-notes/porting-to-v0.19.md)
 for changes to the prelude and standard library imports.
 
 Coming from Scheme? Install the [R7RS prelude](./r7rs.md) to use
 `define-library` and Scheme import sets. The [SRFI libraries](./srfi.md)
 also work directly in Gerbil programs. Both are separate packages in v0.19.
+
+### Linux packages
+
+The [release page](https://git.cons.io/mighty-gerbils/gerbil/releases) has packages
+for these distributions. Download the one for your processor, then install it from
+the directory that it is in:
+
+| Distribution | Processor | Install it |
+|---|---|---|
+| Debian 13 | x86-64, ARM64 | `sudo apt install ./gerbil-scheme_0.19-1.debian13_amd64.deb` |
+| Ubuntu 26.04 LTS | x86-64, ARM64 | `sudo apt install ./gerbil-scheme_0.19-1.ubuntu26.04_amd64.deb` |
+| Fedora 45 | x86-64, ARM64 | `sudo dnf install ./gerbil-scheme-0.19-1.fc45.x86_64.rpm` |
+| CentOS Stream 10, RHEL 10 | x86-64, ARM64 | `sudo dnf install ./gerbil-scheme-0.19-1.el10.x86_64.rpm` |
+| Amazon Linux 2023 | x86-64, ARM64 | `sudo dnf install ./gerbil-scheme-0.19-1.amzn2023.x86_64.rpm` |
+| Alpine 3.25 | x86-64, ARM64 | `sudo apk add --allow-untrusted ./gerbil-scheme_0.19-r1_x86_64.apk` |
+| Arch Linux | x86-64 | `sudo pacman -U ./gerbil-scheme-0.19-1-x86_64.pkg.tar.zst` |
+
+These are the names for x86-64; those for ARM64 end in `arm64` or `aarch64`.
+The packages aren't signed. To check a download, get `SHA256SUMS` from the same page
+and run `sha256sum --check --ignore-missing SHA256SUMS`.
+
+They install Gerbil in `/opt/gerbil`, with links to its commands in `/usr/bin`, and
+bring the C compiler and libraries that `gxc` needs. They can compile for JavaScript
+as well as for C.
+
+### Homebrew
+
+On macOS, install Gerbil from our
+[Homebrew tap](https://git.cons.io/mighty-gerbils/homebrew-gerbil):
+
+```sh
+brew tap mighty-gerbils/gerbil https://git.cons.io/mighty-gerbils/homebrew-gerbil
+brew install mighty-gerbils/gerbil/gerbil-scheme
+```
+
+It also works with Homebrew on Linux. On an Intel Mac, install
+`mighty-gerbils/gerbil/gerbil-scheme-with-ssl` instead: Homebrew no longer has
+bottles for Intel, and would compile `openssl@4` first, which takes several minutes.
+See [the Homebrew tap](./homebrew/README.md) and [macOS](./macos.md) for other notes.
 
 ### Dependencies
 
