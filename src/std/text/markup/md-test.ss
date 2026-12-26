@@ -62,7 +62,11 @@
       (check (html "1. [x] a\n2. b") => "<ol>\n<li>\n<input disabled=\"\" type=\"checkbox\" checked=\"\">\na\n</li>\n<li>\nb\n</li>\n</ol>\n"))
     (test-case "tables and containers"
       (check (html "| a | b |\n|:--|--:|\n| 1 | `x\\|y` |")
-             => "<table>\n<tr>\n<th style=\"text-align: left;\">a</th>\n<th style=\"text-align: right;\">b</th>\n</tr>\n<tr>\n<td style=\"text-align: left;\">1</td>\n<td style=\"text-align: right;\"><code>x\\|y</code></td>\n</tr>\n</table>\n")
+             => "<table>\n<tr>\n<th style=\"text-align: left;\">a</th>\n<th style=\"text-align: right;\">b</th>\n</tr>\n<tr>\n<td style=\"text-align: left;\">1</td>\n<td style=\"text-align: right;\"><code>x|y</code></td>\n</tr>\n</table>\n")
+      ;; \| is a | in a cell, whatever it is in; in code elsewhere it stays
+      (check (html "| a |\n|---|\n| **`b\\|c`** d\\|e |\n| `f\\\\|g` |")
+             => "<table>\n<tr>\n<th>a</th>\n</tr>\n<tr>\n<td><strong><code>b|c</code></strong> d|e</td>\n</tr>\n<tr>\n<td><code>f\\|g</code></td>\n</tr>\n</table>\n")
+      (check (html "`a\\|b`") => "<p><code>a\\|b</code></p>\n")
       (check (html "::: tip Examples:\nbody\n:::")
              => "<div class=\"custom-block tip\">\n<p class=\"custom-block-title\">Examples:</p>\n<p>body</p>\n</div>\n")
       (check (html "---\ntitle: x\n---\ntext") => "<p>text</p>\n"))

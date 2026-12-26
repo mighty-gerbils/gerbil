@@ -4,7 +4,7 @@
 ;;; their prefix, and then parsed again as the blocks inside it. The inlines of
 ;;; paragraphs, headings and cells are parsed at the end, when all the link reference
 ;;; definitions are known.
-(import (only-in :std/string/misc string-trim)
+(import (only-in :std/string/misc string-trim string-subst)
         (only-in ../base/text normalize-reference-label)
         ./ast
         ./dialect
@@ -305,24 +305,31 @@
 
 ;;; Tables
 
-;;; The cells of a row, split at the | that aren't escaped or in code.
+;;; The text of a cell: a \| in it is a |, in code too, as GitHub Flavored Markdown says.
+;;; Any other \ is left to the inlines.
+(def (cell-text (content : :string) (start : :fixnum) (end : :fixnum)) => :string
+  (let (cell (string-trim (substring content start end)))
+    (if (string-contains cell "\\|")
+      (string-subst cell "\\|" "|")
+      cell)))
+
+;;; The splitter already skips escapes in pairs. Recognize a trailing
+;;; delimiter here too, so an even run of backslashes leaves it visible.
 (def (table-cells (line : :string)) => List
   (let* ((content (string-trim line))
          (start (if (string-prefix? "|" content) 1 0))
-         (end (if (and (fx> (string-length content) start)
-                       (char=? (string-ref content (fx- (string-length content) 1)) #\|)
-                       (not (and (fx> (string-length content) 1)
-                                 (char=? (string-ref content (fx- (string-length content) 2)) #\\))))
-                (fx- (string-length content) 1)
-                (string-length content))))
+         (end (string-length content)))
     (let loop ((i start) (cell-start start) (code? #f) (cells []))
       (cond
        ((fx>= i end)
-        (reverse (cons (string-trim (substring content cell-start (fxmax cell-start end))) cells)))
+        (reverse (cons (cell-text content cell-start end) cells)))
        ((char=? (string-ref content i) #\\) (loop (fx+ i 2) cell-start code? cells))
        ((char=? (string-ref content i) #\`) (loop (fx+ i 1) cell-start (not code?) cells))
        ((and (char=? (string-ref content i) #\|) (not code?))
-        (loop (fx+ i 1) (fx+ i 1) #f (cons (string-trim (substring content cell-start i)) cells)))
+        (let (cells (cons (cell-text content cell-start i) cells))
+          (if (fx= (fx1+ i) end)
+            (reverse cells)
+            (loop (fx1+ i) (fx1+ i) #f cells))))
        (else (loop (fx+ i 1) cell-start code? cells))))))
 
 ;;; The alignments of a delimiter row, or #f if it isn't one.
