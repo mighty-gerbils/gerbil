@@ -49,6 +49,12 @@ returns a list of `ModuleDependencies` records. Each record describes
 one input. Its `id` and `imports` fields hold module names as symbols.
 The driver considers phase imports and nested modules. Dependency
 discovery runs transformers, even though no native code is generated.
+The API leaves expanded modules available for subsequent calls to `compile-module`
+in the same process.
+
+The separate `gxc -deps` worker defers expansion of module expressions until a
+transformer needs the module’s values. Errors in deferred expressions surface
+when the module is compiled.
 
 | Operation | Meaning |
 | --- | --- |

@@ -317,15 +317,25 @@ namespace: gx
                (ctx
                 (make-module-context id prelude ns path))
                (body
-                (core-expand-module-begin body ctx))
-               (body
-                (core-quote-syntax
-                 (core-cons '%#begin body)
-                 path ctx [])))
-          (set! (&module-context-e ctx)
-            (delay-atomic (eval-syntax* body)))
-          (set! (&module-context-code ctx)
-            body)
+                (core-expand-module-begin body ctx (current-expander-postpone-bodies?))))
+          (def (quote-body body)
+            (core-quote-syntax
+             (core-cons '%#begin body)
+             path ctx []))
+          (if (procedure? body)
+            (begin
+              (set! (&module-context-e ctx)
+                (delay-atomic
+                 (begin0 (eval-syntax* (core-finish-module-body! ctx))
+                   ;; Nothing needs it anymore, and it is large.
+                   (set! (&module-context-code ctx) #f))))
+              (set! (&module-context-code ctx)
+                (delay-atomic (quote-body (body)))))
+            (let (body (quote-body body))
+              (set! (&module-context-e ctx)
+                (delay-atomic (eval-syntax* body)))
+              (set! (&module-context-code ctx)
+                body)))
           (hash-put! __module-registry path ctx)
           (hash-put! __module-registry id ctx)
           ctx))))
@@ -808,7 +818,38 @@ namespace: gx
        (raise-syntax-error #f "invalid module id; allowed characters are A-Z,a-z,0-9,_,-"
                            stx #'id)))))
 
-(def (core-expand-module-begin body ctx)
+;; An export that was expanded before the rest of its module
+(defstruct expanded-export (e)
+  final: #t)
+
+;; Expand the body of a module now if it was postponed.
+(def (core-finish-module-body! ctx)
+  (let (code (&module-context-code ctx))
+    (if (promise? code)
+      (let (body (force code))
+        (set! (&module-context-code ctx) body)
+        body)
+      code)))
+
+;; The expansion of a body can depend on that of the modules it imports: only then
+;; is it known, for example, which of their bindings are assigned.
+(def (core-finish-imports! ctx)
+  (def (finish! in)
+    (cond
+     ((module-context? in) (core-finish-module-body! in))
+     ((module-import? in) (finish! (&module-import-source in)))
+     ((module-export? in) (finish! (&module-export-context in)))
+     ((import-set? in) (finish! (&import-set-source in)))))
+  (let loop ((ctx ctx))
+    (cond
+     ((module-context? ctx)
+      (for-each finish! (&module-context-import ctx))
+      (loop (&phi-context-super ctx)))
+     ((prelude-context? ctx)
+      (for-each finish! (&prelude-context-import ctx))))))
+
+;; With postpone?, the result can be a procedure that returns the expanded body.
+(def (core-expand-module-begin body ctx (postpone? #f))
   (parameterize ((current-local-index (make-local-index))
                  (current-expander-context ctx)
                  (current-expander-phi 0))
@@ -818,11 +859,11 @@ namespace: gx
         ((%#begin-module . body)
          (if (sealed-syntax? stx) ; full expansion
            body
-           (core-expand-module-body body)))
+           (core-expand-module-body body postpone?)))
         (else
          (raise-syntax-error #f "Illegal module body expansion" stx))))))
 
-(def (core-expand-module-body body)
+(def (core-expand-module-body body (postpone? #f))
   ;; A declaration can name a type defined later in this module. Install
   ;; macro properties during the head scan; resolve types before expanding RHSs.
   (def pending-types [])
@@ -868,6 +909,9 @@ namespace: gx
   (def (expand-body rbody)
     (let lp ((rest rbody) (body []))
       (match rest
+        ;; an export that was expanded before the rest
+        ([(? expanded-export? hd) . rest]
+         (lp rest (cons (&expanded-export-e hd) body)))
         ([hd . rest]
          (core-syntax-case hd (%#define-values %#export)
            ((%#define-values hd-bind expr)
@@ -889,10 +933,43 @@ namespace: gx
             (lp rest (cons (core-expand-expression hd) body)))))
         (else body))))
 
+  (def (expand-exports rbody)
+    (let lp ((rest rbody) (r []))
+      (match rest
+        ([hd . rest]
+         (core-syntax-case hd (%#export)
+           ((%#export . _)
+            (lp rest (cons (make-expanded-export (core-expand-export% hd)) r)))
+           (else
+            (lp rest (cons hd r)))))
+        (else (reverse r)))))
+
+  ;; Evaluation can come from anywhere, so go back to the state of this expansion.
+  (def (postpone-body heads)
+    (let ((ctx (current-expander-context))
+          (path (current-expander-path))
+          (local-index (current-local-index)))
+      (lambda ()
+        (parameterize ((current-expander-context ctx)
+                       (current-expander-path path)
+                       (current-expander-marks [])
+                       (current-expander-phi 0)
+                       (current-import-expander-phi #f)
+                       (current-export-expander-phi #f)
+                       (current-local-index local-index))
+          (core-finish-imports! ctx)
+          (expand-body heads)))))
+
   (let (heads (core-expand-block (cons '%#begin-module body)
                                  expand-special #f values))
     (core-bind-pending-types! pending-types)
-    (expand-body heads)))
+    (if postpone?
+      (postpone-body (expand-exports heads))
+      (begin
+        ;; A nested module isn't postponed, but its imports can be.
+        (when (current-expander-postpone-bodies?)
+          (core-finish-imports! (current-expander-context)))
+        (expand-body heads)))))
 
 (def (core-expand-import/export stx expanded? method current-phi expand1)
   (def (K rest r)

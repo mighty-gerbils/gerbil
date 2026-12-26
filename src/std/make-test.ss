@@ -106,6 +106,41 @@
                 => (module-dependencies->datum info))
               (check (eof-object? (run ["-deps" "-o" output owner left])) => #t)
               (check (call-with-input-file output read) => graph))
+            ;; Expressions wait: an error in one is for the compiler to report. A module
+            ;; that a transformer runs is expanded after all, also from another file.
+            (write-source "broken.ss" '((export value) (def value (if))))
+            (check (map ModuleDependencies-id
+                        (dependency-graph-modules
+                         (run ["-deps" (path-expand "broken.ss" directory)])))
+              => [(make-symbol prefix "/broken")])
+            (write-source "helper.ss"
+              `((export helper)
+                (import ,left)
+                (def (twice x) (+ x x))
+                (def (helper) (if (= (twice value) 2) ,(path-expand "right.ss" directory) "none"))))
+            (write-source "user.ss"
+              `((import (for-syntax ,(path-expand "helper.ss" directory)))
+                (defsyntax (import-chosen stx)
+                  (datum->syntax (stx-car stx) (list 'import (helper))))
+                (import-chosen)))
+            (def graph-of-user (run ["-deps" (path-expand "user.ss" directory)]))
+            (check (and (memq (make-symbol prefix "/right")
+                              (ModuleDependencies-imports
+                               (car (dependency-graph-modules graph-of-user)))) #t)
+              => #t)
+            ;; An importer can assign a binding only if its own module does too, and that
+            ;; is known once the module's expressions are expanded.
+            (write-source "counter.ss"
+              '((export counter bump!)
+                (def counter 0 : :fixnum)
+                (def (bump!) (set! counter (+ counter 1)))))
+            (write-source "helper.ss"
+              `((export helper)
+                (import ,(path-expand "counter.ss" directory))
+                (def (helper)
+                  (set! counter 5)
+                  (if (= counter 5) ,(path-expand "right.ss" directory) "none"))))
+            (check (run ["-deps" (path-expand "user.ss" directory)]) => graph-of-user)
             (check (file-exists? unused) => #f)
             (check (file-exists? (path-expand "owner.ssi" directory)) => #f))))
       ;; Query the same path again after changing its imports in this process.

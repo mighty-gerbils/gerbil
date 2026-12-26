@@ -262,7 +262,10 @@
 (def (gxc-write-dependencies files opts)
   (when (null? files)
     (error "-deps requires at least one module"))
-  (gxc-write-build-result (lambda () (compile-dependency-graph files opts)) opts))
+  ;; Only the disposable worker can leave promises in the module registry.
+  ;; A caller of the compiler API may compile the same modules after discovery.
+  (parameterize ((current-expander-postpone-bodies? #t))
+    (gxc-write-build-result (lambda () (compile-dependency-graph files opts)) opts)))
 
 (def (gxc-write-source files opts)
   (match files

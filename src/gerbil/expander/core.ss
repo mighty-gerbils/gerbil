@@ -37,6 +37,13 @@ namespace: gx
 (def current-expander-compiling?
   (make-parameter #f))
 
+;; Whether an imported module file is only expanded as far as its interface, until it
+;; is evaluated. Its imports, exports and syntax are complete, but the expressions in it
+;; aren't expanded; until then, module-context-code is a promise. For discovering
+;; dependencies.
+(def current-expander-postpone-bodies?
+  (make-parameter #f))
+
 ;; The target of the code that this expander compiles: by default, its own target, so
 ;; gxi expands for C and Gerbil in JavaScript for js. The compiler sets it for each module.
 (def current-compilation-target

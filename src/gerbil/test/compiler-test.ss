@@ -204,6 +204,18 @@
 
 (def compiler-meta-jobs-test
   (test-suite "compiler meta and type section compilation"
+    (test-case "discover and compile a module in the same process"
+      (call-with-temporary-directory "gxc-reuse-graph"
+        (lambda (dir)
+          (def src (path-expand "sample.ss" dir))
+          (call-with-output-file src
+            (lambda (p)
+              (display "package: reusegraph\n(export answer)\n(def answer 42)\n" p)))
+          (parameterize ((current-expander-context (make-top-context)))
+            (compile-dependency-graph [src])
+            (check (stx-pair? (module-context-code (import-module src))) => #t)
+            (compile-module src [output-dir: dir invoke-gsc: #f])
+            (check (file-exists? (path-expand "reusegraph/sample.ssi" dir)) => #t)))))
     (test-case "type sections skip inlining and user gsc options while preserving target"
       (call-with-temporary-directory "gxc-meta-jobs"
         (lambda (dir)
