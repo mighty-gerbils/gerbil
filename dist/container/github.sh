@@ -1,9 +1,12 @@
 #!/bin/sh
-# The Linux packages and images of a tag, built on GitHub for x86-64 and ARM64.
+# The Linux packages and images of a tag, built on GitHub for x86-64 and ARM64, its
+# npm packages and the check of its source tarball.
 #
 # usage: dist/container/github.sh start TAG      start the builds
 #        dist/container/github.sh fetch TAG DIR  wait for them; packages to DIR,
 #                                 which has the source tarball already
+#        dist/container/github.sh check-source TAG SOURCE  wait for the check
+#        dist/container/github.sh npm TAG DIR SOURCE  the npm packages, to DIR
 #        dist/container/github.sh images TAG DIR SOURCE DISTRO...
 #                                 the images, to DIR; SOURCE is the tarball
 #        dist/container/github.sh contents TARBALL  a checksum of what is in it
@@ -13,7 +16,7 @@
 # there. It uses gh, signed in as somebody who may write to that copy, and jq.
 set -eu
 
-usage() { sed -n 's/^# \{0,1\}//; 2,14p' "$0" >&2; exit 2; }
+usage() { sed -n 's/^# \{0,1\}//; 2,16p' "$0" >&2; exit 2; }
 [ $# -ge 2 ] || usage
 repo=mighty-gerbils/homebrew-gerbil
 command=$1 tag=$2
@@ -27,6 +30,16 @@ fi
 
 branch=packages/$tag
 revision=$(git rev-parse --verify "$tag^{commit}")
+
+# The artifacts of packages.yml for DISTRO...: one for each architecture, and Arch Linux is
+# only for x86-64.
+artifacts() { # KIND DISTRO...
+    kind=$1; shift
+    for distro; do
+        echo "$kind-$distro-ubuntu-24.04"
+        [ "$distro" = archlinux ] || echo "$kind-$distro-ubuntu-24.04-arm"
+    done
+}
 
 # The last run for what the tag is now: ID STATUS CONCLUSION. The title of a run is
 # the message of its commit, which names the revision.
@@ -71,18 +84,34 @@ start)
         echo "see: gh run list -R $repo -b $branch" ;;
     esac
     ;;
-fetch | images)
+fetch | images | npm | check-source)
     [ $# -ge 3 ] || usage
-    dir=$(cd "$3" && pwd)
-    if [ "$command" = fetch ]; then
+    if [ "$command" = check-source ]; then
         [ $# -eq 3 ] || usage
+        source=$(contents "$3")
+        dir=$(cd "$(dirname "$3")" && pwd)
+        expected=check-source
+        set -- --pattern check-source
+    elif [ "$command" = npm ]; then
+        [ $# -eq 4 ] || usage
+        source=$(contents "$4")
+        dir=$(cd "$3" && pwd)
+        expected=npm
+        set -- --pattern npm
+    elif [ "$command" = fetch ]; then
+        [ $# -eq 3 ] || usage
+        dir=$(cd "$3" && pwd)
         source=$(contents "$dir/gerbil-$tag.tar.gz")
+        distros=$(sed -n 's/^distros *:*= *//p' "$(dirname "$0")/distros.mk")
+        [ -n "$distros" ] || { echo "no distros in distros.mk" >&2; exit 1; }
+        expected=$(artifacts package $distros)
         set -- --pattern 'package-*'
     else
         [ $# -ge 5 ] || usage
+        dir=$(cd "$3" && pwd)
         source=$(contents "$4")
         shift 4
-        distros=$*
+        expected=$(artifacts image "$@")
         for distro; do
             set -- "$@" --pattern "image-$distro-*"
             shift
@@ -109,19 +138,35 @@ fetch | images)
     trap 'rm -rf "$new"' EXIT
     gh run download "${run%% *}" -R "$repo" -D "$new" "$@"
     # a directory for each build: one package or image, and the checksum of its source
+    found=$(cd "$new" && ls)
+    if [ "$(echo "$found" | LC_ALL=C sort)" != "$(echo "$expected" | LC_ALL=C sort)" ]; then
+        echo "run ${run%% *} doesn't have the artifacts that it should have:" >&2
+        for build in $expected; do [ -d "$new/$build" ] || echo "  $build is missing" >&2; done
+        for build in $found; do
+            echo "$expected" | grep -qxF "$build" || echo "  $build isn't expected" >&2
+        done
+        exit 1
+    fi
     for build in "$new"/*/; do
         [ "$(cat "$build/source")" = "$source" ] ||
             { echo "$(basename "$build") was built from other sources" >&2; exit 1; }
         rm "$build/source"
+        case $command in
+        check-source) echo "run ${run%% *} built and used the source tarball"; exit ;;
+        npm)
+            for package in gambit-scheme gambit-loader gerbil-scheme gerbil-loader; do
+                set -- "$build$package"-[0-9]*.tgz
+                [ $# -eq 1 ] && [ -f "$1" ] ||
+                    { echo "not one $package in $build" >&2; exit 1; }
+            done
+            set -- "$build"*
+            [ $# -eq 4 ] || { echo "not only the npm packages in $build" >&2; exit 1; }
+            continue ;;
+        esac
         set -- "$build"*
         [ $# -eq 1 ] && [ -f "$1" ] || { echo "not one file in $build" >&2; exit 1; }
     done
     mv "$new"/*/* "$dir/"
-    [ "$command" = images ] || exit 0
-    for distro in $distros; do
-        set -- "$dir/$distro"-*.tar.gz
-        [ -f "$1" ] || { echo "run ${run%% *} has no image of $distro" >&2; exit 1; }
-    done
     ;;
 *) usage ;;
 esac

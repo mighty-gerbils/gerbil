@@ -28,9 +28,10 @@ With the tag pushed, one command does everything up to a draft on the release pa
 make release tag=v0.19.1 notes=/tmp/notes.md
 ```
 
-It makes and checks the source tarball and the npm packages here, has the Linux
-packages built on GitHub for x86-64 and ARM64, and uploads the tarball, the
-packages and `SHA256SUMS` to the draft. After an error, run it again: it goes on
+It makes the source tarball here. GitHub's machines check that it builds, and make
+the npm packages and the Linux packages for x86-64 and ARM64. Then it uploads the
+tarball, the Linux packages and `SHA256SUMS` to the draft. With `builds=local`
+everything is built on your machine, which takes hours. After an error, run it again: it goes on
 where it stopped. It never publishes, and doesn't touch a published release.
 
 Some things need the published files, so they come after it:

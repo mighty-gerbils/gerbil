@@ -1,14 +1,15 @@
 #!/bin/sh
 # The parts of dist/Makefile that ask or change the release page.
 #
-# usage: release.sh preflight TAG REMOTE REPO github|local DOCKER OUT [NOTES]
+# usage: release.sh preflight TAG REMOTE REPO BUILDS LINUX DOCKER OUT [NOTES]
+#          BUILDS and LINUX are github or local
 #        release.sh draft TAG REPO TITLE DIR [NOTES]
 #        release.sh published TAG REPO TARBALL
 #
 # It uses fj, signed in as somebody who may write to REPO, and jq.
 set -eu
 
-usage() { sed -n 's/^# \{0,1\}//; 2,8p' "$0" >&2; exit 2; }
+usage() { sed -n 's/^# \{0,1\}//; 2,9p' "$0" >&2; exit 2; }
 die() { echo "release: $*" >&2; exit 1; }
 
 # The release of TAG as JSON, or nothing. Drafts are in the list too, for those
@@ -23,23 +24,27 @@ command=$1
 shift
 case $command in
 preflight)
-    [ $# -ge 6 ] && [ $# -le 7 ] || usage
-    tag=$1 remote=$2 repo=$3 linux=$4 docker=$5 out=$6 notes=${7:-}
+    [ $# -ge 7 ] && [ $# -le 8 ] || usage
+    tag=$1 remote=$2 repo=$3 builds=$4 linux=$5 docker=$6 out=$7 notes=${8:-}
     [ -z "$notes" ] || [ -f "$notes" ] || die "there is no file $notes for the text"
     # Gerbil's JavaScript library doesn't build on macOS: std/os/kqueue
     [ "$(uname)" = Linux ] || die "dist/npm needs Linux; run this there"
     missing=
-    for program in git fj jq node pnpm sha256sum openssl "$docker"; do
+    for where in "$builds" "$linux"; do
+        case $where in
+        github | local) ;;
+        *) die "builds and linux are github or local, not $where" ;;
+        esac
+    done
+    set -- git fj jq sha256sum openssl
+    case "$builds $linux" in *github*) set -- "$@" gh ;; esac
+    case "$builds $linux" in *local*) set -- "$@" "$docker" ;; esac
+    [ "$builds" = github ] || set -- "$@" node pnpm
+    for program; do
         command -v "$program" >/dev/null || missing="$missing $program"
     done
-    case $linux in
-    github)
-        command -v gh >/dev/null || missing="$missing gh" ;;
-    local) ;;
-    *) die "linux is github or local, not $linux" ;;
-    esac
     [ -z "$missing" ] || die "these programs are missing:$missing"
-    if [ "$linux" = github ]; then
+    if [ "$builds" = github ] || [ "$linux" = github ]; then
         gh auth status >/dev/null 2>&1 || die "sign in first: gh auth login"
         git ls-remote -q git@github.com:mighty-gerbils/homebrew-gerbil.git HEAD >/dev/null ||
             die "GitHub doesn't take your SSH key"

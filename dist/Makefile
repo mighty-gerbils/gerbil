@@ -11,9 +11,10 @@ notes  ?=
 jobs   ?= $(or $(GERBIL_BUILD_CORES),1)
 docker ?= $(shell command -v podman >/dev/null 2>&1 && echo podman || echo docker)
 
-# Where the Linux packages are built: github has machines of both
-# architectures; local is this one, for its own architecture only.
-linux ?= github
+# Where the big builds run: github has machines for them, of both architectures;
+# local is this one, with Linux packages for its own architecture only.
+builds ?= github
+linux  ?= $(builds)
 machine := $(shell uname -m)
 include container/distros.mk
 # Arch Linux is only for x86-64.
@@ -35,8 +36,8 @@ files    = $(out)/files
 tarball  = $(files)/gerbil-$(tag).tar.gz
 done     = $(out)/done
 
-.PHONY: help release preflight source linux-start check-source npm linux sums draft
-.PHONY: published images-publish npm-publish macports-publish clean need-tag
+.PHONY: help release preflight source github-start check-source npm linux sums draft
+.PHONY: published images-publish npm-publish macports-publish clean need-tag print-npm-version
 # In the order they are written: each step is a big build by itself.
 .NOTPARALLEL:
 
@@ -46,8 +47,8 @@ help:
 	@echo '  make release tag=v0.19.1     everything below, up to a draft on $(repo)'
 	@echo '    preflight      is the tag pushed, and are the programs here'
 	@echo '    source         the source tarball'
-	@echo '    linux-start    start the Linux packages on GitHub'
-	@echo '    check-source   build the tarball in a container without Git or network'
+	@echo '    github-start   start the builds on GitHub, all at the same time'
+	@echo '    check-source   the tarball builds in a container without Git or network'
 	@echo '    npm            the npm packages, tested but not published'
 	@echo '    linux          the Linux packages, when they are built'
 	@echo '    sums           SHA256SUMS'
@@ -65,15 +66,17 @@ help:
 	@echo
 	@echo 'Variables:'
 	@echo '  notes=FILE         the text of the draft, in Markdown; an absolute path'
-	@echo '  npm_version=X.Y.Z  of gerbil-scheme, if not that of the tag'
+	@echo '  npm_version=X.Y.Z  of gerbil-scheme, if not that of the tag; only with builds=local'
 	@echo '  title=TITLE        its title; "Gerbil TAG" by default'
-	@echo '  linux=$(linux)       or local: only for the processor of this machine'
+	@echo '  builds=$(builds)      or local: everything on this machine'
+	@echo '  linux=$(linux)       the same for only the Linux packages; local ones are'
+	@echo '                     for the processor of this machine'
 	@echo '  linux_distros=...  for linux=local; all of container/distros.mk by default'
 	@echo '  image_distros=...  the images to publish; all by default'
 	@echo '  publish_to=NAMES   where to, without questions, such as ghcr.io/me/gerbil'
 	@echo '  jobs=$(jobs)             parallel compilations of the builds here'
 
-release: preflight source linux-start check-source npm linux sums draft
+release: preflight source github-start check-source npm linux sums draft
 
 need-tag:
 	@case '$(tag)' in v[0-9]*) ;; \
@@ -81,28 +84,42 @@ need-tag:
 	@mkdir -p $(files) $(done) $(out)/npm
 
 preflight: need-tag
-	sh release.sh preflight $(tag) $(remote) $(repo) $(linux) $(docker) $(out) $(notes)
+	sh release.sh preflight $(tag) $(remote) $(repo) $(builds) $(linux) $(docker) $(out) $(notes)
 
 source: $(tarball)
 $(tarball): | need-tag
 	./source-tarball.sh -o $(files) $(tag)
 
-linux-start: need-tag
-ifeq ($(linux),github)
+github-start: need-tag
+ifneq ($(filter github,$(builds) $(linux)),)
 	sh container/github.sh start $(tag)
 endif
 
 check-source: $(done)/check-source
 $(done)/check-source: $(tarball)
+ifeq ($(builds),github)
+	sh container/github.sh check-source $(tag) $(tarball)
+else
 	docker=$(docker) ./check-source-tarball.sh $(tarball) $(jobs)
+endif
 	touch $@
 
 npm: $(done)/npm-$(npm_version)
 $(done)/npm-$(npm_version): $(tarball)
 	@[ -n '$(npm_version)' ] || { echo 'which npm_version for $(tag)?' >&2; exit 2; }
 	rm -f $(out)/npm/*.tgz
+ifeq ($(builds),github)
+	sh container/github.sh npm $(tag) $(out)/npm $(tarball)
+else
 	GERBIL_BUILD_CORES=$(jobs) npm/build.sh -o $(out)/npm $(tarball) $(npm_version)
+endif
+	@[ -f $(out)/npm/gerbil-scheme-$(npm_version).tgz ] || { \
+	    echo 'gerbil-scheme is not $(npm_version); only builds=local can choose that' >&2; exit 1; }
 	touch $@
+
+# For the build on GitHub
+print-npm-version:
+	@echo '$(npm_version)'
 
 linux: $(done)/linux-$(linux)
 ifeq ($(linux),github)
