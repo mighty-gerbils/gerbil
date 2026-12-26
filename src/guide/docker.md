@@ -1,10 +1,41 @@
 # Gerbil in Docker
 
+The images are on Docker Hub, as [`gerbil/gerbil`](https://hub.docker.com/r/gerbil/gerbil).
+Each one has Gerbil, a C compiler and the libraries that the standard library needs.
+
+```sh
+docker run --rm -it gerbil/gerbil                  # the interactive shell
+docker run --rm gerbil/gerbil gerbil version
+```
+
+With Podman the name is `docker.io/gerbil/gerbil`. To compile `hello.ss` in the
+current directory to a static executable:
+
+```sh
+docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD:/work" \
+  gerbil/gerbil:alpine gxc -exe -static -o hello hello.ss
+./hello
+```
+
+| Tag | Distribution |
+|---|---|
+| `latest`, `debian` | Debian 13 |
+| `alpine` | Alpine 3.25, with the static libraries for `gxc -static` |
+| `ubuntu` | Ubuntu 26.04 LTS |
+| `fedora` | Fedora 45 |
+| `centos` | CentOS Stream 10 |
+| `amazonlinux` | Amazon Linux 2023 |
+| `archlinux` | Arch Linux, only for x86-64 |
+
+The others are for x86-64 and ARM64. These tags move to each new release. To stay with
+one version, put it in the tag: `0.19` is Debian, `0.19-alpine` is Alpine, and so
+on. The images can compile for JavaScript as well as for C.
+
+## Build an image
+
 A project that uses the typed prelude needs an image built from a
 matching Gerbil revision. You can check an existing image with
 `gerbil version` or build one from the same Git commit as your checkout.
-
-## Build an image
 
 From a Gerbil checkout, this builds the current commit on Debian, with Podman if
 it is installed and Docker otherwise:
@@ -32,7 +63,7 @@ as on the host.
 
 ```sh
 docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp \
-  -v "$PWD:/work" localhost/gerbil/debian:dev sh -ec 'gerbil deps -i && gerbil build'
+  -v "$PWD:/work" gerbil/gerbil sh -ec 'gerbil deps -i && gerbil build'
 ```
 
 The build products land in the mounted project's `.gerbil` directory.

@@ -53,6 +53,15 @@ and needs no annotation. Try `"/logo"` and a path that never appears.
 
 ## Installation
 
+The quickest way to try Gerbil is with Docker or Podman, on x86-64 or ARM64:
+
+```sh
+docker run --rm -it gerbil/gerbil
+```
+
+This starts the [interactive shell](./shell.md). See [Docker](./docker.md) for the
+images of other distributions, and for building a project with them.
+
 The examples in this guide use Gerbil v0.19. Run `gerbil version` to
 check your installation, or download a [release package](https://git.cons.io/mighty-gerbils/gerbil/releases).
 If you’re upgrading from v0.18, see the [porting guide](../release-notes/porting-to-v0.19.md)
