@@ -24,20 +24,21 @@ async function test(name, expected, run) {
   console.log(ok ? 'ok  ' : 'FAIL', name, ok ? '' : result);
 }
 
-const webpack = (name) => new Promise((resolve, reject) => {
+const webpack = (name, options = {}) => new Promise((resolve, reject) => {
   const dependencies = [];
   loader.call({
     async: () => (error, code) => (error ? reject(error) : resolve({ code, dependencies })),
     addDependency: (file) => dependencies.push(path.relative(tmp, file)),
-    resourcePath: path.join(tmp, name)
+    resourcePath: path.join(tmp, name),
+    getOptions: () => options
   }, '');
 });
 
 // compile a file and what it imports to .mjs files, and import it
-async function build(name) {
-  const { code } = await webpack(name);
+async function build(name, options) {
+  const { code } = await webpack(name, options);
   const relative = [...code.matchAll(/^import "(.*)\.ss";$/gm)].map((match) => match[1]);
-  for (const other of relative) await build(path.join(path.dirname(name), `${other}.ss`));
+  for (const other of relative) await build(path.join(path.dirname(name), `${other}.ss`), options);
   fs.writeFileSync(path.join(tmp, `${name}.mjs`),
                    code.replace(/^import "(.*\.ss)";$/gm, 'import "$1.mjs";'));
   return import(path.join(tmp, `${name}.mjs`));
@@ -131,6 +132,21 @@ await test('a repaired import', true, async () =>
   (await webpack('app/main.ss')).code.includes('"repaired"'));
 write('bad.ss', '(export f) (def (f) (if))');
 await test('compile error', /bad\.ss/, () => webpack('bad.ss'));
+
+// packages that aren't built, from their directories
+delete process.env.GERBIL_LOADPATH;
+write('vendor/one/gerbil.pkg', '(package: vendor/one)\n');
+write('vendor/one/sq.ss', '(export sq) (def (sq x) (* x x))');
+write('vendor/two/gerbil.pkg', '(package: vendor/two)\n');
+write('vendor/two/cube.ss', '(import :vendor/one/sq) (export cube) (def (cube x) (* x (sq x)))');
+write('uses-one.ss', '(import :vendor/one/sq) (export f) (def (f x) (sq x))');
+write('uses-two.ss', '(import :vendor/two/cube) (export g) (def (g x) (cube x))');
+await test('a package not on the load path', /cannot find library module/, () => webpack('uses-one.ss'));
+await test('load path', 9, async () =>
+  (await build('uses-one.ss', { loadPath: [path.join(tmp, 'vendor/one')] })).f(3));
+process.env.GERBIL_LOADPATH = path.join(tmp, 'vendor/two');
+await test('GERBIL_LOADPATH', 8, async () => (await build('uses-two.ss')).g(2));
+delete process.env.GERBIL_LOADPATH;
 
 // the JavaScript in Gerbil code is compiled in, for pages with a policy that forbids eval; the
 // pair of repeated characters and the others are encoded in different ways in the output of gsc
