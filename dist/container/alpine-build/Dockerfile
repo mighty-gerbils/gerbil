@@ -1,4 +1,4 @@
-ARG ALPINE_BASE=docker.io/library/alpine:3.23
+ARG ALPINE_BASE=docker.io/library/alpine:3.25
 FROM ${ALPINE_BASE} AS toolchain
 RUN apk add --no-cache bash build-base coreutils git linux-headers pkgconf \
     openssl-dev openssl-libs-static sqlite-dev sqlite-static zlib-dev zlib-static

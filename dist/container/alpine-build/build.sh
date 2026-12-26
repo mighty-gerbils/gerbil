@@ -33,7 +33,7 @@ git -C src/gambit archive --output="$context/gambit.tar" "$gambit"
 ./run.sh gxi src/build/build-container.ss inputs > "$context/modules"
 (cd build/lib &&
     find gerbil -path gerbil/tools -prune -o -type f \
-        \( -name '*.scm' -o -name '*.ssi' -o -name '*.ss' \) -print0 >> "$context/modules" &&
+        \( -name '*.scm' -o -name '*.ssi' -o -name '*.ssxi' -o -name '*.ss' \) -print0 >> "$context/modules" &&
     find static -type f \( -name 'gerbil__*.scm' ! -name 'gerbil__tools__*' -o -name '*.h' \) \
         -print0 >> "$context/modules" &&
     tar -cf "$context/modules.tar" --null -T "$context/modules")

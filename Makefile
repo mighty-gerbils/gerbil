@@ -6,7 +6,7 @@ build:
 	$(BUILD)
 
 docker ?= docker
-alpine_base ?= docker.io/library/alpine:3.23
+alpine_base ?= docker.io/library/alpine:3.25
 alpine_image ?= localhost/gerbil/alpine-build:$(shell git rev-parse --short HEAD)
 alpine_jobs = $(or $(GERBIL_BUILD_CORES),$(patsubst -j%,%,$(filter -j%,$(MAKEFLAGS))),1)
 

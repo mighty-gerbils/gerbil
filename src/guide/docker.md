@@ -88,7 +88,7 @@ This separate build step uses
 Docker by default and tags the result locally as
 `localhost/gerbil/alpine-build:<short Git commit>`. Set `alpine_image` to choose
 a different tag or `alpine_base` to supply a local Alpine base. The default base
-is `docker.io/library/alpine:3.23`.
+is `docker.io/library/alpine:3.25`.
 
 After the image build, `make install` installs the archive at
 `<gerbil-home>/share/images/alpine/gerbil.tar` and its image ID in the

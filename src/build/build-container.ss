@@ -52,7 +52,7 @@
              (let (path (path-expand file dir))
                (cond
                 (inputs?
-                 (when (member (path-extension file) [".scm" ".ssi" ".ss"])
+                 (when (member (path-extension file) [".scm" ".ssi" ".ssxi" ".ss"])
                    (emit (substring path (fx1+ (string-length lib)) (string-length path)))))
                 ((string-suffix? ".scm" file)
                  (wg-add! jobs
