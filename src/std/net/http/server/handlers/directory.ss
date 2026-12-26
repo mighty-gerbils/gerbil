@@ -38,10 +38,10 @@
             (serve-file index)
             (forbidden))))
       (def (forbidden)
-        (using (handler Forbidden : RequestHandler)
+        (using (handler Forbidden-handler : RequestHandler)
           (handler.handle-request! req res)))
       (def (not-found)
-        (using (handler Not-Found : RequestHandler)
+        (using (handler Not-Found-handler : RequestHandler)
           (handler.handle-request! req res)))
 
       (let (rpath req.url.path)
@@ -49,15 +49,18 @@
                 (equal? self.rpath/ rpath))
           (serve-dir self.path)
           (let* ((subpath (substring rpath (fx1+ (string-length self.rpath)) (string-length rpath)))
-                 (target (try (path-normalize subpath #f self.path)
-                              (catch (e) #f))))
-            (if target
-              (let (info (file-info target))
-                (case (file-info-type info)
-                  ((regular)
-                   (serve-file target))
-                  ((directory)
-                   (serve-dir target))
-                  (else
-                   (forbidden))))
+                 ;; The names in subpath are literal: path-expand and path-normalize
+                 ;; would give a leading ~ or / a meaning.
+                 (target (string-append (path-expand self.path) "/" subpath))
+                 (info (and (not (member ".." (string-split subpath #\/)))
+                            (try (file-info target)
+                                 (catch (e) #f)))))
+            (if info
+              (case (file-info-type info)
+                ((regular)
+                 (serve-file target))
+                ((directory)
+                 (serve-dir target))
+                (else
+                 (forbidden)))
               (not-found)))))))))

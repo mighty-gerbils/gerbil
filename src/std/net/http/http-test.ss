@@ -15,6 +15,13 @@
 
 (def assets-dir (path-expand "assets" log-dir))
 (def test-file-path (path-expand "resource.txt" log-dir))
+(def private-dir (path-expand "assets-private" log-dir))
+
+;; the same directory as path, relative to the current directory
+(def (relative-path path)
+  (let (up (filter (lambda (name) (not (string-empty? name)))
+                   (string-split (current-directory) #\/)))
+    (string-append "." (apply string-append (map (lambda (_) "/..") up)) path)))
 
 (def server
   (delay
@@ -23,6 +30,8 @@
       mux: (new-static-mux
             file: "/assets" (path-expand "file.txt" assets-dir)
             dir: "/assets" assets-dir
+            dir: "/relative" (relative-path assets-dir)
+            dir: "/home" "~/site"
             path: "/simple" (new-closure-handler simple-handler)
             path: "/chunked" (new-closure-handler chunked-handler)
             path: "/echo" (new-closure-handler echo-handler)
@@ -51,6 +60,16 @@
     (cut display "file" <>))
   (call-with-output-file (path-expand "index.html" assets-dir)
     (cut display "directory" <>))
+  (for-each create-directory
+            [(path-expand "sub" assets-dir)
+             private-dir
+             (path-expand "site" private-dir)])
+  (for-each (lambda (file) (call-with-output-file file (cut display "page" <>)))
+            [(path-expand "sub/index.html" assets-dir)
+             (path-expand "site/page.txt" private-dir)])
+  (call-with-output-file (path-expand "private.txt" private-dir)
+    (cut display "private" <>))
+  (create-symbolic-link private-dir (path-expand "link" assets-dir))
   (using (server (force server) : Server)
     (server.start!)))
 
@@ -138,6 +157,58 @@
            (finally (client.Request-close req)))))
       (check-route "/assets" "file")
       (check-route "/assets/" "directory"))
+
+    (test-case "a directory rule serves only what is below its directory"
+      (def (get path)
+        (let (req (client.http-get (string-append server-url path)))
+          (try
+           (let (status (client.Request-status req))
+             (if (= status 200)
+               (utf8->string (client.Request-content req))
+               status))
+           (catch (e) 'failed)
+           (finally (client.Request-close req)))))
+      (def (get* paths)
+        (map (lambda (path) [path (get path)]) paths))
+      (def home (getenv "HOME"))
+      ;; removed below: the recursive delete of the cleanup would expand its name
+      (def tilde-file (string-append assets-dir "/~page.txt"))
+      (call-with-output-file tilde-file (cut display "page" <>))
+      (setenv "HOME" private-dir)
+      (try
+       (let (paths
+             ["/assets/~/private.txt"
+              "/assets/~root/"
+              "/assets/~~/bin/gxi"
+              "/assets/%7e/private.txt"
+              "/assets/../assets-private/private.txt"
+              "/assets/sub/../../assets-private/private.txt"
+              "/assets/sub/.."
+              "/assets/%2e%2e/assets-private/private.txt"
+              "/assets/..\\assets-private\\private.txt"
+              (string-append "/assets/" private-dir "/private.txt")
+              "/assets/missing.txt"
+              "/assets/missing/file.txt"
+              "/assets/file.txt/"
+              "/relative/~/private.txt"
+              "/home/../private.txt"])
+         (check (get* paths) => (map (lambda (path) [path 404]) paths)))
+       (let (expected
+             '(("/assets/file.txt" "file")
+               ("/assets//file.txt" "file")
+               ("/assets/./file.txt" "file")
+               ("/assets/sub" "page")
+               ("/assets/sub/" "page")
+               ("/assets/~page.txt" "page")
+               ;; a link that the administrator made
+               ("/assets/link/private.txt" "private")
+               ("/assets/link" 403)
+               ("/relative/file.txt" "file")
+               ("/home/page.txt" "page")))
+         (check (get* (map car expected)) => expected))
+       (finally
+        (setenv "HOME" home)
+        (delete-file tilde-file))))
 
     (test-case "basic handlers"
       (let (req (client.http-get (string-append server-url "/")))

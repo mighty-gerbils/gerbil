@@ -411,7 +411,14 @@ Pass a procedure of two arguments, a request and response handler.
   => RequestHandler)
 ```
 
-Map the request prefix `rpath` to the filesystem directory `path`.
+Map the request prefix `rpath` to the filesystem directory `path`. A relative
+`path` and an initial `~` are expanded as usual.
+
+The rest of the request path names a file below that directory. Its components
+are used literally: `~` isn't expanded, percent escapes aren't decoded, and
+repeated slashes count as one. A path with a `..` component, or one that doesn't
+name an existing file, gets a 404 response. Symbolic links are followed, also
+when they lead out of the directory.
 
 #### new-directory-listing-handler
 
