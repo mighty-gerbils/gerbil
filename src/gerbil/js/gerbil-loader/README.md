@@ -42,6 +42,12 @@ import gerbil from 'gerbil-loader/vite';
 export default { plugins: [gerbil()] };
 ```
 
+With Vite's dev server, the plugin makes a `<script type="module">` of a `.ss` work also
+over plain http, where browsers don't send the `Sec-Fetch-Dest: script` that Vite needs to
+see a script. It adds `?import` to a GET of a `.ss` that has no query, unless the browser
+asks for a page (`Accept: text/html`, or another `Sec-Fetch-Dest`). To fetch the source as
+text, use `?raw`.
+
 ## webpack and rspack
 
 ```js
@@ -107,6 +113,42 @@ already, there is only the exact one, which always works:
 ```js
 import { "make-adder" as makeAdder } from './fib.ss';
 ```
+
+## Imports of JavaScript
+
+With `import-js` of `:std/js`, a Gerbil module imports JavaScript, CSS or anything
+else that the bundler can import, and the loader puts an `import` declaration at the
+top of the module that it makes. So a page needs no JavaScript of its own to start:
+
+```scheme
+;; app.ss
+(import :std/js)
+(import-js "./shell.js")                          ; import "./shell.js";
+(import-js (default: css) "./tailwind.css?inline") ; import css from "./tailwind.css?inline";
+(import-js ui "./ui.js")                          ; import * as ui from "./ui.js";
+(js-call ui 'start css)
+```
+
+```html
+<script type="module" src="./app.ss"></script>
+```
+
+The paths are literal strings, relative to the `.ss` file. The declarations come after
+those of the Gerbil runtime and the Gerbil modules that it imports; all of them run before
+the module itself. So JavaScript that has to run before any Gerbil module, such as a
+polyfill or a global, can't be an `import-js`. Import it first in a JavaScript entry:
+
+```js
+// main.js
+import './polyfills.js';
+import './app.ss';
+```
+
+or give it a `<script>` before the one of the `.ss`.
+
+`(js-import "./editor.ss")` is a dynamic `import()`, which waits for the namespace object.
+Its path stays a literal in the output, so Vite gives `editor.ss` a chunk of its own,
+which the page only loads when the code runs.
 
 ## Modules
 

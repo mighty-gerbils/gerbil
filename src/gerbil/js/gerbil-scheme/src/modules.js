@@ -32,11 +32,12 @@ export function phaseOf(path) {
  * @param {Record<string, string>} compiled.code the output of gsc, by path
  * @param {string} [compiled.id]
  * @param {Record<string, string>} [compiled.exports]
+ * @param {(source: string) => string} [transformHost] transform each host function before embedding it
  * @returns {string} the source of the object that the JavaScript module exports
  */
-export function modulesSource({ files, code, id, exports }) {
+export function modulesSource({ files, code, id, exports }, transformHost) {
   const functions = Object.entries(code).map(([path, js]) =>
-    `${JSON.stringify(path)}: ${functionSource(toModule(js))}`);
+    `${JSON.stringify(path)}: ${functionSource(toModule(js, transformHost))}`);
   return `{
 id: ${JSON.stringify(id)},
 exports: ${JSON.stringify(exports)},

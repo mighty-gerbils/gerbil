@@ -113,7 +113,7 @@ function hostFunctions(code) {
   };
 }
 
-export function moduleFunction(output, registers) {
+export function moduleFunction(output, registers, transformHost) {
   const { code, sources } = hostFunctions(output);
   // the labels and constants of the module
   const own = new Set([...code.matchAll(/^(?:_[\w$]+\()?(_(?:bb|cst)\d+_[\w$]+) = /gm)]
@@ -132,11 +132,11 @@ const list = (...items) => items.reduceRight((tail, item) => RTS.names._X(item, 
 ${body}
 }`;
   return sources.length === 0 ? result
-    : `((...functions) => ${result})(\n${sources.map((source) => `(${source}\n)`).join(',\n')})`;
+    : `((...functions) => ${result})(\n${sources.map((source) => `(${transformHost ? transformHost(source) : source}\n)`).join(',\n')})`;
 }
 
 /** The output of gsc as an ES module, for load. */
-export const toModule = (code) => `export default ${moduleFunction(code, registers)};\n`;
+export const toModule = (code, transformHost) => `export default ${moduleFunction(code, registers, transformHost)};\n`;
 
 /** The function in the source of a module from toModule. */
 export const functionSource = (module) =>

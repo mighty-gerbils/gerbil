@@ -26,8 +26,14 @@
 ;;; and `...` is a template literal of JavaScript, with ${...} as more infix, so
 ;;; \(`${\n} left`). Outside parentheses the infix ends at a space, and \ reads one datum,
 ;;; so \a.b is the symbol a.b: write \(\x + 2) and \((\o).name).
+;;;
+;;; (import-js "./x.js") is a static import of JavaScript, an import declaration that
+;;; gerbil-loader puts at the top of the module that it makes: (import-js x "./x.js")
+;;; binds x to the namespace object, and (import-js (default: d a b) "./x.js") to the
+;;; default and named exports. (js-import "./x.ss") is a dynamic one, import(), and waits
+;;; for the namespace object. Both take a literal string, a path relative to the file.
 (export js js! js-object js-object* js-get js-put! js-call js-apply js-new js-global
-        js-sync js-key six.infix)
+        js-sync js-key six.infix import-js js-import)
 
 
 ;; The name of a property: a string, from a string, a symbol or a keyword, or an integer.
@@ -51,6 +57,98 @@
           (stx-keyword? #'key)
           (with-syntax ((name (keyword->string (stx-e #'key))))
             (loop #'more (cons #'(cons name value) pairs)))))))))
+
+;; Static and dynamic imports. gerbil-loader looks for the mark of import-js in front of
+;; the source of a descriptor, /*gerbil-import-js {"from": path, "names": names}*/, adds
+;; the import declaration, and replaces the function, which returns false without it, by
+;; one that returns an object with the imported bindings by name ("*" for the namespace).
+(begin-syntax
+  ;; a string of JavaScript in double quotes, which is also one of JSON; with mark? the *
+  ;; is escaped too, so that it can be in a comment
+  (def (js-string-literal str (mark? #f))
+    (def (hex4 n)
+      (let (digits (number->string n 16))
+        (string-append (make-string (- 4 (string-length digits)) #\0) digits)))
+    (call-with-output-string
+     (lambda (out)
+       (write-char #\" out)
+       (string-for-each
+        (lambda (c)
+          (let (n (char->integer c))
+            (cond
+             ((memv c '(#\" #\\)) (write-char #\\ out) (write-char c out))
+             ((or (< n 32) (and mark? (eqv? c #\*)))
+              (write-string (string-append "\\u" (hex4 n)) out))
+             (else (write-char c out)))))
+        str)
+       (write-char #\" out))))
+
+  (def (import-js-source path names)
+    (string-append "/*gerbil-import-js {\"from\":" (js-string-literal path #t)
+                   ",\"names\":"
+                   (if (string? names)
+                     (js-string-literal names #t)
+                     (string-append "["
+                                    (let loop ((names names) (out ""))
+                                      (cond
+                                       ((null? names) out)
+                                       ((string=? out "") (loop (cdr names) (js-string-literal (car names) #t)))
+                                       (else (loop (cdr names)
+                                                   (string-append out "," (js-string-literal (car names) #t))))))
+                                    "]"))
+                   "}*/() => false"))
+
+  ;; the names that a spec imports, "*" or a list, and the identifiers for them
+  (def (import-js-spec stx spec)
+    (def (fail) (raise-syntax-error #f "Bad import-js spec; expected an identifier or (default: id id ...)" stx spec))
+    (def (items stx)
+      (if (stx-pair? stx) (cons (stx-car stx) (items (stx-cdr stx))) []))
+    (cond
+     ((identifier? spec) (values "*" [spec]))
+     ((stx-list? spec)
+      (let loop ((rest (items spec)) (names []) (ids []))
+        (cond
+         ((null? rest)
+          (if (null? ids) (fail) (values (reverse names) (reverse ids))))
+         ((and (stx-keyword? (car rest)) (eq? (stx-e (car rest)) default:)
+               (pair? (cdr rest)) (identifier? (cadr rest)))
+          (loop (cddr rest) (cons "default" names) (cons (cadr rest) ids)))
+         ((identifier? (car rest))
+          (loop (cdr rest) (cons (symbol->string (stx-e (car rest))) names) (cons (car rest) ids)))
+         (else (fail)))))
+     (else (fail)))))
+
+;; (import-js "./x.js"), (import-js x "./x.js"), (import-js (default: d a b) "./x.js")
+(defsyntax (import-js stx)
+  (def (bad)
+    (raise-syntax-error #f "Bad syntax; import-js takes an optional spec and a literal string" stx))
+  (syntax-case stx ()
+    ((_ path)
+     (if (stx-string? #'path)
+       (with-syntax ((descr (box (import-js-source (stx-e #'path) []))))
+         #'(import-js-value (js-descriptor descr) path))
+       (bad)))
+    ((_ spec path)
+     (if (stx-string? #'path)
+       (let-values (((names ids) (import-js-spec stx #'spec)))
+         (with-syntax ((descr (box (import-js-source (stx-e #'path) names)))
+                       ((id ...) ids)
+                       ((name ...) (if (string? names) [names] names)))
+           #'(defvalues (id ...)
+               (let (imported (import-js-value (js-descriptor descr) path))
+                 (values (js-get imported name) ...)))))
+       (bad)))
+    (_ (bad))))
+
+;; (js-import "./x.ss"): (js "import(\"./x.ss\")"), with the path from a literal string, so
+;; that a bundler sees the import() in the output and can give the module a chunk
+(defsyntax (js-import stx)
+  (syntax-case stx ()
+    ((_ path)
+     (stx-string? #'path)
+     (with-syntax ((code (string-append "import(" (js-string-literal (stx-e #'path)) ")")))
+       #'(js code)))
+    (_ (raise-syntax-error #f "Bad syntax; js-import takes one literal string, the path of the module" stx))))
 
 (cond-expand
   (,(compilation-target? C)
@@ -95,7 +193,14 @@
 
    ;; in C, a procedure is called synchronously anyway
    (def (js-sync proc)
-     proc))
+     proc)
+
+   (defsyntax (js-descriptor stx)
+     (syntax-case stx ()
+       ((_ descr) #''descr)))
+
+   (def (import-js-value descr path)
+     (error "JavaScript is only in the js target" path)))
 
   (,(compilation-target? js)
    ;; Mark the use of a descriptor in gsc's output. A quoted box in user
@@ -118,6 +223,11 @@
      (when (string? (unbox descr))
        (set-box! descr (js-eval (unbox descr))))
      (unbox descr))
+
+   ;; the bindings of an import-js, by name, from its descriptor
+   (def (import-js-value descr path)
+     (or ((js-function descr))
+         (error "import-js needs gerbil-loader, which adds the import to the module" path)))
 
    ;; (js "…@1@…" arg ...) and (js! "statements" arg ...): the code becomes a function of
    ;; the arguments, evaluated once; @n@ is the nth.

@@ -78,6 +78,39 @@ function imports({ id, scheme, sources }) {
   };
 }
 
+// import-js of :std/js: its descriptor is a function with a mark,
+// /*gerbil-import-js {"from": path, "names": "*" or [name ...]}*/() => false. Each becomes an
+// import declaration, and the function one that returns the imported bindings by name, with
+// "*" for the namespace object. Without the loader it returns false, which raises an error.
+// The keys are computed, as "__proto__": x would set the prototype instead of a property.
+const IMPORT_JS = /^\/\*gerbil-import-js (\{[^*]*\})\*\/\(\) => false$/;
+const isIdentifier = (name) => /^[\p{ID_Start}$_][\p{ID_Continue}$]*$/u.test(name);
+
+function staticImports(compiled, modules, prefix) {
+  if (!modules.includes('/*gerbil-import-js ')) return { code: modules, declarations: [] };
+  const declarations = new Map();       // by import, with what replaces its functions
+  // Match a whole descriptor. The same text inside a JS string is just data.
+  const code = modulesSource(compiled, (host) => {
+    const match = IMPORT_JS.exec(host);
+    if (!match) return host;
+    const { from, names } = JSON.parse(match[1]);
+    const key = JSON.stringify([from, names]);
+    if (!declarations.has(key)) {
+      const id = `${prefix}js${declarations.size}`;
+      const source = JSON.stringify(from);
+      declarations.set(key, names === '*'
+        ? [`import * as ${id} from ${source};`, `() => ({ "*": ${id} })`]
+        : names.length === 0
+          ? [`import ${source};`, '() => ({})']
+          : [`import { ${names.map((name, i) =>
+              `${isIdentifier(name) ? name : JSON.stringify(name)} as ${id}_${i}`).join(', ')} } from ${source};`,
+             `() => ({ ${names.map((name, i) => `[${JSON.stringify(name)}]: ${id}_${i}`).join(', ')} })`]);
+    }
+    return declarations.get(key)[1];
+  });
+  return { code, declarations: [...declarations.values()].map(([declaration]) => declaration) };
+}
+
 function moduleCode(file, compiled) {
   const names = Object.keys(compiled.exports);
   const relative = (other) => {
@@ -86,18 +119,21 @@ function moduleCode(file, compiled) {
   };
   const { files, library } = imports(compiled);
   // the files are for the expander
-  const modules = modulesSource({ ...compiled, files: {}, code: withoutMacros(compiled.code) });
+  const runtime = { ...compiled, files: {}, code: withoutMacros(compiled.code) };
+  const modules = modulesSource(runtime);
   // Host expressions are in the scope of this ES module. Give every
   // generated binding a prefix absent from the source, including imports.
   let prefix = '$gerbil';
   while (modules.includes(prefix)) prefix += '$';
+  const { code, declarations } = staticImports(runtime, modules, prefix);
   const exports = exportNames(names).flatMap((aliases, i) =>
     aliases.map((alias) => `${prefix}_${i} as ${JSON.stringify(alias)}`));
   return `import { gerbil as ${prefix} } from 'gerbil-scheme/shared';
 ${library.map((id, i) => `import ${prefix}std${i} from ${JSON.stringify(`gerbil-scheme/${id}`)};\n`).join('')}\
-${files.map((file) => `import ${JSON.stringify(relative(file))};\n`).join('')}
+${files.map((file) => `import ${JSON.stringify(relative(file))};\n`).join('')}\
+${declarations.map((declaration) => `${declaration}\n`).join('')}
 ${library.map((id, i) => `await ${prefix}.load(${prefix}std${i});\n`).join('')}\
-const ${prefix}exports = await ${prefix}.import(${modules});
+const ${prefix}exports = await ${prefix}.import(${code});
 ${names.map((name, i) => `const ${prefix}_${i} = ${prefix}exports[${JSON.stringify(name)}];`).join('\n')}
 export { ${exports.join(', ')} };
 `;

@@ -79,6 +79,8 @@ This applies once `:std/js` is loaded. Without it, the runtime rejects with an
 | [`js-object*`](#js-object-1) | Construct from pairs. |
 | [`js-put!`](#js-put) | Assign a property. |
 | [`js-sync`](#js-sync) | Make a function that JavaScript calls synchronously. |
+| [`import-js`](#import-js) | Import a JavaScript module statically. |
+| [`js-import`](#js-import) | Import a module dynamically and wait for it. |
 
 ## Reference
 
@@ -115,6 +117,74 @@ Use keyword names followed by their values. Each keyword supplies one property n
 ```
 
 Inside an infix expression, a backslash introduces a Gerbil value. For example, `\(document.title = \title)` assigns the value of `title`. Parenthesize the whole expression so that the reader sees its boundaries.
+
+#### import-js
+
+```scheme def
+(import-js "path")
+(import-js id "path")
+(import-js (default: id name ...) "path")
+```
+
+Import a JavaScript module statically, as an `import` declaration at the top
+of the module. `path` is a literal string, and a relative path is relative to
+the `.ss` file. The first form only runs the module, for its side effects.
+The second binds `id` to its namespace object. The third binds `id` to the
+default export, and each `name` to the export with the same name; `default:`
+is optional.
+
+```scheme
+(import-js "./shell.js")                          ; import "./shell.js";
+(import-js shell "./shell.js")                    ; import * as shell from "./shell.js";
+(import-js (default: css) "./tailwind.css?inline") ; import css from "./tailwind.css?inline";
+(import-js (h render) "./ui.js")                  ; import { h, render } from "./ui.js";
+
+(js-call shell 'start)
+(js "document.head.append(Object.assign(document.createElement('style'), { textContent: @1@ }))"
+    css)
+```
+
+The values convert as with `js-get`: a function stays a JavaScript function,
+for `js-apply`, `js-call` and `js-new`, and the namespace object is a
+`#<foreign>`. A binding is the value when the module loads; a later change of
+a live binding is not seen.
+
+[gerbil-loader](../gerbil/js/gerbil-loader/README.md) adds the declarations
+to the module that it makes, after those of the Gerbil modules that it
+imports. As always in JavaScript, the imported modules run before the
+body of the module. Elsewhere there is no module to add them to: a
+compiled module without gerbil-loader, and the prompt, raise the error
+"import-js needs gerbil-loader" when the form runs. On the C target it
+raises "JavaScript is only in the js target".
+
+Because the declarations come after those of the Gerbil runtime and the
+other `.ss` modules, the JavaScript of an `import-js` runs after them. So
+JavaScript that has to run before any Gerbil module, such as a polyfill or
+a global that Gerbil code reads when it loads, can't be an `import-js`.
+Import it first in a JavaScript entry, which then imports the `.ss`, or
+load it with a `<script>` before the one of the `.ss`.
+
+#### js-import
+
+```scheme def
+(js-import "path")
+=> the namespace object
+```
+
+Import a module with `import()`, and wait for its namespace object. It is
+`(js "import(\"path\")")` with a check that `path` is a literal string.
+The string stays a literal in the compiled code, so a bundler sees the
+`import()`: Vite and rolldown give the module a chunk of its own, which loads
+when `js-import` runs first. The path is relative to the `.ss` file, and can
+be another Gerbil module, as gerbil-loader compiles that too.
+
+```scheme
+(def (open-editor)
+  (let (editor (js-import "./editor.ss"))
+    (js-call editor 'open)))
+```
+
+Only the Gerbil thread that runs it waits.
 
 ### Procedures
 

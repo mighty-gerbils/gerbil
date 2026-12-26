@@ -9,6 +9,8 @@ export default function gerbil(options?: {
   cache?: string | false;
 }): {
   name: string;
+  /** Makes Vite's dev server compile a .ss that a page loads with <script type="module">. */
+  configureServer(server: any): void;
   transform(this: any, source: string, id: string):
     Promise<{ code: string; map: { mappings: '' } } | null>;
 };

@@ -328,6 +328,143 @@ await test('cache, a different load path', [true, true, false], async () => {
   return [left.includes('"left"'), right.includes('"right"'), right.includes('"left"')];
 });
 
+// the dev server: the URL that a request has after the plugin's middleware
+const middlewares = [];
+plugin().configureServer({ middlewares: { use: (middleware) => middlewares.push(middleware) } });
+const devUrl = (url, headers = {}, method = 'GET') => {
+  const req = { url, method, headers };
+  middlewares[0](req, {}, () => {});
+  return req.url;
+};
+await test('vite dev server, a script', [
+  '/src/app.ss?import', '/src/app.ss?import', '/src/app.ss?t=5&import', '/src/app.ss?import'
+], () => [
+  devUrl('/src/app.ss', { accept: '*/*' }),
+  devUrl('/src/app.ss', { accept: '*/*', 'sec-fetch-dest': 'script' }),
+  devUrl('/src/app.ss?t=5', { accept: '*/*' }),
+  devUrl('/src/app.ss', {}, 'HEAD')
+]);
+await test('vite dev server, not a script', [
+  '/src/app.ss', '/src/app.ss', '/src/app.ss?raw', '/src/app.ss?import', '/src/app.js', '/src/app.ss'
+], () => [
+  devUrl('/src/app.ss', { accept: 'text/html,*/*;q=0.8' }),
+  devUrl('/src/app.ss', { accept: '*/*', 'sec-fetch-dest': 'document' }),
+  devUrl('/src/app.ss?raw', { accept: '*/*' }),
+  devUrl('/src/app.ss?import', { accept: '*/*' }),
+  devUrl('/src/app.js', { accept: '*/*' }),
+  devUrl('/src/app.ss', { accept: '*/*' }, 'POST')
+]);
+
+// import-js and js-import of :std/js: static imports at the top of the module, dynamic ones
+write('imports/shell.js', `
+globalThis.shellRuns = (globalThis.shellRuns ?? 0) + 1;
+export const name = 'shell';
+export const answer = 42;
+export default function greet(who) { return 'hi ' + who; }
+`);
+write('imports/statics.ss', `
+(import :std/js)
+(export run)
+(import-js "./shell.js")
+(import-js shell "./shell.js")
+(import-js (default: greet answer) "./shell.js")
+(def runs (js "globalThis.shellRuns"))
+(def (run) (list runs (js-get shell 'name) answer (js-apply greet "x") (js-call shell 'default "y")))
+`);
+await test('import-js', [1, 'shell', 42, 'hi x', 'hi y'], async () => (await build('imports/statics.ss')).run());
+await test('import-js, the declarations', true, async () => {
+  const { code } = await webpack('imports/statics.ss');
+  const declarations = code.slice(0, code.indexOf('await '));
+  return ['import "./shell.js";', 'import * as $gerbiljs1 from "./shell.js";',
+          'import { default as $gerbiljs2_0, answer as $gerbiljs2_1 } from "./shell.js";']
+    .every((line) => declarations.includes(line)) && !code.includes('gerbil-import-js');
+});
+// a name with a * has to be escaped in the mark, a comment; __proto__ has to be a property
+write('imports/odd.js', `
+const star = 'star', proto = 'proto';
+export { star as "a*b", proto as __proto__ };
+`);
+write('imports/odd.ss', `
+(import :std/js)
+(export run)
+(import-js (a*b __proto__) "./odd.js")
+(import-js odd "./odd.js")
+(def (run) (list a*b __proto__ (js-get odd "a*b") (js-get odd "__proto__")))
+`);
+await test('import-js, odd names', ['star', 'proto', 'star', 'proto'],
+           async () => (await build('imports/odd.ss')).run());
+await test('import-js, the declarations of odd names', true, async () => {
+  const { code } = await webpack('imports/odd.ss');
+  return code.includes('import { "a*b" as $gerbiljs0_0, __proto__ as $gerbiljs0_1 } from "./odd.js";')
+    && code.includes('["__proto__"]: $gerbiljs0_1') && !code.includes('gerbil-import-js');
+});
+// A marker in the text of a JavaScript expression is data, even next to a real import.
+const marker = '/*gerbil-import-js {"from":"./missing.js","names":[]}*/() => false';
+write('imports/literal.ss', `
+(import :std/js)
+(export run)
+(import-js (answer) "./shell.js")
+(def (run) (list answer (js ${JSON.stringify("'" + marker + "'")})))
+`);
+await test('import-js, literal marker', [42, marker], async () => (await build('imports/literal.ss')).run());
+write('imports/bad-spec.ss', '(import :std/js) (import-js (1) "./shell.js")');
+await test('import-js, a bad spec', /Bad import-js spec/, () => webpack('imports/bad-spec.ss'));
+write('imports/not-literal.ss', '(import :std/js) (export f) (def (f p) (js-import p))');
+await test('js-import, not a literal', /js-import takes one literal string/, () => webpack('imports/not-literal.ss'));
+// without gerbil-loader, as at the prompt, there is nothing that adds the declaration
+await test('import-js, without the loader', /import-js needs gerbil-loader/, async () => {
+  const { createGerbil } = await import('gerbil-scheme');
+  const other = await createGerbil();
+  return other.eval('(begin (import :std/js) (import-js shell "./shell.js") shell)');
+});
+
+// with a bundler: the import of the CSS is as Vite's ?inline, and lazy.ss gets a chunk
+write('bundle/entry.js', `
+import { run } from './page.ss';
+console.log(JSON.stringify(await run()));
+`);
+write('bundle/page.ss', `
+(import :std/js)
+(export run)
+(import-js "./setup.js")
+(import-js (default: css) "./style.css?inline")
+(def setup (js "globalThis.setup"))
+(def (run)
+  (let (lazy (js-import "./lazy.ss"))
+    (list setup css (js-call lazy 'twice 21))))
+`);
+// the package.json of gerbil-loader says that its files have no side effects
+write('bundle/package.json', '{ "type": "module" }\n');
+write('bundle/setup.js', 'globalThis.setup = "before page.ss";\n');
+write('bundle/style.css', 'body { color: red; }\n');
+write('bundle/lazy.ss', '(export twice) (def (twice x) (* 2 x))');
+const inlineCss = {
+  name: 'inline-css',
+  resolveId(id, importer) {
+    return id.endsWith('.css?inline') ? path.resolve(path.dirname(importer), id) : null;
+  },
+  load(id) {
+    if (!id.endsWith('.css?inline')) return null;
+    return `export default ${JSON.stringify(fs.readFileSync(id.split('?')[0], 'utf8'))};`;
+  }
+};
+await test('a bundle', ['before page.ss', 'body { color: red; }\n', 42], async () => {
+  const { rolldown } = await import('rolldown');
+  const bundle = await rolldown({ input: path.join(tmp, 'bundle/entry.js'), logLevel: 'silent',
+                                  external: /^gerbil-scheme/, plugins: [plugin(), inlineCss] });
+  const { output } = await bundle.write({ dir: path.join(tmp, 'bundle/dist'), format: 'es' });
+  const entry = output.find((chunk) => chunk.isEntry);
+  const lazy = output.find((chunk) => chunk.facadeModuleId?.endsWith('lazy.ss'));
+  if (!lazy || entry.code.includes('id: "lazy"')) throw new Error('lazy.ss has no chunk of its own');
+  if (!(entry.code.indexOf('before page.ss') < entry.code.indexOf('.import('))) {
+    throw new Error('setup.js is not before the code of page.ss');
+  }
+  if (!entry.code.includes(`./${lazy.fileName}`)) throw new Error('no import() of the chunk');
+  const { stdout } = await promisify(execFile)(process.execPath,
+                                               [path.join(tmp, 'bundle/dist', entry.fileName)]);
+  return JSON.parse(stdout);
+});
+
 // js-sync, in a process of its own, as a call that goes wrong can break the whole Gerbil
 await test('js-sync', 'all ok', async () => {
   const { stdout, stderr } = await promisify(execFile)(

@@ -19,7 +19,7 @@ export interface CompiledCode {
 }
 
 /** The source of the object that `toModules` exports. */
-export function modulesSource(compiled: CompiledCode): string;
+export function modulesSource(compiled: CompiledCode, transformHost?: (source: string) => string): string;
 
 /** Turn the output of gxc and gsc into the source of a JavaScript module. */
 export function toModules(compiled: CompiledCode): string;
