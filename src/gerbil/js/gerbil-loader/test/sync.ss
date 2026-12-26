@@ -3,6 +3,8 @@
 ;;; value; the others are procedures of Gerbil, which return a promise.
 (import :std/js :std/iter)
 (export guarded? sync-add sync-shout sync-words sync-vector sync-fail sync-raise
+        sync-raise-js sync-rethrow async-fail async-raise async-raise-js async-rethrow
+        exception-message
         sync-js sync-nested sync-nested-param sync-param sync-param-inner call-with-p
         sync-sleep sync-lock sync-join sync-await sync-wind-fail sync-wind-sleep wound-count
         async-add async-sleep-add async-thread-sum async-promise call-js
@@ -27,6 +29,15 @@
 ;; errors
 (def sync-fail (js-sync (lambda (x) (error "sync-fail: bad thing" x))))
 (def sync-raise (js-sync (lambda (x) (raise x))))
+(def sync-raise-js (js-sync (lambda (message) (raise (js-new 'Error message)))))
+;; f is a function of JavaScript that throws
+(def sync-rethrow (js-sync (lambda (f) (with-catch (lambda (e) (raise e)) f))))
+(def (async-fail x) (error "async-fail: bad thing" x))
+(def (async-raise x) (raise x))
+(def (async-raise-js message) (raise (js-new 'Error message)))
+(def (async-rethrow f) (with-catch (lambda (e) (raise e)) f))
+;; the property scheme of an Error is the exception
+(def (exception-message e) (error-message e))
 
 ;; Scheme -> JavaScript -> Scheme: f is a function of JavaScript, which may call back
 (def sync-nested

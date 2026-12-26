@@ -14,6 +14,8 @@
 ;;; A procedure that becomes a function returns a promise of its value. (js-sync proc) is a
 ;;; function that runs proc at once and returns the value itself, for event handlers, getters
 ;;; and comparators; proc must not wait for anything, which raises an error instead.
+;;; An exception rejects the promise, or js-sync throws it: a value of JavaScript that was
+;;; raised is itself, and anything else an Error with its message (see js-exception).
 ;;;
 ;;; In C the objects are hash tables with string keys, so code that only makes and reads
 ;;; objects works in both; js-sync returns the procedure, and the rest raises an error there.
@@ -284,34 +286,66 @@
    ;; the thread of a call when the current one has terminated
    (def js-sync-thread (make-thread void 'js-sync))
 
-   ;; the text of display-exception
-   (def (js-sync-message e)
+   ;; The message of an Error for an exception: the message and the irritants of an error,
+   ;; and the text of display-exception, without a backtrace, for the others.
+   (def (js-exception-message e)
      (with-catch
       (lambda (_) "an exception that display-exception can't show")
-      (lambda () (call-with-output-string (cut display-exception e <>)))))
+      (lambda ()
+        (call-with-output-string
+         (lambda (port)
+           (if (error-object? e)
+             (begin
+               (display (error-message e) port)
+               (for-each (lambda (x) (write-char #\space port) (write x port))
+                         (or (error-irritants e) [])))
+             (parameterize ((dump-stack-trace? #f))
+               (display-exception e port))))))))
+
+   ;; What JavaScript gets for an exception, as a #<foreign>: a value of JavaScript is
+   ;; itself, and anything else is an Error, with the raised object as its property scheme.
+   (def (js-exception e)
+     (if (##foreign? e)
+       e
+       (##inline-host-expression "@host2foreign@(Object.defineProperty(
+  new Error(@scm2host@(@1@).trim()),
+  'scheme', { value: @scm2host@(@2@), writable: true, configurable: true }))"
+                                 (js-exception-message e) e)))
 
    ;; the exception handler of a call: it runs the after thunks of dynamic-wind down to
-   ;; those of the caller, and throws an Error of JavaScript out of the trampoline
+   ;; those of the caller, and throws the exception out of the trampoline
    (def (js-sync-fail e)
-     (let ((message (js-sync-message e))
+     (let ((exception (js-exception e))
            (src (##inline-host-expression "@current_processor@.@slots@[14].@slots@[24][1]"))
            (dst (##inline-host-expression "RTS.names.jsSync.dynwind")))
        (def (abort)
-         (##inline-host-statement "throw new Error(@scm2host@(@1@).trimEnd());" message))
+         (##inline-host-statement "throw @foreign2host@(@1@);" exception))
        (if (eq? src dst)
          (abort)
          (##continuation-unwind-wind src dst abort))))
+
+   ;; A procedure that became a function of JavaScript runs in this, which returns the
+   ;; exception that its call raised, in a box of JavaScript: its promise rejects with it.
+   (def (js-async-call proc . args)
+     (with-catch
+      (lambda (e)
+        (##inline-host-expression "@host2foreign@(new RTS.names.jsSync.Raised(@foreign2host@(@1@)))"
+                                  (js-exception e)))
+      (lambda () (apply proc args))))
 
    ;; thread_save2 to thread_save4 jump here instead, with their arguments
    (def (js-sync-refuse . args)
      (error "would block in a synchronous call"))
 
    (def js-sync-bridge
-     (##inline-host-expression "(function (idle, boundary, refuse, fail, handlerParameter) {
+     (##inline-host-expression "(function (idle, boundary, refuse, fail, handlerParameter, asyncCall) {
   // one state per runtime, even if this module is loaded more than once
   var names = RTS.names;
   var state = names.jsSync ||
       (names.jsSync = { depth: 0, guard: false, installed: false, dynwind: null });
+  // the box of an exception for a promise, see js-async-call
+  var Raised = state.Raised ||
+      (state.Raised = function Raised(value) { this.value = value; });
   function settable(name) {
     var descriptor = Object.getOwnPropertyDescriptor(names, name);
     return descriptor !== undefined && descriptor.set !== undefined;
@@ -323,6 +357,7 @@
     if (state.guard) install();
     if (settable('_os_condvar_select_resume')) deferResume();
     if (['_function2scm', '_procedure2host'].every(settable)) unwrapFunctions();
+    if (settable('_async_call')) rejectWithRaised();
   }
   function refuseInSync(n) {
     var name = '_thread_save' + n, save = names[name];
@@ -365,6 +400,22 @@
     names._procedure2host = function (proc) {
       var fn = proc.hostFunction;
       return fn !== undefined ? fn : procedure2host(proc);
+    };
+  }
+  // A call from JavaScript that waits for the result, as a procedure that became a function
+  // makes, runs the procedure in asyncCall, and its promise rejects with what JavaScript
+  // gets for an exception, such as the Error of JavaScript that it raised, and not with an
+  // Error of its text.
+  function settle(result) {
+    if (result instanceof Raised) throw result.value;
+    return result;
+  }
+  function rejectWithRaised() {
+    var asyncCallHost = names._async_call;
+    names._async_call = function (needResult, thread, proc, args) {
+      if (!needResult) return asyncCallHost(needResult, thread, proc, args);
+      args.unshift(proc);
+      return asyncCallHost(needResult, thread, asyncCall, args).then(settle);
     };
   }
   // names is large and slow, so the heartbeat is set through its accessors
@@ -438,8 +489,8 @@
         ? result : @scm2host@(result);
     });
   });
-})(@1@, @2@, @3@, @4@, @5@)" js-sync-thread js-sync-boundary js-sync-refuse js-sync-fail
-   ##current-exception-handler))
+})(@1@, @2@, @3@, @4@, @5@, @6@)" js-sync-thread js-sync-boundary js-sync-refuse js-sync-fail
+   ##current-exception-handler js-async-call))
 
    (def (js-sync proc)
      (##inline-host-expression "@foreign2host@(@1@)(@2@)" js-sync-bridge proc))))

@@ -88,7 +88,11 @@ namespace: #f
   (##continuation-capture
    (lambda (cont)
      (with-exception-handler
-      (lambda (exn) (##continuation-graft cont handler exn))
+      (lambda (exn)
+        ;; A raised #!absent (JavaScript null) would omit the optional graft argument.
+        (if (eq? exn (macro-absent-obj))
+          (##continuation-graft cont ##apply handler [exn])
+          (##continuation-graft cont handler exn)))
       thunk))))
 
 ;; redefine this to avoid clown shoes

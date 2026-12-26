@@ -29,6 +29,39 @@ ordinary JavaScript objects. Numbers, strings and booleans convert
 directly. Lists and vectors become arrays. A JavaScript function obtained
 as a property can be passed back to `js-apply`.
 
+### Exceptions in calls from JavaScript
+
+JavaScript calls a Scheme procedure as a function that returns a promise, or
+synchronously through [`js-sync`](#js-sync). An exception that the procedure
+raises rejects the promise, or is thrown by the synchronous call:
+
+- A JavaScript value, which Gerbil has as a `#<foreign>`, reaches JavaScript as
+  itself, such as an `Error` that `js-new` made, or an object that JavaScript
+  passed in.
+- Anything else becomes a JavaScript `Error`. For an error object the message
+  is the message and the irritants, as in `"not found: 42"`. For another
+  object it is the text that `display-exception` prints, without the
+  backtrace. The property `scheme` has the raised object, converted as a value
+  for JavaScript; pass it back to a Scheme procedure to inspect it.
+
+```scheme
+(def (fetch-item id)
+  (raise (let (e (js-new 'Error "not found")) (js-put! e 'status 404) e)))
+(def (check-item id)
+  (error "not found:" id))
+;; from JavaScript: fetchItem(42) rejects with the Error, so e.status is 404;
+;; checkItem(42) rejects with an Error whose message is "not found: 42"
+```
+
+An exception that a JavaScript function throws, or a rejected promise that
+`js` waits for, reaches Gerbil as an error whose message is the text of the
+JavaScript exception, such as `"Error: not found"`. The JavaScript object is not
+kept, so an error that Gerbil catches and raises again reaches JavaScript as a
+new `Error` with that text.
+
+This applies once `:std/js` is loaded. Without it, the runtime rejects with an
+`Error` whose message is the whole text of `display-exception`.
+
 ## Exports
 
 | Binding | Purpose |
@@ -157,8 +190,9 @@ Set one property on the supplied object.
 ```
 
 Return a JavaScript function that calls `proc` at once and returns its value,
-converted as for any other result. A Scheme exception in `proc` becomes a
-JavaScript `Error` with the message that `display-exception` prints.
+converted as for any other result. An exception in `proc` is thrown to the
+caller, as described in
+[Exceptions in calls from JavaScript](#exceptions-in-calls-from-javascript).
 
 A Scheme procedure converted to a function in any other way returns a promise:
 its call is queued and runs when JavaScript next waits. Use `js-sync` when the

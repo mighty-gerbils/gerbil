@@ -19,6 +19,11 @@
                 => "Unexpected keyword argument"))
        ['#() '#(accepted:)]))
 
+    (test-case "with-catch passes a raised absent object to its handler"
+      (check (with-catch absent-object?
+               (lambda () (raise absent-obj)))
+             => #t))
+
     (test-case "normal return and value counts"
       (def count 0)
       (check (with-unwind-protect!

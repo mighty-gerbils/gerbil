@@ -55,6 +55,31 @@ const error = call(() => m.syncFail(42));
 check('an error', /^Error: .*sync-fail: bad thing/s, error);
 check('with its irritants', /42/, error);
 check('a raised object', /^Error: .*oops/s, call(() => m.syncRaise('oops')));
+// what JavaScript catches
+function caught(f) {
+  try { f(); return 'no exception'; } catch (exn) { return exn; }
+}
+async function rejected(promise) {
+  try { await timely(promise); return 'no exception'; } catch (exn) { return exn; }
+}
+const jsError = new Error('of JavaScript');
+jsError.status = 404;
+check('a raised Error of JavaScript is itself', true, caught(() => m.syncRaise(jsError)) === jsError);
+const jsValue = { status: 500 };
+check('a raised value of JavaScript is itself', true, caught(() => m.syncRaise(jsValue)) === jsValue);
+{
+  const exn = caught(() => m.syncRaiseJs('made in Gerbil'));
+  check('an Error made in Gerbil', [true, 'made in Gerbil'], [exn instanceof Error, exn.message]);
+}
+{
+  const exn = caught(() => m.syncFail(42));
+  check('an error is an Error with its message', [true, 'sync-fail: bad thing 42'],
+        [exn instanceof Error, exn.message]);
+  await test('and the exception', 'sync-fail: bad thing', () => m.exceptionMessage(exn.scheme));
+}
+check('an error of JavaScript that Gerbil caught', 'Error: of JavaScript',
+      caught(() => m.syncRethrow(() => { throw jsError; })).message);
+check('a call after raising', 4, m.syncAdd(2, 2));
 check('a call after an error', 4, m.syncAdd(2, 2));
 
 // Scheme -> JavaScript -> Scheme
@@ -98,6 +123,23 @@ check('and none after it', 'top', m.syncParam());
   check('100000 calls', 100_000 * 99_999 / 2 + 100_000, sum);
 }
 await test('async call', 3, () => timely(m.asyncAdd(1, 2)));
+check('a promise rejects with a raised Error of JavaScript', true,
+      (await rejected(m.asyncRaise(jsError))) === jsError);
+check('or value of JavaScript', true, (await rejected(m.asyncRaise(jsValue))) === jsValue);
+{
+  const exn = await rejected(m.asyncRaiseJs('made in Gerbil'));
+  check('an async Error made in Gerbil', [true, 'made in Gerbil'], [exn instanceof Error, exn.message]);
+}
+{
+  const exn = await rejected(m.asyncFail(42));
+  check('an async error is an Error with its message', [true, 'async-fail: bad thing 42'],
+        [exn instanceof Error, exn.message]);
+  await test('and the exception', 'async-fail: bad thing', () => m.exceptionMessage(exn.scheme));
+}
+check('a raised string', 'This object was raised: "oops"', (await rejected(m.asyncRaise('oops'))).message);
+check('a raised null keeps its value', null, (await rejected(m.asyncRaise(null))).scheme);
+check('an async error of JavaScript that Gerbil caught', 'Error: of JavaScript',
+      (await rejected(m.asyncRethrow(() => { throw jsError; }))).message);
 await test('thread-sleep!', 3, () => timely(m.asyncSleepAdd(1, 2)));
 await test('threads and thread-join!', 45, () => timely(m.asyncThreadSum(10)));
 await test('a promise', 42, () => timely(m.asyncPromise(41)));
