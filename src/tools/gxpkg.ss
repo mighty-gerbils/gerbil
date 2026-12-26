@@ -28,13 +28,15 @@
         :std/format
         :std/hash/misc
         :std/iter
+        (only-in :std/io/tempfile call-with-temporary-directory)
         :std/list/list-builder
         :std/misc/process
         :std/net/request
         :std/string/misc
         :std/text/rx
         :std/text/template
-        ./env)
+        ./env
+        ./gxpkg/lock)
 (export main
         ;; script api
         pkg-root-dir
@@ -45,7 +47,7 @@
         pkg-retag
         pkg-plist pkg-dependents pkg-dependents*
         pkg-compatible? pkg-search-results pkg-directory-urls
-        pkg-tag-incompatible? pkg-tag-choose
+        pkg-tag-incompatible? pkg-tag-choose pkg-ref-choose
         valid-pkg-name?)
 
 ;; TODO: have a generic version command, and a DSL to describe the API
@@ -101,13 +103,20 @@
       (option 'link "-l" "--link"
         help: "link this package with a public package name; for example: git.cons.io/your-user/your-package")))
   (def packages (rest-arguments 'deps help: "Package dependencies"))
+  (def strict-flag
+    (flag 'strict "--strict"
+      help: "fail if packages want different versions of a dependency, instead of a warning"))
   (def deps-cmd
     (command 'deps help: "manage dependencies for the current project"
       (command 'list help: "list dependencies")
       (command 'add help: "add dependencies"
-        (flag 'install "-i" "--install" help: "also install the added dependencies") packages)
-      (command 'install help: "install project dependencies" packages)
-      (command 'update help: "update dependencies" packages)
+        (flag 'install "-i" "--install" help: "also install the project's dependencies")
+        strict-flag packages)
+      (command 'install help: "install project dependencies at the commits in gerbil.lock"
+        (flag 'frozen "--frozen"
+          help: "fail if gerbil.lock is missing or doesn't match gerbil.pkg, and don't change it")
+        strict-flag packages)
+      (command 'update help: "update dependencies and gerbil.lock" strict-flag packages)
       (command 'remove help: "remove dependencies" packages)))
   (def list-cmd
     (command 'list
@@ -205,9 +214,10 @@
                                 .?build-optimized .?build-debug .?global-env)))
   (clean => (action (clean-pkgs .pkg .?global-env)))
   (deps (list => (action (manage-deps [] #f #f #f #f #f)))
-        (add => (action (manage-deps .deps #t .?install #f #f #f)))
-        (install => (action (manage-deps .deps #f #t #f #f #f)))
-        (update => (action (manage-deps .deps #f #f #t #f #f)))
+        (add => (action (manage-deps .deps #t .?install #f #f #f strict?: .?strict)))
+        (install => (action (manage-deps .deps #f #t #f #f #f
+                                         frozen?: .?frozen strict?: .?strict)))
+        (update => (action (manage-deps .deps #f #f #t #f #f strict?: .?strict)))
         (remove => (action (manage-deps .deps #f #f #f #t #f))))
   (link => (action (link-pkg .pkg .src .?global-env)))
   (unlink => (action (unlink-pkgs .pkg .?force .?global-env)))
@@ -342,11 +352,12 @@
   (with-pkg-build-env
    (pkg-directory-manage dirs add? remove? global?)))
 
-(def (manage-deps deps add? install? update? remove? global?)
+(def (manage-deps deps add? install? update? remove? global?
+                  frozen?: (frozen? #f) strict?: (strict? #f))
   (with-pkg-build-env
    (unless global?
      (setup-local-pkg-env! #t))
-   (pkg-deps-manage deps add? install? update? remove?)))
+   (pkg-deps-manage deps add? install? update? remove? frozen?: frozen? strict?: strict?)))
 
 (def (setup-local-path!)
   (let* (($GERBIL_PATH (gerbil-path))
@@ -432,6 +443,9 @@
 
 (def (pkg-name spec)
   (let ((values name _) (pkg+tag spec)) name))
+
+(def (pkg-spec-tag spec)
+  (let ((values _ tag) (pkg+tag spec)) tag))
 
 (def +gerbil-release+
   (compile-rx "^v?([0-9]+)[.]([0-9]+)([.]([0-9]+))?([-+].*)?$"))
@@ -580,6 +594,23 @@
                    stdout-redirection: #f)
       (call-with-output-file (pkg-tag-file pkg)
         (cut write tag <>)))
+    ;; An install from gerbil.lock leaves no branch checked out. Go back to the
+    ;; branch that was asked for, or else to the default branch.
+    (unless (or tag (pkg-current-branch dest))
+      (alet (branch (let (ref (pkg-tag-get pkg))
+                      (cond
+                       ((not ref) (pkg-default-branch dest))
+                       ((and (not (git-line dest "rev-parse" "-q" "--verify"
+                                            (string-append "refs/tags/" ref)))
+                             (git-line dest "rev-parse" "-q" "--verify"
+                                       (string-append "refs/remotes/origin/" ref)))
+                        ref)
+                       (else #f))))
+        (restore-manifest! dest)
+        (run-process ["git" "checkout" "-q" branch]
+                     directory: dest
+                     coprocess: void
+                     stdout-redirection: #f)))
     ;; Pull only on a branch. A detached tag need not look like a version.
     (let (tag (pkg-current-branch dest))
       (when tag
@@ -588,6 +619,32 @@
                      directory: dest
                      coprocess: void
                      stdout-redirection: #f)))))
+
+;; The first line that a git command writes, or #f if it fails or writes none.
+(def (git-line dir . args)
+  (with-catch
+   (lambda (_) #f)
+   (lambda ()
+     (let (line (run-process ["git" args ...]
+                             directory: dir
+                             stderr-redirection: #t
+                             coprocess: read-line))
+       (and (string? line) (not (string-empty? line)) line)))))
+
+(def (pkg-default-branch dir)
+  (alet (branch (git-line dir "symbolic-ref" "-q" "--short" "refs/remotes/origin/HEAD"))
+    (string-trim-prefix "origin/" branch)))
+
+;; Building writes manifest.ss. Some packages have it in git, where the change
+;; would stop a checkout of another commit.
+(def (restore-manifest! dir)
+  (let (manifest (path-expand "manifest.ss" dir))
+    (cond
+     ((git-line dir "ls-files" "--" "manifest.ss")
+      (run-process ["git" "checkout" "-q" "--" "manifest.ss"]
+                   directory: dir coprocess: void stdout-redirection: #f))
+     ;; the other commit can have the file
+     ((file-exists? manifest) (delete-file manifest)))))
 
 (def (pkg-tag-file pkg)
   (let* ((root (pkg-root-dir))
@@ -662,6 +719,15 @@
   (map string->number
        (string-split (substring tag 1 (string-length tag)) ; drop the v
                      #\.)))
+
+;; The version to use of two that packages ask for; #f is any version. It is the
+;; greater of two version tags. Of others, it is the first that was asked for.
+(def (pkg-ref-choose current other)
+  (cond
+   ((not other) current)
+   ((not current) other)
+   ((pkg-tag-incompatible? current other) current)
+   (else (pkg-tag-choose current other))))
 
 (def (pkg-link pkg src)
   (let* ((root (pkg-root-dir))
@@ -1104,22 +1170,20 @@
       (pretty-print (pkg-directory-list dir))))))
 
 ;; package dependency management
-(def (pkg-deps-manage deps add? install? update? remove?)
+(def (pkg-deps-manage deps add? install? update? remove?
+                      frozen?: (frozen? #f) strict?: (strict? #f))
   (when (or install? update?) (check-pkg-version! "."))
+  (when (and frozen? (pair? deps))
+    (error "--frozen installs all dependencies; it takes no packages" deps))
   (let* ((plist (pkg-plist "."))
          (current-deps (pgetq depend: plist [])))
 
     (def (add-dep! dep)
-      (let ((values xpkg _) (pkg+tag dep))
-        (let lp ((rest current-deps))
-          (match rest
-            ([hd . rest]
-             (let ((values dpkg _) (pkg+tag hd))
-               (if (equal? xpkg dpkg)
-                  (set! (car rest) dep)
-                  (lp rest))))
-            (else
-             (set! current-deps (append current-deps [dep])))))))
+      (let (name (pkg-name dep))
+        (set! current-deps
+          (if (member name (map pkg-name current-deps))
+            (map (lambda (old) (if (equal? (pkg-name old) name) dep old)) current-deps)
+            (append current-deps [dep])))))
 
     (def (remove-dep! dep)
       (let ((values xpkg _) (pkg+tag dep))
@@ -1143,9 +1207,9 @@
         (add? (error "nothing to add"))
         (remove? (error "nothing to remove"))
         (install?
-         (install-pkgs current-deps #t))
+         (project-install current-deps frozen?: frozen? strict?: strict?))
         (update?
-         (update-pkgs current-deps #t))
+         (project-install current-deps update: 'all strict?: strict?))
         (else
          (for-each displayln current-deps)))
        (cond
@@ -1158,19 +1222,365 @@
         (add?
          (for (dep deps)
            (add-dep! dep))
-         (write-deps!)
-         (when install?
-           (install-pkgs deps #t)))
+         (if install?
+           (project-install current-deps update: (map pkg-name deps) strict?: strict?
+                            settled: write-deps!)
+           (write-deps!)))
+        ((and update? (member "all" deps))
+         (project-install current-deps update: 'all strict?: strict?))
         (update?
-         (update-pkgs deps #t))
+         (let (known (append (map pkg-name current-deps) (locked-packages)))
+           ;; update pkg@tag selects another version, as add does
+           (for (dep deps)
+             (let ((values name tag) (pkg+tag dep))
+               (unless (member name known)
+                 (error "Not a dependency of this project" dep))
+               (when tag
+                 (unless (member name (map pkg-name current-deps))
+                   (error "Not a dependency in gerbil.pkg; add it to select its version" dep))
+                 (add-dep! dep)))))
+         (project-install current-deps update: (map pkg-name deps) strict?: strict?
+                          settled: (if (ormap pkg-spec-tag deps) write-deps! void)))
         (install?
          (install-pkgs deps #t))
         (remove?
-         (for (dep deps)
-           (remove-dep! dep))
-         (write-deps!))
+         (let (old-deps current-deps)
+           (for (dep deps)
+             (remove-dep! dep))
+           (write-deps!)
+           (project-prune-lock! old-deps current-deps)))
         (else
          (error "unspecified action; use --add, --update or --remove")))))))
+
+;;; the locked dependencies of the project in the current directory
+
+(def (project-lock-path)
+  (path-expand lock-file (current-directory)))
+
+;; The depend: list of an installed package. Other forms would be ignored
+;; or fail later without naming the package.
+(def (pkg-depend pkg)
+  (let (deps (pgetq depend: (pkg-plist pkg) []))
+    (unless (and (list? deps) (andmap string? deps))
+      (error "Invalid depend: in gerbil.pkg; expected a list of strings" pkg deps))
+    deps))
+
+;; A linked package, or one that was not installed with git, is used as it is.
+(def (pkg-managed? pkg)
+  (let (dir (pkg-dir pkg))
+    (or (not (file-exists? dir))
+        (and (not (file-symbolic-link? dir))
+             (file-exists? (path-expand ".git" dir))))))
+
+;; Install the project's dependencies: settle the version of every package
+;; first, then build each one once, after the packages that it depends on.
+;; update is a list of packages whose locked commit to disregard, or 'all.
+;; settled is called when the versions are known, before anything is built.
+(def (project-install direct
+                      update: (update [])
+                      frozen?: (frozen? #f)
+                      strict?: (strict? #f)
+                      settled: (settled void))
+  (let* ((path (project-lock-path))
+         (lock (read-lock path valid-pkg-name?))
+         (current? (lock-current? lock direct)))
+    (when (and frozen? (not current?))
+      (error (if lock
+               "gerbil.lock doesn't match gerbil.pkg. Run gxpkg deps install, and commit gerbil.lock"
+               "There is no gerbil.lock. Run gxpkg deps install, and commit gerbil.lock")
+             path))
+    (hash-clear! +fetched+)
+    (let* ((locked (and current? lock (null? update) (install-locked lock direct frozen?)))
+           (chosen (or locked (resolve-packages direct lock update)))
+           (names (installed-closure direct)))
+      (report-mismatches! direct names chosen strict?)
+      ;; a cycle is an error, and then nothing should have changed
+      (pkg-build-order names)
+      (unless locked
+        (unless (and (not lock) (null? names))
+          (write-project-lock! path direct names chosen)))
+      (settled)
+      (unless (null? names)
+        (pkg-build-selected names #f #f)
+        (pkg-retag)))))
+
+(def (locked-packages)
+  (alet (lock (read-lock (project-lock-path) valid-pkg-name?))
+    (map car (pgetq packages: lock))))
+
+;; A lock describes what others get, so one can't be made from a package that is
+;; only on this machine.
+(def (write-project-lock! path direct names chosen)
+  (let (unmanaged (filter (lambda (name) (not (cadr (hash-ref chosen name)))) names))
+    (if (null? unmanaged)
+      (write-lock path direct (map (cut chosen->entry <> chosen) names))
+      (displayln/err "*** WARNING gerbil.lock is not updated, as these are linked or not from git: "
+                     (string-join unmanaged " ")))))
+
+(def (chosen->entry name chosen)
+  (with ([ref commit] (hash-ref chosen name))
+    (if ref [name ref: ref commit: commit] [name commit: commit])))
+
+;; What the project and these packages, which are installed, ask for: for each
+;; package a list of [ref . from], with the project first.
+(def (pkg-requests direct names)
+  (let (requests (make-hash-table))
+    (def (add! specs from)
+      (for (spec specs)
+        (let ((values name ref) (pkg+tag spec))
+          (hash-update! requests name (cut cons (cons ref from) <>) []))))
+    (add! direct "this project")
+    (for (name names) (add! (pkg-depend name) name))
+    (for (name (hash-keys requests))
+      (hash-update! requests name reverse []))
+    requests))
+
+;; The one version to use for a list of requests. All packages share the module
+;; namespace. The project's own choice wins, and then see pkg-ref-choose.
+(def (settle-requests requests)
+  (or (ormap (match <> ([ref . from] (and (equal? from "this project") ref))) requests)
+      (foldl (lambda (request current) (pkg-ref-choose current (car request))) #f requests)))
+
+;; The packages that these need, all of which are installed.
+(def (installed-closure direct)
+  (let loop ((rest (map pkg-name direct)) (names []))
+    (match rest
+      ([name . rest]
+       (if (member name names)
+         (loop rest names)
+         (loop (append rest (map pkg-name (pkg-depend name))) (cons name names))))
+      (else (reverse names)))))
+
+;; Say which packages don't get the version that they ask for.
+(def (report-mismatches! direct names chosen strict?)
+  (let (requests (pkg-requests direct names))
+    (for (name names)
+      (let* ((wants (hash-ref requests name []))
+             (used (car (hash-ref chosen name)))
+             (others (filter (lambda (want) (and (car want) (not (equal? (car want) used)))) wants)))
+        (when (and used (pair? others))
+          (let* ((for-whom (find (lambda (want) (equal? (car want) used)) wants))
+                 (message
+                  (string-append
+                   name ": using " used
+                   (if for-whom (string-append " for " (cdr for-whom)) "") ", but "
+                   (string-join (map (lambda (want) (string-append (cdr want) " wants " (car want)))
+                                     others)
+                                ", "))))
+            (if strict?
+              (error "Packages want different versions" message)
+              (displayln/err "*** WARNING " message))))))))
+
+;; Check out exactly what is locked. Return the choices, or #f if the lock lacks
+;; a package that is needed: a linked package can have got a new dependency.
+(def (install-locked lock direct frozen?)
+  (let (chosen (make-hash-table))
+    ;; go by what is needed: an entry that nothing needs must not change anything
+    (let loop ((rest (map pkg-name direct)) (missing []))
+      (match rest
+        ([name . rest]
+         (cond
+          ((or (hash-key? chosen name) (member name missing))
+           (loop rest missing))
+          ((lock-entry lock name)
+           => (lambda (entry)
+                (let (ref (pgetq ref: (cdr entry)))
+                  (hash-put! chosen name
+                             [ref (pkg-checkout name ref (pgetq commit: (cdr entry)) frozen?)])
+                  (loop (append (map pkg-name (pkg-depend name)) rest) missing))))
+          (else (loop rest (cons name missing)))))
+        (else
+         (cond
+          ((null? missing) chosen)
+          (frozen? (error "gerbil.lock lacks needed packages. Run gxpkg deps install, and commit it"
+                          missing))
+          (else #f)))))))
+
+;; Choose the versions, as name -> [ref commit], and check them out. What a
+;; package depends on is only known once its version is, which can change the
+;; choice for others. So start again with the new choices until none changes.
+;; If that goes in circles, requests of versions that were dropped count too.
+(def (resolve-packages direct lock update)
+  (def (locked-commit name ref)
+    (and (not (eq? update 'all))
+         (not (member name update))
+         (lock-commit lock name ref)))
+
+  ;; Check out all that is needed, with the refs in choices, or else what is
+  ;; asked for first.
+  (def (walk choices)
+    (let (used (make-hash-table))
+      (let loop ((queue direct))
+        (match queue
+          ([spec . rest]
+           (let ((values name asked) (pkg+tag spec))
+             (if (hash-key? used name)
+               (loop rest)
+               (let (ref (hash-ref choices name asked))
+                 (hash-put! used name [ref (pkg-checkout name ref (locked-commit name ref) #f)])
+                 (loop (append rest (pkg-depend name)))))))
+          (else used)))))
+
+  (let loop ((round 1) (choices (make-hash-table)) (dropped (make-hash-table)))
+    (let* ((used (walk choices))
+           (requests (pkg-requests direct (installed-closure direct)))
+           (next (make-hash-table)))
+      (when (> round 10)
+        (for (name (hash-keys requests))
+          (let (all (remove-duplicates (append (hash-ref requests name) (hash-ref dropped name []))))
+            (hash-put! dropped name all)
+            (hash-put! requests name all))))
+      (for (name (hash-keys requests))
+        (hash-put! next name (settle-requests (hash-ref requests name))))
+      (if (andmap (lambda (name) (equal? (car (hash-ref used name)) (hash-ref next name)))
+                  (hash-keys used))
+        used
+        (loop (+ round 1) next dropped)))))
+
+;; After a dependency is removed, drop what only it needed from the lock. If its
+;; removal can change other versions, the lock stays out of date, and the next
+;; install resolves them.
+(def (project-prune-lock! old-direct direct)
+  (let* ((path (project-lock-path))
+         (lock (read-lock path valid-pkg-name?)))
+    (when (and lock (lock-current? lock old-direct))
+      (let (names (with-catch (lambda (_) #f) (cut installed-closure direct)))
+        (when (and names (andmap pkg-managed? names))
+          (let (requests (pkg-requests direct names))
+            (when (andmap (lambda (name)
+                            (let (commit (lock-commit lock name (settle-requests (hash-ref requests name))))
+                              (and commit (equal? commit (git-line (pkg-dir name) "rev-parse" "HEAD")))))
+                          names)
+              (write-lock path direct (map (cut lock-entry lock <>) names)))))))))
+
+;; Check a package out at a commit, or at what ref (by default the default
+;; branch) is now. Return the commit, or #f if the package isn't managed.
+(def (pkg-checkout pkg ref locked frozen?)
+  (let (dest (pkg-dir pkg))
+    (cond
+     ((not (pkg-managed? pkg))
+      (displayln "... using " pkg " as it is")
+      #f)
+     (else
+      (let* ((new? (not (file-exists? dest)))
+             (_ (when new? (git-clone! pkg dest)))
+             (commit (git-find-commit pkg dest ref locked)))
+        (unless new? (check-local-changes! pkg dest frozen?))
+        ;; not on a branch, even at this commit: a later update would follow it
+        (unless (and (equal? (git-line dest "rev-parse" "HEAD") commit)
+                     (not (pkg-current-branch dest)))
+          (displayln "... checking out " pkg " " (or ref "") (if ref " " "") (substring commit 0 12))
+          (let (branch (pkg-current-branch dest))
+            (when (and branch (git-line dest "rev-list" "-1" "HEAD" "--not" "--remotes" "--tags"))
+              (displayln/err "*** WARNING " pkg ": your own commits stay on its branch " branch)))
+          (with-checkout-marker dest
+            (lambda ()
+              (restore-manifest! dest)
+              (run-process ["git" "checkout" "-q" "--detach" commit]
+                           directory: dest coprocess: void stdout-redirection: #f))))
+        ;; the checkout can have replaced gerbil.pkg
+        (hash-remove! +pkg-plist+ pkg)
+        (let (tag-file (pkg-tag-file pkg))
+          (cond
+           (ref (call-with-output-file [path: tag-file create: 'maybe truncate: #t]
+                  (cut write ref <>)))
+           ((file-exists? tag-file) (delete-file tag-file))))
+        commit)))))
+
+;; This file in .git means that gxpkg has begun to check out another commit and
+;; was interrupted. Only then can files that are missing be its own doing.
+(def (checkout-marker dest)
+  (path-expand ".git/gxpkg-checkout" dest))
+
+(def (with-checkout-marker dest checkout)
+  (let (marker (checkout-marker dest))
+    (def (unmark!)
+      (when (file-exists? marker) (delete-file marker)))
+    (call-with-output-file [path: marker create: 'maybe truncate: #t] void)
+    (with-catch
+     (lambda (e)
+       ;; git also fails before it changes anything
+       (unless (git-line dest "ls-files" "--deleted") (unmark!))
+       (raise e))
+     checkout)
+    (unmark!)))
+
+;; Files that are changed aren't what is locked. What someone else has changed or
+;; deleted, in the files or in the index, stays as it is. After a checkout by
+;; gxpkg that was interrupted, get the files back that are only missing.
+(def (check-local-changes! pkg dest frozen?)
+  (let* ((status (run-process ["git" "status" "--porcelain" "--untracked-files=no"] directory: dest))
+         (states (filter-map (lambda (line)
+                               (and (not (string-empty? line))
+                                    (not (equal? (substring line 3 (string-length line)) "manifest.ss"))
+                                    (substring line 0 2)))
+                             (string-split status #\newline)))
+         (interrupted? (file-exists? (checkout-marker dest))))
+    (cond
+     ((null? states) (void))
+     ((and interrupted? (andmap (cut equal? <> " D") states))
+      (displayln "... restoring missing files of " pkg)
+      ;; from the index, and never over a file that is there
+      (run-process ["sh" "-c" "git ls-files -z --deleted -- . ':(exclude)manifest.ss' | git checkout-index -z --stdin"]
+                   directory: dest coprocess: void stdout-redirection: #f))
+     (interrupted?
+      (error "A checkout of the package was interrupted, and it has other changes; save them, delete it and install again"
+             pkg dest))
+     (frozen? (error "The package has local changes" pkg dest))
+     ((find (cut string-index <> #\D) states)
+      (error "The package has deleted files; restore them, or delete the package and install again"
+             pkg dest))
+     (else (displayln/err "*** WARNING " pkg " has local changes in " dest)))
+    (when interrupted? (delete-file (checkout-marker dest)))))
+
+(def (git-clone! pkg dest)
+  (displayln "... cloning " pkg)
+  ;; A clone that is interrupted must not look like a package. pkg-list skips
+  ;; hidden files.
+  (let (dir (path-directory dest))
+    (create-directory* dir)
+    (call-with-temporary-directory (path-expand ".gxpkg-" dir)
+      (lambda (temporary)
+        (run-process ["git" "clone" "-q" (git-clone-url pkg) temporary]
+                     directory: dir coprocess: void stdout-redirection: #f)
+        (rename-file temporary dest #f))))
+  (hash-put! +fetched+ pkg #t))
+
+;; The packages that this command has the current branches and tags of.
+(def +fetched+ (make-hash-table))
+
+;; Also forget branches that are gone, and learn of another default branch.
+(def (git-fetch! pkg dest)
+  (unless (hash-get +fetched+ pkg)
+    (displayln "... fetching " pkg)
+    (run-process ["git" "fetch" "-q" "--tags" "--force" "--prune" "origin"]
+                 directory: dest coprocess: void stdout-redirection: #f)
+    (git-line dest "remote" "set-head" "origin" "--auto")
+    (hash-put! +fetched+ pkg #t)))
+
+;; A locked commit needs the network only if it isn't here yet.
+(def (git-find-commit pkg dest ref commit)
+  (def (find name)
+    (git-line dest "rev-parse" "-q" "--verify" (string-append name "^{commit}")))
+  (cond
+   (commit
+    (or (find commit)
+        (begin
+          (git-fetch! pkg dest)
+          (find commit))
+        ;; no branch or tag has it anymore, but the server can still have it
+        (begin
+          (git-line dest "fetch" "-q" "origin" commit)
+          (find commit))
+        (error "The commit in gerbil.lock is no longer in the repository" pkg commit)))
+   (else
+    (git-fetch! pkg dest)
+    (or (if ref
+          (or (find (string-append "refs/tags/" ref))
+              (find (string-append "refs/remotes/origin/" ref))
+              (and (commit-prefix? ref) (find ref)))
+          (find "refs/remotes/origin/HEAD"))
+        (error "Cannot find the version of the package" pkg (or ref "default branch"))))))
 
 ;;; internal
 (def +pkg-plist+

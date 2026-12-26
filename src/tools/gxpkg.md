@@ -36,6 +36,16 @@ and `gerbil deps update` to update dependencies. The project's
 and the Gerbil releases it supports. For example, `gerbil: (from: "0.19" before: "1.0")`
 includes v0.19 and excludes v1.0. See [publishing a tagged release](../guide/package-manager.md#publish-a-package-release).
 
+`gerbil deps install` writes the exact commit of every package to `gerbil.lock`,
+and later installs use those commits. See
+[the lock file](../guide/package-manager.md#the-lock-file).
+
+| Option | Effect |
+| --- | --- |
+| `install --frozen` | Fail if `gerbil.lock` is missing or doesn't match `gerbil.pkg`, and never change it. For CI. |
+| `add -i`, `add --install` | Also install the project's dependencies. |
+| `--strict` | With `add -i`, `install` or `update`, fail when packages want different versions of a dependency. |
+
 ## build
 
 `gerbil build` builds the current project. Supply package names to

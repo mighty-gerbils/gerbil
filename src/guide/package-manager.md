@@ -25,6 +25,47 @@ Commit the package file with your code. On another machine, run
 `gerbil deps update` updates dependencies. `gerbil deps remove name` removes
 a declaration. Uninstalling an installed package is a separate operation.
 
+### The lock file
+
+`gerbil deps install` records the commit of each package, and of the packages
+that those need, in `gerbil.lock`. Commit this file too. Another machine then
+gets the same sources, even when a branch or a tag has moved since.
+
+| Command | Commits used |
+| --- | --- |
+| `gerbil deps install` | Those in `gerbil.lock`. After a change to `depend:`, new ones for what changed. |
+| `gerbil deps install --frozen` | Those in `gerbil.lock`. It is an error if the file is missing or out of date. Use this in CI. |
+| `gerbil deps update` | The newest ones for each dependency's branch or tag. |
+| `gerbil deps update name` | The newest one for `name`. The others stay. |
+| `gerbil deps update name@tag` | Those of `tag`, which is also recorded in `gerbil.pkg`. |
+
+A [linked](#work-on-a-dependency) package is used as it is. While one is
+linked, the lock file isn't changed, as others don't have your copy. Unlink it
+and run `gerbil deps install` to record new versions.
+
+A package whose files you changed under `.gerbil/pkg` causes a warning, and an
+error with `--frozen`. Deleted files are always an error. In both cases your
+changes stay as they are.
+
+### When packages want different versions
+
+A project has one version of each package, because all packages share the
+module namespace. A version in the project's own `gerbil.pkg` always wins.
+Otherwise the greatest version tag is used. A dependency without a tag accepts
+any version. Other tags and branches can't be compared, so the first one found
+is used. Only the versions in use count, not what a replaced version asked for.
+
+A package that doesn't get the version it asked for causes a warning, such as
+
+```text
+*** WARNING example.org/util: using v2 for example.org/b, but example.org/a wants v1
+```
+
+Everything is built from source against the version used, so that a real
+incompatibility usually shows as a build error or a failing test. Add
+`example.org/util@v1` to your project to choose another version, or use
+`--strict` to make each difference an error.
+
 ## The package manifest
 
 A `gerbil.pkg` file marks the root of a package. It contains a single

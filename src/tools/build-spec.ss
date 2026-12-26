@@ -16,6 +16,7 @@
     "gxensemble/dispatch"
     "gxensemble"
     "gxtest"
+    "gxpkg/lock"
     "gxpkg"
     "gxdoc"
     "gxtags"

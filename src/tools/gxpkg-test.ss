@@ -4,21 +4,18 @@
 (import :std/test
         :std/error
         :std/misc/ports
-        :std/io/tempfile
+        (only-in "./gxpkg/test-support" setup-packages! cleanup-packages! test-path)
         ./gxpkg)
 (export gxpkg-test test-setup! test-cleanup!)
 
-;; A package root of its own, so that nothing here touches ~/.gerbil.
-(def test-directory (make-temporary-file-name "gerbil-gxpkg-test-"))
-(def (test-path name) (path-expand name test-directory))
-
+;; gxpkg caches the root on first use, so all suites share one temporary path.
 (def (test-setup!)
+  (setup-packages!)
   (create-directory* (test-path "pkg/example.org/user/dep"))
-  (write-file-string (test-path "pkg/example.org/user/dep/file") "precious")
-  (setenv "GERBIL_PATH" test-directory))
+  (write-file-string (test-path "pkg/example.org/user/dep/file") "precious"))
 
 (def (test-cleanup!)
-  (clear-temporary-file! test-directory))
+  (cleanup-packages!))
 
 (def (invalid-name? thunk)
   (with-catch (lambda (e) (and (Error? e) (equal? (error-message e) "Invalid package name")))
@@ -115,6 +112,12 @@
                   (check (pkg-tag-incompatible? tag tag) => #f)
                   (check (pkg-tag-incompatible? tag "main") => #f))
                 ["gerbil-v0.19" "v1.2.3-rc1" "dev2"]))
+    (test-case "of two versions the greater is used, else the first"
+      (check (pkg-ref-choose #f "v1") => "v1")
+      (check (pkg-ref-choose "v1" #f) => "v1")
+      (check (pkg-ref-choose "v1" "v2") => "v2")
+      (check (pkg-ref-choose "v2" "v1") => "v2")
+      (check (pkg-ref-choose "stable" "v2") => "stable"))
     (test-case "package names stay in the package root"
       (check (valid-pkg-name? "github.com/user/repo") => #t)
       (check (valid-pkg-name? "repo") => #t)
