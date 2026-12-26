@@ -570,7 +570,8 @@ namespace: gxc
         ((!type-subtype? rator-type (optimizer-resolve-class stx 'procedure::t))
          (unchecked-procedure-call self stx))
         ((or (not rator-type) (!unspecified? rator-type) (!nullable? rator-type) (!union? rator-type)
-             (!parameter? rator-type) (eq? (!type-id rator-type) 't))
+             (!parameter? rator-type)
+             (!type-subtype? (optimizer-resolve-class stx 'procedure::t) rator-type))
          (xform-call% self stx))
         (else
          (raise-compile-error "illegal application; not a procedure" stx rator-type)))))
@@ -630,7 +631,7 @@ namespace: gxc
             {rator-type.check-arguments self stx #'(rand ...)})
           (unchecked-procedure-call self stx))
          ((or (not rator-type) (!nullable? rator-type) (!union? rator-type)
-              (memq (!type-id rator-type) '(t procedure)))
+              (!type-subtype? (optimizer-resolve-class stx 'procedure::t) rator-type))
          (xform-call% self stx))
         (else
          (raise-compile-error "illegal application; not a procedure" stx rator-type)))))))
