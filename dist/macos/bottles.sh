@@ -20,10 +20,8 @@ cons=ssh://gitea@git.cons.io:2222/mighty-gerbils/homebrew-gerbil.git
 github=git@github.com:mighty-gerbils/homebrew-gerbil.git
 file=Formula/$formula.rb
 
-# Where the bottles go: github or cons. On GitHub for now, because git.cons.io
-# gives its page against bots to Homebrew instead of the file. See
-# https://git.cons.io/mighty-gerbils/homebrew-gerbil/issues/1
-host=${BOTTLE_HOST:-github}
+# Where the bottles go: cons, or github if git.cons.io can't have them.
+host=${BOTTLE_HOST:-cons}
 [ -f "$file" ] || { echo "no $file here; run it in the tap" >&2; exit 1; }
 [ -z "$(git status --porcelain)" ] || { echo "commit your changes first" >&2; exit 1; }
 

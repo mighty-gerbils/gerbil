@@ -47,7 +47,9 @@ In a checkout of the tap, with the new formula committed:
 `publish` attaches the bottles to a release of the tap, writes their checksums
 into the formula and commits it. The `main` of the tap is protected: push the
 commit as a branch, open a pull request, and after its merge run `bottles.sh
-mirror gerbil-scheme` for the copy on GitHub. The bottles are for Apple Silicon and Intel with macOS 15 or later, and for Linux on x86-64.
+mirror gerbil-scheme` for the copy on GitHub. The bottles are
+for Apple Silicon and Intel with macOS 15 or later, and for Linux on x86-64 and
+ARM64.
 
 ### The formulae
 
@@ -62,6 +64,21 @@ Those `-with-ssl` have an OpenSSL of their own, whose version is at the top of
 `formulae.sh`. **We** have to follow its security releases: change the version
 there, write the formulae and make new bottles. Each formula has bottles of its
 own.
+
+### The compiler
+
+GCC, as on Linux. On an M3, a small benchmark ran about 20% faster with GCC 16 than
+with Apple's clang. Compiling isn't faster: all of v0.19 took half an hour with
+either, and a 50 kB module 12 seconds with GCC against 8 with clang. The exception
+is C code with `___SINGLE_HOST`, which takes clang many times as long as GCC.
+
+`gxc` uses the same compiler, so the packages depend on it. Two exceptions use clang:
+
+- Homebrew on Intel, because Homebrew has no bottle of GCC there and compiling GCC
+  takes hours.
+- MacPorts with the variant `+clang`.
+
+The Mac bottles of v0.19 were all built with clang.
 
 ### The subtree
 
@@ -96,6 +113,9 @@ sudo port -v install gerbil-scheme
 
 In that order `install` uses the build of `test`. The other way around MacPorts
 compiles everything twice.
+
+`.github/workflows/macports.yml` does this on GitHub's machines: push the files of
+this directory to a branch `macports/TAG` of the GitHub mirror of the tap.
 
 To have it in MacPorts itself, open a pull request with the directory
 `lang/gerbil-scheme` at <https://github.com/macports/macports-ports>.

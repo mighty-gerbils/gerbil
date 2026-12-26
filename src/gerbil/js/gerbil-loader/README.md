@@ -11,8 +11,8 @@ procedure. In the example below, the inner `await` yields the adder
 and the outer `await` yields its result.
 
 ```sh
-npm install gerbil-scheme
-npm install --save-dev gerbil-loader
+pnpm add gerbil-scheme
+pnpm add -D gerbil-loader
 ```
 
 ```scheme

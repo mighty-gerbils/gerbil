@@ -23,7 +23,7 @@ jobs:
         # A bottle of macOS 15 also installs on the later ones. The formulae
         # with their own OpenSSL are only for macOS. The Linux one is built on an
         # old Ubuntu, because it doesn't run with a glibc older than there.
-        os: ${{ fromJSON(endsWith(github.ref_name, '-with-ssl') && '["macos-15", "macos-15-intel"]' || '["macos-15", "macos-15-intel", "ubuntu-22.04"]') }}
+        os: ${{ fromJSON(endsWith(github.ref_name, '-with-ssl') && '["macos-15", "macos-15-intel"]' || '["macos-15", "macos-15-intel", "ubuntu-22.04", "ubuntu-22.04-arm"]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 350
     env:

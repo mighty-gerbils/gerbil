@@ -5,8 +5,8 @@ when you build, by the compiler in [gambit-scheme](https://www.npmjs.com/package
 so you don't need to install Gambit.
 
 ```sh
-npm install gambit-scheme
-npm install --save-dev gambit-loader
+pnpm add gambit-scheme
+pnpm add -D gambit-loader
 ```
 
 ```scheme

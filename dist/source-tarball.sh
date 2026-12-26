@@ -40,11 +40,20 @@ git -C src/gambit describe --tags "$pin" >/dev/null 2>&1 || {
     exit 1
 }
 
+# The headers hold the owner and modes of the files: root's, and not those of
+# whoever runs this, or each of us makes a tarball with a different checksum.
+umask 022
+if tar --version | grep -q GNU; then
+    owner="--owner=root:0 --group=root:0"
+else
+    owner="--uid 0 --gid 0 --uname root --gname root"
+fi
+
 stage=$(mktemp -d)
 new="$out/$name.tar.gz.$$"
 trap 'rm -rf "$stage" "$new"' EXIT
-git archive --prefix="$name/" -o "$stage/gerbil.tar" "$rev"
-git -C src/gambit archive --prefix="$name/src/gambit/" -o "$stage/gambit.tar" "$pin"
+git -c tar.umask=022 archive --prefix="$name/" -o "$stage/gerbil.tar" "$rev"
+git -C src/gambit -c tar.umask=022 archive --prefix="$name/src/gambit/" -o "$stage/gambit.tar" "$pin"
 tar -xf "$stage/gerbil.tar" -C "$stage"
 tar -xf "$stage/gambit.tar" -C "$stage"
 
@@ -64,7 +73,7 @@ test -f "$stage/$name/src/gambit/configure"
 # gives the same tarball again.
 when=$(TZ=UTC git show -s --date=format-local:%Y%m%d%H%M.%S --format=%cd "$rev^{commit}")
 find "$stage/$name" -exec env TZ=UTC touch -h -t "$when" {} +
-(cd "$stage" && find "$name" -print | LC_ALL=C sort | tar --no-recursion -cf source.tar -T -)
+(cd "$stage" && find "$name" -print | LC_ALL=C sort | tar $owner --no-recursion -cf source.tar -T -)
 # Into place when it is complete: something may be reading the last one.
 gzip -9n < "$stage/source.tar" > "$new"
 mv "$new" "$out/$name.tar.gz"

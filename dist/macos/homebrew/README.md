@@ -18,6 +18,13 @@ brew tap --custom-remote mighty-gerbils/gerbil https://git.cons.io/mighty-gerbil
 Use the full name of the formula: `brew install gerbil-scheme` can install the
 one of homebrew-core instead, which may be a release behind.
 
+If you installed it with `--HEAD` before, Homebrew takes that for the newest one
+and doesn't upgrade it. Remove it first, with all older versions:
+
+```sh
+brew uninstall --force mighty-gerbils/gerbil/gerbil-scheme
+```
+
 ## With your OpenSSL, or with ours
 
 There are two packages for a Mac, and you can have one of them at a time:

@@ -7,8 +7,9 @@ To build Gerbil on your own machine instead, see the
 | For | Where |
 |---|---|
 | Linux packages (deb, rpm, apk, Arch) and container images | [container](container/README.md) |
-| macOS, with Homebrew | [macos](macos/README.md) |
+| macOS and Linux with Homebrew, and MacPorts | [macos](macos/README.md) |
 | Guix | [guix](guix/README.md) |
+| npm, for browsers and Node.js | [npm](npm/README.md) |
 | Everything else: the source tarball | `source-tarball.sh` |
 
 Everything starts from the source tarball. It has Gerbil, the Gambit that it

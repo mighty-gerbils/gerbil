@@ -1,0 +1,79 @@
+# The MacPorts port, tested with the MacPorts that people have: its own packages
+# are only for the usual prefix. The source of this branch is dist/macos/macports of
+# https://git.cons.io/mighty-gerbils/gerbil; GitHub only runs it.
+name: macports
+
+on:
+  push:
+    branches:
+      - "macports/*"
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash -xeuo pipefail {0}
+
+env:
+  MACPORTS: 2.12.7
+
+jobs:
+  port:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {os: macos-15, variant: ""}
+          - {os: macos-15, variant: "+clang"}
+          - {os: macos-15-intel, variant: ""}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v6
+
+      # Homebrew's libraries and programs mustn't get into the build.
+      - name: Install MacPorts
+        run: |
+          curl -fsSLO "https://github.com/macports/macports-base/releases/download/v$MACPORTS/MacPorts-$MACPORTS-15-Sequoia.pkg"
+          sudo installer -pkg "MacPorts-$MACPORTS-15-Sequoia.pkg" -target /
+          echo "PATH=/opt/local/bin:/opt/local/sbin:/usr/bin:/bin:/usr/sbin:/sbin" >> "$GITHUB_ENV"
+
+      # The tarball of the tag, which has its own checksum: the release may not be
+      # public yet.
+      - name: Make the source tarball and set up the port
+        run: |
+          tag=${GITHUB_REF_NAME#macports/}
+          git clone --branch "$tag" https://git.cons.io/mighty-gerbils/gerbil.git "$RUNNER_TEMP/gerbil"
+          git -C "$RUNNER_TEMP/gerbil" submodule update --init
+          "$RUNNER_TEMP/gerbil/dist/source-tarball.sh" -o "$RUNNER_TEMP" "$tag"
+          file="$RUNNER_TEMP/gerbil-$tag.tar.gz"
+          ports=/opt/local/var/gerbil-ports
+          sudo mkdir -p $ports /opt/local/var/macports/distfiles/gerbil-scheme
+          sudo cp "$file" /opt/local/var/macports/distfiles/gerbil-scheme/
+          sed -i '' -E \
+            -e "s/(rmd160  )[0-9a-f]+/\1$(openssl dgst -rmd160 "$file" | awk '{print $NF}')/" \
+            -e "s/(sha256  )[0-9a-f]+/\1$(shasum -a 256 "$file" | cut -d' ' -f1)/" \
+            -e "s/(size    )[0-9]+/\1$(stat -f %z "$file")/" lang/gerbil-scheme/Portfile
+          grep -A2 '^checksums' lang/gerbil-scheme/Portfile
+          sudo cp -R lang $ports/
+          (cd $ports && sudo portindex)
+          echo "file://$ports [nosync]" | cat - /opt/local/etc/macports/sources.conf > sources.conf
+          sudo cp sources.conf /opt/local/etc/macports/sources.conf
+          sudo port -q sync
+          port lint --nitpick gerbil-scheme
+
+      - run: sudo port -v -N test gerbil-scheme ${{ matrix.variant }}
+
+      - run: sudo port -v -N install gerbil-scheme ${{ matrix.variant }}
+
+      - name: Compile programs with the installed one
+        run: |
+          mkdir "$RUNNER_TEMP/try" && cd "$RUNNER_TEMP/try"
+          export GERBIL_PATH=$PWD/.gerbil
+          echo '(import :std/crypto/digest) (export main) (def (main . args) (displayln "hello " (u8vector-length (sha256 (string->utf8 "x")))))' > hello.ss
+          time gxc -exe -o hello hello.ss
+          test "$(./hello)" = "hello 32"
+          echo '(display "hello") (newline)' > js.scm
+          /opt/local/libexec/gerbil-scheme/v*/bin/gsc -target js -exe -o js.js js.scm
+          test -s js.js
