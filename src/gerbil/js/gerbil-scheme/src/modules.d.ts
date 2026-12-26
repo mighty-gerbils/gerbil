@@ -23,3 +23,6 @@ export function modulesSource(compiled: CompiledCode): string;
 
 /** Turn the output of gxc and gsc into the source of a JavaScript module. */
 export function toModules(compiled: CompiledCode): string;
+
+/** The phase of a module's code, by its path: 0 for the code that runs, more for macros. */
+export function phaseOf(path: string): number;

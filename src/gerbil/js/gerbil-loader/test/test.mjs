@@ -91,6 +91,22 @@ await test('struct', [7, true, false], async () => {
 });
 await test('error', /PAIR|NUMBER|Argument/, () => basic.add1('x'));
 
+// the code for macros, basic~1, and the types for the expander, basic~0~types, which run in
+// phase 1 too, aren't in what the loader gives the bundler
+await test('without the code for macros', [true, false, false], async () => {
+  const { code } = await webpack('basic.ss');
+  return [code.includes('"basic~0"'), code.includes('"basic~1"'), code.includes('~0~types')];
+});
+await test('a bundle without the types', [false, 13], async () => {
+  const { rolldown } = await import('rolldown');
+  write('bundle.mjs', "import { fib } from './basic.ss'; export const n = await fib(7);\n");
+  const build = await rolldown({ input: path.join(tmp, 'bundle.mjs'), plugins: [plugin()],
+                                 external: [/^gerbil-scheme/] });
+  const { output } = await build.write({ file: path.join(tmp, 'bundle.out.mjs'), format: 'es' });
+  return [output.some((chunk) => chunk.code?.includes('~0~types')),
+          (await import(path.join(tmp, 'bundle.out.mjs'))).n];
+});
+
 // a package, with modules that import each other in both ways, and macros
 write('app/gerbil.pkg', '(package: my/app)\n');
 write('app/main.ss', `

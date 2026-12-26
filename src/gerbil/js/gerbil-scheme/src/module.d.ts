@@ -1,2 +1,2 @@
 export { toModule } from 'gambit-scheme/module';
-export { modulesSource, toModules } from './modules.js';
+export { modulesSource, phaseOf, toModules } from './modules.js';

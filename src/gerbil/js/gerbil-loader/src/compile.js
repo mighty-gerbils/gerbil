@@ -3,7 +3,7 @@
 import fs from 'fs';
 import path from 'path';
 import { createGerbil } from 'gerbil-scheme';
-import { modulesSource } from 'gerbil-scheme/module';
+import { modulesSource, phaseOf } from 'gerbil-scheme/module';
 
 let gerbil;                             // a promise; all the files share this compiler
 let output = '';                        // the messages of the compiler
@@ -17,8 +17,9 @@ export const loadPathOption = (option) =>
   (option ?? (process.env.GERBIL_LOADPATH ?? '').split(path.delimiter))
     .filter((dir) => dir).map((dir) => path.resolve(dir));
 
-// is this the code of a later phase, for macros? JavaScript only needs the rest
-const isForMacros = (modulePath) => /~[1-9]\d*$/.test(modulePath);
+// is this the code of a later phase, for macros, such as foo~1 or the types foo~0~types?
+// JavaScript only needs the rest
+const isForMacros = (modulePath) => phaseOf(modulePath) > 0;
 
 const withoutMacros = (code) =>
   Object.fromEntries(Object.entries(code).filter(([name]) => !isForMacros(name)));

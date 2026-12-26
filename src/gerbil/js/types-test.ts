@@ -6,7 +6,7 @@ import plugin from './gambit/gambit-loader/dist/vite.js';
 import { createGerbil, type Gerbil } from './gerbil-scheme/dist/index.js';
 import { createGerbil as createRuntime } from './gerbil-scheme/dist/runtime.js';
 import { addExpander } from './gerbil-scheme/dist/expander.js';
-import { toModules } from './gerbil-scheme/dist/module.js';
+import { phaseOf, toModules } from './gerbil-scheme/dist/module.js';
 import { gerbil as shared } from './gerbil-scheme/dist/shared.js';
 import gerbilLoader from './gerbil-loader/dist/index.js';
 import gerbilPlugin from './gerbil-loader/dist/vite.js';
@@ -22,6 +22,7 @@ gerbilLoader.call({}, '');
 gerbilPlugin().name.length;
 const fib = (await shared.import({ files: {}, modules: {}, id: 'a', exports: {} })).fib;
 (await gerbil.compileFile('a.ss')).sources;
+const phase: number = phaseOf('a~0~types');
 plugin({ gsc: 'gsc' }).name.length;
 loader.call({}, '');
 // @ts-expect-error

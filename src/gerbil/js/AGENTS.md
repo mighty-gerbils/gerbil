@@ -42,7 +42,8 @@ Don't reopen these without asking.
 - `gerbil.compile` gives `{ id, exports, files, modules }`. `files` are the `.ssi` and `.ssxi`
   files by path, and `modules` the functions. `gerbil.load` writes the files to `/gerbil/lib`
   and adds the functions as `<path>.o1`; then `(import :x)` runs them when needed.
-- Code with a suffix `~1` to `~9` is for macros, and isn't needed at run time.
+- Code with a suffix `~1` to `~9` is for macros, and isn't needed at run time. Neither are the
+  types for the expander, `~0~types`, which run in phase 1 (`phaseOf` in `gerbil-scheme/src/modules.js`).
 - Scheme lists become arrays, and arrays become vectors.
 - A module that isn't in `/gerbil/lib` can come from the option `library` of `createGerbil`, an
   asynchronous function. `__find-library-module` in `runtime/loader.ss` and

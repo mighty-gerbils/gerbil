@@ -124,6 +124,12 @@ await test('library without the expander', 'YWJj', async () => {
     '(load-module "std/encoding/base64") (std/encoding/base64#u8vector->base64-string (string->utf8 "abc"))');
 });
 await test('runtime error', Error, () => runtime.eval('(car 1)'));
+// the types of a module are for the expander, as its macros: in <path>.macros.js only
+await test('types with the macros', [false, true], async () => [
+  'std/encoding/base64~0~types' in (await import('gerbil-scheme/std/encoding/base64')).default.modules,
+  'std/encoding/base64~0~types' in
+    (await import('gerbil-scheme/std/encoding/base64.macros')).default.modules
+]);
 
 // A load or a fetch that failed is done again, and fetches at the same time ask once
 const base64 = async () => (await import('gerbil-scheme/std/encoding/base64')).default;

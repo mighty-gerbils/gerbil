@@ -6,17 +6,13 @@ import fs from 'fs';
 import path from 'path';
 import { functionSource, toModule } from '../gambit/gambit-scheme/dist/module.js';
 import { minify } from '../gambit/gambit-scheme/minify.mjs';
+import { phaseOf } from './src/modules.js';
 
 const isTest = (id) => /-test$/.test(id);
 
-// The phase of a compiled file: <id>.js has none, <id>~<phase>.js, <id>~<phase>~types.js and,
-// for a module inside another, <id>~<name>~<phase>.js have the number after a ~.
-// A pattern with an optional (?:~.*?)? before (?:~(\d+))? lets the first take the ~1
-// and leaves the phase undefined, so macro code was taken for runtime code.
-export const phaseOf = (name) => {
-  const phase = name.split('~').slice(1).filter((part) => /^\d+$/.test(part)).pop();
-  return phase === undefined ? 0 : Number(phase);
-};
+// The phase of a compiled file, from its path (src/modules.js). Matching it with a pattern such
+// as (?:~.*?)?(?:~(\d+))? doesn't work: the first part takes the ~1 and leaves the phase
+// undefined, so macro code was taken for runtime code.
 
 // the compiled modules: id -> { ssi, ssxi, code: phase -> path }
 function findModules(lib) {
