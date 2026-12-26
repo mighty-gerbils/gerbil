@@ -71,7 +71,11 @@ export async function start(name, program, createFs,
   const { fs, buffer } = createFs(disk);
   redirectOutput(fs, [null, stdout, stderr]);
   const host = createHost(name, env, fs);
-  const later = globalThis.setImmediate ?? ((callback) => setTimeout(callback));
+  // The runtime calls setImmediate only to let the JavaScript VM handle its events, in
+  // @defer@ of _univlib.scm. Where there is no setImmediate, as in a browser, @defer@ posts
+  // to a MessageChannel instead, not setTimeout, which waits 4 ms once calls nest and a
+  // second or more in a background tab.
+  const later = globalThis.setImmediate;
   const { evaluate, load, RTS, ...others } = await new Promise((resolve, reject) => {
     program(fs, buffer, host.process, (name) => host[name], later, '/' + name, resolve,
             (message) => reject(new Error(message)));
