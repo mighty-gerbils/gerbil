@@ -812,6 +812,41 @@
               (check (string-contains diagnostic "interface method declaration") ? true)))
           [["-O0"] ["-O1"]])))
 
+    (test-case "conditional verification follows reachable arms at both optimization levels"
+      (call-with-test-compiler "conditional"
+        (lambda (dir write-source! compile!)
+          (write-source! "branches.ss"
+            '((export probe)
+              (def (probe tick!) => :fixnum
+                (let (prefix (and #f (char->integer #f)))
+                  (when prefix (integer->char prefix)))
+                (if (and (tick!) #f)
+                  (char->integer #f)
+                  (if (not #f) 42 "unreachable")))))
+          (write-source! "possible.ss"
+            '((def (probe x) (if x (char->integer #f) 0))))
+          (write-source! "mutable.ss"
+            '((def (probe x)
+                (let (flag #f)
+                  (set! flag x)
+                  (if flag (char->integer #f) 0)))))
+          (write-source! "invalid-test.ss"
+            '((def (probe) (if (and (char->integer #f) #f) 1 0))))
+          (for-each
+           (lambda (level)
+             (check (compile! "branches.ss" #t level) => "")
+             (invoke "gxi"
+               ["-e" (object->string `(add-load-path! ,dir)) "-e" "(import :test/branches)"
+                "-e" "(let (n 0)
+                         (def (tick!) (set! n (+ n 1)) #t)
+                         (unless (and (= (probe tick!) 42) (= n 1)) (error \"bad branch\")))"])
+             (for-each
+              (lambda (name)
+                (check (string-contains (compile! name #f level "-S") "signature type mismatch")
+                       ? integer?))
+              '("possible.ss" "mutable.ss" "invalid-test.ss")))
+           '("-O0" "-O1")))))
+
     (test-case "-no-fast-call and GERBIL_BUILD_NO_FAST_CALL keep cross-module calls checked"
       (call-with-test-compiler "fast-call"
         (lambda (dir write-source! compile!)

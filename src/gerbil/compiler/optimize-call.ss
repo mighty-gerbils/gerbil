@@ -59,7 +59,7 @@ namespace: gxc
   (%#letrec-values    verify-let-values%)
   (%#letrec*-values   verify-let-values%)
   (%#call             verify-call%)
-  (%#if               apply-path-type-if%)
+  (%#if               verify-if%)
   (%#set!             apply-body-setq%))
 
 ;; Ordinary single bindings capture the result whole. Only a destructuring
@@ -2566,13 +2566,14 @@ namespace: gxc
 ;; A projection established on one exit (for example a tuple returned
 ;; from a loop) must be checked on that path, before joining the exits.
 (def (contextual-result-if% (self :- ::contextual-result) stx)
-  (def (branch expr)
-    (or (expression-type? expr self.expected) (compile-e self expr)))
+  (def (branch expr path)
+    (or (not path)
+        (parameterize ((current-compile-path-type path))
+          (or (expression-type? expr self.expected) (compile-e self expr)))))
   (ast-case stx ()
     ((_ test yes no)
-     (let-values (((then else) (expression-path-types #'test)))
-       (and (parameterize ((current-compile-path-type then)) (branch #'yes))
-            (parameterize ((current-compile-path-type else)) (branch #'no)))))))
+     (let-values (((then else) (split-expression-paths #'test)))
+       (and (branch #'yes then) (branch #'no else))))))
 
 ;; Neither a receiver nor a predicate assumption changes the returned value.
 ;; Stop at other annotations that may impose their own contract.
@@ -2675,14 +2676,14 @@ namespace: gxc
 	(compile-e self #'K)
 	(compile-e self #'E)))
       ((_ (%#call (%#ref -not) expr) K E)
-      (runtime-identifier=? #'-not 'not)
+      (and (runtime-identifier=? #'-not 'not) (not (mutable-binding? #'-not)))
       (optimize-if%
        self
        (xform-wrap-source
 	#'(%#if expr E K)
 	stx)))
       ((_ test K E)
-       (let-values (((true-path false-path) (expression-path-types #'test)))
+       (let-values (((true-path false-path) (split-expression-paths #'test)))
          (let ((test (compile-e self #'test))
                (K (delay (parameterize ((current-compile-path-type true-path))
                            (compile-e self #'K))))
@@ -2690,6 +2691,9 @@ namespace: gxc
                            (compile-e self #'E)))))
            (ast-case test (%#quote)
              ((%#quote val) (if (stx-e #'val) (force K) (force E)))
+             ;; A compound test can have a known outcome and still have effects.
+             (_ (not true-path) (xform-wrap-source ['%#begin test (force E)] stx))
+             (_ (not false-path) (xform-wrap-source ['%#begin test (force K)] stx))
              (_ (guarded-value test K) (force K))
              (_ (xform-wrap-source ['%#if test (force K) (force E)] stx)))))))))
 

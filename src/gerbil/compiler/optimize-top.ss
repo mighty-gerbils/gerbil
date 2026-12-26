@@ -573,17 +573,25 @@ namespace: gxc
                (parameterize ((current-compile-path-type path))
                  (expression-normal-path (car rest))))))))))
 
-;; Analyze each branch under its own refinement of the incoming path and restore
-;; the outer assumptions afterwards.
+;; Collect both arms while types are still changing. Verification can use the
+;; settled facts to skip unreachable arms, but must always check the test.
 (def (apply-path-type-if% self stx)
+  (visit-conditional self stx expression-path-types))
+
+(def (verify-if% self stx)
+  (visit-conditional self stx split-expression-paths))
+
+(def (visit-conditional self stx paths)
   (ast-case stx ()
     ((_ test K E)
-     (let-values (((true-path false-path) (expression-path-types #'test)))
+     (let-values (((true-path false-path) (paths #'test)))
        (compile-e self #'test)
-       (parameterize ((current-compile-path-type true-path))
-         (compile-e self #'K))
-       (parameterize ((current-compile-path-type false-path))
-         (compile-e self #'E))))))
+       (when true-path
+         (parameterize ((current-compile-path-type true-path))
+           (compile-e self #'K)))
+       (when false-path
+         (parameterize ((current-compile-path-type false-path))
+           (compile-e self #'E)))))))
 
 ;; Only a fixed implementation can promise a postcondition. The unchecked
 ;; entry shares the declaration of its checked sibling. Fn variables hold
@@ -669,7 +677,7 @@ namespace: gxc
 
 ;; Facts apply only to stable bindings, including when a branch creates a closure.
 (def (expression-path-types test)
-  ;; Source visitors still inspect unreachable arms under the incoming facts.
+  ;; Syntax-preserving visitors need a context even for unreachable arms.
   (let-values (((yes no) (split-expression-paths test)))
     (values (or yes (current-compile-path-type))
             (or no (current-compile-path-type)))))
@@ -693,12 +701,14 @@ namespace: gxc
        (values false-path true-path)))
     ((%#ref obj)
      (not (mutable-binding? #'obj))
-     (let (type (optimizer-resolve-type (identifier-symbol #'obj)))
-       (if (!nullable? type)
-         (values (cons (cons (identifier-symbol #'obj) (!nullable-base type)) path)
-                 (cons (cons (identifier-symbol #'obj)
-                             (optimizer-resolve-class test 'false::t)) path))
-         (values path path))))
+     (let* ((name (identifier-symbol #'obj))
+            (type (optimizer-resolve-type name)))
+       (cond
+        ((!nullable? type)
+         (values (cons (cons name (!nullable-base type)) path)
+                 (cons (cons name (optimizer-resolve-class test 'false::t)) path)))
+        ((and (!class? type) (eq? (!type-id type) 'false)) (values #f path))
+        (else (values path path)))))
     ((%#call (%#ref pred) arg ...)
      (predicate-paths #'pred #'(arg ...) path
        (lambda (expr)
@@ -2165,16 +2175,15 @@ namespace: gxc
 (def (expression-type-if stx type-of)
   (ast-case stx ()
     ((_ test K E)
-     (let (path (expression-normal-path #'test))
-       (if path
-         (parameterize ((current-compile-path-type path))
-           (let-values (((true-path false-path) (expression-path-types #'test)))
-             (greatest-common-type stx
-               (parameterize ((current-compile-path-type true-path))
-                 (type-of #'K))
-               (parameterize ((current-compile-path-type false-path))
-                 (type-of #'E)))))
-         (make-!abort))))))
+     (let-values (((yes no) (expression-flow-split #'test (expression-normal-path #'test))))
+       (cond
+        ((and yes no)
+         (greatest-common-type stx
+           (parameterize ((current-compile-path-type yes)) (type-of #'K))
+           (parameterize ((current-compile-path-type no)) (type-of #'E))))
+        (yes (parameterize ((current-compile-path-type yes)) (type-of #'K)))
+        (no (parameterize ((current-compile-path-type no)) (type-of #'E)))
+        (else (make-!abort)))))))
 
 (def (greatest-common-type stx type-a type-b)
   (def (common-e left right)
