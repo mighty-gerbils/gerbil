@@ -7,6 +7,15 @@ import { modulesSource } from 'gerbil-scheme/module';
 
 let gerbil;                             // a promise; all the files share this compiler
 let output = '';                        // the messages of the compiler
+const loadPath = new Set();             // the directories that are on its load path
+
+/**
+ * The directories of packages to import from, such as the checkout of :clan/xlsx: the
+ * option, or else GERBIL_LOADPATH, separated by colons.
+ */
+export const loadPathOption = (option) =>
+  (option ?? (process.env.GERBIL_LOADPATH ?? '').split(path.delimiter))
+    .filter((dir) => dir).map((dir) => path.resolve(dir));
 
 // is this the code of a later phase, for macros? JavaScript only needs the rest
 const isForMacros = (modulePath) => /~[1-9]\d*$/.test(modulePath);
@@ -73,11 +82,15 @@ export { ${exports.join(', ')} };
 `;
 }
 
-async function compileFile(file) {
+async function compileFile(file, dirs) {
   const log = (text) => { output += text; };
   gerbil ??= createGerbil({ disk: fs, stdout: log, stderr: log });
   output = '';
   try {
+    for (const dir of dirs.filter((dir) => !loadPath.has(dir))) {
+      await (await gerbil).eval(`(add-load-path! ${JSON.stringify(dir)})`);
+      loadPath.add(dir);
+    }
     const compiled = await (await gerbil).compileFile(file);
     return {
       code: moduleCode(file, compiled),
@@ -93,11 +106,13 @@ let last = Promise.resolve();
 /**
  * Compile one file after the other, so that each gets its own messages.
  * @param {string} file its path
+ * @param {{loadPath?: string[]}} [options] loadPath: see loadPathOption
  * @returns {Promise<{code: string, dependencies: string[]}>} the source of the JavaScript
  *   module, and the other files that it depends on, such as those with its macros
  */
-export function compile(file) {
-  const result = last.then(() => compileFile(file));
+export function compile(file, options = {}) {
+  const dirs = loadPathOption(options.loadPath);
+  const result = last.then(() => compileFile(file, dirs));
   last = result.catch(() => {});
   return result;
 }

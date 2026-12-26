@@ -51,6 +51,18 @@ export default {
 };
 ```
 
+## Packages
+
+To import packages that aren't built, such as a checkout of `:clan/xlsx`, give their
+directories, the ones with `gerbil.pkg`:
+
+```js
+gerbil({ loadPath: ['../gerbil-xlsx', '../gerbil-zip'] })   // vite and rollup
+{ loader: 'gerbil-loader', options: { loadPath: ['../gerbil-xlsx'] } }   // webpack
+```
+
+Without the option, the loader takes `GERBIL_LOADPATH`, separated by colons.
+
 ## What you get
 
 - **Functions** return promises. You can give them JavaScript functions as callbacks.
