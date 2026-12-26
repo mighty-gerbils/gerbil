@@ -9,7 +9,7 @@ version                 0.19
 revision                0
 categories              lang scheme
 license                 {LGPL-2.1+ Apache-2}
-maintainers             nomaintainer
+maintainers             {@drewc} openmaintainer
 description             Opinionated dialect of Scheme designed for systems programming
 long_description        Gerbil is a dialect of Scheme with a state of the art macro \
                         and module system on top of the Gambit runtime. It compiles \

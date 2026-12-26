@@ -13,6 +13,10 @@ alpine_jobs = $(or $(GERBIL_BUILD_CORES),$(patsubst -j%,%,$(filter -j%,$(MAKEFLA
 alpine-image:
 	sh dist/container/alpine-build/build.sh "$(docker)" "$(alpine_base)" "$(alpine_image)" "$(alpine_jobs)"
 
+# everything of a release, up to a draft on the release page: dist/README.md
+release:
+	$(MAKE) -C dist release
+
 install:
 	DESTDIR="$(DESTDIR)" ./install.sh
 
@@ -104,4 +108,4 @@ real-clean:
 	rm -rf bootstrap
 	cd src/gambit && make real-clean
 
-.PHONY: all build alpine-image install boot stage0 stage1 stdlib tools rebootstrap repl bash check doc doc-pages doc-index doc-check doc-examples doc-app stdlib-clean tools-clean mostly-clean boot-clean clean real-clean
+.PHONY: all build alpine-image release install boot stage0 stage1 stdlib tools rebootstrap repl bash check doc doc-pages doc-index doc-check doc-examples doc-app stdlib-clean tools-clean mostly-clean boot-clean clean real-clean

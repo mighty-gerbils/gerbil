@@ -117,8 +117,18 @@ compiles everything twice.
 `.github/workflows/macports.yml` does this on GitHub's machines: push the files of
 this directory to a branch `macports/TAG` of the GitHub mirror of the tap.
 
-To have it in MacPorts itself, open a pull request with the directory
-`lang/gerbil-scheme` at <https://github.com/macports/macports-ports>.
+MacPorts takes ports only as pull requests on GitHub. The port here is the one to
+edit, and `port.sh` copies it to the fork that the pull request comes from:
+
+```sh
+dist/macos/release.sh v0.19.1 gerbil-v0.19.1.tar.gz    # the version and checksums
+# commit it, and then
+dist/macos/port.sh submit
+```
+
+It stops if somebody at MacPorts changed their copy, or that of the open pull
+request. `port.sh diff` shows what: take
+it over here, and use `submit -f`.
 
 ## Others
 

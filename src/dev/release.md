@@ -65,6 +65,16 @@ Review the release-only change and commit `MANIFEST` with the release
 stamp. Once that change has landed, identify the exact release commit.
 Tag that commit and verify the tag before building artifacts.
 
+## Build and upload everything
+
+```sh
+make release tag=v0.19.1 notes=/tmp/notes.md
+```
+
+does what the next two sections describe, for all of [dist](../../dist/README.md#a-release),
+and uploads the files to a draft release. It needs the tag on git.cons.io, and
+`fj` and `gh` signed in. The sections are for doing a part by hand.
+
 ## Package the sources
 
 A Git archive of the main repository alone omits the contents of

@@ -17,15 +17,19 @@ endif
 
 jobs             ?= $(or $(GERBIL_BUILD_CORES),1)
 build_args       ?=
-configure_args   ?=
+# C is the default target of gxc; this adds JavaScript.
+configure_args   ?= --enable-targets=js
 package_revision ?= 1
 registry         ?= localhost/gerbil
+image_distros    ?= debian alpine
+publish_to       ?=
 
 source := out/source/gerbil-$(tag).tar.gz
 image   = $(registry)/$*:$(tag)
 
 .PHONY: help list images packages push source clean FORCE
-.PHONY: $(distros) $(foreach d,$(distros),$d-package $d-push $d-shell)
+.PHONY: $(distros) $(foreach d,$(distros),$d-package $d-push $d-shell $d-archive)
+.PHONY: archives publish
 
 help:
 	@echo 'Images and packages of Gerbil, built in containers'
@@ -34,9 +38,12 @@ help:
 	@echo '  make DISTRO-package    build and check a package, into out/DISTRO'
 	@echo '  make DISTRO-shell      a shell in the image'
 	@echo '  make DISTRO-push       push the image to registry'
+	@echo '  make DISTRO-archive    the image as a file, into out/images'
 	@echo '  make images            the images of all distributions'
 	@echo '  make packages          the packages of all distributions'
 	@echo '  make push              push the images of all distributions'
+	@echo '  make publish           publish images to Docker Hub, GitHub, Quay or any'
+	@echo '                         other registry; it asks where, and for the logins'
 	@echo '  make source            only the source tarball, into out/source'
 	@echo '  make list              the distributions and their base images'
 	@echo '  make clean             remove out; the images stay'
@@ -50,9 +57,11 @@ help:
 	@echo '  tarball=    build this source tarball, not a commit'
 	@echo '  jobs=$(jobs)    parallel compilations in a build'
 	@echo '  build_args=    more options of $(docker) build, such as --memory=8g'
-	@echo '  configure_args=    more options of configure'
+	@echo '  configure_args=$(configure_args)    more options of configure'
 	@echo '  package_revision=$(package_revision)    count the packages of one version'
 	@echo '  registry=$(registry)    the prefix of the images'
+	@echo '  image_distros=$(image_distros)    what publish builds'
+	@echo '  publish_to=    names to publish to, without questions, such as ghcr.io/me/gerbil'
 	@echo '  DISTRO_base=    another base image; see distros.mk'
 
 list:
@@ -103,6 +112,19 @@ $(distros:%=%-shell): %-shell: %
 
 $(distros:%=%-push): %-push: %
 	$(docker) push $(image)
+
+# DISTRO-ARCH.tar.gz, with the names that publish.sh wants, whatever registry is
+$(distros:%=%-archive): %-archive: $(source)
+	$(build) --target gerbil -t localhost/gerbil/$*:$(tag) .
+	mkdir -p out/images/$(tag)
+	arch=$$($(docker) image inspect --format '{{.Architecture}}' localhost/gerbil/$*:$(tag)) && \
+	$(docker) save localhost/gerbil/$*:$(tag) > out/images/$(tag)/$*-$$arch.tar && \
+	gzip -f out/images/$(tag)/$*-$$arch.tar
+
+archives: $(image_distros:%=%-archive)
+
+publish: archives
+	docker=$(docker) sh publish.sh $(tag) out/images/$(tag) $(publish_to)
 
 clean:
 	rm -rf out

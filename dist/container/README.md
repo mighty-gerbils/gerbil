@@ -44,7 +44,9 @@ To limit it with Podman: `build_args="--memory=8g --memory-swap=16g"`.
 
 `configure` looks at the memory, and with more than 8 GB it makes larger C
 functions on x86-64. To get the same on every machine, set it:
-`configure_args=--enable-c-entries=32`.
+`configure_args="--enable-targets=js --enable-c-entries=32"`. The default is
+`--enable-targets=js`, which adds the JavaScript target to C; keep it when you
+give others.
 
 ## The packages
 
@@ -80,7 +82,33 @@ has the static libraries, for `gxc -static`.
 podman run --rm -it localhost/gerbil/debian:v0.19
 ```
 
-To publish them, name the registry: `make debian-push registry=docker.io/gerbil`.
+### Publishing them
+
+```sh
+make -C dist/container publish
+```
+
+builds the images of `image_distros` for this machine's architecture, and asks
+where they should go: Docker Hub, GitHub, Quay and any other registry. Each one is
+optional, and you can change the name, so it works for your own account too. It asks
+for the login, with a token that isn't shown or saved, and lists every tag before
+it publishes anything. In a script, name them, and sign in beforehand:
+
+```sh
+make -C dist/container publish publish_to="ghcr.io/me/gerbil registry.example.org/gerbil"
+```
+
+One image name has all distributions, in its tags. For v0.19.1:
+
+| Tag | What it is |
+|---|---|
+| `0.19.1`, `latest` | Debian |
+| `0.19.1-alpine`, `alpine` | Alpine; the same for the others |
+| `0.19.1-alpine-arm64` | only that architecture |
+
+`latest=no` leaves out the ones without a version, for a fix of an older release.
+For a release, `make -C dist images-publish` publishes images of both architectures,
+which GitHub built: see [the release](../README.md#a-release).
 
 ## Files
 
@@ -92,6 +120,8 @@ To publish them, name the registry: `make debian-push registry=docker.io/gerbil`
 | [install.sh](install.sh) | installs packages with the package manager of the distribution |
 | [package.sh](package.sh) | writes the package, with [nFPM](https://nfpm.goreleaser.com/) |
 | [check.sh](check.sh) | checks an installed Gerbil |
+| [publish.sh](publish.sh) | publishes images to registries |
+| [github.sh](github.sh) | builds the packages and images of a tag on GitHub |
 | [alpine-build](alpine-build/) | another image: `make alpine-image` in the root of the sources |
 
 `make alpine-image` doesn't use the tarball. It takes the modules that you already
