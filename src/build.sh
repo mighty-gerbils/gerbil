@@ -320,7 +320,10 @@ build_stage1 () {
     "${GERBIL_STAGE0}/bin/boot-gxi" ./build/build-builtin-ssxi.ss || die
   # With env, because an assignment before a shell function stays set after the
   # call in the sh of macOS, and the rest would build with the bootstrap compiler.
-  core_compile env GERBIL_LOADPATH="${GERBIL_STAGE0}/lib" "${GERBIL_STAGE0}/bin/boot-gxi" ./build/build1.ss || die
+  # Forward DYLD_* as explicit arguments so macOS SIP does not strip them across env.
+  core_compile env GERBIL_LOADPATH="${GERBIL_STAGE0}/lib" \
+    DYLD_LIBRARY_PATH="${DYLD_LIBRARY_PATH}" DYLD_FALLBACK_LIBRARY_PATH="${DYLD_FALLBACK_LIBRARY_PATH}" \
+    "${GERBIL_STAGE0}/bin/boot-gxi" ./build/build1.ss || die
 
   build_stage1_bach
 }
@@ -335,7 +338,9 @@ build_stage1_bach () {
 
   feedback_mid "compiling gerbil bach"
   # Compile main against the runtime and compiler that will be linked into it.
-  core_compile env GERBIL_STAGE0="${GERBIL_BUILD_PREFIX}" "${GERBIL_STAGE0}/bin/boot-gxi" ./build/build-bach.ss || die
+  core_compile env GERBIL_STAGE0="${GERBIL_BUILD_PREFIX}" \
+    DYLD_LIBRARY_PATH="${DYLD_LIBRARY_PATH}" DYLD_FALLBACK_LIBRARY_PATH="${DYLD_FALLBACK_LIBRARY_PATH}" \
+    "${GERBIL_STAGE0}/bin/boot-gxi" ./build/build-bach.ss || die
 
   ## unset GERBIL_HOME from its bootstrap value to avoid confusing the rest of the build
   unset GERBIL_HOME

@@ -51,7 +51,65 @@
                syntax-error?)
               (check (contents object) => "good")
               (check (length (directory-files dir)) => 4))
-            (check-exception (build) syntax-error?)))))))
+            (check-exception (build) syntax-error?)))))
+    (cond-expand
+     (darwin
+      (test-case "Darwin object lock preserves DYLD library paths across SIP /bin/sh"
+        (call-with-temporary-directory "gxc-lock-dyld"
+          (lambda (dir)
+            (def source (path-expand "source.scm" dir))
+            (def object (path-expand "object.o" dir))
+            (def lock (string-append object ".lock"))
+            (def gxi (path-expand "~~bin/gxi"))
+            (def old-dyld (getenv "DYLD_LIBRARY_PATH" #f))
+            (def old-fallback (getenv "DYLD_FALLBACK_LIBRARY_PATH" #f))
+            (def probe-dyld
+              (let (p (path-expand "probe-dyld" dir))
+                (if (and old-dyld (fx> (string-length old-dyld) 0))
+                  (string-append p ":" old-dyld)
+                  p)))
+            (def probe-fallback
+              (let (p (path-expand "probe-fallback" dir))
+                (if (and old-fallback (fx> (string-length old-fallback) 0))
+                  (string-append p ":" old-fallback)
+                  p)))
+            (call-with-output-file source (cut display "source" <>))
+            (unwind-protect
+              (begin
+                (setenv "DYLD_LIBRARY_PATH")
+                (setenv "DYLD_FALLBACK_LIBRARY_PATH")
+                (check (gxc#preserve-dyld-command ["gsc" "-obj" "a.c"])
+                       => ["gsc" "-obj" "a.c"])
+                (setenv "DYLD_LIBRARY_PATH" probe-dyld)
+                (setenv "DYLD_FALLBACK_LIBRARY_PATH" probe-fallback)
+                (check (gxc#preserve-dyld-command ["gsc" "-obj" "a.c"])
+                       => ["env"
+                           (string-append "DYLD_LIBRARY_PATH=" probe-dyld)
+                           (string-append "DYLD_FALLBACK_LIBRARY_PATH=" probe-fallback)
+                           "gsc" "-obj" "a.c"])
+                (check (gxc#preserve-dyld-command ["env" "GERBIL_LOADPATH=/x" "gxc" "a.ss"])
+                       => ["env"
+                           (string-append "DYLD_LIBRARY_PATH=" probe-dyld)
+                           (string-append "DYLD_FALLBACK_LIBRARY_PATH=" probe-fallback)
+                           "GERBIL_LOADPATH=/x" "gxc" "a.ss"])
+                (when (and (file-exists? gxi)
+                           (zero? (shell-command "command -v flock >/dev/null || command -v lockf >/dev/null")))
+                  (gxc#invoke-with-object-file-lock lock object source gxi
+                    (lambda (tmp)
+                      ["-e" (object->string
+                             `(call-with-output-file ,tmp
+                                (lambda (p)
+                                  (display (getenv "DYLD_LIBRARY_PATH" "") p)
+                                  (newline p)
+                                  (display (getenv "DYLD_FALLBACK_LIBRARY_PATH" "") p))))]))
+                  (check (call-with-input-file object (lambda (p) [(read-line p) (read-line p)]))
+                         => [probe-dyld probe-fallback])))
+              (begin
+                (if old-dyld (setenv "DYLD_LIBRARY_PATH" old-dyld) (setenv "DYLD_LIBRARY_PATH"))
+                (if old-fallback
+                  (setenv "DYLD_FALLBACK_LIBRARY_PATH" old-fallback)
+                  (setenv "DYLD_FALLBACK_LIBRARY_PATH"))))))))
+     (else (void)))))
 
 (def compiler-exe-isolation-test
   (test-suite "compiler executable dependency isolation and reuse"

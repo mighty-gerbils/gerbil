@@ -19,7 +19,7 @@ namespace: gxc
         (struct-out ModuleDependencies)
         module-build-dependencies module-dependencies->datum datum->module-dependencies
         module-source-file? module-source-changed? module-stale-source module-file-id
-        gambit-c-compiler)
+        gambit-c-compiler preserve-dyld-command)
 
 (extern namespace: #f gerbil-path) ;; needed until bootstrap re-generated
 
@@ -494,6 +494,30 @@ namespace: gxc
                  (symbol->string (gensym))
                  (path-extension target)))
 
+;; macOS SIP strips DYLD_* across /bin/sh, /usr/bin/env, and lockf.
+;; Forward active DYLD paths as explicit argv to env so non-SIP tools
+;; (e.g. gsc, gxc) retain them during clean shared builds.
+(def (preserve-dyld-command args)
+  (cond-expand
+   (darwin
+    (let lp ((vars '("DYLD_LIBRARY_PATH" "DYLD_FALLBACK_LIBRARY_PATH")) (dyld []))
+      (match vars
+        ([var . rest]
+         (let (val (getenv var #f))
+           (lp rest
+               (if (and val (fx> (string-length val) 0))
+                 (cons (string-append var "=" val) dyld)
+                 dyld))))
+        (else
+         (let (dyld (reverse dyld))
+           (cond
+            ((null? dyld) args)
+            ((and (pair? args) (equal? (car args) "env"))
+             (cons "env" (append dyld (cdr args))))
+            (else
+             (cons "env" (append dyld args)))))))))
+   (else args)))
+
 ;; Keep the lock file: waiters must all lock the same inode. Recheck
 ;; freshness inside the lock and publish via atomic rename so concurrent
 ;; builds reuse compiled outputs without racing on partial writes.
@@ -506,7 +530,7 @@ namespace: gxc
         [ ! -f \"$dst\" ] || [ \"$src\" -nt \"$dst\" ] || exit 0
         trap 'rm -f \"$tmp\"' EXIT
         \"$@\" && mv -f \"$tmp\" \"$dst\""
-       "sh" source target tmp program (arguments tmp) ...])))
+       "sh" source target tmp (preserve-dyld-command [program (arguments tmp) ...]) ...])))
 
 (def (writable-lock-path? lock-path)
   (with-catch

@@ -8,7 +8,7 @@
           module-id->path-string pending-compile-jobs raise-compile-error)
         (only-in :gerbil/compiler/driver
           source-build-outputs source-build-native-jobs
-          execute-native-compile-job!)
+          execute-native-compile-job! preserve-dyld-command)
         :gerbil/expander
         :std/sync/completion
         :std/list/list
@@ -514,7 +514,7 @@ TODO:
                             [path: "/bin/sh"
                              arguments: ["-c" "make_log=$1; shift; exec \"$@\" < /dev/null >\"$make_log\" 2>&1"
                                          "gerbil-make-worker" log
-                                         command ...]
+                                         (preserve-dyld-command command) ...]
                              stdin-redirection: #f stdout-redirection: #f stderr-redirection: #f]))
                (hash-put! state.active process [srcpath log])
                process))))
