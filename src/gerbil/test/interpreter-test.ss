@@ -121,6 +121,34 @@
                  `(eval-syntax ',probe)])))
           (run-process ["gxi" script]))))
 
+    (test-case "result and component checks resolve in gerbil/core, not the module's prelude"
+      ;; The prelude binds neither lambda nor :, which the checks are built from.
+      (call-with-temporary-directory "prelude"
+        (lambda (dir)
+          (def (write-module name forms)
+            (call-with-output-file (path-expand name dir)
+              (lambda (port)
+                (for-each (lambda (form) (write form port) (newline port)) forms))))
+          (write-module "lang.ss"
+            '((import (only-in :gerbil/runtime/error contract-violation-error?))
+              (export def %%app %%ref %%begin-module displayln vector defint defref rejects)
+              (defrules defint () ((_ name value) (def (name) => :fixnum value)))
+              (defrules defref ()
+                ((_ name) (def (name (v : volatile: (Vector :string))) (vector-ref v 0))))
+              (defrules rejects ()
+                ((_ expr) (with-catch contract-violation-error? (lambda () expr #f))))))
+          (write-module "mod.ss"
+            '(prelude: "lang"
+              (defint one 1)
+              (defint bad "one")
+              (defref first)
+              (displayln (one) (first (vector "ok")) (rejects (bad)) (rejects (first (vector 42))))))
+          (check
+           (run-process
+            ["gxi" "-e" "(import :gerbil/expander)"
+             "-e" (object->string `(import-module ,(path-expand "mod.ss" dir) #t #t))])
+           => "1ok#t#t\n"))))
+
     (test-case "interpreted nominal returns check the value once"
       (run-process
        ["gxi" "-e" "(import :gerbil/base :gerbil/expander)"

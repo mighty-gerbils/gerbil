@@ -1451,10 +1451,16 @@ package: gerbil/core
 
     ;; Both evaluators use the ordinary checked cast for a component. An
     ;; interpreted procedure can use the same check on its result.
+    ;; The compiler expands the check outside any macro application, in the
+    ;; context of the module being checked. That module's prelude need not
+    ;; bind lambda or :, so take both from gerbil/core.
     (def (value-contract type)
       (lambda ()
-        (with-syntax ((target type))
-          (core-expand #'(lambda (value) (: value target)) #t))))
+        (let (core (import-module ':gerbil/core))
+          (with-syntax ((target type)
+                        (lambda-id (core-quote-syntax 'lambda #f core []))
+                        (cast-id (core-quote-syntax ': #f core [])))
+            (core-expand #'(lambda-id (value) (cast-id value target)) #t)))))
 
     (defmethod {:return-contract runtime-type-info}
       (lambda (self)
