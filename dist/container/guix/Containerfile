@@ -1,0 +1,10 @@
+# Guix on Debian, to build and check the package on a machine without Guix.
+FROM docker.io/library/debian:sid-slim
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends ca-certificates guix \
+    && rm -rf /var/lib/apt/lists/*
+RUN groupadd --system guixbuild \
+    && for i in 1 2 3 4; do \
+        useradd --system -g guixbuild -G guixbuild -d /var/empty \
+            -s /usr/sbin/nologin "guixbuilder$i" || exit 1; \
+    done

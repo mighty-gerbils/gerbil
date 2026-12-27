@@ -17,6 +17,7 @@ endif
 
 jobs             ?= $(or $(GERBIL_BUILD_CORES),1)
 build_args       ?=
+run_args         ?=
 # C is the default target of gxc; this adds JavaScript.
 configure_args   ?= --enable-targets=js
 package_revision ?= 1
@@ -29,7 +30,7 @@ image   = $(registry)/$*:$(tag)
 
 .PHONY: help list images packages push source clean FORCE
 .PHONY: $(distros) $(foreach d,$(distros),$d-package $d-push $d-shell $d-archive)
-.PHONY: archives publish
+.PHONY: archives publish guix
 
 help:
 	@echo 'Images and packages of Gerbil, built in containers'
@@ -44,6 +45,7 @@ help:
 	@echo '  make push              push the images of all distributions'
 	@echo '  make publish           publish images to Docker Hub, GitHub, Quay or any'
 	@echo '                         other registry; it asks where, and for the logins'
+	@echo '  make guix              build and check the Guix package; see guix/README.md'
 	@echo '  make source            only the source tarball, into out/source'
 	@echo '  make list              the distributions and their base images'
 	@echo '  make clean             remove out; the images stay'
@@ -54,9 +56,10 @@ help:
 	@echo '  docker=$(docker)    or docker'
 	@echo '  revision=$(revision)    the commit to build'
 	@echo '  tag=$(tag)    the version to call it'
-	@echo '  tarball=    build this source tarball, not a commit'
+	@echo '  tarball=    build this source tarball, not a commit; an absolute path'
 	@echo '  jobs=$(jobs)    parallel compilations in a build'
 	@echo '  build_args=    more options of $(docker) build, such as --memory=8g'
+	@echo '  run_args=    for guix: options of $(docker) run, such as --memory=8g'
 	@echo '  configure_args=$(configure_args)    more options of configure'
 	@echo '  package_revision=$(package_revision)    count the packages of one version'
 	@echo '  registry=$(registry)    the prefix of the images'
@@ -122,6 +125,10 @@ $(distros:%=%-archive): %-archive: $(source)
 	gzip -f out/images/$(tag)/$*-$$arch.tar
 
 archives: $(image_distros:%=%-archive)
+
+# Unlike the others, it is made from the released tarball, or `tarball`.
+guix:
+	docker='$(docker)' jobs='$(jobs)' run_args='$(run_args)' guix/build.sh $(tarball)
 
 publish: archives
 	docker=$(docker) sh publish.sh $(tag) out/images/$(tag) $(publish_to)

@@ -1,0 +1,4 @@
+;; This repository is a Guix channel: see dist/container/guix/README.md
+(channel
+ (version 0)
+ (directory "dist/container/guix/channel"))

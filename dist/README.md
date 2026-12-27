@@ -8,7 +8,7 @@ To build Gerbil on your own machine instead, see the
 |---|---|
 | Linux packages (deb, rpm, apk, Arch) and container images | [container](container/README.md) |
 | macOS and Linux with Homebrew, and MacPorts | [macos](macos/README.md) |
-| Guix | [guix](guix/README.md) |
+| Guix | [container/guix](container/guix/README.md) |
 | npm, for browsers and Node.js | [npm](npm/README.md) |
 | Everything else: the source tarball | `source-tarball.sh` |
 
@@ -39,13 +39,13 @@ Some things need the published files, so they come after it:
 | Then | What it does |
 |---|---|
 | publish the draft | by hand, on the release page |
-| `make -C dist published tag=v0.19.1` | compares the published tarball, and points Homebrew and MacPorts at it |
+| `make -C dist published tag=v0.19.1` | compares the published tarball, and points Homebrew, MacPorts and Guix at it |
 | [the bottles](macos/README.md#bottles) | `bottles.sh`, step by step |
 | `make -C dist images-publish tag=v0.19.1` | the [container images](container/README.md#publishing-them), to Docker Hub, GitHub, Quay or any other registry; it asks for the logins |
 | `make -C dist macports-publish tag=v0.19.1` | with the new recipe committed, copies the port to a GitHub fork for MacPorts' pull request; it needs `gh`, signed in as the fork's owner |
 | `make -C dist npm-publish tag=v0.19.1` | the npm packages; a version can't be taken back |
 
 `make -C dist help` has each step and the variables. The files are in
-`dist/out/TAG`. It doesn't cover the Guix package, which is still of 0.18.1.
+`dist/out/TAG`.
 
 [The release process](../src/dev/release.md) says what comes before.

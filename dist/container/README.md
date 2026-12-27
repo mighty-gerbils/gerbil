@@ -20,6 +20,8 @@ make -C dist/container help              # the other targets, and the variables
 | `fedora` | 45 | rpm |
 | `ubuntu` | 26.04 | deb |
 
+[Guix](guix/README.md) has a package too, made differently.
+
 [distros.mk](distros.mk) is the list, with what each one needs. A package is for
 the release that it was built on. For another one, give its image:
 

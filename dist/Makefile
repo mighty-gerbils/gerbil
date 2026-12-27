@@ -56,7 +56,7 @@ help:
 	@echo
 	@echo 'Finished steps are not repeated. After you publish the draft:'
 	@echo
-	@echo '  make published tag=v0.19.1   point Homebrew and MacPorts at it'
+	@echo '  make published tag=v0.19.1   point Homebrew, MacPorts and Guix at it'
 	@echo '  make images-publish tag=v0.19.1  container images, to Docker Hub, GitHub,'
 	@echo '                               Quay or any other registry; it asks for logins'
 	@echo '  make npm-publish tag=v0.19.1 publish the npm packages, for good'
@@ -154,6 +154,7 @@ check-release:
 published: need-tag
 	sh release.sh published $(tag) $(repo) $(tarball)
 	macos/release.sh $(tag) $(tarball)
+	container/guix/release.sh $(tag) $(tarball)
 	@echo
 	@echo 'Now commit the recipes, and have the bottles built: macos/README.md.'
 	@echo 'Then: make macports-publish npm-publish tag=$(tag)'
