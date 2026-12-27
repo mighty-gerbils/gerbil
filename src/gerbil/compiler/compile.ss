@@ -1270,7 +1270,9 @@ namespace: gxc
            ;; The serialized mark maps the original name to its compiled binding.
            ;; Applying that substitution here loses the context where it was bound.
            (qid (generate-runtime-identifier-key (stx-e stxq))))
-      (add-lift! ['define gid (generate-syntax-quote stxq qid ['list mark-refs ...])])
+      ;; The SSI expands this in the importer's prelude, which need not bind
+      ;; list; refer to the primitive, as generate-syntax-quote does.
+      (add-lift! ['define gid (generate-syntax-quote stxq qid ['##list mark-refs ...])])
       (hash-put! (current-compile-identifiers) stxq gid)
       gid))
 

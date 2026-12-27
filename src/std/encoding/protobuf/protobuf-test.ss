@@ -5,6 +5,8 @@
 (import :std/test
         :std/hash/misc
         :std/io
+        :std/io/tempfile
+        :std/misc/process
         ./io
         ./macros)
 (export protobuf-test)
@@ -177,5 +179,31 @@
       (check (gx#import-module (path-expand "potpourri-test2.proto"
                                  (path-directory (this-source-file))))
              ? gx#module-context?))
+
+    (test-case "a protobuf module compiled by gxc can be imported"
+      (call-with-temporary-directory "protobuf"
+        (lambda (dir)
+          ;; Only the compiled module is on the load path: the importer
+          ;; must expand its interface, not the source.
+          (def src (path-expand "src" dir))
+          (def lib (path-expand "lib" dir))
+          (def (write-file! name text)
+            (call-with-output-file (path-expand name src) (cut display text <>)))
+          ;; stderr goes into the result, so that a failed check shows it
+          (def (run! . args)
+            (run-process ["env" (string-append "GERBIL_LOADPATH=" lib ":" (getenv "GERBIL_LOADPATH" ""))
+                          args ...]
+                         stderr-redirection: #t check-status: #f))
+          (create-directory src)
+          (write-file! "gerbil.pkg" "(package: pbtest)\n")
+          (write-file! "msgs.ss"
+            (string-append "#lang :std/encoding/protobuf/lang\n"
+                           "syntax = \"proto3\";\n"
+                           "enum E { Z = 0; A = 1; }\n"
+                           "message M { int32 a = 1; E e = 2; }\n"))
+          (check (run! "gxc" "-d" lib (path-expand "msgs.ss" src)) => "")
+          (check (run! "gxi" "-e" "(import :pbtest/msgs :std/encoding/protobuf/io)"
+                       "-e" "(write (marshal-protobuf (M a: 150 e: 'A) BufferedWriter-write-M))")
+                 => "#u8(8 150 1 16 1)"))))
 
     ))
