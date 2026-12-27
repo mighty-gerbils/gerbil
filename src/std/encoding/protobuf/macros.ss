@@ -10,7 +10,8 @@
 (begin-syntax
   (defclass type (name tag io-methods unchecked-io-methods))
   (defclass (scalar-type type) ())
-  (defclass (enum-type type) ())
+  ;; default: the value a missing implicit-presence field reads as
+  (defclass (enum-type type) (default))
   (defclass (message-type type) ())
   (defclass (message-type-info message-type class-type-info) ())
   (defclass package (id types))
@@ -51,11 +52,15 @@
                           (with-syntax ((key key) (val val))
                             #'((key) (__BufferedWriter-write-varint* buf val))))
                         keys vals)))
+      ;; A reader returns the number of a value the enum does not declare,
+      ;; as proto3's open enums require; write it back as it came.
       #'(defwriter-ext* (bio-write buf val)
           (case val
             cases ...
             (else
-             (raise-io-error bio-write "Invalid value for enum" val))))))
+             (if (and (exact-integer? val) (<= -2147483648 val 2147483647))
+               (__BufferedWriter-write-varint* buf val)
+               (raise-io-error bio-write "Invalid value for enum" val)))))))
 
   (syntax-case stx ()
     ((_ id (key val) ...)
@@ -64,6 +69,11 @@
           (andmap stx-fixnum? #'(val ...)))
      (with-syntax* ((_ (check-duplicate-identifiers #'(key ...) stx))
                     (_ (check-duplicate-keys! (map stx-e #'(val ...)) stx))
+                    ;; the key of 0, which proto3 requires
+                    (default
+                      (let (zero (assv 0 (map (lambda (key val) (cons (stx-e val) (stx-e key)))
+                                              #'(key ...) #'(val ...))))
+                        (if zero (cdr zero) 0)))
                     (bio-read  (stx-identifier #'id "read-" #'id))
                     (bio-write (stx-identifier #'id "write-" #'id))
                     (bio-read-fqn (stx-identifier #'id "BufferedReader-" #'bio-read))
@@ -79,6 +89,7 @@
              (make-enum-type
               name: 'id
               tag: 'VARINT
+              default: 'default
               io-methods: [(quote-syntax bio-read-fqn) (quote-syntax bio-write-fqn)]
               unchecked-io-methods: [(quote-syntax &bio-read-fqn) (quote-syntax &bio-write-fqn)]))
            defbio-read
@@ -108,9 +119,14 @@
 
     (for-each check-field fields))
 
+  ;; Only numbers, booleans and enums have a packed encoding.
+  (def (packable-type? type)
+    (or (enum-type? type)
+        (and (scalar-type? type)
+             (not (memq (type-name type) '(string bytes))))))
+
   (def (check-packed-type! type)
-    (unless (and (scalar-type? type)
-                 (not (memq (type-name type) '(string bytes))))
+    (unless (packable-type? type)
       (raise-syntax-error #f "Type cannot be packed" stx (type-name type))))
 
   (def (check-map-key-type! type)
@@ -118,23 +134,56 @@
                  (not (memq (type-name type) '(float double bytes))))
       (raise-syntax-error #f "Type cannot be a map key" stx (type-name type))))
 
+  ;; proto3 implicit presence: a missing field reads as the default of its
+  ;; type, and a field with that value is not written.
+  (def (implicit-default type)
+    (if (enum-type? type)
+      (enum-type-default type)
+      (case (type-name type)
+        ((bool) #f)
+        ((float double) 0.)
+        ((string) "")
+        ((bytes) (u8vector))
+        (else 0))))
+
+  ;; protoc writes -0.0, so compare with eqv?
+  (def (implicit-default-test type)
+    (if (enum-type? type)
+      (with-syntax ((default (enum-type-default type)))
+        #'(or (eq? val 'default) (eqv? val 0)))
+      (case (type-name type)
+        ((bool) #'(not val))
+        ((float double) #'(or (eqv? val 0.) (eqv? val 0)))
+        ((string) #'(fxzero? (string-length val)))
+        ((bytes) #'(fxzero? (u8vector-length val)))
+        (else #'(eqv? val 0)))))
+
   (def (parse-body body)
     (let lp ((rest body) (fields []))
       (syntax-case rest ()
         ((specifier field . rest)
          (stx-keyword? #'specifier)
          (case (stx-e #'specifier)
-           ((required: optional: repeated: packed:)
+           ((required: optional: implicit: repeated: packed: packable:)
             (syntax-case #'field ()
               ((id key type)
                (and (identifier? #'id) (stx-fixnum? #'key))
-               (let ((key (stx-e #'key))
-                     (type (syntax-local-type #'type)))
+               (let* ((key (stx-e #'key))
+                      (type (syntax-local-type #'type))
+                      (specifier
+                       (case (stx-e #'specifier)
+                         ;; packed when the type allows it, as in proto3
+                         ((packable:)
+                          (if (packable-type? type) packed: repeated:))
+                         ;; a message field always has explicit presence
+                         ((implicit:)
+                          (if (message-type? type) optional: implicit:))
+                         (else (stx-e #'specifier)))))
                  (check-duplicate-field! #'id key fields)
-                 (when (eq? packed: (stx-e #'specifier))
+                 (when (eq? packed: specifier)
                    (check-packed-type! type))
                  (lp #'rest
-                     (cons [(stx-e #'specifier) #'id key type]
+                     (cons [specifier #'id key type]
                            fields))))))
            ((map:)
             (syntax-case #'field ()
@@ -238,6 +287,8 @@
                (cons* (keyword-e id) id r))
               ((optional: map: oneof:)
                (cons* (keyword-e id) [id #f] r))
+              ((implicit:)
+               (cons* (keyword-e id) [id ['quote (implicit-default (cadddr field))]] r))
               ((repeated: packed:)
                (cons* (keyword-e id) [id '(quote ())] r))
               (else
@@ -331,6 +382,10 @@
           ((repeated: packed:)
            (cons #'(setf obj [])
                  r))
+          ((implicit:)
+           (with-syntax ((default (implicit-default (cadr rest))))
+             (cons #'(setf obj 'default)
+                   r)))
           (else r)))))
 
   (def (make-read-fini id fields)
@@ -369,7 +424,7 @@
       (with-syntax ((getf (stx-identifier id "&" id "-" field-id))
                     (setf (stx-identifier id "&" id "-" field-id "-set!")))
         (case specifier
-          ((required: optional:)
+          ((required: optional: implicit:)
            (with ([key type] rest)
              (with-syntax* ((key key)
                             ((bio-read-e _) (type-unchecked-io-methods type))
@@ -424,11 +479,25 @@
           (else
            (error "Unexpected specifier" specifier field))))))
 
+  ;; Fields go out in the order of their numbers, as protoc writes them,
+  ;; whatever the order of their declaration. Each member of a oneof has
+  ;; its own place in that order.
   (def (make-bio-write id fields)
+    (def (entries field)
+      (with ([specifier field-id . rest] field)
+        (if (eq? specifier oneof:)
+          (map (lambda (subfield)
+                 (cons (cadr subfield) (make-bio-write-oneof-field id field-id subfield)))
+               rest)
+          [(cons (car rest) (make-bio-write-field id field))])))
+
     (with-syntax ((bio-write (stx-identifier id "write-" id))
                   ((write-field ...)
-                   (map (cut make-bio-write-field id <>)
-                        fields))
+                   (map cdr (list-sort (lambda (a b) (< (car a) (car b)))
+                                       (apply append (map entries fields)))))
+                  ((check-oneof ...)
+                   (map (cut make-oneof-check id <>)
+                        (filter (lambda (field) (eq? (car field) oneof:)) fields)))
                   (id? (stx-identifier id id "?"))
                   (error-message
                    (string-append "Expected instance of " (symbol->string (stx-e id)))))
@@ -437,18 +506,44 @@
       #'(defwriter-ext* (bio-write buf obj)
           (unless (id? obj)
             (error error-message obj))
+          check-oneof ...
           (let* ((wr 0)
                  (wr (fx+ wr write-field)) ...)
             wr))))
 
-  (def (make-bio-write-field id field)
-    (def (make-write-e type bio-write-e)
-      (with-syntax ((bio-write-e bio-write-e))
-        (if (or (scalar-type? type)
-                (enum-type? type))
-          #'(bio-write-e buf val)
-          #'(%%app-dotted buf.write-delimited val bio-write-e))))
+  (def (make-write-e type bio-write-e)
+    (with-syntax ((bio-write-e bio-write-e))
+      (if (or (scalar-type? type)
+              (enum-type? type))
+        #'(bio-write-e buf val)
+        #'(%%app-dotted buf.write-delimited val bio-write-e))))
 
+  ;; Fail before writing anything if a oneof holds an unknown member.
+  (def (make-oneof-check id field)
+    (with ([_ field-id . subfields] field)
+      (with-syntax ((getf (stx-identifier id "&" id "-" field-id))
+                    ((kw ...) (map (lambda (subfield) (keyword-e (car subfield))) subfields)))
+        #'(let (v (getf obj))
+            (when v
+              (unless (and (pair? v) (memq (car v) '(kw ...)))
+                (error "Unexpected oneof" v)))))))
+
+  (def (make-bio-write-oneof-field id field-id subfield)
+    (with ([subfield-id key type] subfield)
+      (with-syntax* ((getf (stx-identifier id "&" id "-" field-id))
+                     (key key)
+                     (kw (keyword-e subfield-id))
+                     (tag (type-tag type))
+                     ((_ bio-write-e) (type-unchecked-io-methods type))
+                     (do-write (make-write-e type #'bio-write-e)))
+        #'(let (v (getf obj))
+            (if (and (pair? v) (eq? (car v) 'kw))
+              (let* ((val (cdr v))
+                     (n (%%app-dotted buf.write-field-header key (quote tag))))
+                (fx+ n do-write))
+              0)))))
+
+  (def (make-bio-write-field id field)
     (with ([specifier field-id . rest] field)
       (with-syntax ((getf (stx-identifier id "&" id "-" field-id)))
         (case specifier
@@ -473,6 +568,18 @@
                         (let (n (%%app-dotted buf.write-field-header key (quote tag)))
                           (fx+ n do-write))))
                   (else 0)))))
+          ((implicit:)
+           (with ([key type] rest)
+             (with-syntax* ((key key)
+                            (tag (type-tag type))
+                            ((_ bio-write-e) (type-unchecked-io-methods type))
+                            (do-write (make-write-e type #'bio-write-e))
+                            (default? (implicit-default-test type)))
+               #'(let (val (getf obj))
+                   (if (or (not val) default?)
+                     0
+                     (let (n (%%app-dotted buf.write-field-header key (quote tag)))
+                       (fx+ n do-write)))))))
           ((repeated:)
            (with ([key type] rest)
              (with-syntax* ((key key)
@@ -489,9 +596,12 @@
            (with ([key type] rest)
              (with-syntax ((key key)
                            ((_ bio-write-e) (type-unchecked-io-methods type)))
-               #'(let* ((vals (getf obj))
-                        (n (%%app-dotted buf.write-field-header key (quote VARLEN))))
-                   (fx+ n (%%app-dotted buf.write-packed vals bio-write-e))))))
+               ;; an empty packed field is omitted, not written with length 0
+               #'(let (vals (getf obj))
+                   (if (null? vals)
+                     0
+                     (let (n (%%app-dotted buf.write-field-header key (quote VARLEN)))
+                       (fx+ n (%%app-dotted buf.write-packed vals bio-write-e))))))))
           ((map:)
            (with ([key key-type value-type] rest)
              (with-syntax* ((key key)
@@ -502,7 +612,13 @@
                            (write-value-e
                             (if (message-type? value-type)
                               #'(cut __BufferedWriter-write-delimited <> <> bio-write-value-e)
-                              #'bio-write-value-e)))
+                              #'bio-write-value-e))
+                           ;; entries in key order, as protoc's deterministic output
+                           (key<?
+                            (case (type-name key-type)
+                              ((string) #'string<?)
+                              ((bool) #'(lambda (a b) (and (not a) b)))
+                              (else #'<))))
                #'(cond
                   ((getf obj)
                    => (lambda (hash)
@@ -516,31 +632,9 @@
                                                                bio-write-key-e
                                                                (quote value-tag)
                                                                write-value-e)))))
-                          0 (hash->list hash))))
+                          0 (list-sort (lambda (a b) (key<? (car a) (car b)))
+                                       (hash->list hash)))))
                   (else 0)))))
-          ((oneof:)
-           (with-syntax (((cases ...)
-                          (map (match <>
-                                 ([subfield-id key type]
-                                  (with-syntax* ((key key)
-                                                 (kw (keyword-e subfield-id))
-                                                 (tag (type-tag type))
-                                                 ((_ bio-write-e) (type-unchecked-io-methods type))
-                                                 (do-write
-                                                  (make-write-e type #'bio-write-e)))
-                                    #'((kw)
-                                       (let (n (%%app-dotted buf.write-field-header key (quote tag)))
-                                         (fx+ n do-write))))))
-                               rest)))
-             #'(cond
-                ((getf obj)
-                 => (match <>
-                      ([kw . val]
-                       (case kw
-                         cases ...
-                         (else
-                          (error "Unexpected oneof" kw val))))))
-                (else 0))))
           (else
            (error "Unexpected specifier" specifier field))))))
 

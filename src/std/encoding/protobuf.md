@@ -95,7 +95,22 @@ This will expand to roughly the following code:
 
 ## Implementation Notes
 
-- Fields are serialized in declaration order.
+- In a `proto3` schema, a field without a label has implicit presence: the
+  constructor and a reader of a message without it give the default of its
+  type (`0`, `0.`, `#f`, `""`, an empty u8vector, or the enum key of `0`),
+  and a writer leaves it out when it holds that default. An `optional`
+  field, a message field and all `proto2` fields read as `#f` when absent;
+  writers leave out only `#f`.
+- Repeated numbers, booleans and enums are packed in `proto3`, unless
+  `[packed = false]`, and in `proto2` with `[packed = true]`. Readers accept
+  both encodings.
+- Enums are open: a value the schema does not declare reads as its number,
+  and writes back as that number.
+
+- Fields are serialized in the order of their field numbers, as protoc
+  serializes them, whatever the order of their declaration.
+- Map entries are serialized in key order, as with protoc's
+  `--deterministic_output`, so the same message always gives the same bytes.
 - Unknown fields are ignored in deserialization.
 - The parser does not accept empty statements from stray semicolons.
   That's more of a metalinguistic statement than a bug though, it would be easy to modify the

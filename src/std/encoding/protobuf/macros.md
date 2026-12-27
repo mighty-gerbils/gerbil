@@ -39,10 +39,12 @@ See also [Protocol Buffers](../protobuf.md).
 #### enum-type
 
 ```scheme def
-(defclass (enum-type type) ())
+(defclass (enum-type type) (default))
 ```
 
 Compile-time description of an enumeration and its wire representation.
+`default` is the key of the value `0`, or `0` if there is none: the value of
+an `implicit:` field of the enum when it is absent.
 
 #### message-type
 
@@ -99,6 +101,11 @@ Common compile-time representation for types recognized in a schema.
 
 Generate a named enumeration and its wire conversions.
 
+A reader returns the key of a declared value, or the number of a value the
+enum does not declare, as proto3's open enums require. A writer accepts a
+key or any number in the int32 range, so that such a value is written back
+unchanged; anything else is an error.
+
 #### defmessage
 
 ```scheme def
@@ -106,6 +113,28 @@ Generate a named enumeration and its wire conversions.
 ```
 
 Generate a message type and the methods for its wire representation.
+
+Each field is a specifier keyword followed by `(id key type)`, where `key`
+is the field number:
+
+| Specifier | Field |
+| --- | --- |
+| `required:` | Always written. |
+| `optional:` | Written unless it is `#f`; reads as `#f` when absent. |
+| `implicit:` | proto3's implicit presence: not written when it is `#f` or the default of its type, and reads as that default when absent. On a message type, the same as `optional:`. |
+| `repeated:` | A list, one record per element. |
+| `packed:` | A list of numbers, booleans or enums, in one length-delimited record; omitted when empty. |
+| `packable:` | `packed:` when the type can be packed, `repeated:` otherwise: proto3's default, and proto2's `[packed = true]`. |
+| `map:` | `(id key key-type value-type)`: a hash table, written in key order. |
+| `oneof:` | `(id (sub-id key type) ...)`: a pair of the keyword of the field that is set and its value. |
+
+Readers of repeated numbers, booleans and enums accept both the packed and
+the unpacked encoding.
+
+The defaults of `implicit:` fields are `0` for integers, `0.` for `float`
+and `double`, `#f` for `bool`, `""` for `string`, an empty u8vector for
+`bytes`, and for an enum the key of the value `0`. The constructor
+initializes such a field to its default.
 
 #### defpackage
 

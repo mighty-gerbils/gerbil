@@ -220,16 +220,18 @@
            (optional
             (cons* optional: #'(id key type) r))
            (repeated
-            (let (meta-type (syntax-local-value #'type false))
-              (if (and (scalar-type? meta-type)
-                       (not (memq (type-name meta-type) '(string bytes)))
-                       (or (eq? proto-syntax 'proto3)
-                           (agetq 'packed (or (syntax->datum #'options) []))))
-                (cons* packed: #'(id key type) r)
+            ;; proto3 packs by default, proto2 only with [packed = true].
+            ;; The type may not be bound yet, so defmessage decides whether
+            ;; it can be packed.
+            (let (packed (assq 'packed (or (syntax->datum #'options) [])))
+              (if (if packed (cdr packed) (eq? proto-syntax 'proto3))
+                (cons* packable: #'(id key type) r)
                 (cons* repeated: #'(id key type) r))))
+           ;; a proto3 field without a label has implicit presence;
+           ;; an optional one keeps explicit presence.
            (#f
             (if (eq? proto-syntax 'proto3)
-              (cons* optional: #'(id key type) r)
+              (cons* implicit: #'(id key type) r)
               (raise-syntax-error #f "Missing field specifier" hd)))))
         ((oneof id oneof-field ...)
          (with-syntax (((oneof-field ...)
