@@ -39,6 +39,10 @@ See also [Protocol Buffers](../protobuf.md).
 ```
 
 Expand the declarations read from a schema in their package context.
+The module defines its enums, then declares all of its messages, then defines
+them, so a message can refer to any message of the module. It binds its
+package where [`protobuf-in`](macros.md#protobuf-in) finds it, outside of its
+exports.
 
 #### Grammar keywords
 

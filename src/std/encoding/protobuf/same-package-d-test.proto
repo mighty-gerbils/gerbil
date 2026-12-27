@@ -1,0 +1,11 @@
+#lang :std/encoding/protobuf/lang
+// A type of a nested package resolves relative to the enclosing one.
+syntax = "proto3";
+
+package same_package;
+
+import "same-package-c-test.proto";
+
+message Outer {
+  test.inner.Inner c = 1;
+}

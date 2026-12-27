@@ -317,6 +317,45 @@
                                          (struct->list x)
                                          (struct->list y)))))
 
+    (test-case "test enum aliases"
+      (defenum E allow-alias: #t
+        (a 0)
+        (b 0)
+        (c 1))
+
+      (defmessage A
+        optional: (e 1 E))
+
+      ;; a value reads back as the first key declared for it
+      (check (unmarshal-protobuf (marshal-protobuf (A e: 'b) BufferedWriter-write-A)
+                                 BufferedReader-read-A)
+             => (A e: 'a))
+      (check-marshal-unmarshal (A e: 'c)
+                               BufferedReader-read-A BufferedWriter-write-A))
+
+    (test-case "test recursive messages"
+      (defmessage Tree
+        repeated: (kids 1 Tree)
+        optional: (value 2 int32))
+
+      (check-marshal-unmarshal (Tree kids: [(Tree kids: [] value: 2)] value: 1)
+                               BufferedReader-read-Tree BufferedWriter-write-Tree)
+
+      ;; declare both before either refers to the other
+      (defmessage-type Ping
+        optional: (pong 1 Pong))
+      (defmessage-type Pong
+        optional: (ping 1 Ping)
+        optional: (n 2 int32))
+      (defmessage-impl Ping
+        optional: (pong 1 Pong))
+      (defmessage-impl Pong
+        optional: (ping 1 Ping)
+        optional: (n 2 int32))
+
+      (check-marshal-unmarshal (Ping pong: (Pong ping: (Ping) n: 1))
+                               BufferedReader-read-Ping BufferedWriter-write-Ping))
+
     (test-case "test parser"
       (check (gx#import-module (path-expand "potpourri-test.proto"
                                  (path-directory (this-source-file))))
@@ -326,6 +365,29 @@
       (check (gx#import-module (path-expand "potpourri-test2.proto"
                                  (path-directory (this-source-file))))
              ? gx#module-context?))
+
+    (test-case "nested imports search ancestors of the importer"
+      (call-with-temporary-directory "protobuf"
+        (lambda (dir)
+          (def (schema! name text)
+            (call-with-output-file (path-expand name dir)
+              (lambda (port)
+                (display "#lang :std/encoding/protobuf/lang\nsyntax = \"proto3\";\n" port)
+                (display text port))))
+          (for-each (lambda (path) (create-directory (path-expand path dir)))
+                    ["types" "sub" "sub/types" "sub/types/types"
+                     "google" "google/protobuf" "google/protobuf/compiler"])
+          (schema! "types/m.proto" "message T {}")
+          ;; Searching from sub/types instead of sub picks up this unrelated file.
+          (schema! "sub/types/types/m.proto" "message Other {}")
+          ;; Only bundled schemas in google/protobuf are library imports.
+          (schema! "google/protobuf/compiler/plugin.proto" "message Plugin {}")
+          (schema! "sub/root.proto"
+                   (string-append "import \"types/m.proto\"; "
+                                  "import \"google/protobuf/compiler/plugin.proto\"; "
+                                  "message Root { T t = 1; Plugin p = 2; }"))
+          (check (gx#import-module (path-expand "sub/root.proto" dir))
+                 ? gx#module-context?))))
 
     (test-case "a protobuf module compiled by gxc can be imported"
       (call-with-temporary-directory "protobuf"

@@ -24,9 +24,11 @@ original declarations as the source.
 | [Scalar types](#scalar-types) | Specify the encoding of scalar fields. |
 | [`defenum`](#defenum) | Generate a named enumeration and its wire conversions. |
 | [`defmessage`](#defmessage) | Generate a message type and the methods for its wire representation. |
+| [`defmessage-type`, `defmessage-impl`](#defmessage-type-defmessage-impl) | Declare a message, then define it, for messages that refer to each other. |
 | [`defpackage`](#defpackage) | Bind a schema package so its declarations can be referred to by name. |
 | [`defscalar-type`](#defscalar-type) | Register a scalar name and its binary I/O operations at expansion time. |
 | [`protobuf-in`](#protobuf-in) | Use `(import (protobuf-in path))` to import the Protocol Buffers definitions from a module. |
+| [`package-scopes`](#package-scopes) | The scopes of a package name, innermost first. |
 | [`check-duplicate-keys!`](#check-duplicate-keys) | Reject repeated keys in a declaration during expansion. |
 | [`syntax-local-type`](#syntax-local-type) | Look up the type description bound to an identifier in the current expansion context. |
 
@@ -39,12 +41,13 @@ See also [Protocol Buffers](../protobuf.md).
 #### enum-type
 
 ```scheme def
-(defclass (enum-type type) (default))
+(defclass (enum-type type) (default zero-aliases))
 ```
 
 Compile-time description of an enumeration and its wire representation.
-`default` is the key of the value `0`, or `0` if there is none: the value of
-an `implicit:` field of the enum when it is absent.
+An absent `implicit:` field reads as `default`, the first key for `0` or
+the number `0` if there is no such key. The writer also omits any other
+key for zero listed in `zero-aliases`.
 
 #### message-type
 
@@ -97,9 +100,12 @@ Common compile-time representation for types recognized in a schema.
 
 ```scheme def
 (defenum id (key val) ...)
+(defenum id allow-alias: #t (key val) ...)
 ```
 
-Generate a named enumeration and its wire conversions.
+Generate a named enumeration and its wire conversions. Two keys may have the
+same value only with `allow-alias: #t`; such a value reads back as the first
+key declared for it.
 
 A reader returns the key of a declared value, or the number of a value the
 enum does not declare, as proto3's open enums require. A writer accepts a
@@ -113,6 +119,32 @@ unchanged; anything else is an error.
 ```
 
 Generate a message type and the methods for its wire representation.
+A field can have the type of the message itself:
+
+```scheme
+(defmessage Tree
+  repeated: (kids 1 Tree)
+  optional: (value 2 int32))
+```
+
+#### defmessage-type, defmessage-impl
+
+```scheme def
+(defmessage-type id field ...)
+(defmessage-impl id field ...)
+```
+
+`defmessage` is the two of them: `defmessage-type` binds `id` to the
+description of the message, and `defmessage-impl` defines its struct and its
+reader and writer. Declare messages that refer to each other first, then
+define them:
+
+```scheme
+(defmessage-type Ping optional: (pong 1 Pong))
+(defmessage-type Pong optional: (ping 1 Ping))
+(defmessage-impl Ping optional: (pong 1 Pong))
+(defmessage-impl Pong optional: (ping 1 Ping))
+```
 
 Each field is a specifier keyword followed by `(id key type)`, where `key`
 is the field number:
@@ -156,11 +188,27 @@ Register a scalar name and its binary I/O operations at expansion time.
 
 ```scheme def
 (protobuf-in path)
+(protobuf-in path pkg)
 ```
 
 Use `(import (protobuf-in path))` to import the Protocol Buffers definitions from a module.
+It imports the types of each protobuf module that `path` exports, prefixed with
+its package, `package.Type`. With the package `pkg` of the importing module,
+it imports them also by the names they have from there: `Type` from the same
+package or a package nested in it, and the rest of the name from an enclosing
+package of theirs. A module that is not a protobuf module is imported whole.
 
 ### Procedures
+
+#### package-scopes
+
+```scheme def
+(def (package-scopes pkg))
+```
+
+For expansion: the scopes in which a name used in package `pkg`, a string,
+is looked up, innermost first. `(package-scopes "a.b")` is `("a.b" "a" "")`,
+and `(package-scopes #f)` is `("")`.
 
 #### check-duplicate-keys!
 

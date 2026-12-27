@@ -1,0 +1,14 @@
+#lang :std/encoding/protobuf/lang
+// A type of the same package from another file needs no qualifier.
+syntax = "proto3";
+
+package same_package.test;
+
+import "same-package-a-test.proto";
+
+message Branch {
+  Leaf a = 1;
+  test.Leaf a2 = 2;
+  same_package.test.Leaf a3 = 3;
+  .same_package.test.Leaf a4 = 4;
+}

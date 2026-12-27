@@ -1,0 +1,41 @@
+#lang :std/encoding/protobuf/lang
+// Statements and option values the parser accepts and the expander ignores.
+syntax = "proto3";
+;
+package parse_test;
+
+option (my.file_opt).sub = { name: "x" list: [1, 2] nested { flag: true } };
+option java_package = "test.parse";
+
+message Options {
+  option (message_opt) = 1.5e3;
+  ;
+  int32 _under = 1 [(logger.name) = "under", default = -2.5, ctype = CORD];
+  .parse_test.Other other = 2;
+  parse_test.Other other2 = 3;
+  oneof choice {
+    option (oneof_opt) = true;
+    string text = 4 [deprecated = true];
+    int32 number = 5 [(x.y) = { a: 1 b: "c" }];
+  }
+  repeated float values = 6 [packed = true, (z) = inf];
+  extend Other { int32 ext = 100; }
+};
+
+message Other {
+  string _name = 1;
+}
+
+enum Level {
+  reserved 3;
+  LEVEL_LOW = 0 [(enum_value_opt) = { a: .5 }];
+  LEVEL_HIGH = 1;
+  ;
+}
+
+service Service {
+  rpc Call (.parse_test.Options) returns (Other) {
+    option (google.api.http) = { get: "/v1/call" };
+  }
+  rpc Plain (Other) returns (Other);
+}

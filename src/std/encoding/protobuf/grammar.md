@@ -54,3 +54,9 @@ with [`raise-parse-error`](../../text/parser/base.md#raise-parse-error), reporti
 (token-e (parse-protobuf "syntax = \"proto3\"; package foo;"
                          lex-protobuf (lambda (e loc) e)))  ; => (begin-protobuf proto3 (package foo))
 ```
+
+An option value can be a string, a number, a boolean, an identifier or a
+message literal, which reads as the symbol `aggregate`. An option name can be
+a custom option, `(my.option).field`, read as a list. An empty statement, a
+stray `;`, reads as `|;|`. Identifiers can start with `_`, and a type name
+with a dot: `.package.Type`.

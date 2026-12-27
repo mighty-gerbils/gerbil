@@ -11,7 +11,7 @@
   (defclass type (name tag io-methods unchecked-io-methods))
   (defclass (scalar-type type) ())
   ;; default: the value a missing implicit-presence field reads as
-  (defclass (enum-type type) (default))
+  (defclass (enum-type type) (default zero-aliases))
   (defclass (message-type type) ())
   (defclass (message-type-info message-type class-type-info) ())
   (defclass package (id types))
@@ -21,6 +21,19 @@
       (unless (type? t)
         (raise-syntax-error #f "Not defined as a protobuf type" id))
       t))
+
+  ;; the module binding of a protobuf module's package; see protobuf-in
+  (def protobuf-package-binding '%protobuf-package)
+
+  ;; the scopes of a package name, innermost first: "a.b" => ("a.b" "a" "")
+  (def (package-scopes pkg)
+    (if pkg
+      (let lp ((scope pkg) (r []))
+        (let (dot (string-rindex scope #\.))
+          (if dot
+            (lp (substring scope 0 dot) (cons scope r))
+            (reverse (cons* "" scope r)))))
+      [""]))
 
   (def (check-duplicate-keys! keys where)
     (let lp ((rest keys))
@@ -62,40 +75,67 @@
                (__BufferedWriter-write-varint* buf val)
                (raise-io-error bio-write "Invalid value for enum" val)))))))
 
-  (syntax-case stx ()
-    ((_ id (key val) ...)
-     (and (identifier? #'id)
-          (andmap identifier? #'(key ...))
-          (andmap stx-fixnum? #'(val ...)))
-     (with-syntax* ((_ (check-duplicate-identifiers #'(key ...) stx))
-                    (_ (check-duplicate-keys! (map stx-e #'(val ...)) stx))
-                    ;; the key of 0, which proto3 requires
-                    (default
-                      (let (zero (assv 0 (map (lambda (key val) (cons (stx-e val) (stx-e key)))
-                                              #'(key ...) #'(val ...))))
-                        (if zero (cdr zero) 0)))
-                    (bio-read  (stx-identifier #'id "read-" #'id))
-                    (bio-write (stx-identifier #'id "write-" #'id))
-                    (bio-read-fqn (stx-identifier #'id "BufferedReader-" #'bio-read))
-                    (bio-write-fqn (stx-identifier #'id "BufferedWriter-" #'bio-write))
-                    (&bio-read-fqn (stx-identifier #'id "__" #'bio-read-fqn))
-                    (&bio-write-fqn (stx-identifier #'id "__" #'bio-write-fqn))
-                    (defbio-read
-                      (make-bio-read #'bio-read #'(key ...) #'(val ...)))
-                    (defbio-write
-                      (make-bio-write #'bio-write #'(key ...) #'(val ...))))
-       #'(begin
-           (defsyntax id
-             (make-enum-type
-              name: 'id
-              tag: 'VARINT
-              default: 'default
-              io-methods: [(quote-syntax bio-read-fqn) (quote-syntax bio-write-fqn)]
-              unchecked-io-methods: [(quote-syntax &bio-read-fqn) (quote-syntax &bio-write-fqn)]))
-           defbio-read
-           defbio-write)))))
+  ;; with allow-alias, a value reads back as the first key declared for it
+  (def (first-keys keys vals)
+    (let lp ((keys keys) (vals vals) (seen []) (rkeys []) (rvals []))
+      (match keys
+        ([key . keys]
+         (let (val (stx-e (car vals)))
+           (if (memv val seen)
+             (lp keys (cdr vals) seen rkeys rvals)
+             (lp keys (cdr vals) (cons val seen) (cons key rkeys) (cons (car vals) rvals)))))
+        (else
+         (values (reverse rkeys) (reverse rvals))))))
 
-(defsyntax (defmessage stx)
+  (def (expand-enum id allow-alias? keys vals)
+    (let ((values read-keys read-vals) (first-keys keys vals))
+      (check-duplicate-identifiers keys stx)
+      (unless allow-alias?
+        (check-duplicate-keys! (map stx-e vals) stx))
+      ;; Omit every name of zero on implicit fields. Decode to the first.
+      (let (zeros (filter values
+                          (map (lambda (key val) (and (zero? (stx-e val)) (stx-e key)))
+                               keys vals)))
+        (with-syntax* ((id id)
+                       (default (if (pair? zeros) (car zeros) 0))
+                       (aliases (if (pair? zeros) (cdr zeros) []))
+                       (bio-read  (stx-identifier #'id "read-" #'id))
+                       (bio-write (stx-identifier #'id "write-" #'id))
+                       (bio-read-fqn (stx-identifier #'id "BufferedReader-" #'bio-read))
+                       (bio-write-fqn (stx-identifier #'id "BufferedWriter-" #'bio-write))
+                       (&bio-read-fqn (stx-identifier #'id "__" #'bio-read-fqn))
+                       (&bio-write-fqn (stx-identifier #'id "__" #'bio-write-fqn))
+                       (defbio-read
+                         (make-bio-read #'bio-read read-keys read-vals))
+                       (defbio-write
+                         (make-bio-write #'bio-write keys vals)))
+          #'(begin
+              (defsyntax id
+                (make-enum-type
+                 name: 'id
+                 tag: 'VARINT
+                 default: 'default
+                 zero-aliases: 'aliases
+                 io-methods: [(quote-syntax bio-read-fqn) (quote-syntax bio-write-fqn)]
+                 unchecked-io-methods: [(quote-syntax &bio-read-fqn) (quote-syntax &bio-write-fqn)]))
+              defbio-read
+              defbio-write)))))
+
+  (def (enum-clauses? id keys vals)
+    (and (identifier? id)
+         (andmap identifier? keys)
+         (andmap stx-fixnum? vals)))
+
+  (syntax-case stx ()
+    ((_ id kw allow-alias? (key val) ...)
+     (and (eq? (stx-e #'kw) allow-alias:)
+          (enum-clauses? #'id #'(key ...) #'(val ...)))
+     (expand-enum #'id (stx-e #'allow-alias?) #'(key ...) #'(val ...)))
+    ((_ id (key val) ...)
+     (enum-clauses? #'id #'(key ...) #'(val ...))
+     (expand-enum #'id #f #'(key ...) #'(val ...)))))
+
+(defsyntax (defmessage-impl stx)
   (def (check-duplicate-field! id key fields)
     (def (check-field field)
       (with ([specifier field-id . rest] field)
@@ -149,8 +189,9 @@
   ;; protoc writes -0.0, so compare with eqv?
   (def (implicit-default-test type)
     (if (enum-type? type)
-      (with-syntax ((default (enum-type-default type)))
-        #'(or (eq? val 'default) (eqv? val 0)))
+      (with-syntax ((default (enum-type-default type))
+                    ((alias ...) (enum-type-zero-aliases type)))
+        #'(or (eq? val 'default) (eq? val 'alias) ... (eqv? val 0)))
       (case (type-name type)
         ((bool) #'(not val))
         ((float double) #'(or (eqv? val 0.) (eqv? val 0)))
@@ -218,7 +259,7 @@
         (() (reverse fields)))))
 
   (def (make-struct-def id fields)
-    (with-syntax* ((type-id (make-class-type-id id))
+    (with-syntax* ((type-id (!class-type-id (syntax-local-type id)))
                    (id::t   (stx-identifier id id "::t"))
                    (id?     (stx-identifier id id "?"))
                    (make-id (stx-identifier id "make-" id))
@@ -230,49 +271,14 @@
                    ((setf ...)
                     (map (cut stx-identifier id id "-" <> "-set!")
                          #'(slot ...)))
-                   ((ugetf ...)
-                    (map (cut stx-identifier id "&" <>)
-                         #'(getf ...)))
-                   ((usetf ...)
-                    (map (cut stx-identifier id "&" <>)
-                         #'(setf ...)))
-                   (bio-read  (stx-identifier id "read-" id))
-                   (bio-write (stx-identifier id "write-" id))
-                   (bio-read-fqn (stx-identifier id "BufferedReader-" #'bio-read))
-                   (bio-write-fqn (stx-identifier id "BufferedWriter-" #'bio-write))
-                   (&bio-read-fqn (stx-identifier id "__" #'bio-read-fqn))
-                   (&bio-write-fqn (stx-identifier id "__" #'bio-write-fqn))
                    (id id))
-      #'(begin
-          (defstruct-type id::t () make-id id?
-            slots: ((slot getf setf) ...)
-            name: id
-            id: type-id
-            constructor: :init!
-            final: #t
-            properties: '((transparent: . #t)))
-          (defsyntax id
-            (make-message-type-info
-             ;; common
-             name: 'id
-             ;; class-type-info
-             id: 'type-id
-             slots: '(slot ...)
-             super: []
-             struct?: #t
-             final?: #t
-             constructor-method: ':init!
-             type-descriptor: (quote-syntax id::t)
-             constructor: (quote-syntax make-id)
-             predicate: (quote-syntax id?)
-             accessors: [['slot :: (quote-syntax getf)] ...]
-             mutators: [['slot :: (quote-syntax setf)] ...]
-             unchecked-accessors: [['slot :: (quote-syntax ugetf)] ...]
-             unchecked-mutators: [['slot :: (quote-syntax usetf)] ...]
-             ;; message-type
-             tag: 'VARLEN
-             io-methods: [(quote-syntax bio-read-fqn) (quote-syntax bio-write-fqn)]
-             unchecked-io-methods: [(quote-syntax &bio-read-fqn) (quote-syntax &bio-write-fqn)])))))
+      #'(defstruct-type id::t () make-id id?
+          slots: ((slot getf setf) ...)
+          name: id
+          id: type-id
+          constructor: :init!
+          final: #t
+          properties: '((transparent: . #t)))))
 
   (def (keyword-e id)
     (symbol->keyword (stx-e id)))
@@ -654,6 +660,73 @@
              defread
              defwrite))))))
 
+;; A message is declared before its fields are expanded, so that a message can
+;; refer to itself, or to a message declared after it.
+(defrules defmessage ()
+  ((_ id . body)
+   (identifier? #'id)
+   (begin
+     (defmessage-type id . body)
+     (defmessage-impl id . body))))
+
+(defsyntax (defmessage-type stx)
+  (def (field-ids body)
+    (syntax-case body ()
+      ((specifier (id . _) . rest)
+       (and (stx-keyword? #'specifier) (identifier? #'id))
+       (cons #'id (field-ids #'rest)))
+      (() [])
+      (_ (raise-syntax-error #f "Bad syntax; malformed message field" stx body))))
+
+  (syntax-case stx ()
+    ((_ id . body)
+     (identifier? #'id)
+     (with-syntax* ((type-id (make-class-type-id #'id))
+                    (id::t   (stx-identifier #'id #'id "::t"))
+                    (id?     (stx-identifier #'id #'id "?"))
+                    (make-id (stx-identifier #'id "make-" #'id))
+                    ((slot ...) (field-ids #'body))
+                    ((getf ...)
+                     (map (cut stx-identifier #'id #'id "-" <>)
+                          #'(slot ...)))
+                    ((setf ...)
+                     (map (cut stx-identifier #'id #'id "-" <> "-set!")
+                          #'(slot ...)))
+                    ((ugetf ...)
+                     (map (cut stx-identifier #'id "&" <>)
+                          #'(getf ...)))
+                    ((usetf ...)
+                     (map (cut stx-identifier #'id "&" <>)
+                          #'(setf ...)))
+                    (bio-read  (stx-identifier #'id "read-" #'id))
+                    (bio-write (stx-identifier #'id "write-" #'id))
+                    (bio-read-fqn (stx-identifier #'id "BufferedReader-" #'bio-read))
+                    (bio-write-fqn (stx-identifier #'id "BufferedWriter-" #'bio-write))
+                    (&bio-read-fqn (stx-identifier #'id "__" #'bio-read-fqn))
+                    (&bio-write-fqn (stx-identifier #'id "__" #'bio-write-fqn)))
+       #'(defsyntax id
+           (make-message-type-info
+            ;; common
+            name: 'id
+            ;; class-type-info
+            id: 'type-id
+            slots: '(slot ...)
+            super: []
+            struct?: #t
+            final?: #t
+            constructor-method: ':init!
+            type-descriptor: (quote-syntax id::t)
+            constructor: (quote-syntax make-id)
+            predicate: (quote-syntax id?)
+            accessors: [['slot :: (quote-syntax getf)] ...]
+            mutators: [['slot :: (quote-syntax setf)] ...]
+            unchecked-accessors: [['slot :: (quote-syntax ugetf)] ...]
+            unchecked-mutators: [['slot :: (quote-syntax usetf)] ...]
+            ;; message-type
+            tag: 'VARLEN
+            io-methods: [(quote-syntax bio-read-fqn) (quote-syntax bio-write-fqn)]
+            unchecked-io-methods: [(quote-syntax &bio-read-fqn) (quote-syntax &bio-write-fqn)]))))))
+
 (defsyntax (defscalar-type stx)
   (syntax-case stx ()
     ((_ id tag method)
@@ -689,16 +762,19 @@
    (defsyntax id
      (make-package id: 'id types: [(quote-syntax type-id) ...]))))
 
+;; Imports the types of a protobuf module, prefixed with its package name, and
+;; with the package names they can be referred to by from package pkg: none in
+;; the same package or an enclosing one, the relative name from an enclosing
+;; package of theirs.
 (defsyntax-for-import (protobuf-in stx)
-  (def (expand-pkgs path imports)
+  (def (import-contexts imports)
     (let lp ((rest imports) (r []))
       (match rest
         ([in . rest]
          (cond
           ((module-import? in)
-           (if (pkg-import? in)
-             (lp rest (cons (expand-pkg-import path in) r))
-             (lp rest r)))
+           (let (ctx (module-export-context (module-import-source in)))
+             (lp rest (if (memq ctx r) r (cons ctx r)))))
           ((import-set? in)
            (lp (foldl cons rest (import-set-imports in)) r))
           (else
@@ -706,27 +782,52 @@
         (else
          (reverse r)))))
 
-  (def (pkg-import? in)
-    (let* ((out (module-import-source in))
-           (bind (core-resolve-module-export out)))
+  ;; the package binding is not exported; resolve it in the module itself
+  (def (context-package ctx)
+    (let (bind (core-resolve-module-export
+                (make-module-export ctx protobuf-package-binding 0 protobuf-package-binding #f)))
       (and (syntax-binding? bind)
            (let (e (syntax-binding-e bind))
              (and (expander? e)
-                  (package? (expander-e e)))))))
+                  (package? (expander-e e))
+                  (expander-e e))))))
 
-  (def (expand-pkg-import path in)
-    (let* ((out (module-import-source in))
-           (bind (core-resolve-module-export out))
-           (pkg (expander-e (syntax-binding-e bind))))
-      (with-syntax ((path path)
-                    (prefix (make-symbol (package-id pkg) "."))
-                    ((type ...) (package-types pkg)))
-        #'(prefix-in (only-in path type ...) prefix))))
+  (def (import-prefixes scopes pkg-id)
+    (if pkg-id
+      (let (pkg (symbol->string pkg-id))
+        (filter-map
+         (lambda (scope)
+           (cond
+            ((equal? scope pkg) "")
+            ((equal? scope "") (string-append pkg "."))
+            ((string-prefix? (string-append scope ".") pkg)
+             (string-append (substring pkg (1+ (string-length scope)) (string-length pkg)) "."))
+            (else #f)))
+         scopes))
+      [""]))
+
+  (def (expand-pkg-import path scopes pkg)
+    (if (null? (package-types pkg))
+      []
+      (map (lambda (prefix-str)
+             (with-syntax ((path path)
+                           (prefix (string->symbol prefix-str))
+                           ((type ...) (package-types pkg)))
+               (if (equal? prefix-str "")
+                 #'(only-in path type ...)
+                 #'(prefix-in (only-in path type ...) prefix))))
+           (import-prefixes scopes (package-id pkg)))))
+
+  (def (expand path pkg-id)
+    (let* ((imports (core-expand-import-source path))
+           (pkgs (filter-map context-package (import-contexts imports)))
+           (scopes (package-scopes (and pkg-id (symbol->string pkg-id)))))
+      (if (null? pkgs)
+        path
+        (cons 'begin: (apply append (map (cut expand-pkg-import path scopes <>) pkgs))))))
 
   (syntax-case stx ()
     ((_ path)
-     (let* ((imports (core-expand-import-source #'path))
-            (pkgs (expand-pkgs #'path imports)))
-       (if (null? pkgs)
-         #'path
-         (cons 'begin: pkgs))))))
+     (expand #'path #f))
+    ((_ path pkg)
+     (expand #'path (stx-e #'pkg)))))

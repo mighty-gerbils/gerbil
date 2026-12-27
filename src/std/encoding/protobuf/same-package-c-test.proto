@@ -1,0 +1,11 @@
+#lang :std/encoding/protobuf/lang
+// A type of an enclosing package resolves without its qualifier too.
+syntax = "proto3";
+
+package same_package.test.inner;
+
+import "same-package-a-test.proto";
+
+message Inner {
+  Leaf a = 1;
+}

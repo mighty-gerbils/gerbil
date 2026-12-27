@@ -1,0 +1,12 @@
+#lang :std/encoding/protobuf/lang
+// "parse-test.proto" is in the directory above this one: an import not found
+// next to the importing file is looked for above it, as in an include root.
+syntax = "proto3";
+
+package include_test;
+
+import "parse-test.proto";
+
+message Wrapper {
+  parse_test.Other other = 1;
+}

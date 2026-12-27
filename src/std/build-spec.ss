@@ -248,6 +248,14 @@
     "encoding/protobuf/macros"
     "encoding/protobuf/grammar"
     "encoding/protobuf/lang"
+    "encoding/protobuf/google/protobuf/any"
+    "encoding/protobuf/google/protobuf/descriptor"
+    "encoding/protobuf/google/protobuf/duration"
+    "encoding/protobuf/google/protobuf/empty"
+    "encoding/protobuf/google/protobuf/field_mask"
+    "encoding/protobuf/google/protobuf/struct"
+    "encoding/protobuf/google/protobuf/timestamp"
+    "encoding/protobuf/google/protobuf/wrappers"
 
     (gxc: "crypto/libcrypto"
           "-cc-options" ,(append-options (cppflags "libcrypto" "") "-Wno-discarded-qualifiers" "-Wno-deprecated-declarations" "-Wno-implicit-function-declaration")

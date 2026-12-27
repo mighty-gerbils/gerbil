@@ -1,0 +1,47 @@
+#lang :std/encoding/protobuf/lang
+// Enum aliases, recursive messages and the well-known types.
+syntax = "proto3";
+
+package types_test;
+
+import "google/protobuf/any.proto";
+import "google/protobuf/duration.proto";
+import "google/protobuf/empty.proto";
+import "google/protobuf/field_mask.proto";
+import "google/protobuf/struct.proto";
+import "google/protobuf/timestamp.proto";
+import "google/protobuf/wrappers.proto";
+
+enum Mode {
+  option allow_alias = true;
+  MODE_UNSPECIFIED = 0;
+  MODE_NONE = 0;
+  MODE_ON = 1;
+}
+
+message Tree {
+  repeated Tree kids = 1;
+  int32 value = 2;
+  Mode mode = 3;
+}
+
+message Ping {
+  Pong pong = 1;
+  int32 n = 2;
+}
+
+message Pong {
+  Ping ping = 1;
+  int32 n = 2;
+}
+
+message Known {
+  google.protobuf.Timestamp time = 1;
+  google.protobuf.Duration duration = 2;
+  google.protobuf.Empty empty = 3;
+  google.protobuf.FieldMask mask = 4;
+  google.protobuf.Struct data = 5;
+  google.protobuf.Any any = 6;
+  google.protobuf.StringValue name = 7;
+  .google.protobuf.Int64Value count = 8;
+}

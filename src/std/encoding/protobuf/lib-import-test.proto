@@ -1,0 +1,11 @@
+#lang :std/encoding/protobuf/lang
+// A library module path as an import.
+syntax = "proto3";
+
+package lib_import_test;
+
+import ":std/encoding/protobuf/google/protobuf/duration";
+
+message Timeout {
+  google.protobuf.Duration after = 1;
+}

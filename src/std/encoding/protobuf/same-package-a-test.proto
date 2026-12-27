@@ -1,0 +1,8 @@
+#lang :std/encoding/protobuf/lang
+syntax = "proto3";
+
+package same_package.test;
+
+message Leaf {
+  int32 n = 1;
+}
