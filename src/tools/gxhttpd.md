@@ -55,6 +55,17 @@ use `config --print`. The settings for the site are as follows.
 | `--listen list` | Scheme list of HTTP or TLS listen addresses. |
 | `--handlers list` | Scheme list of `(path . module)` entries. |
 | `--enable-servlets` | Interpret `.ss` servlets in the content root. |
+| `--disable-servlets` | Serve `.ss` files in the content root as files. |
+
+Servlets run with the worker's permissions. A new configuration or
+`config --set` enables them by default. When editing an existing
+configuration, omit both flags to keep its setting. The two flags are
+mutually exclusive.
+
+Use `--disable-servlets` when serving an upload directory or a tree of
+source files. **Anyone who can fetch a `.ss` file can then read its
+source.** Keep private code and credentials outside the content root.
+Explicit mounts configured with `--handlers` still run.
 
 For a compiled handler such as `--handlers '(("/posts" . :site/blog))'`,
 define `request-handler` and the optional `handler-init!` in the default

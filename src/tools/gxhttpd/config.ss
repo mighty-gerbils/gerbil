@@ -1,6 +1,7 @@
 ;;; -*- Gerbil -*-
 ;;; © vyzo
-(import :std/format
+(import :std/error
+        :std/format
         :std/hash/misc
         :std/io
         :std/net/http/server/mux/dynamic
@@ -39,15 +40,21 @@
         (unless cfg.response-buffer (set! cfg.response-buffer default-httpd-response-buffer))
         cfg))))
 
+;; Servlets are on in the default configuration; --disable-servlets turns
+;; them off.
 (def (set-httpd-config! opt (cfg : Config))
   => Config
   (let-hash opt
+    (when (and .?enable-servlets .?disable-servlets)
+      (raise-bad-argument gxhttpd "either --enable-servlets or --disable-servlets"
+                          "--enable-servlets --disable-servlets"))
     (when .?root (set! cfg.mux.root .root))
     (when .?listen (set! cfg.listen .listen))
     (when .?backlog (set! cfg.backlog .backlog))
     (when .?response-buffer (set! cfg.response-buffer .response-buffer))
     (when .?handlers (set! cfg.mux.handlers .handlers))
     (when .?enable-servlets (set! cfg.mux.enable-servlets #t))
+    (when .?disable-servlets (set! cfg.mux.enable-servlets #f))
     (when .?log-dir (set! cfg.log-dir .log-dir))
     (when .?reuse-port (set! cfg.reuse-port #t)))
   cfg)

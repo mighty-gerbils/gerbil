@@ -52,4 +52,5 @@
     (option 'listen "--listen" value: string->object help: "list of HTTP or TLS listen addresses")
     (option 'handlers "--handlers" value: string->object help: "list of (path . module) entries")
     (flag 'enable-servlets "--enable-servlets" help: "interpret .ss servlets in the content root")
+    (flag 'disable-servlets "--disable-servlets" help: "serve .ss files in the content root as files")
     help: "edit or print the worker configuration"))
