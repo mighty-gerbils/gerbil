@@ -43,6 +43,12 @@ make -j<number-of-cores>
 Ask the user if they want a non-default configuration prefix, and omit the argument if the user is fine with the default.
 Ask the user how many cores they want for the build, you can default to all system cores.
 
+A single C compilation can use 2 GB. On an 8 GB machine, start with one job.
+When it detects at most 8 GiB, `configure` selects `--enable-c-entries=32` on
+supported targets. Set a container memory limit such as `podman run --memory=8g`
+to make the budget visible. The stdlib scheduler estimates each job’s memory use.
+An oversized job can still run alone. See `memory:` in [std/make](src/std/make.md).
+
 ### How to do an incremental build
 If you made changes in core:
 ```
@@ -53,6 +59,16 @@ If you made changes in stdlib:
 ```
 GERBIL_BUILD_CORES=<number-of-cores> make stdlib
 ```
+
+To measure a code generation change on the core itself, first build the changed
+compiler with `make stage1`. That build still uses the bootstrap compiler for the
+core. Save any local changes in `src/bootstrap` before regenerating it. Run
+`make rebootstrap`, `make boot-clean`, `make stage0` and `make stage1` in order.
+See [the bootstrap](src/dev/bootstrap.md).
+
+Stage 1 passes `-e` to `gsc` for every core module. Put compiler options before
+`-e` and check the generated files. Options such as `-debug-source` can be
+ignored after it.
 
 A stage1 rebuild may require rebuilding stdlib and tools before testing. Run
 dependent builds sequentially: stage1, then stdlib, then tools. Never run concurrent
@@ -81,6 +97,13 @@ If you need to use `gxi` in the build environment, use the `run.sh`
 script at the top of the Gerbil source tree. For a REPL, run `./run.sh`;
 it runs `gxi` by default with the appropriate environment variables.
 For `gxi` usage with arguments, use `./run.sh gxi arg ...`.
+
+## Packages, container images and releases
+
+Start at [dist/README.md](dist/README.md). In that directory, `make release`
+uploads to a real draft release. Targets such as `images-publish` and `npm-publish` upload to
+public registries. Never run these as tests. Use `make -C dist check-release`
+from the checkout root to test release uploads without publishing anything.
 
 ## Working with the stdlib
 

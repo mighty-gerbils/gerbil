@@ -37,10 +37,12 @@ published, so that everything comes from the same file:
 make -C dist/container packages tarball=/tmp/gerbil-v0.19.tar.gz
 ```
 
-A build takes long, one to two hours with one job; `jobs=8` compiles eight files
-at once. It needs memory too: with one job, Debian took 10 GB at the start of the
-standard library, so have 16 GB, or 8 GB and as much swap. More jobs take more.
-To limit it with Podman: `build_args="--memory=8g --memory-swap=16g"`.
+Allow one to two hours for a single job. On the v0.19.1 development tree, a
+single job built with 8 GB of memory and no swap. For the original v0.19 release,
+allow another 8 GB of swap. Use `jobs=8` for up to eight jobs.
+More jobs need more memory. The standard library
+scheduler estimates job sizes when limiting parallelism. To set a memory limit
+with Podman, use `build_args="--memory=8g"`.
 
 `configure` looks at the memory, and with more than 8 GB it makes larger C
 functions on x86-64. To get the same on every machine, set it:
