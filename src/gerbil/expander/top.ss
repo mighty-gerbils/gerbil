@@ -895,15 +895,30 @@ namespace: gx
                                           alias-id))
                     rebind? phi ctx))
 
+;; How many hidden names each module has bound so far.
+(def hidden-binding-counts
+  (make-hash-table-eq weak-keys: #t))
+
+;; A definition that a macro hides from the rest of the module. Its importers
+;; may expand the source again in another process, and have to find the same name
+;; as its own compilation: number it within its module, in order of definition.
+(def (hidden-binding-id name ctx)
+  (if (module-context? ctx)
+    (let (count (fx1+ (or (hash-get hidden-binding-counts ctx) 0)))
+      (hash-put! hidden-binding-counts ctx count)
+      (string->uninterned-symbol
+       (string-append (symbol->string name) "-" (number->string count))))
+    (gensym name)))
+
 (def (make-binding-id key
                       (syntax? #f)
                       (phi (current-expander-phi))
                       (ctx (current-expander-context)))
   (cond
    ((uninterned-symbol? key)
-    (gensym 'L))
+    (hidden-binding-id 'L ctx))
    ((pair? key)
-    (gensym (car key)))
+    (hidden-binding-id (if (uninterned-symbol? (car key)) 'L (car key)) ctx))
    ((top-context? ctx)
     (let (ns (core-context-namespace ctx))
       (cond

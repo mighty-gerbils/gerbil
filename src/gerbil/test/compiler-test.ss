@@ -544,6 +544,23 @@
           (check (memq 'test/fixed-provider#fixed targets) ? pair?)
           (check (memq 'test/fixed-provider#collect targets) => #f)
           (check (memq 'test/fixed-provider#changeable targets) => #f))))
+    (test-case "relative imports find the definitions that macros hide"
+      (call-with-temporary-directory "gxc-hidden-names"
+        (lambda (out)
+          (def fixtures (path-expand "compiler-test-support" (this-source-directory)))
+          (def (run! . args)
+            (run-process ["env" (string-append "GERBIL_LOADPATH=" out ":" (getenv "GERBIL_LOADPATH" ""))
+                          args ...]
+                         stderr-redirection: #t check-status: #f))
+          ;; each in a compiler of its own
+          (for-each
+            (lambda (name)
+              (check (run! "gxc" "-O" "-d" out
+                           (path-expand (string-append "hidden-name-" name ".ss") fixtures))
+                     => ""))
+            '("provider" "shared-a" "shared-b" "client"))
+          (check (run! "gxi" "-e" "(import :test/hidden-name-client)" "-e" "(main)")
+                 => "(first second plain inner a b)"))))
     (test-case "relative imports confirm fixed entries in a fresh compiler"
       (call-with-temporary-directory "gxc-fixed"
         (lambda (out)

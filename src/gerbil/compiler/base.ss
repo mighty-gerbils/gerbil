@@ -403,11 +403,8 @@ namespace: gxc
                (hash-put! ht eid gid)
                gid))
             ((module-binding? bind)
-             (let (gid
-                   (cond
-                    ((module-context-ns (module-binding-context bind))
-                     => (lambda (ns) (make-symbol ns "#" eid)))
-                    (else (generate-runtime-gensym-reference eid))))
+             (let (gid (hidden-module-binding-id eid #f (binding-phi bind)
+                                                 (module-binding-context bind)))
                (hash-put! ht eid gid)
                gid))
             (else
@@ -421,6 +418,19 @@ namespace: gxc
     ;; gensymed reference, where did you get this one?
     (raise-compile-error "Cannot compile reference to uninterned identifier"
                          id))))
+
+;; The name of a definition that a macro of the module hides, from the number that
+;; the expander gave it. The module and its importers compute it separately.
+;; Modules can share a namespace, so it has the module id where that differs.
+(def (hidden-module-binding-id eid syntax? phi ctx)
+  (let* ((ctx (core-context-top ctx))
+         (ns (module-context-ns ctx))
+         (id (expander-context-id ctx)))
+    (make-binding-id
+     (if (and ns (eq? (make-symbol ns) id))
+       (make-symbol "_%" eid "%_")
+       (make-symbol "_%" id ":" eid "%_"))
+     syntax? phi ctx)))
 
 (def (generate-runtime-binding-id* id)
   (if (identifier? id)

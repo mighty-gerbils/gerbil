@@ -352,8 +352,8 @@ namespace: gxc
         (ht (symbol-table-bindings (current-compile-symbol-table))))
     (unless (interned-symbol? eid)
       (hash-put! ht eid
-                 (make-binding-id (generate-runtime-gensym-reference eid)
-                                  syntax?)))))
+                 (hidden-module-binding-id eid syntax? (current-expander-phi)
+                                           (current-expander-context))))))
 
 ;; Leave no executable forms when the enclosing begin is flattened.
 (def (generate-runtime-empty self stx)
