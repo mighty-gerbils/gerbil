@@ -10,6 +10,13 @@ facade; implementation records and admission/scheduler helpers are not facade AP
 Network establishment, election, publication and connection notifications belong
 to [network.ss](network.md); stream-local IO belongs to [stream.ss](stream.md).
 
+Two internal modules, which `connection.ss` imports, keep each part cheap to compile.
+`connection-state.ss` defines the connection, parent, opening and scheduler records,
+control reservation, and the cancellation and close paths. `connection-renewal.ss`
+runs the renewal protocol on those records. `connection.ss` has the rest: selection and
+release, the parent's workers, and stream admission. Import `connection.ss`, which
+re-exports the implementation bindings described here, not the other two.
+
 Both connection paths share bounded control scheduling, borrowed DATA output, one
 framed reader and writer, and an independent service/timer. Public activation adds
 bounded asynchronous admission and stream notifications; it is not a shortcut that
@@ -922,7 +929,7 @@ Network shutdown or a transport join operation.
 
 ### Renewal Scope
 
-`connection.ss` runs the version-1 state machine using the records and capacity
+`connection-renewal.ss` runs the version-1 state machine using the records and capacity
 helpers in `renewal.ss`. Public `Network.connect!` reuses a covered live lease
 immediately; an uncovered finite request waits for authenticated mutual renewal on
 the same connection. `lease: 'renewable` enables sticky local automatic interest;

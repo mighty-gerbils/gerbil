@@ -39,7 +39,7 @@
    ;; Network/Connection facade, alternate socket backend, or compiled mutation.
    (defsyntax (transport-test-fault-module stx)
      (syntax-case stx ()
-       ((_ name connection-path stream-path)
+       ((_ name path ...)
         (let ((names '(connection-transport-close! connection-parent-close!
                                                    connection-parent-release! connection-parent-release-owned!
                                                    connection-parent-next! connection-parent-check-live!
@@ -65,7 +65,7 @@
                            (pair? (cadr form)) (memq (caadr form) names))
                       (loop (cons (instrument form) result)))
                      (else (loop result))))))))
-          (let (forms (append (load-forms #'connection-path) (load-forms #'stream-path)))
+          (let (forms (apply append (map load-forms (syntax->list #'(path ...)))))
             (unless (= (length forms) (length names))
               (error "Transport test source definitions changed"))
             (datum->syntax #'name
@@ -111,7 +111,7 @@
                    ((current-wake-hook)))
                  ,@forms)))))))
 
-   (transport-test-fault-module transport-fault "connection.ss" "stream.ss")
+   (transport-test-fault-module transport-fault "connection-state.ss" "connection.ss" "stream.ss")
    (import (prefix-in transport-fault fault#))
 
    ;; A real private establishment driver, not election/publication or a dispatcher.

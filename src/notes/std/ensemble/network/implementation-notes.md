@@ -247,7 +247,8 @@ native-platform or SMP stress coverage. No commit was made in this increment.
 | `network.ss` | `network-listener-thread`: body and finalizer joins of `listener.worker`; `network-thread`: each `job.worker`; `network-close`: `self.worker` |
 | `handshake.ss` | `handshake-exchange!`: temporary output `worker` in the finalizer |
 | `listener.ss` | `listener-close!`: `self.worker`, retaining its nonthrowing close contract |
-| `connection.ss` | `connection-parent-join!`: native join of each published service/reader/writer; `connection-reap-openings!`: `entry.worker`; `connection-shutdown!`'s `join-worker`: native aggregate join; `connection-renewal-reap!`: `round.worker` |
+| `connection.ss` | `connection-parent-join!`: native join of each published service/reader/writer; `connection-reap-openings!`: `entry.worker`; `connection-shutdown!`'s `join-worker`: native aggregate join |
+| `connection-renewal.ss` | `connection-renewal-reap!`: `round.worker` |
 
 | Test File | Exact Marked/Mixed Join And State Audit |
 | --- | --- |
@@ -4657,6 +4658,8 @@ responsibility map, not a claim that the planned files already exist.
 | `listener.ss` | Bind/listen/accept, bound addresses, Unix path ownership | Public Network ownership integration implemented and verified |
 | `connector.ss` | Outgoing address fallback and credential retries | Driver and public owner/join integration implemented and verified |
 | `connection.ss` | Established state, transport workers, dispatch, scheduling | Public Connection, authorized OPEN, bounded admission and original-lease framed IO implemented and verified |
+| `connection-state.ss` | Records of the connection modules, control reservation, cancellation and close | Split from `connection.ss` to reduce the memory needed to compile it |
+| `connection-renewal.ss` | Renewal protocol over the connection records | Split from `connection.ss` to reduce the memory needed to compile it |
 | `stream.ss` | Stream buffers, credits, I/O interfaces, directional shutdown | Public Stream, bounded IO and callback-owner integration implemented and verified |
 | `renewal.ss` | Requests, rounds, deadlines, credential failover, commit state | Planned |
 | `network.ss` | Ownership, peer registry, reservations, election, publication, shutdown | Public original-lease orchestration, joined callers and blocking shutdown implemented and verified; renewal remains |

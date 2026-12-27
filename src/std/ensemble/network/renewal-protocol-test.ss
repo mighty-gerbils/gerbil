@@ -54,7 +54,7 @@
    ;; ordinary synchronous errors, never test-runner escape continuations.
    (defsyntax (renewal-boundary-modules stx)
      (syntax-case stx ()
-       ((_ transport network connection-path network-path)
+       ((_ transport network network-path connection-path ...)
         (let ((names '(connection-activate! connection-parent-start!
                                             connection-parent-reader-thread connection-parent-dispatch!
                                             connection-parent-writer-thread connection-transport-write!
@@ -77,6 +77,16 @@
               (activation-imports 0) (implementations 0))
           (def (absolute-import form)
             (cond
+             ;; The selected definitions replace these imported bindings.
+             ((eq? form './connection-state)
+              '(except-in :std/ensemble/network/connection-state
+                          connection-control-fill!
+                          connection-parent-check-live!
+                          connection-scheduler-find
+                          connection-stream-reset!))
+             ((eq? form './connection-renewal)
+              '(except-in :std/ensemble/network/connection-renewal
+                          connection-renewal-released!))
              ((pair? form) (map absolute-import form))
              ((symbol? form)
               (let (text (symbol->string form))
@@ -178,7 +188,9 @@
                       (set! definition (caadr form))
                       (loop (cons (instrument form) result)))
                      (else (loop result))))))))
-          (let ((transport-forms (load-forms #'connection-path #f))
+          (let ((transport-forms
+                 (apply append
+                   (map (lambda (path) (load-forms path #f)) (syntax->list #'(connection-path ...)))))
                 (network-forms (load-forms #'network-path #t)))
             (unless (and (= (length names) (length loaded))
                          (andmap (lambda (name) (memq name loaded)) names)
@@ -219,7 +231,8 @@
                    (export new-network)
                    ,@network-forms))))))))
 
-   (renewal-boundary-modules protocol-source protocol-network "connection.ss" "network.ss")
+   (renewal-boundary-modules protocol-source protocol-network "network.ss"
+                             "connection-state.ss" "connection-renewal.ss" "connection.ss")
    (import (prefix-in protocol-source source#)
            (prefix-in protocol-network network#))
 

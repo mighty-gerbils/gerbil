@@ -24,7 +24,7 @@
 ;; or renewal completion. REQUEST encoding below uses the real allocator/codec.
 (defsyntax (renewal-limits-source-module stx)
   (syntax-case stx ()
-    ((_ name path)
+    ((_ name path ...)
      (let ((names '(connection-parent-check-live!
                     connection-protect-renewal-locked!
                     connection-renewal-entry
@@ -56,18 +56,19 @@
            '(error "Renewal limits unit must not start a worker"))
           ((pair? form) (cons (instrument (car form)) (instrument (cdr form))))
           (else form)))
-       (let (forms
-             (call-with-input-file (gx#core-resolve-path #'path (stx-source stx))
-               (lambda (port)
-                 (let loop ((result []))
-                   (let (form (read port))
-                     (cond
-                      ((eof-object? form) (reverse result))
-                      ((and (pair? form) (eq? (car form) 'def)
-                            (pair? (cadr form)) (memq (caadr form) names))
-                       (set! loaded (cons (caadr form) loaded))
-                       (loop (cons (instrument form) result)))
-                      (else (loop result))))))))
+       (def (load-forms path)
+         (call-with-input-file (gx#core-resolve-path path (stx-source stx))
+           (lambda (port)
+             (let loop ((result []))
+               (let (form (read port))
+                 (cond
+                  ((eof-object? form) (reverse result))
+                  ((and (pair? form) (eq? (car form) 'def)
+                        (pair? (cadr form)) (memq (caadr form) names))
+                   (set! loaded (cons (caadr form) loaded))
+                   (loop (cons (instrument form) result)))
+                  (else (loop result))))))))
+       (let (forms (apply append (map load-forms (syntax->list #'(path ...)))))
          (unless (and (= (length loaded) (length names))
                       (andmap (lambda (name) (memq name loaded)) names)
                       (= clocks 9) (= reservations 1) (= spawns 1))
@@ -99,7 +100,7 @@
                 (make-parameter (lambda (owner round) (void))))
               ,@forms)))))))
 
-(renewal-limits-source-module limits-source "connection.ss")
+(renewal-limits-source-module limits-source "connection-state.ss" "connection-renewal.ss")
 (import (prefix-in limits-source source#))
 
 (def renewal-limits-maxu64 #xffffffffffffffff)

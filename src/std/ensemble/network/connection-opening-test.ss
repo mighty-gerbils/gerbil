@@ -53,7 +53,7 @@
    ;; transport workers and the other boundary cases retain the real clock.
    (defsyntax (opening-test-source-module stx)
      (syntax-case stx ()
-       ((_ name path)
+       ((_ name path ...)
         (let ((names '(connection-open-stream!
                         connection-opening-capacity?
                         connection-reserve-opening!
@@ -77,6 +77,13 @@
               (loaded []) (hooks 0) (callback-hooks 0) (credential-hooks 0))
           (def (absolute-import form)
             (cond
+             ;; The selected definitions replace these imported bindings.
+             ((eq? form './connection-state)
+              '(except-in :std/ensemble/network/connection-state
+                          connection-opening-control!
+                          connection-parent-check-live!
+                          connection-protect-renewal-locked!
+                          connection-scheduler-find))
              ((pair? form) (map absolute-import form))
              ((symbol? form)
               (let (text (symbol->string form))
@@ -107,20 +114,21 @@
                    blobs)))
              ((pair? form) (cons (instrument (car form)) (instrument (cdr form))))
              (else form)))
-          (let (forms
-                (call-with-input-file (gx#core-resolve-path #'path (stx-source stx))
-                  (lambda (port)
-                    (let loop ((result []))
-                      (let (form (read port))
-                        (cond
-                         ((eof-object? form) (reverse result))
-                         ((and (pair? form) (eq? (car form) 'import))
-                          (loop (cons (absolute-import form) result)))
-                         ((and (pair? form) (eq? (car form) 'def)
-                               (pair? (cadr form)) (memq (caadr form) names))
-                          (set! loaded (cons (caadr form) loaded))
-                          (loop (cons (instrument form) result)))
-                         (else (loop result))))))))
+          (def (load-forms path)
+            (call-with-input-file (gx#core-resolve-path path (stx-source stx))
+              (lambda (port)
+                (let loop ((result []))
+                  (let (form (read port))
+                    (cond
+                     ((eof-object? form) (reverse result))
+                     ((and (pair? form) (eq? (car form) 'import))
+                      (loop (cons (absolute-import form) result)))
+                     ((and (pair? form) (eq? (car form) 'def)
+                           (pair? (cadr form)) (memq (caadr form) names))
+                      (set! loaded (cons (caadr form) loaded))
+                      (loop (cons (instrument form) result)))
+                     (else (loop result))))))))
+          (let (forms (apply append (map load-forms (syntax->list #'(path ...)))))
             (unless (and (= hooks 1) (= callback-hooks 1) (= credential-hooks 1)
                          (= (length loaded) (length names))
                          (andmap (lambda (name) (memq name loaded)) names))
@@ -153,7 +161,7 @@
                  (def current-callback-return-hook (make-parameter (lambda (entry) (void))))
                  ,@forms)))))))
 
-   (opening-test-source-module opening-source "connection.ss")
+   (opening-test-source-module opening-source "connection-state.ss" "connection.ss")
    (import (prefix-in opening-source source#))
 
    (def opening-test-config

@@ -490,6 +490,8 @@
     "ensemble/network/connector"
     "ensemble/network/network"
     "ensemble/network/stream"
+    "ensemble/network/connection-state"
+    "ensemble/network/connection-renewal"
     "ensemble/network/connection"
     "ensemble/network/renewal"
     "ensemble/network/interface"
