@@ -67,13 +67,15 @@ Tag that commit and verify the tag before building artifacts.
 
 ## Build and upload everything
 
+Run `make release` to build the [release artifacts](https://git.cons.io/mighty-gerbils/gerbil/src/commit/c1010aaf46261362782146a111381060de0de6c1/dist/README.md#user-content-a-release)
+and upload them to a draft release. Push the tag to git.cons.io first and
+sign in with both `fj` and `gh`.
+
 ```sh
 make release tag=v0.19.1 notes=/tmp/notes.md
 ```
 
-does what the next two sections describe, for all of [dist](../../dist/README.md#a-release),
-and uploads the files to a draft release. It needs the tag on git.cons.io, and
-`fj` and `gh` signed in. The sections are for doing a part by hand.
+The next two sections explain how to run individual steps by hand.
 
 ## Package the sources
 
