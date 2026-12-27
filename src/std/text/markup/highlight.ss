@@ -1,8 +1,8 @@
 ;;; -*- Gerbil -*-
 ;;; © Gerbil contributors
-;;; Syntax highlighting of the examples of the docs: (highlight-code language text) gives
-;;; the HTML of the block, <pre><code class="language-…">, with spans of classes hl-*
-;;; (doc/highlight.css), or #f when it doesn't know the language.
+;;; Syntax highlighting of code blocks: (highlight-code language text) gives the HTML of
+;;; the block, <pre><code class="language-…">, with spans of classes hl-* (the docs' own
+;;; are in doc/highlight.css), or #f when it doesn't know the language.
 ;;;
 ;;; Scheme is Gerbil's: comments, strings, characters, numbers, #t and such, keywords
 ;;; (name:), types and module paths (:std/format), the special forms, the names that a
@@ -15,7 +15,7 @@
 
 ;;; HTML
 
-(def (escape-into out text)
+(def (escape-into (out : :port) (text : :string)) => :void
   (string-for-each
    (lambda (c)
      (case c
@@ -26,7 +26,7 @@
        (else (write-char c out))))
    text))
 
-(def (span out class text)
+(def (span (out : :port) (class : (Maybe :string)) (text : :string)) => :void
   (if class
     (begin
       (write-string "<span class=\"hl-" out)
@@ -36,11 +36,7 @@
       (write-string "</span>" out))
     (escape-into out text)))
 
-(def (prefix? prefix string)
-  (let ((n (string-length string)) (k (string-length prefix)))
-    (and (>= n k) (string=? (substring string 0 k) prefix))))
-
-(def (split-lines text)
+(def (split-lines (text : :string)) => List
   (let loop ((start 0) (i 0) (lines []))
     (cond
      ((= i (string-length text)) (reverse (cons (substring text start i) lines)))
@@ -65,16 +61,16 @@
                 "check" "test-suite" "test-case" "spawn" "spawn/name" "<-" "->" "!"))
     table))
 
-(def (defining? name)
-  (or (prefix? "def" name)))
+(def (defining? (name : :string)) => :boolean
+  (string-prefix? "def" name))
 
-(def (delimiter? c)
-  (or (char-whitespace? c) (memv c '(#\( #\) #\[ #\] #\{ #\} #\" #\; #\' #\` #\,))))
+(def (delimiter? (c : :char)) => :boolean
+  (or (char-whitespace? c) (and (memv c '(#\( #\) #\[ #\] #\{ #\} #\" #\; #\' #\` #\,)) #t)))
 
-(def (number-token? token)
+(def (number-token? (token : :string)) => :boolean
   (and (with-catch (lambda (_) #f) (lambda () (string->number token))) #t))
 
-(def (atom-class token head?)
+(def (atom-class (token : :string) (head? : :boolean)) => (Maybe :string)
   (let (n (string-length token))
     (cond
      ((member token '("#t" "#f" "#true" "#false" "#!void" "#!eof" "#!default" "#!optional"
@@ -89,36 +85,36 @@
      (else #f))))
 
 ;; The end of the token of text that starts at i, for each kind of token.
-(def (end-of-line text i)
-  (let loop ((i i))
-    (if (or (= i (string-length text)) (char=? (string-ref text i) #\newline)) i (loop (+ i 1)))))
+(def (end-of-line (text : :string) (i : :fixnum)) => :fixnum
+  (let loop ((i i : :fixnum)) => :fixnum
+    (if (or (fx= i (string-length text)) (char=? (string-ref text i) #\newline)) i (loop (fx+ i 1)))))
 
-(def (end-of-block-comment text i)
-  (let loop ((i (+ i 2)))
+(def (end-of-block-comment (text : :string) (i : :fixnum)) => :fixnum
+  (let loop ((i (fx+ i 2) : :fixnum)) => :fixnum
     (cond
-     ((>= (+ i 1) (string-length text)) (string-length text))
-     ((and (char=? (string-ref text i) #\|) (char=? (string-ref text (+ i 1)) #\#)) (+ i 2))
-     (else (loop (+ i 1))))))
+     ((fx>= (fx+ i 1) (string-length text)) (string-length text))
+     ((and (char=? (string-ref text i) #\|) (char=? (string-ref text (fx+ i 1)) #\#)) (fx+ i 2))
+     (else (loop (fx+ i 1))))))
 
-(def (end-of-string text i)
-  (let loop ((i (+ i 1)))
+(def (end-of-string (text : :string) (i : :fixnum)) => :fixnum
+  (let loop ((i (fx+ i 1) : :fixnum)) => :fixnum
     (cond
-     ((>= i (string-length text)) (string-length text))
-     ((char=? (string-ref text i) #\\) (loop (+ i 2)))
-     ((char=? (string-ref text i) #\") (+ i 1))
-     (else (loop (+ i 1))))))
+     ((fx>= i (string-length text)) (string-length text))
+     ((char=? (string-ref text i) #\\) (loop (fx+ i 2)))
+     ((char=? (string-ref text i) #\") (fx+ i 1))
+     (else (loop (fx+ i 1))))))
 
-(def (end-of-atom text i)
-  (let loop ((i i))
-    (if (or (= i (string-length text)) (delimiter? (string-ref text i))) i (loop (+ i 1)))))
+(def (end-of-atom (text : :string) (i : :fixnum)) => :fixnum
+  (let loop ((i i : :fixnum)) => :fixnum
+    (if (or (fx= i (string-length text)) (delimiter? (string-ref text i))) i (loop (fx+ i 1)))))
 
 ;; #\x, and #\space or #\x41: a character, then what isn't a delimiter
-(def (end-of-char text i)
+(def (end-of-char (text : :string) (i : :fixnum)) => :fixnum
   (let (n (string-length text))
-    (if (>= (+ i 2) n) n (end-of-atom text (+ i 3)))))
+    (if (fx>= (fx+ i 2) n) n (end-of-atom text (fx+ i 3)))))
 
 ;; Writes the HTML of the Scheme in text.
-(def (scheme-into out text)
+(def (scheme-into (out : :port) (text : :string)) => :void
   (let ((n (string-length text))
         (head? #f)          ; the next atom is the head of a form
         (naming #f))        ; after a def: #t for the next atom, 'form when it is (name ...)
@@ -161,17 +157,17 @@
 
 ;; A REPL transcript: the lines that start with "> " are input, with those that continue
 ;; them with two spaces; the others are results.
-(def (transcript-into out text)
+(def (transcript-into (out : :port) (text : :string)) => :void
   (let loop ((lines (split-lines text)) (input? #f) (first? #t))
     (unless (null? lines)
       (let (line (car lines))
         (unless first? (newline out))
         (cond
-         ((prefix? "> " line)
+         ((string-prefix? "> " line)
           (span out "prompt" "> ")
           (scheme-into out (substring line 2 (string-length line)))
           (loop (cdr lines) #t #f))
-         ((and input? (prefix? "  " line))
+         ((and input? (string-prefix? "  " line))
           (scheme-into out line)
           (loop (cdr lines) #t #f))
          ((string=? line "") (loop (cdr lines) #f #f))
@@ -179,12 +175,12 @@
           (span out "out" line)
           (loop (cdr lines) #f #f)))))))
 
-(def (transcript? text)
-  (find (cut prefix? "> " <>) (split-lines text)))
+(def (transcript? (text : :string)) => :boolean
+  (and (find (cut string-prefix? "> " <>) (split-lines text)) #t))
 
 ;;; Shell
 
-(def (shell-line-into out line)
+(def (shell-line-into (out : :port) (line : :string)) => :void
   (let ((n (string-length line)))
     (let loop ((i 0) (start 0))
       (define (flush) (escape-into out (substring line start i)))
@@ -203,15 +199,15 @@
           (loop end end)))
        (else (loop (+ i 1) start))))))
 
-(def (shell-into out text)
+(def (shell-into (out : :port) (text : :string)) => :void
   (let* ((lines (split-lines text))
-         (prompts? (find (cut prefix? "$ " <>) lines)))
+         (prompts? (find (cut string-prefix? "$ " <>) lines)))
     (let loop ((lines lines) (first? #t) (continued? #f))
       (unless (null? lines)
         (let (line (car lines))
           (unless first? (newline out))
           (cond
-           ((prefix? "$ " line)
+           ((string-prefix? "$ " line)
             (span out "prompt" "$ ")
             (shell-line-into out (substring line 2 (string-length line))))
            ((or (not prompts?) continued?) (shell-line-into out line))
@@ -223,16 +219,17 @@
 ;;; Other languages: one lexer, with the comments, strings, keywords and constants of each
 
 (defstruct lexicon
-  (line-comments    ; the starts of a comment to the end of the line
-   block-comment    ; (open . close), or #f
-   quotes           ; the characters that quote strings
-   keywords         ; word -> #t
-   constants        ; word -> #t
-   keys?            ; a string before a colon is a key, as in JSON
-   preprocessor?    ; a line that starts with # is a directive, as in C
-   word-chars))     ; the characters of words besides letters, digits and _
+  ((line-comments : List)         ; the starts of a comment to the end of the line
+   (block-comment : (Maybe :pair)) ; (open . close), or #f
+   (quotes : List)                ; the characters that quote strings
+   (keywords : HashTable)         ; word -> #t
+   (constants : HashTable)        ; word -> #t
+   (keys? : :boolean)             ; a string before a colon is a key, as in JSON
+   (preprocessor? : :boolean)     ; a line that starts with # is a directive, as in C
+   (word-chars : List))           ; the characters of words besides letters, digits and _
+  final: #t)
 
-(def (word-table words)
+(def (word-table (words : List)) => HashTable
   (let (table (make-hash-table))
     (for-each (lambda (word) (hash-put! table word #t)) words)
     table))
@@ -278,7 +275,7 @@
    ["json" . json]
    ["haskell" . haskell] ["hs" . haskell]])
 
-(def (lexicon-into out text lex)
+(def (lexicon-into (out : :port) (text : :string) (lex : lexicon)) => :void
   (let ((n (string-length text)))
     (def (at? piece i)
       (let (k (string-length piece))
@@ -343,15 +340,15 @@
 (def shell-languages '("shell" "sh" "bash" "console" "zsh"))
 
 ;; A block without a language is Scheme when it starts like Scheme.
-(def (looks-like-scheme? text)
+(def (looks-like-scheme? (text : :string)) => :boolean
   (let loop ((i 0))
     (cond
      ((= i (string-length text)) #f)
      ((char-whitespace? (string-ref text i)) (loop (+ i 1)))
-     (else (or (memv (string-ref text i) '(#\( #\; #\[))
-               (prefix? "> " (substring text i (string-length text))))))))
+     (else (or (and (memv (string-ref text i) '(#\( #\; #\[)) #t)
+               (string-prefix? "> " (substring text i (string-length text))))))))
 
-(def (highlight-code language text)
+(def (highlight-code (language : (Maybe :string)) (text : :string)) => (Maybe :string)
   (let* ((text (if (and (> (string-length text) 0)
                         (char=? (string-ref text (- (string-length text) 1)) #\newline))
                  (substring text 0 (- (string-length text) 1))

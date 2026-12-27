@@ -1,5 +1,6 @@
-/* The colours of the highlighted examples (highlight.ss), light and dark. The static pages
-   follow the system; the app sets data-theme on <html> and on its components (:host). */
+/* The colours of the highlighted examples (:std/text/markup/highlight), light and dark.
+   The static pages follow the system; the app sets data-theme on <html> and on its
+   components (:host). */
 
 html, :host {
   --hl-comment: #6b7280;  --hl-string: #15803d;  --hl-number: #b45309;  --hl-kw: #7c3aed;

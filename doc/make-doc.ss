@@ -12,7 +12,7 @@
 ;;;   index.html    the front page, inside the index.html of the app once Vite has built it
 ;;;   index.json    the pages in order: id, navigation path, title, source and headings
 ;;;   search.json   the text of each page, for searching
-(import "highlight"
+(import :std/text/markup/highlight
         (only-in "doc-index" classify scheme-info? def-info? heading-topic block-names definers)
         (only-in :std/text/rx compile-rx rx-match?)
         :std/text/markup/md
@@ -225,7 +225,7 @@
 
 ;;; Examples
 
-;; Makes the code blocks that highlight.ss knows the HTML of their highlighted code.
+;; Makes the code blocks that highlight-code knows the HTML of their highlighted code.
 ;; links maps the text of a signature block to the HTML of its source links.
 (def (highlight-examples! document (links (make-hash-table)))
   (def (visit node)

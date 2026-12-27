@@ -23,6 +23,8 @@ paragraphs or headings can therefore work across languages.
 `dialect: commonmark` or `dialect: gfm` to select other Markdown
 conventions. The [Gambit Reference](../../gambit.md) uses the Texinfo
 parser to turn sections of the host manual into reference pages.
+[Syntax highlighting](markup/highlight.md) gives the HTML of a code block, with
+its tokens in classes, for a page that doesn't run JavaScript.
 
 ## Elements and attributes
 

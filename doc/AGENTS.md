@@ -70,8 +70,8 @@ and a REPL for running examples.
   of `src/gambit/doc/gambit.txi`. Keep `src/gambit.md` in sync with the chapters.
 - `./run.sh gxi doc/check-prelude.ss` compares the macro index in
   `src/gerbil/core/macros.md` with the prelude exports at each phase.
-- `highlight.ss` and `highlight.css`: highlighting at build time, so the static pages have it
-  without JavaScript. Scheme (with REPL transcripts: `> ` prompts, dimmed results), shell, and
+- `highlight.css`: the colours of `:std/text/markup/highlight`, which highlights at build
+  time, so the static pages have it without JavaScript. Scheme (with REPL transcripts: `> ` prompts, dimmed results), shell, and
   a lexer for JavaScript, C, JSON and Haskell. `text` and mermaid stay plain. The colours are
   CSS variables, light and dark.
 - `favicon.svg`, `favicon.png`, `apple-touch-icon.png`: the gerbil drawn again for small sizes.

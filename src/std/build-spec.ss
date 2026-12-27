@@ -674,6 +674,7 @@
     "text/markup/txi/ast"
     "text/markup/txi/parse"
     "text/markup/txi"
+    "text/markup/highlight"
 
     "net/s3/interface"
     "net/s3/sigv4"
