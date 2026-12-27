@@ -78,6 +78,9 @@ from the active Gerbil installation. It checks the image ID in the local
 engine and loads the installed archive on first use. The release executable
 is written to `.gerbil/bin/`.
 
+[Cross-platform binaries](cross-platform-binaries.md) shows how to make a static
+executable several times smaller, and for other processors and systems.
+
 To use a different image, pass `DOCKER_IMAGE`, for example
 `make docker=podman DOCKER_IMAGE=localhost/my-gerbil:dev`.
 

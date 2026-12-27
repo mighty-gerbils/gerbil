@@ -230,6 +230,9 @@ scan with a variant that uses a one-byte buffer and many more rounds.
 Check the new total against the new buffer length. The small-buffer
 variant measures the cost of calling the scanner much more often.
 
+To make an executable small rather than fast, see
+[Make it small](../guide/cross-platform-binaries.md#make-it-small).
+
 ## When a check remains
 
 First locate the check in the generated code. A check in a public

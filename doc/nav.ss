@@ -65,7 +65,7 @@
    ("guide/installation" "guide/intro" "guide/getting-started"
     "guide/module-system" "guide/object-system" "guide/type-system" "guide/type-semantics"
     "guide/eval" "guide/ffi" "guide/shell" "guide/emacs" "guide/env-vars"
-    "guide/package-manager" "guide/docker" "guide/macos" "guide/homebrew" "guide/nix"
+    "guide/package-manager" "guide/docker" "guide/cross-platform-binaries" "guide/macos" "guide/homebrew" "guide/nix"
     "guide/r7rs" "guide/srfi" "guide/hacking-on-the-stdlib" "guide/community"))
   ("tutorials" "Tutorials"
    ("tutorials/webapp" "tutorials/fullstack" "tutorials/httpd" "tutorials/ensemble"
