@@ -17,17 +17,6 @@ class GerbilSchemeWithSsl < Formula
   uses_from_macos "sqlite"
   uses_from_macos "zlib"
 
-  # GCC makes faster programs of the C code of Gerbil, and is what Linux uses. Not
-  # on Intel: Homebrew has no bottle of GCC there. It's gcc@16, and not gcc, because
-  # gxc calls the compiler by the name gcc-16.
-  on_macos do
-    on_arm do
-      depends_on "gcc@16"
-
-      fails_with :clang
-    end
-  end
-
   conflicts_with "gerbil-scheme", because: "both install the same programs"
   conflicts_with "gerbil-scheme-staging", because: "both install the same programs"
   conflicts_with "gerbil-scheme-staging-with-ssl", because: "both install the same programs"

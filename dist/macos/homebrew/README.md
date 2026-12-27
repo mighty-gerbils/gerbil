@@ -43,6 +43,14 @@ brew install mighty-gerbils/gerbil/gerbil-scheme-with-ssl
 
 On Linux there is only `gerbil-scheme`.
 
+## The compiler
+
+`gxc` compiles your programs with the C compiler that Gerbil was built with. From
+v0.19.1 on, that is GCC 16 for `gerbil-scheme` on Apple Silicon, and Homebrew
+installs it too: a small benchmark ran about 20% faster with it. If you don't want
+GCC, take `gerbil-scheme-with-ssl`, which uses Apple's clang, as every package does
+on Intel.
+
 ## Programs that you compile
 
 An executable that `gxc` makes uses the OpenSSL of the package that you compiled

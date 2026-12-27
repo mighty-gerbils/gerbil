@@ -72,10 +72,11 @@ with Apple's clang. Compiling isn't faster: all of v0.19 took half an hour with
 either, and a 50 kB module 12 seconds with GCC against 8 with clang. The exception
 is C code with `___SINGLE_HOST`, which takes clang many times as long as GCC.
 
-`gxc` uses the same compiler, so the packages depend on it. Two exceptions use clang:
+`gxc` uses the same compiler, so the packages depend on it. These use clang:
 
 - Homebrew on Intel, because Homebrew has no bottle of GCC there and compiling GCC
   takes hours.
+- Homebrew's `gerbil-scheme-with-ssl`, which needs no other package.
 - MacPorts with the variant `+clang`.
 
 The Mac bottles of v0.19 were all built with clang.

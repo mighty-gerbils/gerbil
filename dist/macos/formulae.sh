@@ -5,8 +5,9 @@
 #        dist/macos/formulae.sh staging REVISION   gerbil-scheme-staging and
 #                                                  gerbil-scheme-staging-with-ssl
 #
-# Those with-ssl have an OpenSSL of their own instead of Homebrew's. The staging
-# ones are for a revision that is on git.cons.io already, not for a release.
+# Those with-ssl have an OpenSSL of their own instead of Homebrew's, and Apple's
+# clang instead of GCC, so that they need no other package. The staging ones are
+# for a revision that is on git.cons.io already, not for a release.
 set -eu
 
 here=$(cd "$(dirname "$0")" && pwd)
@@ -29,7 +30,8 @@ formula() {
 }
 
 with_ssl() {
-    sed -e 's/^  desc "Opinionated dialect of Scheme designed for \(.*\)"$/  desc "Scheme for \1, with its own OpenSSL"/' \
+    sed -e '/^  # GCC makes faster programs/,/^  end$/d' \
+        -e 's/^  desc "Opinionated dialect of Scheme designed for \(.*\)"$/  desc "Scheme for \1, with its own OpenSSL"/' \
         -e 's/^  depends_on "openssl@4"$/  depends_on :macos/' \
         -e "s|^  def install\$|  resource \"openssl\" do\\
     url \"$openssl_url\"\\
@@ -56,7 +58,7 @@ case ${1:-} in
 release)
     [ $# -eq 1 ] || { echo "usage: $0 release" >&2; exit 2; }
     formula GerbilSchemeWithSsl gerbil-scheme-with-ssl < "$formula/gerbil-scheme.rb" |
-        with_ssl > "$formula/gerbil-scheme-with-ssl.rb"
+        with_ssl | cat -s > "$formula/gerbil-scheme-with-ssl.rb"
     ;;
 staging)
     [ $# -eq 2 ] || { echo "usage: $0 staging REVISION" >&2; exit 2; }
@@ -73,11 +75,11 @@ staging)
         cat -s > "$formula/gerbil-scheme-staging.rb"
     formula GerbilSchemeStagingWithSsl gerbil-scheme-staging-with-ssl \
         < "$formula/gerbil-scheme-staging.rb" |
-        with_ssl > "$formula/gerbil-scheme-staging-with-ssl.rb"
+        with_ssl | cat -s > "$formula/gerbil-scheme-staging-with-ssl.rb"
     echo "staging $version: revision $revision"
     ;;
 *)
-    sed -n 's/^# \{0,1\}//; 2,9p' "$0" >&2
+    sed -n 's/^# \{0,1\}//; 2,10p' "$0" >&2
     exit 2
     ;;
 esac
