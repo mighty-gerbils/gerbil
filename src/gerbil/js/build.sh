@@ -64,12 +64,14 @@ to_js() {
 # some of its procedures (void, raise, error...), and in js the last definition wins.
 # An empty <main module> is for programs that set gambit's ##main themselves.
 # The result still has global names.
+# gambit knows modules by the names of their files: one of a user can't be gerbil__js__program,
+# but it can be main.
 link() {
     program="$1"; main="$2"; shift 2
     (cd "${out}/lib/static" &&
-     echo ${main:+"(${main}#main)"} > main.scm
+     echo ${main:+"(${main}#main)"} > gerbil__js__program.scm
      args=""; files=""
-     for arg in "$@" main.scm; do
+     for arg in "$@" gerbil__js__program.scm; do
          case "${arg}" in
              *.scm)
                  js="$(to_js "${arg}")"

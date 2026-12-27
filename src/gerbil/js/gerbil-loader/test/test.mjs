@@ -110,6 +110,10 @@ await test('a bundle without the types', [false, 13], async () => {
           (await import(path.join(tmp, 'bundle.out.mjs'))).n];
 });
 
+// not in a package, with a name that a program itself could have
+write('main.ss', '(export f) (def (f x) (* 2 x))');
+await test('main.ss', 42, async () => (await build('main.ss')).f(21));
+
 // a package, with modules that import each other in both ways, and macros
 write('app/gerbil.pkg', '(package: my/app)\n');
 write('app/main.ss', `
