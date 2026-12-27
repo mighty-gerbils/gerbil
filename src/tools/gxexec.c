@@ -132,48 +132,56 @@ static void child_error(int fd) {
 }
 
 #ifdef __APPLE__
-/* Returns 0 when the process group has no non-zombie members, 1 when a live
- * member exists (or cannot be ruled out), and -1 on sysctl/allocation failure. */
-static int pgrp_has_live_members(pid_t pgid) {
+/* What a process group has besides zombies: a live member, or only members that
+ * are exiting. PGRP_UNKNOWN is for a sysctl or allocation failure. */
+enum pgrp_members { PGRP_UNKNOWN = -1, PGRP_NONE, PGRP_EXITING, PGRP_LIVE };
+
+static enum pgrp_members pgrp_members(pid_t pgid) {
   int mib[4] = {CTL_KERN, KERN_PROC, KERN_PROC_PGRP, pgid};
   for (int attempt = 0; attempt < 4; ++attempt) {
     size_t len = 0;
-    if (sysctl(mib, 4, NULL, &len, NULL, 0) < 0) return -1;
-    if (len == 0) return 0;
+    if (sysctl(mib, 4, NULL, &len, NULL, 0) < 0) return PGRP_UNKNOWN;
+    if (len == 0) return PGRP_NONE;
     size_t cap = len + 4 * sizeof(struct kinfo_proc);
     struct kinfo_proc *procs = malloc(cap);
-    if (!procs) return -1;
+    if (!procs) return PGRP_UNKNOWN;
     size_t got = cap;
     if (sysctl(mib, 4, procs, &got, NULL, 0) < 0) {
       int err = errno;
       free(procs);
       if (err == ENOMEM) continue;
-      return -1;
+      return PGRP_UNKNOWN;
     }
     size_t count = got / sizeof(struct kinfo_proc);
-    int live = 0;
-    for (size_t i = 0; i < count; ++i) {
-      if (procs[i].kp_proc.p_stat != SZOMB) {
-        live = 1;
-        break;
-      }
+    enum pgrp_members members = PGRP_NONE;
+    for (size_t i = 0; i < count && members != PGRP_LIVE; ++i) {
+      if (procs[i].kp_proc.p_stat == SZOMB) continue;
+      members = procs[i].kp_proc.p_flag & P_WEXIT ? PGRP_EXITING : PGRP_LIVE;
     }
     free(procs);
-    return live;
+    return members;
   }
-  return 1;
+  return PGRP_UNKNOWN;
 }
 #endif
 
 static int kill_group(pid_t pgid, int sig) {
   if (kill(-pgid, sig) == 0 || errno == ESRCH) return 0;
 #ifdef __APPLE__
-  /* XNU killpg1 skips SZOMB members and returns EPERM instead of ESRCH when a
-   * process group contains only zombies. Treat EPERM as success only when no
-   * non-zombie members remain in the process group; otherwise preserve EPERM. */
-  if (errno == EPERM) {
-    if (pgrp_has_live_members(pgid) == 0) return 0;
-    errno = EPERM;
+  /* XNU killpg1 returns EPERM instead of ESRCH when a process group has only
+   * zombies, and also when its last members are exiting and aren't zombies yet.
+   * Zombies alone are success. Give members that are exiting about a second to
+   * finish. A live member, or a group that can't be read, keeps EPERM at once. */
+  for (int attempt = 0; errno == EPERM; ++attempt) {
+    enum pgrp_members members = pgrp_members(pgid);
+    if (members == PGRP_NONE) return 0;
+    if (members != PGRP_EXITING || attempt == 200) {
+      errno = EPERM;
+      break;
+    }
+    struct timespec pause = {0, 5000000};
+    nanosleep(&pause, NULL);
+    if (kill(-pgid, sig) == 0 || errno == ESRCH) return 0;
   }
 #endif
   return -1;
