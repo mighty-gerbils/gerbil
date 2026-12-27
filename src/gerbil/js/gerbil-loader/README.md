@@ -42,6 +42,10 @@ import gerbil from 'gerbil-loader/vite';
 export default { plugins: [gerbil()] };
 ```
 
+With `gerbil({ trim: true })`, a build gets a smaller runtime: only what its code can call.
+The rest is loaded if something asks for it, such as `eval`. See gerbil-scheme's README,
+"A smaller runtime".
+
 With Vite's dev server, the plugin makes a `<script type="module">` of a `.ss` work also
 over plain http, where browsers don't send the `Sec-Fetch-Dest: script` that Vite needs to
 see a script. It adds `?import` to a GET of a `.ss` that has no query, unless the browser

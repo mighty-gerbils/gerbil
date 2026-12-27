@@ -22,6 +22,7 @@
     "./shared": { "types": "./dist/shared.d.ts", "default": "./dist/shared.js" },
     "./std/*": { "types": "./dist/std.d.ts", "default": "./dist/std/*.js" },
     "./module": { "types": "./dist/module.d.ts", "default": "./dist/module.js" },
+    "./trim": { "types": "./dist/trim.d.ts", "default": "./dist/trim.js" },
     "./package.json": "./package.json"
   },
   "scripts": {
@@ -29,7 +30,8 @@
     "test": "node test/test.mjs && node --disallow-code-generation-from-strings test/test.mjs"
   },
   "dependencies": { "gambit-scheme": "workspace:*" },
-  "peerDependencies": { "@sqlite.org/sqlite-wasm": "^3.50.0-build1" },
-  "peerDependenciesMeta": { "@sqlite.org/sqlite-wasm": { "optional": true } },
+  "peerDependencies": { "@sqlite.org/sqlite-wasm": "^3.50.0-build1", "@swc/core": "^1.16.30" },
+  "peerDependenciesMeta": { "@sqlite.org/sqlite-wasm": { "optional": true },
+                            "@swc/core": { "optional": true } },
   "devDependencies": { "@sqlite.org/sqlite-wasm": "3.55.0-build1" }
 }

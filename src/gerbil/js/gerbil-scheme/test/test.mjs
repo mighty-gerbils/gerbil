@@ -2,7 +2,7 @@
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
-import { pathToFileURL } from 'url';
+import { fileURLToPath, pathToFileURL } from 'url';
 
 const before = new Set(Reflect.ownKeys(globalThis));
 const { createGerbil } = await import('gerbil-scheme');
@@ -193,6 +193,44 @@ await test('add the expander', results(1), async () => {
   return runtime.eval(tests);
 });
 await test('separate', Error, () => runtime.eval('sq'));
+// A trimmed runtime that no build checked searches compiled code that it loads for what it
+// left out, and loads gerbil-rest.js first if the code names some. A comment before a regular
+// expression with a quote in it doesn't hide the name after it. Eval goes on without a
+// gerbil-rest.js, but not past an error in defining what it has.
+await test('trimmed, unchecked loads find a name after a regular expression', [true, 1, 1, 1, 'broken rest'], async () => {
+  const { trim } = await import('gerbil-scheme/trim');
+  const dist = path.dirname(fileURLToPath(import.meta.resolve('gerbil-scheme/runtime')));
+  const dir = path.join(import.meta.dirname, `trimmed-${process.pid}`);
+  fs.mkdirSync(dir);
+  try {
+    for (const file of ['runtime.js', 'host.js', 'fs.js']) fs.copyFileSync(path.join(dist, file), path.join(dir, file));
+    const { code, rest, removed } = trim(fs.readFileSync(path.join(dist, 'trim/gerbil.js'), 'utf8'), new Set());
+    fs.writeFileSync(path.join(dir, 'gerbil.js'), code);
+    fs.writeFileSync(path.join(dir, 'rest.js'), rest);
+    fs.writeFileSync(path.join(dir, 'gerbil-rest.js'), `import define from './rest.js';
+export default (scope) => { if (globalThis.process.env.GERBIL_TEST_BREAK) throw new Error('broken rest'); globalThis.process.env.GERBIL_TEST_REST = String(Number(globalThis.process.env.GERBIL_TEST_REST ?? 0) + 1); return define(scope); };`);
+    const { createGerbil: createTrimmed } = await import(pathToFileURL(path.join(dir, 'runtime.js')));
+    const loads = async (body) => {
+      delete process.env.GERBIL_TEST_REST;
+      const compiled = await importCode(`export default { id: 'hide', files: {}, exports: {},
+  modules: { 'hide/m': (RTS) => { const x = {}; ${body} } } };`);
+      await (await createTrimmed()).load(compiled);
+      return Number(process.env.GERBIL_TEST_REST ?? 0);
+    };
+    return [removed.includes('fxabs'),
+            await loads('return /"/.test(x) && x.fxabs(-42) && "done";'),
+            await loads('return /* match */ /"/.test(x) && x.fxabs(-42) && "done";'),
+            await loads('let y = 20; return y++ / x.fxabs(-42) / 2;'),
+            await (async () => {
+              process.env.GERBIL_TEST_BREAK = '1';
+              return (await createTrimmed()).eval('(+ 1 2)').then(() => 'no error', (exn) => exn.message);
+            })()];
+  } finally {
+    delete process.env.GERBIL_TEST_REST;
+    delete process.env.GERBIL_TEST_BREAK;
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
 await test('no new globals', [], () =>
   Reflect.ownKeys(globalThis).filter((key) => !before.has(key)).map(String));
 

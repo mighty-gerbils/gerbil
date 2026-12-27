@@ -63,7 +63,7 @@ function redirectOutput(fs, outputs) {
  * @param {(text: string) => void} [options.stderr] gets the error output
  * @param {Record<string, string>} [options.env] environment variables
  * @param {object} [options.disk] node's fs, to read files that aren't in memory from it
- * @returns {Promise<object>} eval, load, addModule, fs, and the functions that the program itself gives
+ * @returns {Promise<object>} eval, load, addModule, fs, RTS, and the functions that the program itself gives
  */
 export async function start(name, program, createFs,
                             { stdout = lineLogger(console.log),
@@ -94,6 +94,7 @@ export async function start(name, program, createFs,
       return load(path);
     },
     addModule,
-    fs
+    fs,
+    RTS                                 // for the code that embeds the program, not its users
   };
 }

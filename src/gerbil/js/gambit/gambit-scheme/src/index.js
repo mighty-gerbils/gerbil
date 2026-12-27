@@ -20,7 +20,7 @@ import { toModule } from './module.js';
  *                    fs: object}>} compileToJs gives the output of gsc, for toModule
  */
 export async function createGambit(options) {
-  const { compileFile, addModule, ...gambit } = await start('gambit', program, createFs, options);
+  const { compileFile, addModule, RTS, ...gambit } = await start('gambit', program, createFs, options);
   const { fs } = gambit;
 
   let compiler;                         // a promise, as it is only loaded on first use

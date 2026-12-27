@@ -192,6 +192,9 @@ importers:
 
   gerbil-scheme:
     dependencies:
+      '@swc/core':
+        specifier: ^1.16.30
+        version: 1.16.30
       gambit-scheme:
         specifier: workspace:*
         version: link:../gambit/gambit-scheme

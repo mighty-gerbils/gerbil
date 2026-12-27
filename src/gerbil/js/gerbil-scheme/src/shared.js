@@ -1,4 +1,6 @@
 // The Gerbil that all the modules from gerbil-loader run in
-import { createGerbil } from './runtime.js';
+import { createGerbil, bundled } from './runtime.js';
+
+export { bundled };
 
 export const gerbil = await createGerbil();

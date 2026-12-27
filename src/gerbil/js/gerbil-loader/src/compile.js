@@ -128,7 +128,10 @@ function moduleCode(file, compiled) {
   const { code, declarations } = staticImports(runtime, modules, prefix);
   const exports = exportNames(names).flatMap((aliases, i) =>
     aliases.map((alias) => `${prefix}_${i} as ${JSON.stringify(alias)}`));
-  return `import { gerbil as ${prefix} } from 'gerbil-scheme/shared';
+  // the load and import for what the build checked (gerbil-scheme's runtime.js); an older
+  // gerbil-scheme has only the public ones
+  return `import * as ${prefix}shared from 'gerbil-scheme/shared';
+const ${prefix} = ${prefix}shared.gerbil[${prefix}shared.bundled] ?? ${prefix}shared.gerbil;
 ${library.map((id, i) => `import ${prefix}std${i} from ${JSON.stringify(`gerbil-scheme/${id}`)};\n`).join('')}\
 ${files.map((file) => `import ${JSON.stringify(relative(file))};\n`).join('')}\
 ${declarations.map((declaration) => `${declaration}\n`).join('')}

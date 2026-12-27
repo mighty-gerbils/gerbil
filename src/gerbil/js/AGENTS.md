@@ -50,9 +50,19 @@ Don't reopen these without asking.
   `core-resolve-library-module-path` in `expander/module.ss` call it when they find no file.
   Only `js/embed.ss` sets it, so it does nothing in C.
 - Files are in memory (`fs.js`, with the API of node's `fs`), unless the option `disk` is given.
-
-## Traps
-
+- A trimmed runtime (opt in, `gerbil({ trim: true })` in gerbil-loader's plugin; `dist` stays
+  whole): `gerbil-scheme/src/trim.js` works on the unminified runtime, `dist/trim/gerbil.js`:
+  each procedure there is a top-level `_m(label = ...)` with its `_j`/`_k`/`_l` control points
+  after it, and `_m` binds it in `_g` and `_e` by name. Kept: every other statement, and the
+  procedures that kept code names by label or by a string, or that the roots name. The rest
+  goes to `gerbil-rest.js`, a function of the main file's variables (`RTS.trimmed.scope`),
+  which `runtime.js` loads before code that names one of `RTS.trimmed.cut`. The plugin loads
+  `gerbil.js` and `gerbil-rest.js` as stubs and puts the trimmed code in their place in
+  `renderChunk`, when every module's code is known (`getModuleIds`) but before the chunks
+  are minified and named by their hash; it checks the code (`missingNames`) and sets
+  `RTS.trimmed.checked`, so `runtime.js` doesn't search bundled code again (that cost
+  ~0.1 s a page in the ECM); what `library` fetches, and `eval`, it still searches. ECM,
+  23 Dec 2026: 7.05 → 4.42 MB minified (rest 2.33 MB); a first visit 0.16–0.18 s sooner.
 - **Memory.** Limit builds and tests, for instance with
   `podman run --memory=8g --memory-swap=16g` and `GERBIL_BUILD_CORES=1`. A stdlib build with 10
   cores used 13.8 GB. `/tmp` can be a tmpfs, so output there uses memory too.
@@ -79,6 +89,12 @@ Don't reopen these without asking.
 - A JavaScript exception that gets through Gambit's trampolines, such as a stack overflow, leaves
   that Gerbil unusable: later calls never finish. Not fixed. If something never finishes, try
   `node --stack-size=3900`. Exceptions after the `resolve` of a promise disappear without a trace.
+- An unbound global isn't an error until it is called. A compiled module reads `_g["name"]`,
+  which is `undefined` (Gambit's `#!void`) when nothing defines it; it loads fine, a call
+  through `_u` raises "Operator is not a PROCEDURE (#!void ...)", and a value stays `#!void`.
+  A primitive that a module calls directly, `_e["fx<"]()`, throws a JavaScript TypeError
+  instead, which breaks that Gerbil. So a trimmed runtime must never miss a name; see
+  `trim-check.mjs`.
 - `build.sh gambit` ends with 0 when Gambit failed to build, for instance without `configure`.
   Check that `src/gambit/gsc/gsc` is there.
 - An error in a thread would start Gambit's debugger, which can't read here and loops until the

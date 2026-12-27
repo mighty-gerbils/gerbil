@@ -45,7 +45,12 @@ function readCode(dirs, pattern) {
 
 const write = async (name, code) => fs.writeFileSync(path.join(dist, name), await minify(code));
 
-await write('gerbil.js', fs.readFileSync(path.join(build, 'gerbil-scheme/gerbil.js'), 'utf8'));
+const runtime = fs.readFileSync(path.join(build, 'gerbil-scheme/gerbil.js'), 'utf8');
+await write('gerbil.js', runtime);
+// for src/trim.js: the runtime unminified, and the minifier
+fs.mkdirSync(path.join(dist, 'trim'));
+fs.writeFileSync(path.join(dist, 'trim/gerbil.js'), runtime);
+fs.copyFileSync(path.join(here, '../gambit/gambit-scheme/minify.mjs'), path.join(dist, 'minify.js'));
 // the expander and the core library
 const CORE = /^gerbil\/(?!compiler)/;
 const CORE_INTERFACES = /^gerbil\/(base|core|runtime|expander)\b.*\.ssi$/;

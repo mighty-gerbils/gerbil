@@ -3,6 +3,7 @@ import fs from 'fs';
 import path from 'path';
 import { execFile } from 'child_process';
 import { promisify } from 'util';
+import { fileURLToPath } from 'url';
 import loader from 'gerbil-loader';
 import plugin from 'gerbil-loader/vite';
 
@@ -249,6 +250,88 @@ await test('vite', true, async () =>
     .includes('"macroState"'));
 await test('vite, files to watch', ['app/state.ss', 'app/util/macros.ss'], () => watched.sort());
 await test('vite, another file', null, () => plugin().transform.call(context, '', '/a.js'));
+
+// a build with trim: a smaller gerbil.js, which runs what the bundle has without gerbil-rest.js
+const { rolldown } = await import('rolldown');
+write('trim/main.mjs', `import { fib, makeAdder } from '../basic.ss';
+console.log(JSON.stringify([await fib(10), await (await makeAdder(2))(3)]));`);
+const bundle = async (options, input = 'main', name = `${input}-${options.trim}`) => {
+  const build = await rolldown({ input: path.join(tmp, `trim/${input}.mjs`), plugins: [plugin(options)],
+                                 logLevel: 'silent' });
+  const dir = path.join(tmp, `trim/out-${name}`);
+  const { output } = await build.write({ dir, format: 'es', minify: true });
+  return { dir, output };
+};
+const whole = await bundle({ trim: false });
+const trimmed = await bundle({ trim: true });
+const main = ({ output }) => output.find((c) => c.fileName === 'main.js').code;
+await test('trim, the bundle is smaller', true, () => main(trimmed).length < main(whole).length - 2e6);
+await test('trim, checked by the build', [false, true], () =>
+  [whole, trimmed].map((b) => /trimmed=\{cut:.*checked:!0/s.test(main(b))));
+await test('trim, what was left out', true, () =>
+  trimmed.output.some((c) => /^gerbil-rest-.*\.js$/.test(c.fileName) && c.code.length > 1e6));
+await test('trim, it runs', '[55,5]', async () => {
+  const { stdout } = await promisify(execFile)(process.execPath, [path.join(trimmed.dir, 'main.js')]);
+  return stdout.trim();
+});
+await test('trim, not in a dev server', null, async () => {
+  const p = plugin({ trim: true });
+  p.configResolved({ command: 'serve' });
+  await p.buildStart();
+  return p.load.handler(fileURLToPath(import.meta.resolve('gerbil-scheme/runtime')).replace(/runtime\.js$/, 'gerbil.js'));
+});
+
+// trim, eval: Scheme that the build hasn't seen, each in a fresh runtime, in a process of its
+// own. Eval loads gerbil-rest.js first, as the Scheme may name what was left out, also where a
+// scanner can't see it: after a quote, between bars, or in what a macro expands to.
+write('trim/eval.mjs', `import { createGerbil } from 'gerbil-scheme/runtime';
+if (process.argv[2]) console.log(JSON.stringify(await (await createGerbil()).eval(process.argv[2])));`);
+const evalTrimmed = await bundle({ trim: true }, 'eval');
+const evalWhole = await bundle({ trim: false }, 'eval');
+const evalIn = async (dir, expr) =>
+  (await promisify(execFile)(process.execPath, [path.join(dir, 'eval.js'), expr])).stdout.trim();
+for (const expr of ['(fxabs -42)', "(if 'yes (fxabs -42) 'no)", '(|fxabs| -42)',
+                    '#| fxabs |# (fxabs -42)', '(fxabs (quote -42))', "(case 2 ((1) 'a) ((2) 'b))",
+                    '(string->symbol "fxabs")', "(let loop ((i 0)) (if (fx< i 3) (loop (fx+ i 1)) i))"]) {
+  await test(`trim, eval ${expr}`, true, async () =>
+    await evalIn(evalTrimmed.dir, expr) === await evalIn(evalWhole.dir, expr));
+}
+await test('trim, eval without gerbil-rest.js, of what is there', ['3', '1'], async () => {
+  const dir = `${evalTrimmed.dir}-alone`;
+  fs.cpSync(evalTrimmed.dir, dir, { recursive: true });
+  for (const file of fs.readdirSync(dir)) if (/-rest-/.test(file)) fs.rmSync(path.join(dir, file));
+  return [await evalIn(dir, '(+ 1 2)'), await evalIn(dir, "(car '(1 2))")];
+});
+// trim, a module compiled apart from the build, which the bundler never saw: the public import
+// and load search it, and load from gerbil-rest.js what it needs, here fxabs. Each way in a
+// process of its own, as a load or an eval before could hide what a later one misses.
+const { createGerbil: createCompiler } = await import('gerbil-scheme');
+write('trim/late.mjs', await (await createCompiler()).compile(
+  'package: external\n(export myabs)\n(def myabs fxabs)\n', 'late'));
+write('trim/late-entry.mjs', `import { createGerbil } from 'gerbil-scheme/runtime';
+const m = (await import(process.argv[2])).default;
+const g = await createGerbil();
+if (process.argv[3] === 'load') await g.load(m);
+if (process.argv[3] === 'eval') await g.eval('1');
+const { myabs } = await g.import(m);
+console.log(typeof myabs, await myabs?.(-42));`);
+const late = { whole: await bundle({ trim: false }, 'late-entry'),
+               trimmed: await bundle({ trim: true }, 'late-entry') };
+for (const [mode, { dir }] of Object.entries(late)) {
+  for (const how of ['import', 'load', 'eval']) {
+    await test(`trim, a module the build didn't see, ${mode}, ${how}`, 'function 42', async () =>
+      (await promisify(execFile)(process.execPath, [path.join(dir, 'late-entry.js'),
+                                                    path.join(tmp, 'trim/late.mjs'), how]))
+        .stdout.trim());
+  }
+}
+
+// trim-check reads what the bundler made of RTS.trimmed, /* @__PURE__ */ and all
+const { cutNames } = await import('gerbil-scheme/trim');
+await test('trim, cutNames of the minified bundle', true, () =>
+  cutNames(evalTrimmed.output.find((c) => /trimmed=/.test(c.code ?? '')).code).has('fxabs'));
+await test('trim, cutNames past an annotation', ['a', 'b'], () =>
+  [...cutNames('RTS.trimmed={cut:/* @__PURE__ */ "a,b".split(","),checked:!0}')]);
 
 // The cache: a later process takes what an earlier one compiled, as long as the files, those that
 // they import and include, and the compiler are the same
