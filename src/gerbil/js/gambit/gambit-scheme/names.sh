@@ -1,7 +1,7 @@
 # Shell functions that hide the global names of the javascript from gambit. They use:
 #   gambit_js  gambit's library, _gambit.js
 #   link_js    the link file of the program, which has the runtime
-#   gambit_src the directory with loader.js and module.js
+#   gambit_src the directory with loader.js, lex.js and module.js
 
 # assigned_names <file>: the names that the code from gambit assigns to without a
 # declaration, so that they become global. It doesn't matter if there are too many.
@@ -58,7 +58,9 @@ runtime_names() {
 program_js() {
     cat "${link_js}" "${gambit_js}"
     runtime_names
-    sed 's/^export //' "${gambit_src}/module.js" | sed '/^\/\*\*/,$d'
+    # This code runs inside a function. Inline the tokenizer instead of importing it.
+    sed 's/^export //' "${gambit_src}/lex.js"
+    sed '/^import { tokens }/d; s/^export //' "${gambit_src}/module.js" | sed '/^\/\*\*/,$d'
     cat "${gambit_src}/loader.js" "$@"
 }
 

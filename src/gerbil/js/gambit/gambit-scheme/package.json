@@ -14,6 +14,7 @@
   "exports": {
     ".": { "types": "./dist/index.d.ts", "default": "./dist/index.js" },
     "./module": { "types": "./dist/module.d.ts", "default": "./dist/module.js" },
+    "./lex": { "types": "./dist/lex.d.ts", "default": "./dist/lex.js" },
     "./package.json": "./package.json"
   },
   "scripts": {

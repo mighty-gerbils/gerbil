@@ -79,6 +79,34 @@ await test('compile lists', true, async () => {
   await load(await importCode(code));
   return evaluate(`(equal? datum '${datum})`);
 });
+// The JavaScript in a module may have regular expressions, with quotes in them.
+await test('compile a regular expression', ['a  b', [1, 2]], async () => {
+  await load(await importCode(await compile(String.raw`
+    (define (unstyle s) (##inline-host-expression "@host2scm@(@scm2host@(@1@).replace(/\\sstyle=\"([^\"]*)\"/g, ' '))" s))
+    (define (pair x y) (list x y))`, 'regex')));
+  return [await evaluate('(unstyle "a style=\\"x\\" b")'), await evaluate('(pair 1 2)')];
+});
+// A comment before a regular expression, or the condition of an if, doesn't make it a
+// division: its text, here a runtime name and the start of a constant list, stays as it is.
+// After a ) that isn't a condition, / divides.
+await test('compile regular expressions after a comment and an if', [true, true, 4, true], async () => {
+  const code = await compile(String.raw`
+    (define (marked? s) (##inline-host-expression "@host2scm@((function (s) { return /* match */ /_R\\(_X\\(1,_X\\(/.test(s) })(@scm2host@(@1@)))" s))
+    (define (quoted? s) (##inline-host-expression "@host2scm@((function (s) { var r = false; if (s) /\"_R/.test(s) && (r = true); return r })(@scm2host@(@1@)))" s))
+    (define (half x) (##inline-host-expression "@host2scm@((@scm2host@(@1@)) / 2 / 1)" x))`, 'regex2');
+  await load(await importCode(code));
+  const names = code.match(/const \{([^}]*)\} = RTS\.names/)[1].split(',').map((name) => name.trim());
+  return [await evaluate('(marked? "_R(_X(1,_X(")'), await evaluate('(quoted? "a\\"_R")'),
+          await evaluate('(half 8)'),
+          !names.includes('_R') && code.includes(String.raw`/_R\(_X\(1,_X\(/`)];
+});
+// After a postfix ++, / divides: _R is still a register (review of #1762)
+await test('module, a division after x++', [5, 5], async () => {
+  const { moduleFunction } = await import('gambit-scheme/module');
+  return Promise.all(['x', 'x++'].map(async (x) =>
+    (await importCode(`export default ${moduleFunction(`let x = 20; return ${x} / _R / 2;`, ['R'])};`))(
+      { _R: 2, names: {} })));
+});
 await test('compile error', Error, () => compile('(define (x', 'bad'));
 await test('compile after an error', true, async () =>
   (await compile('(define y 2)', 'good')).includes('export default'));

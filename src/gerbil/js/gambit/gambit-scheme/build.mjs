@@ -14,7 +14,7 @@ const write = (name, contents) => fs.writeFileSync(path.join(dist, name), conten
 fs.rmSync(dist, { recursive: true, force: true });
 fs.mkdirSync(dist);
 for (const name of fs.readdirSync(path.join(here, 'src'))) {
-  if (/^(index|host|module)\.(js|d\.ts)$/.test(name)) {
+  if (/^(index|host|module|lex)\.(js|d\.ts)$/.test(name)) {
     fs.copyFileSync(path.join(here, 'src', name), path.join(dist, name));
   }
 }

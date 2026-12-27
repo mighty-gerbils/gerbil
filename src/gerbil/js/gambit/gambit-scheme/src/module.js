@@ -3,18 +3,40 @@
 // Compiled code refers to the registers of gambit's virtual machine and to procedures of
 // its runtime. These aren't global, so the function gets them in RTS; see names.sh.
 
-// strings, comments and names that start with _
-const TOKENS = /"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\/\/[^\n]*|(?<![\w$.])_[\w$]*/g;
+import { tokens } from './lex.js';
+
+// The names that start with _, not after a dot, with what is between them: the scanners
+// skip strings, comments and the regular expressions of JavaScript in
+// ##inline-host-expression, where a quote, as in /a="([^"]*)"/, or text such as _X( can be.
+const isRuntimeName = (token) =>
+  token.kind === 'name' && token.text[0] === '_' && token.after?.text !== '.';
 
 // Constant lists are nested calls: _X(1,_X(2,null)), where _X is cons. Long ones are too
 // deep for the parser of Firefox, so turn them into list(1,2,null).
 function flattenLists(code) {
-  const tokens = /"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\/\/[^\n]*|(?<![\w$.])_X\(|[()[\]{},]/g;
   const out = [];
   const calls = [];                     // the open brackets
   let end = 0;
   let afterComma = false;               // in the arguments of a list, without a space
-  for (const { 0: token, index } of code.matchAll(tokens)) {
+  let previous;
+  for (const next of tokens(code)) {
+    // a call of _X is the name and its (, together
+    const token = previous;
+    previous = next;
+    if (token?.text === '_X' && isRuntimeName(token) && next.text === '(') {
+      previous = { text: '_X(', index: token.index, kind: 'call' };
+      continue;
+    }
+    if (!token) continue;
+    visit(token);
+  }
+  if (previous) visit(previous);
+  out.push(code.slice(end));
+  return out.join('');
+
+  function visit({ text: token, index, kind }) {
+    if (kind === 'space' || kind === 'name'
+        || (kind === 'punct' && !'()[]{},'.includes(token))) return;
     out.push(code.slice(end, index));
     const isTail = afterComma && index === end;
     end = index + token.length;
@@ -23,22 +45,28 @@ function flattenLists(code) {
     if (token === '_X(' && isTail) {
       out[call.start] = 'list(';
       call.depth++;
-      continue;
+      return;
     }
     if (token === '_X(') calls.push({ start: out.length, depth: 1 });
-    else if ('([{'.includes(token)) calls.push({});
+    else if (kind === 'punct' && '([{'.includes(token)) calls.push({});
     else if (token === ',') afterComma = call?.start !== undefined;
-    else if (')]}'.includes(token)) {
+    else if (kind === 'punct' && ')]}'.includes(token)) {
       if (call.depth > 1) {             // the brackets of the tails close together
         call.depth--;
-        continue;
+        return;
       }
       calls.pop();
     }
     out.push(token);
   }
-  out.push(code.slice(end));
-  return out.join('');
+}
+
+// Replace each runtime name in code with what replace gives for it.
+function replaceNames(code, replace) {
+  let out = '';
+  for (const token of tokens(code))
+    out += isRuntimeName(token) ? replace(token.text) : token.text;
+  return out;
 }
 
 // The characters of a string constant, from base92-encode in gsc/_utils.scm.
@@ -119,8 +147,8 @@ export function moduleFunction(output, registers, transformHost) {
   const own = new Set([...code.matchAll(/^(?:_[\w$]+\()?(_(?:bb|cst)\d+_[\w$]+) = /gm)]
                         .map((match) => match[1]));
   const runtime = new Set();
-  const body = flattenLists(code).replace(TOKENS, (token) => {
-    if (token[0] !== '_' || own.has(token)) return token;
+  const body = replaceNames(flattenLists(code), (token) => {
+    if (own.has(token)) return token;
     if (token.length === 2 && registers.includes(token[1])) return 'RTS.' + token;
     runtime.add(token);
     return token;
