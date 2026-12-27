@@ -17,6 +17,7 @@
         (only-in :std/text/rx compile-rx rx-match?)
         :std/text/markup/md
         :std/text/markup/base/text
+        :std/text/markup/base/document
         :std/encoding/json
         :std/misc/ports
 
@@ -214,17 +215,7 @@
                 ((and base (prefix? "src/" base) (file-exists? base))
                  (string-append source-url base anchor))
                 (else destination))))))))
-  (def (visit node)
-    (cond
-     ((markup-link? node)
-      (markup-link-destination-set! node (rewrite (markup-link-destination node))))
-     ((markup-reference? node)
-      (markup-reference-destination-set! node (rewrite (markup-reference-destination node)))))
-    (when (markup-container? node)
-      (for-each visit (markup-container-children node))))
-  (visit document)
-  (for-each (lambda (entry) (visit (cdr entry))) (markup-document-references document))
-  (for-each (lambda (entry) (visit (cdr entry))) (markup-document-footnotes document)))
+  (rewrite-destinations! document rewrite))
 
 (def (split-anchor destination)
   (let (hash (string-index destination #\#))
@@ -341,45 +332,6 @@
 
 ;;; Pages
 
-(def (attribute-value attributes name)
-  (let loop ((attributes attributes))
-    (cond
-     ((null? attributes) #f)
-     ((string=? (markup-attribute-name (car attributes)) name)
-      (markup-attribute-value (car attributes)))
-     (else (loop (cdr attributes))))))
-
-(def (node-id node)
-  (or (attribute-value (markup-node-attributes node) "id")
-      (attribute-value (markup-node-auto-attributes node) "id")))
-
-;; The headings of a document in order, as (level id text). A heading in a section
-;; has the id of the section.
-(def (document-headings document)
-  (let (headings [])
-    (let visit ((node document) (section-id #f))
-      (if (markup-heading? node)
-        (set! headings
-          (cons [(markup-heading-level node)
-                 (or (node-id node) section-id)
-                 (inline-string-content (markup-container-children node))]
-                headings))
-        (when (markup-container? node)
-          (let (id (and (markup-section? node) (node-id node)))
-            (for-each (lambda (child) (visit child id))
-                      (markup-container-children node))))))
-    (reverse headings)))
-
-(def (front-matter-title document)
-  (let (yaml (md-document-front-matter document))
-    (and yaml
-         (let loop ((lines (split-lines yaml)))
-           (cond
-            ((null? lines) #f)
-            ((prefix? "title:" (car lines))
-             (unquote-yaml (string-trim (drop-prefix "title:" (car lines)))))
-            (else (loop (cdr lines))))))))
-
 (def (split-lines string)
   (let loop ((chars (string->list string)) (line []) (lines []))
     (cond
@@ -387,22 +339,8 @@
      ((char=? (car chars) #\newline) (loop (cdr chars) [] (cons (list->string (reverse line)) lines)))
      (else (loop (cdr chars) (cons (car chars) line) lines)))))
 
-(def (string-trim string)
-  (let* ((n (string-length string))
-         (start (let loop ((i 0)) (if (and (< i n) (char-whitespace? (string-ref string i))) (loop (+ i 1)) i)))
-         (end (let loop ((i n)) (if (and (> i start) (char-whitespace? (string-ref string (- i 1)))) (loop (- i 1)) i))))
-    (substring string start end)))
-
-(def (unquote-yaml string)
-  (let (n (string-length string))
-    (if (and (>= n 2)
-             (memv (string-ref string 0) '(#\" #\'))
-             (char=? (string-ref string 0) (string-ref string (- n 1))))
-      (substring string 1 (- n 1))
-      string)))
-
 (def (page-title id document headings)
-  (or (front-matter-title document)
+  (or (md-front-matter-ref document "title")
       (let (first (find (lambda (heading) (= (car heading) 1)) headings))
         (and first (caddr first)))
       (and (pair? headings) (caddr (car headings)))

@@ -4,6 +4,7 @@
         (only-in :std/string/misc string-concatenate)
         (only-in ./base/ast markup-document? markup-paragraph?)
         (only-in ./djot djot-document?)
+        (only-in ./base/document document-headings rewrite-destinations!)
         ./md)
 (export md-test)
 
@@ -148,6 +149,18 @@
              => 200039)
       (check (string-length (html (apply string-append (make-list 5000 "(http://")) dialect: gfm))
              => 40008))
+    (test-case "front matter, headings and destinations"
+      (let (doc (string->md "---\ntitle: 'A page'\nnote:  plain \n---\n# Intro\n\nSee [b](b.md), ![i](i.png) and [c].\n\n### Use {#use}\n\nText.[^n]\n\n[c]: c.md\n[^n]: [d](d.md)\n"))
+        (check (md-front-matter-ref doc "title") => "A page")
+        (check (md-front-matter-ref doc "note") => "plain")
+        (check (md-front-matter-ref doc "author") => #f)
+        (check (md-front-matter-ref (string->md "# T\n") "title") => #f)
+        (check (document-headings doc) => '((1 "intro" "Intro") (3 "use" "Use")))
+        (check (document-headings (string->md "# A\n\n## B\n" dialect: commonmark))
+               => '((1 #f "A") (2 #f "B")))
+        (rewrite-destinations! doc (cut string-append "/" <>))
+        (check (md->html doc)
+               => "<section id=\"intro\">\n<h1>Intro</h1>\n<p>See <a href=\"/b.md\">b</a>, <img alt=\"i\" src=\"/i.png\"> and <a href=\"/c.md\">c</a>.</p>\n<section id=\"use\">\n<h3>Use</h3>\n<p>Text.<a id=\"fnref1\" href=\"#fn1\" role=\"doc-noteref\"><sup>1</sup></a></p>\n</section>\n</section>\n<section role=\"doc-endnotes\">\n<hr>\n<ol>\n<li id=\"fn1\">\n<p><a href=\"/d.md\">d</a><a href=\"#fnref1\" role=\"doc-backlink\">↩︎</a></p>\n</li>\n</ol>\n</section>\n")))
     (test-case "extensions"
       (check (html "see https://cons.io. and www.cons.io" dialect: gfm)
              => "<p>see <a href=\"https://cons.io\">https://cons.io</a>. and <a href=\"http://www.cons.io\">www.cons.io</a></p>\n")

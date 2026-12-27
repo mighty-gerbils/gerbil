@@ -7,7 +7,9 @@
 (export check-document-nesting!
         collect-definitions!
         finalize-headings!
-        sectionize!)
+        sectionize!
+        document-headings
+        rewrite-destinations!)
 
 ;;; Check combined block/inline nesting before recursive document finalization.
 ;;; Text and other atomic nodes do not introduce another open container.
@@ -191,3 +193,51 @@
         (close!)
         (close-sections)))
     (set! document.children (reverse result))))
+
+;;; The id of a node: its own, or the one that a pass gave it.
+(def (node-id (node : markup-node)) => (Maybe :string)
+  (or (node-identifier node)
+      (let loop ((attributes node.auto-attributes)) => (Maybe :string)
+        (and (pair? attributes)
+             (let (attribute (:- (car attributes) markup-attribute))
+               (if (string=? (markup-attribute-name attribute) "id")
+                 (markup-attribute-value attribute) (loop (cdr attributes))))))))
+
+;;; The headings of a document in order, as (level id text): a heading in a section has
+;;; the id of the section, and id is #f for a heading without one.
+(def (document-headings (document : markup-document)) => List
+  (let (headings [])
+    (let visit ((node document) (section-id #f)) => :void
+      (if (markup-heading? node)
+        (using (node :- markup-heading)
+          (set! headings
+            (cons [node.level (or (node-id node) section-id) (inline-string-content node.children)]
+                  headings)))
+        (when (markup-container? node)
+          (let (id (and (markup-section? node) (node-id node)))
+            (for-each (lambda ((child : markup-node)) => :void (visit child id))
+                      (markup-container-children node))))))
+    (reverse headings)))
+
+;;; Replaces the destination of each link, image and reference definition of a document
+;;; that has one with what rewrite gives for it, a string. A site can make the links
+;;; between its source files links between its pages with this.
+(def (rewrite-destinations! (document : markup-document)
+                            (rewrite  : :procedure))
+  => :void
+  (def (visit (node : markup-node)) => :void
+    (cond
+     ((markup-link? node)
+      (using (node :- markup-link)
+        (when node.destination (set! node.destination (rewrite node.destination)))))
+     ((markup-image? node)
+      (using (node :- markup-image)
+        (when node.destination (set! node.destination (rewrite node.destination)))))
+     ((markup-reference? node)
+      (using (node :- markup-reference)
+        (set! node.destination (rewrite node.destination)))))
+    (when (markup-container? node)
+      (using (node :- markup-container) (for-each visit node.children))))
+  (visit document)
+  (for-each (lambda ((entry : :pair)) => :void (visit (cdr entry))) document.references)
+  (for-each (lambda ((entry : :pair)) => :void (visit (cdr entry))) document.footnotes))

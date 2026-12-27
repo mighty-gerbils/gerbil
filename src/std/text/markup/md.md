@@ -31,6 +31,7 @@ links and headings agree on their identifiers.
 | [`commonmark`, `gerbil-docs`, `gfm`, `markdown-extra`, `obsidian`, `pandoc`, `vuepress`](base.md#markdown-and-its-dialects) | Choose a preset. |
 | [`md->html`](#md-html) | Render a document to a string. |
 | [`md->html-fragment`](#md-html-fragment) | Return the HTML fragment as a list. |
+| [`md-front-matter-ref`](#md-front-matter-ref) | Look up a key in the front matter of a document. |
 | [`new-md-dialect`](#new-md-dialect) | Derive a dialect from a preset. |
 | [`read-md`](#read-md) | Read and parse UTF-8 input. |
 | [`string->md`](#string-md) | Parse Markdown text. |
@@ -102,6 +103,26 @@ list the concrete classes and re-export the common node API.
 
 `md->html-fragment` returns the fragment produced
 by the [markup renderer](base.md#the-renderer) before serialization.
+
+#### md-front-matter-ref
+
+```scheme def
+(def (md-front-matter-ref (document : md-document)
+                          (key      : :string))
+  => (Maybe :string))
+```
+
+The value of `key` in the front matter of `document`, from the first line that
+starts with `key` and a colon: the rest of the line, without the spaces around
+it, and without the quotes around it if it is quoted; or `#f` when there is no
+such line. It reads one line, not YAML: a value on more lines is not read.
+
+::: tip Examples:
+```scheme
+> (md-front-matter-ref (string->md "---\ntitle: \"A page\"\n---\n# Intro\n") "title")
+"A page"
+```
+:::
 
 #### new-md-dialect
 
