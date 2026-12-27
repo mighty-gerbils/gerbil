@@ -821,6 +821,40 @@
              =>! DjotResourceError?)
       (check (djot-block-quote? (first-block (string-append (apply string-append (make-list 511 "> ")) "x"))) => #t))
 
+    (test-case "ordered marker matrix and rejected fence or reference lookalikes"
+      (for-each
+       (lambda ((example : List)) => :void
+         (let (node (first-block (car example)))
+           (check (djot-ordered-list? node) => #t)
+           (check [(djot-ordered-list-style node) (djot-ordered-list-start node)]
+                  => (cdr example))))
+       '(("1. a\n2. b" "1." 1)
+         ("1) a\n2) b" "1)" 1)
+         ("(1) a\n(2) b" "(1)" 1)
+         ("i. a\nii. b" "i." 1)
+         ("i) a\nj) b" "a)" 9)
+         ("(I) a\n(B) b" "(A)" 9)
+         ("I) a\nII) b" "I)" 1)
+         ("(iv) a\n(v) b" "(i)" 4)
+         ("(IV) a\n(V) b" "(I)" 4)
+         ("M. a" "I." 1000)
+         ("m) a" "i)" 1000)
+         ("a. a\nb. b" "a." 1)
+         ("A) a\nB) b" "A)" 1)
+         ("(z) a" "(a)" 26)
+         ("(Z) a" "(A)" 26)))
+      (for-each
+       (lambda ((line : :string)) => :void
+         (check (djot-paragraph? (first-block line)) => #t))
+       '("() a" "(1. a" "1( a" "Iv. a" "ab. a" "α. a"
+         "`` short" "~~ short" ":: short"
+         "``` bad info" "``` bad`tick" "::: bad:colon"))
+      (check (djot-code-block-language (first-block "```\ncode\n```")) => #f)
+      (check (markup-node-attributes (first-block ":::\ndiv\n:::")) => [])
+      (let (doc (string->djot "[r]: /ok\n  bad space"))
+        (check (djot-reference-destination (cdar (djot-document-references doc))) => "/ok")
+        (check (plain-inline-text (car (markup-container-children doc))) => "bad space")))
+
     (test-case "combined block document retains all visible structures and metadata"
       (let (doc (string->djot
                  "# Title\n\n::: note\n> quote\n\n- [x] task\n\n|a|\n|--|\n\n^ caption\n:::\n\n[x]: /url\n\n[^n]: note"))

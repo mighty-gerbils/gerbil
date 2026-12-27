@@ -85,101 +85,125 @@
    (styles   : List)
    (checked? : :boolean)))
 
-(def (no-token (p : :fixnum)) => block-token
-  (make-block-token 'none p 0 "" [] #f))
+(def none-token
+  (make-block-token 'none 0 0 "" [] #f))
 
-(def (all-characters? (text      : :string)
-                      (predicate : :procedure)) => :boolean
-  (let loop ((p 0)) => :boolean
-    (or (= p (string-length text))
-        (and (predicate (string-ref text p)) (loop (+ p 1))))))
+(defrule (all-characters? input start end c test)
+  (let ((text input : :string)
+        (stop end : :fixnum))
+    (let loop ((p start : :fixnum)) => :boolean
+      (or (fx= p stop)
+          (and (let (c (string-ref text p)) test)
+               (loop (fx+ p 1)))))))
 
-(def (roman-character? (c : :char)) => :boolean
-  (and (memv c '(#\i #\v #\x #\l #\c #\d #\m #\I #\V #\X #\L #\C #\D #\M)) #t))
-
-(def (list-styles (marker : :string)) => List
-  (let (size (string-length marker))
+(def (list-styles (input : :string)
+                  (start : :fixnum)
+                  (end   : :fixnum)) => List
+  (let (size (fx- end start))
     (cond
-     ((and (= size 1) (memv (string-ref marker 0) '(#\- #\+ #\* #\:))) [marker])
-     ((< size 2) [])
+     ((fx= size 1)
+      (case (string-ref input start)
+        ((#\-) '("-"))
+        ((#\+) '("+"))
+        ((#\*) '("*"))
+        ((#\:) '(":"))
+        (else [])))
+     ((fx< size 2) [])
      (else
-      (let* ((parenthesized? (char=? (string-ref marker 0) #\())
-             (last (string-ref marker (- size 1)))
-             (prefix (if parenthesized? "(" ""))
-             (suffix (string last))
-             (number (substring marker (if parenthesized? 1 0) (- size 1))))
-        (if (or (string=? number "")
-                (not (if parenthesized? (char=? last #\)) (memv last '(#\. #\)))))) []
+      (let* ((parenthesized? (char=? (string-ref input start) #\())
+             (last (string-ref input (fx- end 1)))
+             (number-start (if parenthesized? (fx+ start 1) start))
+             (number-end (fx- end 1))
+             (number-size (fx- number-end number-start)))
+        (if (or (fx= number-size 0)
+                (not (if parenthesized?
+                       (char=? last #\))
+                       (or (char=? last #\.) (char=? last #\))))))
+          []
+          (let (dot? (and (not parenthesized?) (char=? last #\.)))
+            (cond
+             ((all-characters? input number-start number-end c (char<=? #\0 c #\9))
+              (if parenthesized? '("(1)") (if dot? '("1.") '("1)"))))
+             ((all-characters? input number-start number-end c
+                (case c ((#\i #\v #\x #\l #\c #\d #\m) #t) (else #f)))
+              (if (fx= number-size 1)
+                (if parenthesized? '("(i)" "(a)") (if dot? '("i." "a.") '("i)" "a)")))
+                (if parenthesized? '("(i)") (if dot? '("i.") '("i)")))))
+             ((all-characters? input number-start number-end c
+                (case c ((#\I #\V #\X #\L #\C #\D #\M) #t) (else #f)))
+              (if (fx= number-size 1)
+                (if parenthesized? '("(I)" "(A)") (if dot? '("I." "A.") '("I)" "A)")))
+                (if parenthesized? '("(I)") (if dot? '("I.") '("I)")))))
+             ((fx= number-size 1)
+              (let (c (string-ref input number-start))
                 (cond
-                 ((all-characters? number (lambda ((c : :char)) => :boolean (char<=? #\0 c #\9)))
-                  [(string-append prefix "1" suffix)])
-                 ((and (all-characters? number roman-character?)
-                       (or (all-characters? number char-lower-case?) (all-characters? number char-upper-case?)))
-                  (let* ((lower? (char-lower-case? (string-ref number 0)))
-                         (roman (string-append prefix (if lower? "i" "I") suffix)))
-                    (if (= (string-length number) 1)
-                      [roman (string-append prefix (if lower? "a" "A") suffix)] [roman])))
-                 ((and (= (string-length number) 1)
-                       (or (char<=? #\a (string-ref number 0) #\z)
-                           (char<=? #\A (string-ref number 0) #\Z)))
-                  [(string-append prefix (if (char-lower-case? (string-ref number 0)) "a" "A") suffix)])
-                 (else []))))))))
+                 ((char<=? #\a c #\z)
+                  (if parenthesized? '("(a)") (if dot? '("a.") '("a)"))))
+                 ((char<=? #\A c #\Z)
+                  (if parenthesized? '("(A)") (if dot? '("A.") '("A)"))))
+                 (else []))))
+             (else [])))))))))
 
 (def (list-token (input : :string)
                  (p     : :fixnum)
                  (end   : :fixnum)) => block-token
   (let* ((stop (let scan ((i p : :fixnum)) => :fixnum
-                 (if (or (= i end) (ascii-space? (string-ref input i))) i (scan (+ i 1)))))
-         (marker (substring input p stop))
-         (styles (list-styles marker)))
-    (if (null? styles) (no-token p)
-        (if (and (= (- stop p) 1) (memv (string-ref input p) '(#\- #\+ #\*))
-                 (< (+ p 4) end) (char=? (string-ref input (+ p 1)) #\space)
-                 (char=? (string-ref input (+ p 2)) #\[)
-                 (memv (string-ref input (+ p 3)) '(#\space #\x #\X))
-                 (char=? (string-ref input (+ p 4)) #\])
-                 (or (= (+ p 5) end) (ascii-space? (string-ref input (+ p 5)))))
-          (make-block-token 'item (+ p 5) 0 marker [(string-append marker "X")]
-                            (not (char=? (string-ref input (+ p 3)) #\space)))
-          (make-block-token 'item stop 0 marker styles #f)))))
+                 (if (or (fx= i end) (ascii-space? (string-ref input i))) i (scan (fx+ i 1)))))
+         (styles (list-styles input p stop)))
+    (if (null? styles) none-token
+        (let (marker (if (fx= (fx- stop p) 1) (car styles) (substring input p stop)))
+          (if (and (fx= (fx- stop p) 1) (memv (string-ref input p) '(#\- #\+ #\*))
+                   (fx< (fx+ p 4) end) (char=? (string-ref input (fx+ p 1)) #\space)
+                   (char=? (string-ref input (fx+ p 2)) #\[)
+                   (memv (string-ref input (fx+ p 3)) '(#\space #\x #\X))
+                   (char=? (string-ref input (fx+ p 4)) #\])
+                   (or (fx= (fx+ p 5) end) (ascii-space? (string-ref input (fx+ p 5)))))
+            (make-block-token 'item (fx+ p 5) 0 marker
+                              (case (string-ref input p)
+                                ((#\-) '("-X"))
+                                ((#\+) '("+X"))
+                                (else '("*X")))
+                              (not (char=? (string-ref input (fx+ p 3)) #\space)))
+            (make-block-token 'item stop 0 marker styles #f))))))
 
 (def (fence-token (input : :string)
                   (p     : :fixnum)
                   (end   : :fixnum)) => block-token
   ;; Ordinary lines cannot be fences; do not trim or copy their suffixes.
-  (if (or (= p end) (not (memv (string-ref input p) '(#\` #\~ #\:)))) (no-token p)
+  (if (or (fx= p end) (not (memv (string-ref input p) '(#\` #\~ #\:)))) none-token
       (let* ((c (string-ref input p))
              (stop (character-run input p end c))
-             (width (- stop p))
-             (info-start (skip-horizontal input stop end))
-             (info-end (trim-horizontal input info-start end))
-             (info (substring input info-start info-end)))
-        (if (and (>= width 3)
-                 (all-characters? info
-                                  (lambda ((ch : :char)) => :boolean
-                                    (if (char=? c #\:)
-                                      (and (attribute-key-char? ch) (not (char=? ch #\:)))
-                                      (not (or (ascii-space? ch) (char=? ch #\`)))))))
-          (make-block-token (if (char=? c #\:) 'div 'code) stop width info [] #f)
-          (no-token p)))))
+             (width (fx- stop p)))
+        (if (fx< width 3) none-token
+            (let* ((info-start (skip-horizontal input stop end))
+                   (info-end (trim-horizontal input info-start end)))
+              (if (if (char=? c #\:)
+                    (all-characters? input info-start info-end ch
+                      (and (attribute-key-char? ch) (not (char=? ch #\:))))
+                    (all-characters? input info-start info-end ch
+                      (not (or (ascii-space? ch) (char=? ch #\`)))))
+                (make-block-token (if (char=? c #\:) 'div 'code) stop width
+                                  (if (fx= info-start info-end) ""
+                                      (substring input info-start info-end))
+                                  [] #f)
+                none-token))))))
 
 (def (definition-token (input : :string)
-       (p     : :fixnum)
-       (end   : :fixnum)) => block-token
-  (if (or (= p end) (not (char=? (string-ref input p) #\[))) (no-token p)
-      (let (close (let scan ((i (+ p 1) : :fixnum)) => :fixnum
-                    (if (or (= i end) (char=? (string-ref input i) #\])) i (scan (+ i 1)))))
-        (if (and (< (+ close 1) end) (char=? (string-ref input (+ close 1)) #\:)
-                 (or (= (+ close 2) end) (ascii-space? (string-ref input (+ close 2)))))
-          (let* ((note? (and (< (+ p 2) close) (char=? (string-ref input (+ p 1)) #\^)))
-                 (label (substring input (+ p (if note? 2 1)) close))
-                 (value-start (skip-horizontal input (+ close 2) end))
+                       (p     : :fixnum)
+                       (end   : :fixnum)) => block-token
+  (if (or (fx= p end) (not (char=? (string-ref input p) #\[))) none-token
+      (let (close (let scan ((i (fx+ p 1) : :fixnum)) => :fixnum
+                    (if (or (fx= i end) (char=? (string-ref input i) #\])) i (scan (fx+ i 1)))))
+        (if (and (fx< (fx+ close 1) end) (char=? (string-ref input (fx+ close 1)) #\:)
+                 (or (fx= (fx+ close 2) end) (ascii-space? (string-ref input (fx+ close 2)))))
+          (let* ((note? (and (fx< (fx+ p 2) close) (char=? (string-ref input (fx+ p 1)) #\^)))
+                 (value-start (skip-horizontal input (fx+ close 2) end))
                  (value-end (trim-horizontal input value-start end)))
-            (if (or note? (all-characters? (substring input value-start value-end)
-                                           (lambda ((c : :char)) => :boolean (not (ascii-space? c)))))
-              (make-block-token (if note? 'footnote 'reference) value-start 0 label [] #f)
-              (no-token p)))
-          (no-token p)))))
+            (if (or note? (all-characters? input value-start value-end c (not (ascii-space? c))))
+              (make-block-token (if note? 'footnote 'reference) value-start 0
+                                (substring input (fx+ p (if note? 2 1)) close) [] #f)
+              none-token))
+          none-token))))
 
 (def (thematic? (input : :string)
                 (p     : :fixnum)
@@ -551,9 +575,7 @@
       ((reference)
        (let (value-end (trim-horizontal input p end))
          (and (> (indentation parser) frame.indent) (not blank?)
-              (all-characters? (substring input p value-end)
-                               (lambda ((c : :char)) => :boolean
-                                 (not (ascii-space? c))))
+              (all-characters? input p value-end c (not (ascii-space? c)))
               (begin
                 (set! frame.lines (cons (substring input p value-end) frame.lines))
                 (touch-frames! parser)
@@ -587,7 +609,7 @@
          (p parser.position)
          (end (source-slice-end (:- parser.line source-slice))))
     (cond
-     ((= p end) (no-token p))
+     ((= p end) none-token)
      ((eq? parent.kind 'list) (list-token input p end))
      ((and (char=? (string-ref input p) #\>)
            (or (= (+ p 1) end) (ascii-space? (string-ref input (+ p 1)))))
@@ -595,7 +617,7 @@
      ((char=? (string-ref input p) #\#)
       (let (stop (character-run input p end #\#))
         (if (or (= stop end) (ascii-space? (string-ref input stop)))
-          (make-block-token 'heading stop (- stop p) "" [] #f) (no-token p))))
+          (make-block-token 'heading stop (- stop p) "" [] #f) none-token)))
      ((and (char=? (string-ref input p) #\^) (< (+ p 1) end)
            (ascii-space? (string-ref input (+ p 1)))
            (pair? parent.children) (markup-table? (car parent.children)))
@@ -603,12 +625,11 @@
      ((char=? (string-ref input p) #\[) (definition-token input p end))
      ((thematic? input p end) (make-block-token 'thematic end 0 "" [] #f))
      (else
-      (let ((list (list-token input p end))
-            (fence (fence-token input p end)))
+      (let (list (list-token input p end))
         (cond ((eq? (block-token-kind list) 'item) list)
               ((pair? (table-slices input parser.line p)) (make-block-token 'table p 0 "" [] #f))
               ((char=? (string-ref input p) #\{) (make-block-token 'attributes p 0 "" [] #f))
-              (else fence)))))))
+              (else (fence-token input p end))))))))
 
 (def (open-token! (parser : block-parser)
                   (token  : block-token)) => :boolean
@@ -722,7 +743,7 @@
                                              (- (block-parser-depth parser) matched))
                                    block-frame))
                        (token (if (or (block-parent? parent) (eq? (block-frame-kind parent) 'list))
-                                (classify-block parser parent) (no-token (block-parser-position parser)))))
+                                (classify-block parser parent) none-token)))
                   (if (not (eq? (block-token-kind token) 'none))
                     (begin
                       (close-to! parser matched)
