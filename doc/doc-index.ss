@@ -18,10 +18,9 @@
         :std/encoding/json
         :std/list/list
         :std/string/misc
-        :std/format)
-(export main
-        ;; for the source links of make-doc.ss
-        classify scheme-info? def-info? heading-topic block-names definers)
+        :std/format
+        :std/text/markup/md/defs)
+(export main)
 
 ;; Reference pages only, and not what doc/nav.ss leaves out of the site.
 (def roots '("src/std" "src/gerbil" "src/gambit-doc" "src/tools" "src/lang"))
@@ -43,108 +42,12 @@
          ((string-suffix? ".md" name) (loop (cdr entries) (cons path files)))
          (else (loop (cdr entries) files)))))))
 
-;; The fence of a line, as (character count info), or #f.
-(def (fence line)
-  (let* ((text (string-trim line))
-         (n (string-length text)))
-    (and (fx>= n 3)
-         (let (c (string-ref text 0))
-           (and (memv c '(#\` #\~))
-                (let loop ((i 0))
-                  (if (and (fx< i n) (char=? (string-ref text i) c))
-                    (loop (fx+ i 1))
-                    (and (fx>= i 3) [c i (string-trim (substring text i n))]))))))))
-
-;; The level and the heading of a line, or #f.
-(def (heading line)
-  (let ((n (string-length line)))
-    (let loop ((i 0))
-      (cond
-       ((and (fx< i n) (char=? (string-ref line i) #\#)) (loop (fx+ i 1)))
-       ((and (fx>= i 1) (fx<= i 6) (fx< i n) (char=? (string-ref line i) #\space)) i)
-       (else #f)))))
-
-;; Each line with its kind: (heading . level), (open . info), close, or text.
-(def (classify lines)
-  (let loop ((lines lines) (open #f) (result []))
-    (if (null? lines)
-      (reverse result)
-      (let* ((line (car lines)) (f (fence line)))
-        (cond
-         (open
-          (if (and f (char=? (car f) (car open)) (fx>= (cadr f) (cadr open)) (string-empty? (caddr f)))
-            (loop (cdr lines) #f (cons 'close result))
-            (loop (cdr lines) open (cons 'text result))))
-         (f (loop (cdr lines) f (cons (cons 'open (caddr f)) result)))
-         ((heading line) => (lambda (level) (loop (cdr lines) #f (cons (cons 'heading level) result))))
-         (else (loop (cdr lines) #f (cons 'text result))))))))
-
-(def (info-words info) (filter (lambda (w) (not (string-empty? w))) (string-split info #\space)))
-(def (scheme-info? info) (let (w (info-words info)) (and (pair? w) (string=? (car w) "scheme"))))
-(def (def-info? info) (member "def" (info-words info)))
-
-;; The names that a signature block documents: of each line that starts with a form, its
-;; head, or the name that a definition form defines; and lines that are a bare name. A
-;; block of examples, whose lines start with >, has none.
-(def definers '("def" "def*" "definline" "define" "defclass" "defstruct" "defrule" "defrules" "defsyntax" "defsyntax-case"
-                "defmethod" "definterface" "interface" "deftemplate" "definstance" "deftype" "deferror-class"
-                "defconst" "defalias" "defsyntax-call" "defparameter" "defvalues"
-                "def-C" "def-C-lambda" "def-C-struct" "def-C-union"))
-
-;; The text after the type parameters, such as {K V}, if it starts with them.
-(def (skip-parameters text)
-  (let (end (and (string-prefix? "{" text) (string-index text #\})))
-    (if end
-      (string-trim (substring text (fx+ end 1) (string-length text)))
-      text)))
-
 (def (token text start)
   (let loop ((i start))
     (if (and (fx< i (string-length text))
              (not (memv (string-ref text i) '(#\space #\tab #\( #\) #\[ #\]))))
       (loop (fx+ i 1))
       (substring text start i))))
-
-(def (heading-topic line level)
-  (token line (fx+ level 1)))
-
-(def (line-name line topic)
-  (let (n (string-length line))
-    (cond
-     ((fx= n 0) #f)
-     ((char=? (string-ref line 0) #\()
-      (let (head (token line 1))
-        ;; In a section about the defining macro itself, the next token
-        ;; is a pattern variable, not a binding introduced by the library.
-        (if (and (member head definers) (not (string=? head topic)))
-          (let* ((rest (skip-parameters (string-trim (substring line (fx+ 1 (string-length head)) n))))
-                 (rest (if (string-prefix? "(" rest) (substring rest 1 (string-length rest)) rest))
-                 (name (token rest 0)))
-            (and (not (string-empty? name)) name))
-          (and (not (string-empty? head)) (not (member head '("import" "export"))) head))))
-     ((and (not (memv (string-ref line 0) '(#\space #\tab #\; #\>)))
-           (not (string-index line #\space)))
-      line)
-     (else #f))))
-
-(def (block-names text topic)
-  (let (lines (string-split text #\newline))
-    (if (string-prefix? ">" (string-trim text))
-      []
-      (let loop ((lines lines) (names []))
-        (if (null? lines)
-          (reverse names)
-          (let (line (car lines))
-            ;; A declaration can put the procedure head on the line after {T ...}.
-            (if (and (string-prefix? "(def" line)
-                     (string-suffix? "}" line)
-                     (pair? (cdr lines))
-                     (or (string-prefix? " " (cadr lines))
-                         (string-prefix? "\t" (cadr lines))))
-              (loop (cons (string-append line " " (string-trim (cadr lines))) (cddr lines)) names)
-              (let (name (line-name line topic))
-                (loop (cdr lines)
-                      (if (and name (not (member name names))) (cons name names) names))))))))))
 
 ;; The lines without the blank ones at their start.
 (def (drop-blank lines)
@@ -193,7 +96,7 @@
 (def (page-entries file (use #f))
   (let* ((lines (read-file-lines file))
          (module (page-module file))
-         (kinds (list->vector (classify lines)))
+         (kinds (list->vector (md-line-kinds lines)))
          (lines (list->vector lines))
          (n (vector-length lines)))
     (def (kind i) (vector-ref kinds i))
@@ -227,7 +130,7 @@
       (let (rest (reverse (section-lines i)))
         (and (string-prefix? "See [" (car rest))
              (let (before (drop-blank (cdr rest)))
-               (and (pair? before) (fence (car before)) #t)))))
+               (and (pair? before) (md-fence (car before)) #t)))))
     (def (section-entry i name rank)
       [module (string->symbol name) file (fx+ i 1) (string-join (section-lines i) "\n") rank])
     (def (anchored anchor)
@@ -259,15 +162,15 @@
         => (lambda (level)
              (let* ((bs (blocks i))
                     (marked (filter (lambda (b)
-                                      (or (def-info? (car b))
-                                          (and runtime? (equal? (info-words (car b)) '("text")))))
+                                      (or (md-def-info? (car b))
+                                          (and runtime? (string=? (car b) "text"))))
                                     bs))
                     (signature (if (pair? marked)
                                  marked
-                                 (let (s (find (lambda (b) (scheme-info? (car b))) bs))
+                                 (let (s (find (lambda (b) (md-scheme-info? (car b))) bs))
                                    (if s [s] []))))
-                    (topic (heading-topic (vector-ref lines i) level))
-                    (names (append-map (lambda (b) (block-names (cdr b) topic)) signature))
+                    (topic (md-heading-topic (vector-ref lines i) level))
+                    (names (append-map (lambda (b) (md-signature-names (cdr b) topic)) signature))
                     (rank (cond ((null? marked) 2) ((refers? i) 1) (else 0))))
                (loop (fx+ i 1)
                      (append (reverse (map (cut section-entry i <> rank) names))

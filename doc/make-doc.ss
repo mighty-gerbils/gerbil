@@ -13,9 +13,8 @@
 ;;;   index.json    the pages in order: id, navigation path, title, source and headings
 ;;;   search.json   the text of each page, for searching
 (import :std/text/markup/highlight
-        (only-in "doc-index" classify scheme-info? def-info? heading-topic block-names definers)
-        (only-in :std/text/rx compile-rx rx-match?)
         :std/text/markup/md
+        :std/text/markup/md/defs
         :std/text/markup/base/text
         :std/text/markup/base/document
         :std/encoding/json
@@ -248,55 +247,6 @@
 
 ;;; Source links
 
-;; The text of each ```scheme def block of a page, as the parser gives it, with the names
-;; that it documents. The parser keeps only the language of a fence, so match by text.
-(def (signature-blocks source)
-  (let* ((lines (split-lines (read-file-string source)))
-         (kinds (classify lines)))
-    (let loop ((lines lines) (kinds kinds) (topic "") (block #f) (result []))
-      (if (null? lines)
-        result
-        (let ((line (car lines)) (kind (car kinds)))
-          (cond
-           ((and (pair? kind) (eq? (car kind) 'heading))
-            (loop (cdr lines) (cdr kinds) (heading-topic line (cdr kind)) #f result))
-           ((and (pair? kind) (eq? (car kind) 'open))
-            (loop (cdr lines) (cdr kinds) topic
-                  (and (scheme-info? (cdr kind)) (def-info? (cdr kind)) [])
-                  result))
-           ((eq? kind 'close)
-            (loop (cdr lines) (cdr kinds) topic #f
-                  (if block
-                    (let (text (apply string-append
-                                 (map (cut string-append <> "\n") (reverse block))))
-                      (cons (cons text (block-names text topic)) result))
-                    result)))
-           (block (loop (cdr lines) (cdr kinds) topic (cons line block) result))
-           (else (loop (cdr lines) (cdr kinds) topic #f result))))))))
-
-;; text matched literally in an rx pattern: each ASCII punctuation character escaped
-(def (rx-quote text)
-  (call-with-output-string
-    (lambda (port)
-      (string-for-each
-       (lambda (c)
-         (when (and (char<? c #\x80) (not (char-alphabetic? c)) (not (char-numeric? c)))
-           (write-char #\\ port))
-         (write-char c port))
-       text))))
-
-;; The line of the form that defines name in the lines of a module, or #f.
-(def (definition-line lines name)
-  (let (rx (compile-rx
-            (string-append "^\\s*\\((?:" (string-join (map rx-quote definers) "|")
-                           ")\\s+(?:\\{[^}]*\\}\\s*)?[(\\[]?" (rx-quote name)
-                           "(?:[\\s)\\]]|$)")))
-    (let loop ((lines lines) (n 1))
-      (cond
-       ((null? lines) #f)
-       ((rx-match? rx (car lines)) n)
-       (else (loop (cdr lines) (fx+ n 1)))))))
-
 ;; The HTML of the source links of each signature block of a page whose module sits
 ;; beside it, src/std/format.md with src/std/format.ss, keyed by the text of the block.
 (def (source-links source)
@@ -307,7 +257,7 @@
         (for-each
           (lambda (block)
             (let (found (filter-map (lambda (name)
-                                      (let (n (definition-line lines name))
+                                      (let (n (scheme-definition-line lines name))
                                         (and n (cons name n))))
                                     (cdr block)))
               (when (pair? found)
@@ -327,7 +277,7 @@
                         found
                         (cons #t (map (lambda (_) #f) (cdr found))))
                       (write-string "</p>\n" out)))))))
-          (signature-blocks source))))
+          (md-signature-blocks (read-file-string source)))))
     links))
 
 ;;; Pages

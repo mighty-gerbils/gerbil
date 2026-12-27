@@ -671,6 +671,7 @@
     "text/markup/md/inline"
     "text/markup/md/block"
     "text/markup/md"
+    "text/markup/md/defs"
     "text/markup/txi/ast"
     "text/markup/txi/parse"
     "text/markup/txi"

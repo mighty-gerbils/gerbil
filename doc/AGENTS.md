@@ -54,7 +54,8 @@ and a REPL for running examples.
   section without a page of its own starts at its first page (`#/guide` opens the overview and installation instructions).
 - `doc-index.ss`: the index for `(@doc id)`, which shows the docs of a binding in the REPL. A block
   whose fence says `scheme def` has the signatures that its section documents, so mark those of new
-  sections. The macros of the prelude come from the index in `src/gerbil/core/macros.md`.
+  sections. It reads those blocks with `:std/text/markup/md/defs`, as `make-doc.ss` does for the
+  source links. The macros of the prelude come from the index in `src/gerbil/core/macros.md`.
   `make stdlib` and `make doc-index` write `lib/doc-index.scm`, for `src/std/interactive.ss` in
   `gxi`. `make doc` writes `doc-index.js`, for the REPL of the site: `src/gerbil/js/repl.ss` and
   `library.js`. Keep the order of the sections the same in both.

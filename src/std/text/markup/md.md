@@ -8,7 +8,8 @@ protocol](base.md) with Djot and Texinfo.
 
 The Gerbil documentation site uses the `gerbil-docs` dialect. It builds
 navigation from the headings and renders the page from the same document, so
-links and headings agree on their identifiers.
+links and headings agree on their identifiers. Its reference pages document
+bindings in [signature blocks](md/defs.md).
 
 ```scheme
 (import :std/text/markup/md)
