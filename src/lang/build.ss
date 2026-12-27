@@ -52,6 +52,15 @@
     "c/header"
     "c/ffi"
     "c/import"
+    ;; #lang :c
+    "c/types"
+    "c/common"
+    "c/memory"
+    "c/runtime"
+    "c/library"
+    "c/compiler"
+    "c/reader"
+    "c"
     )
   libdir: (path-expand "lib" (getenv "GERBIL_BUILD_PREFIX" (gerbil-home)))
   debug: 'src)

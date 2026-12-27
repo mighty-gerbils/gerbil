@@ -1,0 +1,80 @@
+struct plain 8 4
+struct before 5 1
+struct after 5 1
+struct standard 5 1
+struct both 8 4
+struct lower 4 4
+struct wide 32 32
+struct members 48 16
+struct members b 1
+struct members c 5
+struct members d 16
+struct members e 20
+struct members f 24
+struct members g 26
+struct members h 28
+struct members i 32
+struct standard_members 40 8
+struct standard_members b 8
+struct standard_members c 16
+struct standard_members d 24
+struct standard_members e 25
+struct standard_members f 32
+struct nested 96 32
+struct nested b 4
+struct nested c 32
+struct nested f.e 65
+struct packed_nested 50 2
+struct packed_nested b 1
+struct packed_nested c 10
+struct packed_nested d 18
+struct bits 13 1
+struct more_bits 16 4
+struct ends 4 1
+struct packed_ends 8 1
+struct tiny 1 1
+union overlay 5 1
+struct flexible 1 1
+struct flexible data 1
+aligned_int 4 16
+again 4 16
+half 4 8
+struct uses 32 16
+struct uses b 16
+struct uses d 24
+struct uses e 28
+enum small 1 1
+enum middle 2 2
+struct enums 6 2
+__typeof__(global) 32 32
+__typeof__(((struct uses *)0)->b) 4 16
+struct header 7 1
+struct header length 1
+struct header address 3
+loose 6 2
+loose value 1
+struct entry 14 2
+struct entry offset 2
+struct entry value 6
+c 1 0
+local 128 0
+standard 32 0
+kept 256 0
+typed 16 0
+global 32 0
+shifted 64 0
+later 32 0
+1 -2 1020304
+table 78 01 00 00 00 00 fe ff ff ff 7a 04 03 02 01
+-2147483646 5 -2147483645
+table 78 01 00 00 00 00 02 00 00 80 7a 04 03 02 01
+5 -123456789 123456789abc d -200
+known 5d 97 21 c5 79 35 f1 ac 68 24 64 38 01
+4 268435453 123456789abd d -57
+known ec ff ff 7f 7a 35 f1 ac 68 24 64 c7 01
+6 14
+tiny 76
+flexible 02 01 00 00 00 ff ff ff ff
+1 1234 deadbeef
+beef1234
+entry 02 00 00 00 00 00 00 00 00 00 f8 3f

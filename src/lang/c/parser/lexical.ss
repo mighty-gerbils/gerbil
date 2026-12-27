@@ -9,10 +9,13 @@
         :std/text/parsec
         (only-in :std/text/parsec/transformer error-at)
         (only-in :std/error Error-message)
+        (only-in :std/list/list append-map)
         (only-in :std/text/parser/base
                  location make-location location-line location-col location-off location-xoff)
         (only-in :std/text/parsec/stream input-peek input-advance))
 (export Token Token? Token-type Token-value Token-raw Token-start Token-end Token-previous-end
+        Token-attributes Token-pack
+        (struct-out Found) found-attributes
         open-c)
 
 ;; `type` is name, punctuator, number, character, string, define or eof.
@@ -21,12 +24,14 @@
 ;; a string it's a list of integers: the bytes in UTF-8, or the code points if it has a prefix other
 ;; than u8. For a define it's a list of the arguments of MacroDefinition. `raw` is the source text
 ;; for a number and a character, and `extra` its suffix or prefix.
-(defstruct Token (type value raw extra start end previous-end))
+;;
+;; `attributes` is a list of what was Found right before this token, and `pack` what #pragma pack says there.
+(defstruct Token (type value raw extra start end previous-end attributes pack))
 (export Token-extra)
 
 (def (token type value (raw #f) (extra #f))
   => Token
-  (make-Token type value raw extra #f #f #f))
+  (make-Token type value raw extra #f #f #f [] #f))
 
 (defmethod {describe Token}
   (lambda (self)
@@ -49,8 +54,10 @@
   (not (eqv? c #\newline)))
 
 ;; Where we are in the files. `delta` is what to add to a line of the text.
-;; This is the state of the user, together with whether the last thing was a new line.
-(defstruct Place (file delta) final: #t)
+;; It's #f if there was no line marker yet. `pack` is from the last #pragma pack: an integer, #f, or a string that isn't a number.
+;; `packs` are the ones that a `pop` goes back to, as (name . pack).
+;; This is the state of the user.
+(defstruct Place (file delta pack packs) final: #t)
 
 (def-parsec-bnf
   <Comment> ::=
@@ -87,6 +94,7 @@
      ((equal? word "undef")  <Undefine>)
      ((or (equal? word "line") (string->number word))
       (line-marker here (string->number word)))
+     ((equal? word "pragma") <Pragma>)
      (else
       (.>> (.take-while not-newline?) (.return #f))))
 
@@ -101,6 +109,13 @@
     (.take-while not-newline?)
     (.return (token 'define [(string->symbol name) #f "" #t]))
 
+  <Pragma> ::=
+    word <- (.take-while name-char?)
+    text <- (.take-while not-newline?)
+    place <- (.user)
+    (.user-set! (if (equal? word "pack") (packed-place text place) place))
+    (.return #f)
+
   ;; # 12 "file" flags, or #line 12 "file". The next line is line 12.
   (line-marker here number) ::=
     number <- (if number
@@ -111,12 +126,42 @@
     file <- (.or (.between (.char #\") (.char #\") (.liftM list->string (.many <FileCharacter>)))
                  (.return (and place (Place-file place))))
     (.take-while not-newline?)
-    (.user-set! (make-Place file (fx- number (location-line here) 2)))
+    (.user-set! (make-Place file (fx- number (location-line here) 2)
+                            (and place (Place-pack place)) (if place (Place-packs place) [])))
     (.return #f)
 
   <FileCharacter> ::=
     (.or (.>> (.char #\\) (.any-token))
          (.none-of "\"")))
+
+;; after #pragma pack with `text`: (), (n), (push), (push, n), (push, name, n), (pop), (pop, name) or (pop, n)
+(def (packed-place (text : :string) place)
+  => Place
+  (let* ((place (or place (make-Place #f #f #f [])))
+         (words (filter (lambda (word) (not (string-empty? word)))
+                        (string-split (string-map (lambda (c) (if (memv c '(#\( #\) #\, #\tab)) #\space c)) text) #\space))))
+    (using (place :- Place)
+      (def (value word)
+        (let (n (string->number word)) (if n (and (> n 0) n) word)))
+      (def (to pack packs) (make-Place place.file place.delta pack packs))
+      (match words
+        ([] (to #f place.packs))
+        (["push"] (to place.pack [(cons #f place.pack) . place.packs]))
+        (["push" word]
+         (if (string->number word)
+           (to (value word) [(cons #f place.pack) . place.packs])
+           (to place.pack [(cons word place.pack) . place.packs])))
+        (["push" name word]
+         (to (value word) [(cons name place.pack) . place.packs]))
+        (["pop" . words]
+         (let* ((n (and (pair? words) (string->number (car words)) (value (car words))))
+                (name (and (pair? words) (not (string->number (car words))) (car words)))
+                (packs (if name (memf (lambda (entry) (equal? (car entry) name)) place.packs) place.packs)))
+           (if (pair? packs)
+             (to (or n (cdar packs)) (cdr packs))
+             (to (or n place.pack) place.packs))))
+        ([word] (to (value word) place.packs))
+        (else place)))))
 
 (def (trim (str : :string))
   => :string
@@ -381,13 +426,14 @@
          (set! tok.start (in-file here place))
          (set! tok.end (in-file there place))
          (set! tok.previous-end (or previous-end tok.start))
+         (set! tok.pack (and place (Place-pack place)))
          [tok . place]))
       (next-token previous-end)))
 
 (def (in-file (loc : location) place)
   => location
   (using (loc : location)
-    (if place
+    (if (and place (Place-delta place))
       (make-location (Place-file place) (fx+ loc.line (Place-delta place)) loc.col loc.off loc.xoff)
       loc)))
 
@@ -474,22 +520,30 @@
       (else depth))
     depth))
 
-;; Attributes can be nearly anywhere, and the grammar has no use for them. So these aren't tokens for it:
+;; Attributes can be nearly anywhere, and few of them matter here. So these aren't tokens for the grammar:
 ;; __attribute__((...)), [[...]], __declspec(...), and __extension__. In C, there's no other
-;; way to have two [ next to each other.
-(def (skip-attributes (input : token-input))
+;; way to have two [ next to each other. What was Found in them is in the token after them.
+(def (skip-attributes (input : token-input) (found []))
   => token-input
   (let (tok input.token)
+    (def (skip input (depth : :fixnum) standard?)
+      (let ((values after more) (scan-attributes input depth standard?))
+        (skip-attributes (without-previous after tok) (append found more))))
     (case (Token-value tok)
       ((__extension__)
-       (skip-attributes (without-previous (read-next input) tok)))
+       (skip-attributes (without-previous (read-next input) tok) found))
       ((__attribute__ __attribute __declspec)
-       (skip-attributes (without-previous (skip-balanced (read-next input) 0) tok)))
-      ((|[|)
-       (if (eq? (Token-value (token-input-token (read-next input))) '|[|)
-         (skip-attributes (without-previous (skip-balanced input 0) tok))
-         input))
-      (else input))))
+       (skip (read-next input) 0 #f))
+      (else
+       (cond
+        ((and (eq? (Token-value tok) '|[|) (eq? (Token-value (token-input-token (read-next input))) '|[|))
+         (skip input 0 #t))
+        (else
+         (when (memq (Token-value tok) '(_Alignas alignas))
+           (note-found! (make-Found '_Alignas (Token-start tok) #f #f)))
+         (unless (null? found)
+           (set! (Token-attributes tok) found))
+         input))))))
 
 ;; the end of the token before is the one before the attribute
 (def (without-previous (input : token-input) (skipped : Token))
@@ -497,15 +551,44 @@
   (set! (Token-previous-end input.token) skipped.previous-end)
   input)
 
-;; the input after the bracket that closes the first one
-(def (skip-balanced (input : token-input) (depth : :fixnum))
-  => token-input
-  (let* ((tok input.token)
-         (depth (depth-after tok depth)))
-    (cond
-     ((eq? (Token-type tok) 'eof) input)
-     ((fx= depth 0) (read-next input))
-     (else (skip-balanced (read-next input) depth)))))
+;; An attribute that changes what a program does. `name` is packed, aligned or _Alignas, or the word that was there for others.
+;; `standard?` is for [[ ]]. `arguments` is the input after the `(`, or #f.
+(defstruct Found (name start standard? arguments) final: #t)
+
+(def attribute-words
+  (list->hash-table-eq
+   (append-map (lambda (name)
+                 (let (str (symbol->string name))
+                   [(cons name name) (cons (string->symbol (string-append "__" str "__")) name)]))
+               '(packed aligned vector_size constructor destructor cleanup mode ms_struct scalar_storage_order))))
+
+;; When this is a box, all that are Found in the input go in its list
+(def found-attributes (make-parameter #f))
+(def (note-found! found)
+  (let (b (found-attributes))
+    (when b (set-box! b (cons found (unbox b))))))
+
+;; The input after the bracket that closes the first one, and what is Found before it. The attributes are within two brackets, and
+;; in [[ ]] they're those of gnu::
+(def (scan-attributes input depth standard?)
+  (let loop ((input input) (depth depth) (previous #f) (found []))
+    (using (input :- token-input)
+      (let* ((tok input.token) (value (Token-value tok)) (depth (depth-after tok depth)))
+        (cond
+         ((eq? (Token-type tok) 'eof) (values input (reverse found)))
+         ((fx= depth 0) (values (read-next input) (reverse found)))
+         (else
+          (let* ((next (read-next input))
+                 (word (and (fx= depth 2) (eq? (Token-type tok) 'name)
+                            (memq previous (if standard? '(gnu) '(|(| |,|)))
+                            (hash-get attribute-words value)))
+                 (this (and word
+                            (make-Found word (Token-start tok) standard?
+                                        (and (eq? (Token-value (token-input-token next)) '|(|) (read-next next))))))
+            (when this (note-found! this))
+            (loop next depth
+                  (if (eq? value '|::|) (and (memq previous '(gnu __gnu__)) 'gnu) value)
+                  (if this [this . found] found)))))))))
 
 ;; The tokens of `input`, which is a string or an input port
 (def (open-c input)

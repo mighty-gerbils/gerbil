@@ -323,24 +323,65 @@
 
 ;;; 6.7 Declarations
 
-;; What the specifiers of a declaration say: a list for `storage`, and the type
-(defstruct Specifiers (storage type) final: #t)
+;; The Attributes that are right before this token. The lexer has their text; here it's parsed. One that isn't asked for is
+;; in no node, and that's an error for :c/compiler.
+(def-parsec-bnf
+  <Attributes> ::=
+    tok <- (.peek-token)
+    (attributes (Token-attributes tok))
+
+  ;; without those in [[ ]], which are for something else where this is used
+  <GNUAttributes> ::=
+    tok <- (.peek-token)
+    (attributes (filter (lambda (found) (not (Found-standard? found))) (Token-attributes tok)))
+
+  (attributes found) ::=
+    (match found
+      ([] (.return []))
+      ([this . rest]
+       (if (memq (Found-name this) '(packed aligned))
+         (do-parsec
+           argument <- (if (Found-arguments this) (within (Found-arguments this) <AttributeArgument>) (.return #f))
+           a <- (node (Found-start this) Attribute (Found-name this) argument)
+           rest <- (attributes rest)
+           (.return [a . rest]))
+         (attributes rest))))
+
+  <AttributeArgument> ::=
+    tok <- (.peek-token)
+    (if (at? tok ")") (.return #f) <ConstantExpression>)
+
+  (within input p) ::=
+    rest <- (.input)
+    (.input-set! input)
+    x <- p
+    (.input-set! rest)
+    (.return x))
+
+;; What the specifiers of a declaration say: a list for `storage`, the type, and the attributes that are for all of its names
+(defstruct Specifiers (storage type attributes) final: #t)
 
 (def-parsec-bnf
-  <Specifiers> ::= (specifiers [] [] [] #f)
+  <Specifiers> ::=
+    (.>>= <Attributes> (cut specifiers [] [] [] #f <>))
+
+  ;; the rest, after a word
+  (more-specifiers storage qualifiers words type attributes) ::=
+    more <- <GNUAttributes>
+    (specifiers storage qualifiers words type (append attributes more))
 
   ;; `words` are the names of basic types, and `type` is another type
-  (specifiers storage qualifiers words type) ::=
+  (specifiers storage qualifiers words type attributes) ::=
     tok <- (.peek-token)
     scope <- (.user)
     (let ((value (Token-value tok))
           (type? (or type (pair? words))))
       (cond
        ((not (eq? (Token-type tok) 'name))
-        (finish-specifiers storage qualifiers words type))
+        (finish-specifiers storage qualifiers words type attributes))
        ((hash-get storage-words value)
         => (lambda (word)
-             (.>> (.any-token) (specifiers [word . storage] qualifiers words type))))
+             (.>> (.any-token) (more-specifiers [word . storage] qualifiers words type attributes))))
        ((hash-key? qualifier-words value)
         (let (word (hash-ref qualifier-words value))
           (do-parsec
@@ -349,48 +390,50 @@
               (do-parsec
                 (.any-token)
                 type <- (parens <TypeName>)
-                (specifiers storage [word . qualifiers] words type))
+                (more-specifiers storage [word . qualifiers] words type attributes))
               (.>> (.any-token)
-                   (specifiers storage (if word [word . qualifiers] qualifiers) words type))))))
+                   (more-specifiers storage (if word [word . qualifiers] qualifiers) words type attributes))))))
        ((memq value '(_Alignas alignas))
         (do-parsec
           (.any-token)
           type? <- <TypeInParentheses?>
-          (parens (if type? <TypeName> <ConstantExpression>))
-          (specifiers storage qualifiers words type)))
+          argument <- (parens (if type? <TypeName> <ConstantExpression>))
+          a <- (node (Token-start tok) Attribute '_Alignas argument)
+          (more-specifiers storage qualifiers words type [a . attributes])))
        ;; before C23, bool can be the name in a typedef
        ((and (hash-key? basic-words value) (not (and (eq? value 'bool) type?)))
         (.>> (.any-token)
-             (specifiers storage qualifiers [(hash-ref basic-words value) . words] type)))
+             (more-specifiers storage qualifiers [(hash-ref basic-words value) . words] type attributes)))
        (type?
-        (finish-specifiers storage qualifiers words type))
+        (finish-specifiers storage qualifiers words type attributes))
        ((memq value '(struct union))
         (do-parsec
           type <- <RecordSpecifier>
-          (specifiers storage qualifiers words type)))
+          ;; what is after the } is for the type, which has it
+          ((if (RecordType-members type) specifiers more-specifiers) storage qualifiers words type attributes)))
        ((eq? value 'enum)
         (do-parsec
           type <- <EnumSpecifier>
-          (specifiers storage qualifiers words type)))
+          ((if (EnumType-enumerators type) specifiers more-specifiers) storage qualifiers words type attributes)))
        ((memq value '(typeof __typeof __typeof__ typeof_unqual))
         (do-parsec
           (.any-token)
           type? <- <TypeInParentheses?>
           of <- (parens (if type? <TypeName> <Expression>))
-          (specifiers storage qualifiers words (make-TypeofType [] of))))
+          (more-specifiers storage qualifiers words (make-TypeofType [] of) attributes)))
        ((typedef-name? value scope)
         (.>> (.any-token)
-             (specifiers storage qualifiers words (make-NamedType [] value))))
+             (more-specifiers storage qualifiers words (make-NamedType [] value) attributes)))
        (else
-        (finish-specifiers storage qualifiers words type))))
+        (finish-specifiers storage qualifiers words type attributes))))
 
-  (finish-specifiers storage qualifiers words type) ::=
+  (finish-specifiers storage qualifiers words type attributes) ::=
     (let (type (or type
                    (if (null? words)
                      (and (memq 'auto storage) (make-AutoType []))
                      (basic-type words))))
       (if type
-        (.return (make-Specifiers (reverse storage) (add-qualifiers type qualifiers)))
+        (.return (make-Specifiers (reverse storage) (add-qualifiers type qualifiers) attributes))
         (expected "a type"))))
 
 (def (add-qualifiers (type : CType) (qualifiers : List))
@@ -433,11 +476,26 @@
   ;; 6.7.3.2
   <RecordSpecifier> ::=
     kind <- (.any-token)
+    before <- <Attributes>
     tag <- (.option #f <IdentifierToken>)
-    members <- (.option #f (.between ($ "{") ($ "}") <Members>))
-    (if (or tag members)
-      (.return (make-RecordType [] (Token-value kind) (and tag (Token-value tag)) members))
-      (expected "a name or `{`"))
+    next <- (.peek-token)
+    (cond
+     ((at? next "{")
+      (do-parsec
+        (.any-token)
+        members <- <Members>
+        end <- (.peek-token)
+        ($ "}")
+        after <- <GNUAttributes>
+        (.return (make-RecordType [] (Token-value kind) (and tag (Token-value tag)) members
+                                  (append before after
+                                          (if (Token-pack end)
+                                            [(token-node end Attribute 'pack (Token-pack end))]
+                                            []))))))
+     (tag
+      (.return (make-RecordType [] (Token-value kind) (Token-value tag) #f before)))
+     (else
+      (expected "a name or `{`")))
 
   <Members> ::=
     groups <- (.many (.>> (.not ($ "}")) <MemberDeclaration>))
@@ -456,30 +514,40 @@
           (.or (do-parsec
                  ($ ";")
                  ;; struct { ... }; in a record has its members in that one
-                 member <- (node start Member #f type #f)
+                 member <- (node start Member #f type #f [])
                  (.return (if (or (RecordType? type) (NamedType? type)) [member] [])))
                (do-parsec
-                 members <- (.sep-by1 (member type) ($ ","))
+                 members <- (.sep-by1 (member type (Specifiers-attributes specifiers)) ($ ","))
                  ($ ";")
                  (.return members)))))))
 
-  (member type) ::=
+  (member type attributes) ::=
     start <- <here>
     tok <- (.peek-token)
     declared <- (if (at? tok ":")
                   (.return (cons #f values))
                   (declarator #f))
-    bits <- (.option #f (.>> ($ ":") <ConstantExpression>))
-    (node start Member (car declared) ((cdr declared) type) bits)
+    (let (type ((cdr declared) type))
+      (do-parsec
+        before <- (attributes-after type)
+        bits <- (.option #f (.>> ($ ":") <ConstantExpression>))
+        after <- (if bits <GNUAttributes> (.return []))
+        (node start Member (car declared) type bits (append before after attributes))))
+
+  ;; those after a declarator. In [[ ]], what is after [] or () is for the type, and what is after the name is for that
+  (attributes-after type) ::=
+    (if (or (ArrayType? type) (FunctionType? type)) <GNUAttributes> <Attributes>)
 
   ;; 6.7.3.3
   <EnumSpecifier> ::=
     ($ "enum")
+    before <- <Attributes>
     tag <- (.option #f <IdentifierToken>)
     (.optional (.>> ($ ":") <Specifiers>))
     enumerators <- (.option #f (.between ($ "{") ($ "}") <Enumerators>))
+    after <- (if enumerators <GNUAttributes> (.return []))
     (if (or tag enumerators)
-      (.return (make-EnumType [] (and tag (Token-value tag)) enumerators))
+      (.return (make-EnumType [] (and tag (Token-value tag)) enumerators (append before after)))
       (expected "a name or `{`"))
 
   <Enumerators> ::= (.sep-end-by <Enumerator> ($ ","))
@@ -705,22 +773,25 @@
            (storage (Specifiers-storage specifiers))
            (typedef? (and (memq 'typedef storage) #t)))
       (do-parsec
+        before <- (attributes-after type)
         asm <- (.option #f (.>> <AsmWord> (parens <StringLiteral>)))
+        after <- (if asm <GNUAttributes> (.return []))
         (declare-name name typedef?)
         next <- (.peek-token)
         scope <- (.user)
         (if (and (FunctionType? type) (null? acc) (not typedef?)
                  (or (at? next "{") (type-start? next scope)))
-          (function-definition start storage name type)
+          (function-definition start storage name type (append before after (Specifiers-attributes specifiers)))
           (do-parsec
             initializer <- (.option #f (.>> ($ "=") <Initializer>))
             d <- (node start Declaration storage name type initializer
-                       (and asm (utf8->string (StringLiteral-value asm))))
+                       (and asm (utf8->string (StringLiteral-value asm)))
+                       (append before after (Specifiers-attributes specifiers)))
             (.or (.>> ($ ",") (declarators start specifiers [d . acc]))
                  (.>> ($ ";") (.return (reverse [d . acc]))))))))
 
   ;; 6.9.2
-  (function-definition start storage name type) ::=
+  (function-definition start storage name type attributes) ::=
     old <- (.many (.>> (.not ($ "{")) <Declaration>))
     (let (type (if (null? old) type (old-parameters type (concatenate old))))
       (do-parsec
@@ -728,7 +799,7 @@
                  (do-parsec
                    (declare-parameters (or (FunctionType-parameters type) []))
                    <CompoundStatement>))
-        d <- (node start FunctionDefinition storage name type body)
+        d <- (node start FunctionDefinition storage name type body attributes)
         (.return [d])))
 
   (declare-parameters ps) ::=

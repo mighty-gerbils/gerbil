@@ -7,6 +7,7 @@
         ./parser/lexical
         ./parser/syntax)
 (export parse-c parse-c-expression
+        found-attributes Found-name Found-start
         ParsecError ParsecError? ParsecError-location ParsecError-expected
         (import: ./parser/ast))
 

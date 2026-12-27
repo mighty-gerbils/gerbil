@@ -1,0 +1,7 @@
+0
+22 87 221 309 413 527 607 737 827 914 
+apple banana fig pear 
+wool=3 stone=25 iron=78 
+1 1
+168 primes
+1045618677 1863967299

@@ -95,7 +95,7 @@
       (check (expression "_Generic(a, int: b, default: c)")
              => ['GenericSelection (id 'a) [(cons int (id 'b)) (cons #f (id 'c))]])
       (check (expression "__builtin_offsetof(struct s, a.b[1])")
-             => ['OffsetOf '(RecordType struct s #f) [(id 'a) (id 'b) (number 1)]]))))
+             => ['OffsetOf '(RecordType struct s #f ()) [(id 'a) (id 'b) (number 1)]]))))
 
 (def c-token-test
   (test-suite "tokens of C"
@@ -145,16 +145,37 @@
     (test-case "records and enums"
       (check (type "struct s { int a : 3, : 2; union { char b; }; } x;")
              => ['RecordType 'struct 's
-                  [['Member 'a int (number 3)] ['Member #f int (number 2)]
-                   ['Member #f ['RecordType 'union #f [['Member 'b char #f]]] #f]]])
-      (check (type "enum e { A, B = 2, } x;") => ['EnumType 'e [['Enumerator 'A #f] ['Enumerator 'B (number 2)]]]))
+                  [['Member 'a int (number 3) []] ['Member #f int (number 2) []]
+                   ['Member #f ['RecordType 'union #f [['Member 'b char #f []]] []] #f []]] []])
+      (check (type "enum e { A, B = 2, } x;") => ['EnumType 'e [['Enumerator 'A #f] ['Enumerator 'B (number 2)]] []]))
     (test-case "initializers"
       (check (tree (Declaration-initializer (car (declarations "int a[] = {[1] = 2, 3};"))))
              => ['InitializerList [['InitializerItem [(number 1)] (number 2)] ['InitializerItem [] (number 3)]]]))
     (test-case "functions of before C89"
       (check (type "int f(a, b) char *a; { return b; }")
              => ['FunctionType int [['Parameter 'a ['PointerType char]] ['Parameter 'b int]] #f]))
-    (test-case "attributes are left out"
+    (test-case "attributes for the layout"
+      (def (attribute name (argument #f)) ['Attribute name argument])
+      (def (attributes-of text) (tree (Declaration-attributes (last (declarations text)))))
+      (def (type-attributes text) (tree (RecordType-attributes (TypeDeclaration-type (last (declarations text))))))
+      (def (members text) (map (lambda (m) (map (lambda (a) (cadr (tree a))) (Member-attributes m)))
+                               (RecordType-members (TypeDeclaration-type (last (declarations text))))))
+      (check (type-attributes "struct __attribute__((packed, unused)) s { int a; } __attribute__((__aligned__(8)));")
+             => [(attribute 'packed) (attribute 'aligned (number 8))])
+      (check (type-attributes "struct [[nodiscard, gnu::packed]] s { int a; };") => [(attribute 'packed)])
+      (check (type-attributes "struct [[packed]] s { int a; };") => [])
+      ;; after the name, and then the others
+      (check (attributes-of "__attribute__((aligned(2))) int a, b __attribute__((aligned));")
+             => [(attribute 'aligned) (attribute 'aligned (number 2))])
+      (check (attributes-of "struct { int a; } __attribute__((packed)) const b;") => [])
+      (check (attributes-of "typedef int T; _Alignas(T) char a;") => [(attribute '_Alignas '(NamedType T))])
+      (check (members "struct s { int a, b __attribute__((packed)); __attribute__((packed)) int c, d : 2; int e : 3 __attribute__((aligned(4))); };")
+             => '(() (packed) (packed) (packed) (aligned)))
+      (check (type-attributes "#pragma pack(push, 1)\n#pragma pack(4)\nstruct s { int a; };") => [(attribute 'pack 4)])
+      (check (type-attributes "#pragma pack(push, 1)\n#pragma pack(push, x, 2)\n#pragma pack(8)\n#pragma pack(pop, x)\nstruct s { int a; };")
+             => [(attribute 'pack 1)])
+      (check (type-attributes "#pragma pack(1)\n#pragma pack()\nstruct s { int a; };") => []))
+    (test-case "other attributes are left out"
       (check (types "__extension__ extern int f(int) __attribute__((nonnull(1), x(\")\"))) ; [[nodiscard]] int g(void);")
              => [(cons 'f ['FunctionType int [['Parameter #f int]] #f]) (cons 'g ['FunctionType int [] #f])])
       ;; 10.12.1 isn't a number, but a token
@@ -166,7 +187,7 @@
     (test-case "a declaration or an expression"
       (check (body "a * b;") => [['ExpressionStatement ['Binary '* (id 'a) (id 'b)]]])
       (check (body "typedef int a; a * b;")
-             => [['Declaration '(typedef) 'a int #f #f] ['Declaration [] 'b '(PointerType (NamedType a)) #f #f]])
+             => [['Declaration '(typedef) 'a int #f #f []] ['Declaration [] 'b '(PointerType (NamedType a)) #f #f []]])
       ;; a variable hides the typedef, until the end of the block
       (check (map car (body "typedef int T; { int T; T * a; } T * a;")) => '(Declaration Block Declaration))
       (check (map car (cadr (cadr (body "typedef int T; { int T; T * a; }")))) => '(Declaration ExpressionStatement)))
@@ -192,7 +213,7 @@
       (def ds (declarations "#define A (1 + 2) \n#define F(x) x\n#define E\n#undef A\nint a;"))
       (check (map tree ds)
              => ['(MacroDefinition A #f "(1 + 2)" #f) '(MacroDefinition F #t "(x) x" #f) '(MacroDefinition E #f "" #f)
-                 '(MacroDefinition A #f "" #t) ['Declaration [] 'a int #f #f]]))
+                 '(MacroDefinition A #f "" #t) ['Declaration [] 'a int #f #f []]]))
     (test-case "a #define in the middle comes after the declaration"
       (def ds (declarations "enum {\nA,\n#define A A\nB\n#define B B\n};\nint c;"))
       (check (map name-of ds) => '(TypeDeclaration MacroDefinition MacroDefinition Declaration))

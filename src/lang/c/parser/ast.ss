@@ -39,10 +39,10 @@
   ;; `parameters` are Parameters, or #f for the () of before C23, which says nothing
   (FunctionType result parameters variadic?)
   ;; `kind` is struct or union, `tag` a symbol or #f. `members` is a list of Members,
-  ;; or #f if it's only named here
-  (RecordType kind tag members)
+  ;; or #f if it's only named here. `attributes` is a list of Attributes
+  (RecordType kind tag members attributes)
   ;; `enumerators` is a list of Enumerators, or #f
-  (EnumType tag enumerators)
+  (EnumType tag enumerators attributes)
   (NamedType name)
   ;; typeof: `of` is an expression or a type
   (TypeofType of)
@@ -50,10 +50,16 @@
   (AutoType))
 
 (defnodes
+  ;; Only those for the layout are here. `name` is
+  ;;   packed
+  ;;   aligned    `argument` is an expression, or #f
+  ;;   _Alignas   an expression or a type
+  ;;   pack       for a struct that ends where a #pragma pack is in effect: the integer, or a string if it isn't one
+  (Attribute name argument)
   ;; `name` is a symbol or #f
   (Parameter name type)
   ;; `bits` is an expression or #f. A record without a name in a record has the name #f
-  (Member name type bits)
+  (Member name type bits attributes)
   ;; `value` is an expression or #f
   (Enumerator name value))
 
@@ -105,11 +111,12 @@
 ;;; constexpr, _Thread_local and _Noreturn
 
 (defnodes
-  ;; `initializer` is an expression, an InitializerList or #f. `asm` is a string or #f
-  (Declaration storage name type initializer asm)
+  ;; `initializer` is an expression, an InitializerList or #f. `asm` is a string or #f. Those of `attributes` that are after
+  ;; the name are first in the list, as in GCC
+  (Declaration storage name type initializer asm attributes)
   ;; struct a {...};
   (TypeDeclaration type)
-  (FunctionDefinition storage name type body)
+  (FunctionDefinition storage name type body attributes)
   (StaticAssertion test message)
   ;; #define, which the preprocessor leaves in with -dD. `parameters?` is whether it's like a function,
   ;; and `body` a string. With `undefine?` it's #undef

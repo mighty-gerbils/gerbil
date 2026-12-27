@@ -42,10 +42,14 @@ They are in [ast.ss](parser/ast.ss), with a comment for each. Every `Node` has a
 `location` of `:std/text/parser/base`. Types are a `CType` with a list of `qualifiers`. There are no declarators in the tree: a `Declaration` has a
 name and its whole type, and `int a, *b;` is two of them.
 
+`packed`, `aligned` and `_Alignas` are in the `attributes` of a `RecordType`, `EnumType`, `Member`, `Declaration` or `FunctionDefinition`, and
+`#pragma pack` in that of a `RecordType`. Where they're for something else, they aren't in the tree. When `found-attributes`, a parameter,
+is a box with a list, everything that was found is added to it, also some attributes that aren't for the layout: each has a `Found-name`
+and a `Found-start`, which is the `start` of the node if there is one.
+
 ## What it doesn't do
 
 - Check anything but the grammar. `1 = a` is parsed.
-- Attributes: `__attribute__((...))`, `[[...]]` and `__declspec(...)` are left out, also those that change the layout of a struct,
-  such as `packed`.
+- Attributes other than those for the layout: `__attribute__((...))`, `[[...]]` and `__declspec(...)` are left out.
 - The insides of `asm`.
 - Blocks of Clang, except as the type of a parameter or a variable, where `^` is the same as `*`.
