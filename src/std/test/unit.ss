@@ -116,18 +116,26 @@
 
 (defrule (do-check-exception ctx expr exn-pred)
   (do-check! ctx expr
-    (try
-     (let (result expr)
-       (raise-test-error ctx "expected exception"
-                         test: 'expr
-                         result: result
-                         exceptation: '(catch exn-pred)))
-     (catch (e)
-       (unless (exn-pred e)
-         (raise-test-error ctx "exception does not match expectation"
-                           test: 'expr
-                           result: e
-                           expectation: 'exn-pred))))))
+    ;; the missing exception is reported outside of the try, as exn-pred
+    ;; could accept that error too
+    (let* ((raised? #f)
+           (result
+            (try
+             expr
+             (catch (e)
+               (set! raised? #t)
+               e))))
+      (cond
+       ((not raised?)
+        (raise-test-error ctx "expected exception"
+                          test: 'expr
+                          result: result
+                          expectation: '(catch exn-pred)))
+       ((not (exn-pred result))
+        (raise-test-error ctx "exception does not match expectation"
+                          test: 'expr
+                          result: result
+                          expectation: 'exn-pred))))))
 
 (defsyntax-case do-check! ()
   ((_ ctx expr body rest ...)

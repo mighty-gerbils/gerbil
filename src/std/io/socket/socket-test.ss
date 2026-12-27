@@ -111,7 +111,7 @@
                   (Socket-close cli)))
               (loop (fx1+ i))))
           (Socket-close srv)
-          (check-exception (thread-join! server) true))))
+          (check (thread-join! server) => #!void))))
     (test-case "nonblocking connect retries spurious wakeups and re-raises unexpected getpeername errors"
       (let ((addr (InetAddress localhost4 1))
             (deadline (timeout->deadline (IOTimeout 2)))
@@ -165,7 +165,7 @@
         (check (do-echo cli input) => input)
         (Socket-close cli)
         (Socket-close srv)
-        (check-exception (thread-join! server) true)))
+        (check (thread-join! server) => #!void)))
     (test-case "unix echo"
       (call-with-temporary-file-name "echo"
         (lambda (path)
@@ -178,7 +178,7 @@
         (check (do-echo cli input) => input)
         (Socket-close cli)
         (Socket-close srv)
-        (check-exception (thread-join! server) true)))))
+        (check (thread-join! server) => #!void)))))
     (test-case "unix full-width path limit and oversize rejection"
       (let* ((limit (sockaddr_un-path-size))
              (sa (sockaddr))
@@ -210,7 +210,7 @@
                             (check (do-echo cli input) => input)
                             (Socket-close cli)
                             (Socket-close srv)
-                            (check-exception (thread-join! server) true)
+                            (check (thread-join! server) => #!void)
                             (when (file-exists? path)
                               (delete-file path))))))
                     [exact-ascii exact-utf8]))))))))
@@ -234,7 +234,7 @@
         (check (do-echo-udp cli input echo-server-address) => input)
         (Socket-close cli)
         (Socket-close srv)
-        (check-exception (thread-join! server) true)))
+        (check (thread-join! server) => #!void)))
     (test-case "connected udp echo"
       (let* ((input "the quick brown fox jumped over the fence")
              (srv (udp-socket echo-server-address))
@@ -244,7 +244,7 @@
         (check (do-echo-udp/connect cli input echo-server-address) => input)
         (Socket-close cli)
         (Socket-close srv)
-        (check-exception (thread-join! server) true)))
+        (check (thread-join! server) => #!void)))
     (test-case "multicast echo"
       (let* ((input "the quick brown fox jumped over the fence")
              (srv (udp-multicast-socket echo-server-multicast-ip-address echo-server-address-any))
@@ -255,4 +255,4 @@
         (check (do-echo-udp cli input echo-server-multicast-address) => input)
         (Socket-close cli)
         (Socket-close srv)
-        (check-exception (thread-join! server) true)))))
+        (check (thread-join! server) => #!void)))))

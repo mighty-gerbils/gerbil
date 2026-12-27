@@ -115,7 +115,7 @@
             ($ chmod "000" ,blocked)
             (unwind-protect
               ;; Privileged users can still search a mode-000 directory.
-              (unless (zero? ($! test -x ,blocked))
+              (unless (file-exists? (path-expand "example" blocked))
                 (setenv "PATH" (string-append blocked ":/no/such/gerbil-dir"))
                 (check-exception ($ example :> read-line)
                   (lambda (e) (and (os-error? e) (eqv? (OSError-errno e) EACCES))))

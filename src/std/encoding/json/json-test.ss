@@ -440,8 +440,10 @@
     (test-case "malformed JSON rejected"
       (check-exception (string->json "{")              true)
       (check-exception (string->json "[")              true)
-      (check-exception (string->json "\"unterminated") true)
-      (check-exception (string->json "")               true))
+      (check-exception (string->json "\"unterminated") true))
+
+    (test-case "no JSON at all: the end of the input"
+      (check (string->json "") => #!eof))
 
     ;;
     ;; Pretty-print (pretty-json)
