@@ -319,7 +319,7 @@
                                ,(js-get h 'text))))
                      headings))))))
 
-;; system → light → dark, as in ecm-live
+;; system → light → dark
 (def (theme-button)
   (let* ((pref (theme-preference))
          (label (cond ((equal? pref "light") "Colour scheme: light")

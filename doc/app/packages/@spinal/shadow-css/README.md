@@ -4,7 +4,7 @@ A Vite plugin that lets you write (or import) ordinary, document-oriented CSS an
 and quietly puts back into the document the few things a shadow root cannot hold.
 
 It works on any stylesheet imported with `?inline`. It is exercised daily against **Tailwind CSS 4** and
-**Font Awesome 7** in the ECM SPA, which is where every rule below was learned the hard way.
+**Font Awesome 7** in a downstream browser app, which is where every rule below was learned the hard way.
 
 ## The problem
 

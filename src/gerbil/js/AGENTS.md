@@ -61,7 +61,7 @@ Don't reopen these without asking.
   `renderChunk`, when every module's code is known (`getModuleIds`) but before the chunks
   are minified and named by their hash; it checks the code (`missingNames`) and sets
   `RTS.trimmed.checked`, so `runtime.js` doesn't search bundled code again (that cost
-  ~0.1 s a page in the ECM); what `library` fetches, and `eval`, it still searches. ECM,
+  ~0.1 s a page in a downstream browser app); what `library` fetches, and `eval`, it still searches. That app,
   23 Dec 2026: 7.05 → 4.42 MB minified (rest 2.33 MB); a first visit 0.16–0.18 s sooner.
 - **Memory.** Limit builds and tests, for instance with
   `podman run --memory=8g --memory-swap=16g` and `GERBIL_BUILD_CORES=1`. A stdlib build with 10
