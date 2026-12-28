@@ -2,8 +2,9 @@
 ;;; © Gerbil contributors
 ;;; from the Bindings of a header to a module in Gerbil, with the forms of :std/ffi/pointer
 (import (only-in :std/list/list append-map)
+        (only-in :std/list/list-builder with-list-builder)
         ./header)
-(export write-binding-module)
+(export write-binding-module binding-forms)
 
 ;; `package` is a string. `missing` are the names that the libraries don't have.
 (def (write-binding-module port package headers flags link (bindings : Bindings) missing)
@@ -35,13 +36,25 @@
                    :std/C/unbound))
     (form ['export names ...])
     (form ['C-include headers ...])
-    (for-each (lambda (f) (form (function-form f))) functions)
-    (for-each (lambda (v) (form (variable-form v))) variables)
-    (write-constants form bindings.constants)
-    (for-each (lambda (s) (form (struct-form s))) bindings.structs)
-    (for-each (match <> ([new . old] (form ['defalias new old]))) bindings.aliases)
+    (for-each-binding form functions variables bindings)
     (for-each-part 100 unbound
       (lambda (part) (form ['C-unbound (map (lambda (u) [(Unbound-name u) (Unbound-reason u)]) part) ...])))))
+
+(def (for-each-binding form functions variables (bindings : Bindings))
+  (for-each (lambda (f) (form (function-form f))) functions)
+  (for-each (lambda (v) (form (variable-form v))) variables)
+  (write-constants form bindings.constants)
+  (for-each (lambda (s) (form (struct-form s))) bindings.structs)
+  (for-each (match <> ([new . old] (form ['defalias new old]))) bindings.aliases))
+
+;; The same forms as a list, for a module that has more than these. Each name has to be there
+(def (binding-forms (bindings : Bindings) missing)
+  (for-each (lambda ((u : Unbound)) (error (string-append "C: " (symbol->string u.name) " can't be used: " u.reason)))
+            bindings.unbound)
+  (unless (null? missing)
+    (error (string-append "C: the linker can't find " (string-join (map symbol->string missing) ", "))))
+  (with-list-builder (form)
+    (for-each-binding form bindings.functions bindings.variables bindings)))
 
 ;; A form with thousands of parts is slow to expand
 (def (for-each-part n lst f)

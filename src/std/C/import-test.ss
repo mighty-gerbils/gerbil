@@ -414,6 +414,33 @@ END
           (check (map file-exists? [static lock]) => [#t #f]))
         ;; nothing is left of the builds
         (check (filter (cut string-prefix? ".build-" <>) (directory-files [path: cache ignore-hidden: 'dot-and-dot-dot])) => [])))
+    (test-case "def-C-header: the bindings in the module itself"
+      (write-file "own.h" #<<END
+#define SEVEN 7
+static inline int doubled(int x) { return 2 * x; }
+struct pair { int a, b; };
+int nowhere(void);
+int listed(int, ...);
+END
+      )
+      (def (run . command)
+        (run-process ["env" (string-append "GERBIL_LOADPATH=" (string-join (load-path) ":")) command ...]
+                     stderr-redirection: #t check-status: void))
+      ;; the output of a program, or of the compiler if there is none
+      (def (program names . body)
+        (let ((source (path-expand "own.ss" directory)) (exe (path-expand "own" directory)))
+          (when (file-exists? exe) (delete-file exe))
+          (write-file "own.ss"
+                      (string-append "(import :std/C/import)\n(export main)\n(def-C-header \"own.h\" " names ")\n"
+                                     "(def (main . _) (for-each displayln [" (string-join (map object->string body) " ") "]))\n"))
+          (let (output (run (getenv "GERBIL_GXC" (path-expand "~~bin/gxc")) "-d" (path-expand "own-lib" directory) "-exe" "-o" exe source))
+            (if (file-exists? exe) (run exe) output))))
+      (check (program "only: (SEVEN doubled pair)" 'SEVEN '(doubled 21) '(let (p (make-pair)) (pair-b-set! p 5) (pair-b p)))
+             => "7\n42\n5\n")
+      (check (program "only: (listed)") ? (cut string-contains <> "listed can't be used"))
+      (check (program "only: (nowhere)") ? (cut string-contains <> "can't find nowhere"))
+      (check (program "only: (absent)") ? (cut string-contains <> "doesn't have absent"))
+      (check (program "") ? (cut string-contains <> "only: with the names")))
     (test-case "an executable"
       (write-file "main.ss" (string-append
                              "(import :std/C/import)\n(import (c \"zlib.h\" link: \"-lz\"))\n(export main)\n"

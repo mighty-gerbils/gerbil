@@ -185,6 +185,22 @@ none before you remove it.
 Reading a header takes the C preprocessor, and the parser of [`:std/C/parser`](parser.md). The compiler is the
 one that Gambit was built with, as for all C in Gerbil. The generated code includes the header and calls its functions by name, so the compiler checks the calls.
 
+## Bindings in a module of a library
+
+`c` makes a module in the cache of the user. A library that is installed needs its bindings in its own files, and `def-C-header`
+defines them there:
+
+```scheme
+(import (only-in :std/C/import def-C-header))
+(export getpid getppid)
+
+(def-C-header "unistd.h" only: (getpid getppid))
+```
+
+The arguments are those of `c`. `only:` has to be there, and an error says so if one of its names can't be used. The header is read
+each time the module is compiled, and not when it's loaded. The options for the compiler and the linker have to be in
+the build too, as `"-ld-options" "-lz"`: here `flags:` and `link:` are only for reading the header.
+
 ## Not there
 
 - Procedures of Gerbil as callbacks.

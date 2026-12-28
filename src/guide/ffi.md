@@ -47,8 +47,10 @@ the buffer throughout.
 
 ## Writing the same bindings by hand
 
-The [host identification module](../std/os/hostname.md) of the standard
-library declares the same two functions directly. In a compiled module,
+A library can have the bindings of a header in one of its own modules, with
+[`def-C-header`](../std/C/import.md#bindings-in-a-module-of-a-library), as
+the [host identification module](../std/os/hostname.md) of the standard
+library does. You can also declare the two functions directly. In a compiled module,
 replace the two imports above with this block and keep `read-hostname`
 unchanged.
 

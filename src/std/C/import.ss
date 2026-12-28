@@ -9,14 +9,17 @@
                     (only-in :std/misc/process run-process)
                     ./hash
                     ./header
-                    ./ffi))
-(export c)
+                    ./ffi)
+        (only-in :std/ffi C-include)
+        (only-in :std/ffi/pointer def-C-fun def-C-variable def-C-values def-C-struct/pointer))
+(export c def-C-header)
 
 (begin-syntax
   ;; has to change with the code in header.ss, ffi.ss and :std/ffi/pointer
   (def generator-version "23")
 
-  (def (import-header stx)
+  ;; calls `make` with the headers, and with what is in the options
+  (def (with-header-arguments stx make)
     (unless (eq? (current-compilation-target) 'C)
       (raise-syntax-error #f "a C header can only be imported for the C target" stx (current-compilation-target)))
     (syntax-case stx ()
@@ -34,8 +37,36 @@
                 (only (pgetq only: options)))
            (unless (or (not only) (and (pair? only) (list? only) (andmap symbol? only)))
              (raise-syntax-error #f "Bad syntax; only: has a list of names" stx only))
-           (datum->syntax (stx-car stx)
-             (binding-module stx headers flags link more only)))))))
+           (with-catch
+            (lambda (e)
+              (raise-syntax-error #f (if (Error? e) (Error-message e) (call-with-output-string "" (cut display-exception e <>))) stx))
+            (lambda ()
+              (make headers flags link more only))))))))
+
+  (def (import-header stx)
+    (datum->syntax (stx-car stx) (with-header-arguments stx binding-module)))
+
+  ;; the names are those of the user, and the forms are the ones that this module imports
+  (def (header-definitions stx)
+    (def (form->syntax form)
+      (with-syntax ((head (case (car form)
+                            ((def-C-fun) #'def-C-fun)
+                            ((def-C-variable) #'def-C-variable)
+                            ((def-C-values) #'def-C-values)
+                            ((def-C-struct/pointer) #'def-C-struct/pointer)
+                            ((defalias) #'defalias)))
+                    (rest (datum->syntax (stx-car stx) (cdr form))))
+        #'(head . rest)))
+    (with-header-arguments stx
+      (lambda (headers flags link more only)
+        (unless only
+          (raise-syntax-error #f "Bad syntax; only: with the names to define is needed here" stx))
+        (let* (((values text headers roots) (preprocess-with more headers flags))
+               (bindings (only-bindings (read-bindings text headers flags roots [gambit-header]) only))
+               (missing (missing-names bindings headers flags [link ... "-lm"])))
+          (with-syntax (((header ...) headers)
+                        ((form ...) (map form->syntax (binding-forms bindings missing))))
+            #'(begin (C-include header ...) form ...))))))
 
   ;; strings, and then options
   (def (parse-arguments stx args)
@@ -114,20 +145,16 @@
         (string-append "\"" (path-normalize local) "\"")
         (string-append "<" name ">"))))
 
-  (def (binding-module stx headers flags link more only)
-    (with-catch
-     (lambda (e)
-       (raise-syntax-error #f (if (Error? e) (Error-message e) (call-with-output-string "" (cut display-exception e <>))) stx))
-     (lambda ()
-       (let* ((name (module-name (car headers)))
-              ((values text headers roots) (preprocess-with more headers flags))
-              (hash (module-hash text headers flags link roots only))
-              (root (path-expand "lib" (gerbil-path)))
-              (package (string-append "c-import/" hash)))
-         (unless (complete? root package name)
-           (build-module root package name text headers flags link roots only))
-         (unless (member root (load-path)) (add-load-path! root))
-         (string->symbol (string-append ":" package "/" name))))))
+  (def (binding-module headers flags link more only)
+    (let* ((name (module-name (car headers)))
+           ((values text headers roots) (preprocess-with more headers flags))
+           (hash (module-hash text headers flags link roots only))
+           (root (path-expand "lib" (gerbil-path)))
+           (package (string-append "c-import/" hash)))
+      (unless (complete? root package name)
+        (build-module root package name text headers flags link roots only))
+      (unless (member root (load-path)) (add-load-path! root))
+      (string->symbol (string-append ":" package "/" name))))
 
   ;; The generated C code includes this first, which can change what a header defines
   (def gambit-header
@@ -260,3 +287,8 @@
 ;; the REPL, gxi and gxc all have the same module, and it's an ordinary import for the forms around it.
 (defsyntax-for-import (c stx)
   (import-header stx))
+
+;; (def-C-header "unistd.h" only: (getpid getppid)): the same bindings, defined in this module instead of one in the cache. So a
+;; library has all that it needs. Its build has to have the options for the C compiler and the linker.
+(defsyntax (def-C-header stx)
+  (header-definitions stx))
