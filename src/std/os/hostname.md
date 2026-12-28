@@ -42,3 +42,9 @@ Join the cached hostname, `+` and the decimal system host ID. Later calls reuse 
 Read the system hostname on the first call and cache the resulting string.
 If the system call fails or fills the buffer without a terminating zero,
 `hostname` raises an `IOError`. A later call retries the lookup.
+
+## JavaScript
+
+`hostname` needs a host that has `process.getBuiltinModule('os')`, such as Node 22.3 or
+later, and is an error elsewhere, as in a browser. `hostid` is always an error, as
+JavaScript has no host ID.

@@ -2,12 +2,16 @@
 ;;; (C) vyzo at hackzen.org
 ;;; OS pid
 
-(import :std/ffi)
-(export #t)
+(import (only-in :std/C/import def-C-header))
+(export getpid getppid)
 
-(C-ffi-macrology)
-(C-include "<sys/types.h>"
-           "<unistd.h>")
-
-(def-C-lambda getpid () int)
-(def-C-lambda getppid () int)
+(cond-expand
+  (,(compilation-target? C)
+   (def-C-header "unistd.h" only: (getpid getppid)))
+  (,(compilation-target? js)
+   (def (getpid)
+     (##inline-host-expression "@host2scm@(globalThis.process?.pid ?? 0)"))
+   (def (getppid)
+     (##inline-host-expression "@host2scm@(globalThis.process?.ppid ?? 0)")))
+  (else
+   (syntax-error "unsupported compilation target")))

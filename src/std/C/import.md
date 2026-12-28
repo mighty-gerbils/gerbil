@@ -201,6 +201,13 @@ The arguments are those of `c`. `only:` has to be there, and an error says so if
 each time the module is compiled, and not when it's loaded. The options for the compiler and the linker have to be in
 the build too, as `"-ld-options" "-lz"`: here `flags:` and `link:` are only for reading the header.
 
+The build doesn't see that a header has changed. List your own headers in it, also those that they include, and the module is
+compiled again when one of them is edited:
+
+```scheme
+(gxc: "own" (extra-inputs: ("own.h" "part.h")))
+```
+
 ## Not there
 
 - Procedures of Gerbil as callbacks.

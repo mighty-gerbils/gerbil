@@ -34,7 +34,6 @@ inside a worker.
 #### getpid
 
 ```scheme def
-(def-C-lambda getpid () int)
 (def (getpid) => :integer)
 ```
 
@@ -44,7 +43,6 @@ process see the same ID. The call cannot fail.
 #### getppid
 
 ```scheme def
-(def-C-lambda getppid () int)
 (def (getppid) => :integer)
 ```
 
