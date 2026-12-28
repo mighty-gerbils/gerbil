@@ -14,6 +14,7 @@
 (export compiler-object-lock-test
         compiler-exe-isolation-test
         compiler-meta-jobs-test
+        compiler-phase-data-test
         compiler-specializer-test
         compiler-safety-test
         compiler-typed-test
@@ -440,6 +441,124 @@
         (check (memq (caar matches) operands) ? pair?)))
     (for-each (cut check-offset <> (map caddr gets)) read-slots)
     (for-each (cut check-offset <> (map cadddr sets)) written-slots)))
+
+;; Evaluate an expression of a phase section as data. Return it with the code.
+(def (evaluate-phase-data expr quotes)
+  (def indexes (make-hash-table-eq))
+  (for-each (lambda (name i) (hash-put! indexes name i))
+            (map car quotes) (iota (length quotes)))
+  (match (gxc#phase-value-code expr indexes)
+    ([code . refs]
+     (apply gx#phase-value code (list->vector (map cdr quotes)) (map eval refs)))
+    (else 'code)))
+
+(def compiler-phase-data-test
+  (test-suite "phase sections as data"
+    (test-case "expressions evaluate to what the code makes"
+      (for-each
+        (lambda (expr)
+          (check (evaluate-phase-data expr []) => (eval expr)))
+        '((list (gx#syntax->datum 'a) (gx#syntax->datum '1) '#f '() "s" '#\c '1.5 '-7 '100000000000000000000)
+          (list (gx#syntax->datum '(a . 1)) '#(1 a) 'x: '3 (gx#syntax->datum '#(b)))
+          (cons (gx#syntax->datum 'a) (cons 'b (gx#syntax->datum '(c))))
+          (cons (gx#syntax->datum 'a) (cons (gx#syntax->datum 'b) '()))
+          (let ((x (gx#syntax->datum '1)) (y 'outer))
+            (declare (not safe))
+            (let ((x (gx#syntax->datum 'inner)) (z x))
+              (list x y z)))
+          (let ((pair (cons 'a (gx#syntax->datum 'b))))
+            (gx#syntax->datum 'ignored)
+            pair)))
+      (check (map gx#syntax->datum
+                  (evaluate-phase-data '(list (gx#datum->syntax '#f 'a) (gx#datum->syntax__0 '#f 'b)) []))
+             => '(a b)))
+    (test-case "every evaluation allocates, and shares what the code shares"
+      (def expr '(let ((x (list 'a (gx#syntax->datum 'b)))) (list x x (gx#syntax->datum q))))
+      (let* ((q (list 'quoted)) (quotes [['q :: q]])
+             (one (evaluate-phase-data expr quotes))
+             (two (evaluate-phase-data expr quotes)))
+        (check one => two)
+        (check (eq? (car one) (cadr one)) => #t)
+        (check (eq? (car one) (car two)) => #f)))
+    (test-case "other expressions stay code"
+      (for-each
+        (lambda (expr)
+          (check (evaluate-phase-data expr []) => 'code))
+        '((lambda (x) x)
+          (gx#one-call 'x)
+          (gx#a (gx#b (lambda (x) x)))
+          (gx#a (gx#b (if x y z)))
+          (gx#a (##fast-call gx#b 'x) (gx#c 'x))
+          (gx#a (load-module "x") (gx#c 'x))
+          (gx#a (gx#b (let loop ((x '1)) (loop x))))
+          (gx#a (gx#b (let ((f (gx#c '1))) (f '2))))
+          (gx#a . (gx#b . gx#c)))))
+    (test-case "expressions with a global that can change stay code"
+      (def (encoded? expr)
+        (parameterize ((gxc#current-compile-mutable-globals (list->hash-table-eq '((test#state . #t)))))
+          (pair? (gxc#phase-value-code expr (make-hash-table-eq)))))
+      (check (encoded? '(let ((x (test#change!))) (test#read test#other))) => #t)
+      ;; a local variable of that name is another one
+      (check (encoded? '(let ((test#state (test#change!))) (test#read test#state))) => #t)
+      (for-each
+        (lambda (expr) (check (encoded? expr) => #f))
+        '((let ((x 'ignored)) (test#change!) (test#read test#state))
+          (let ((x (test#change!))) (test#read test#state))
+          (let () (test#change!) (test#state 'x)))))
+    (test-case "quoted identifiers keep their marks"
+      (def (quote-lift id name marks)
+        `(define ,id (##structure gx#syntax-quote::t ',name #f (gx#current-expander-context) ,marks #f)))
+      (def mark-lift
+        '(define m (gx#core-deserialize-mark '(0 (name . test#name)) (gx#current-expander-context))))
+      (def code '(define value (gx#one (gx#two q))))
+      ;; the name of the table comes from the module that is compiled
+      (def (convert lifts)
+        (parameterize ((current-expander-context (import-module ':std/iter)))
+          (gxc#phase-code->data lifts code)))
+      (def (entries lifts)
+        (match (convert lifts)
+          (['begin ['define _ ['gx#phase-quotes ['quote entries]]] _ ...] entries)
+          (else 'code)))
+      (def (marks-of entries)
+        (let (quotes (gx#phase-quotes entries))
+          (map (cut eq? <> (vector-ref quotes 0))
+               (gx#syntax-quote-marks (vector-ref quotes 1)))))
+      (for-each
+        (lambda (constructor)
+          (let (entries (entries [mark-lift (quote-lift 'q 'name [constructor 'm])]))
+            (check (vector-ref entries 1) => '(name #f 0))
+            (check (marks-of entries) => '(#t))))
+        '(list ##list))
+      (check (vector-ref (entries [mark-lift (quote-lift 'q 'name ''())]) 1) => 'name)
+      ;; anything else leaves the lifts as they are
+      (for-each
+        (lambda (marks)
+          (let (lifts [mark-lift (quote-lift 'q 'name marks)])
+            (check (convert lifts) => `(begin ,@lifts ,code))))
+        '((##cons m '()) (##list unknown) (##list 'm) (##list . m) (##list q) '(m) m)))
+    (test-case "only native C sections are data"
+      (call-with-temporary-directory "gxc-phase-data"
+        (lambda (dir)
+          (def src (path-expand "compiler-test-support/phase-data-provider.ss" (this-source-directory)))
+          (def (data-forms compile name opts)
+            (let (out (path-expand name dir))
+              (parameterize ((current-expander-context (make-top-context)))
+                (compile src [output-dir: out opts ...]))
+              (map (lambda (section)
+                     (let (code (call-with-input-file
+                                    (path-expand (string-append "test/phase-data-provider~" section ".scm") out)
+                                  read-all))
+                       (length (append (forms 'gx#phase-quotes code) (forms 'gx#phase-value code)))))
+                   '("0" "1" "0~types"))))
+          (with ([runtime syntax types] (data-forms compile-module-source "native" []))
+            (check runtime => 0)
+            (check syntax ? positive?)
+            (check types ? positive?))
+          (check (data-forms compile-module "scheme" [keep-scm: #t]) => '(0 0 0))
+          (check (data-forms compile-module-source "js" [target: 'js]) => '(0 0 0)))))
+    (test-case "types, interfaces, marks and phases across modules"
+      (must-compile-and-execute "compiler-test-support/phase-data-client.ss"
+        ["compiler-test-support/phase-data-provider.ss"]))))
 
 (def compiler-specializer-test
   (test-suite "compiler specializer tests"

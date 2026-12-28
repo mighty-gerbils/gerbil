@@ -75,6 +75,17 @@ information belong to the same build. Rebuild the provider when one is
 missing or stale. Copying an old sidecar can give clients a description
 of a different program.
 
+The initialization of a phase section is long, but it runs once: it makes the
+quoted identifiers, type descriptions and expanders that the module exports
+to later phases. Each call in it would be a return point in one C function, and
+the C compiler needs memory in proportion. When `gxc` compiles a phase section
+to native code, it therefore writes such expressions as constant vectors, which
+`gx#phase-quotes` and `gx#phase-value` in the expander evaluate in place.
+Procedures, conditionals and anything else that it doesn't recognize remain
+Scheme. `gxc -S` and the JavaScript target always show ordinary Scheme.
+`phase-value-code` in [compile.ss](compile.ss) describes the encoding. Compiled
+modules depend on it, so a changed encoding needs new procedure names.
+
 ## Verification and optimization
 
 The [expander](../expander/README.md) has already determined which binding

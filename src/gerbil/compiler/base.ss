@@ -97,6 +97,9 @@ namespace: gxc
   (make-parameter #f))
 (def current-compile-identifiers
   (make-parameter #f))
+;; The globals that can change, of those that a phase section reads
+(def current-compile-mutable-globals
+  (make-parameter #f))
 (def current-compile-boolean-context
   (make-parameter #f))
 

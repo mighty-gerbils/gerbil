@@ -1083,7 +1083,7 @@ namespace: gxc
        (let ((code
               (parameterize ((current-expander-context phi-ctx)
                              (current-expander-phi phi))
-                (generate-runtime-phi code)))
+                (generate-runtime-phi code (native-phase-section?))))
              (types? (string? n)))
          ;; Numbered syntax sections share the outer compilation unit.
          ;; Named type sections belong to the module that declares the types.
@@ -1163,6 +1163,13 @@ namespace: gxc
        (if (current-compile-debug)
          ["-debug-source" "-track-scheme" (reverse opts) ...]
          (reverse opts))))))
+
+;; Only native code gains from data. Leave the Scheme readable when there will be
+;; none; the bootstrap sources are such output too.
+(def (native-phase-section?)
+  (and (eq? (current-compilation-target) 'C)
+       (or (current-compile-native-job-collector) (current-compile-invoke-gsc))
+       #t))
 
 (def (gsc-cc-options (phi? #f) static: (static? #f))
   (if phi?

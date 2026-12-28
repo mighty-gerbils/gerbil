@@ -1355,3 +1355,85 @@ namespace: gx
                      ((if private? make-private-feature-expander make-feature-expander)
                       (stx-e id))
                      private? phi ctx))
+
+;;; Data for phase sections
+;; gxc writes the initialization of a native phase section as constant data;
+;; see phase-code->data in compiler/compile.ss, which describes the format.
+;; Compiled modules contain it: give a changed format another procedure name.
+
+;; Make the quoted identifiers of a section in order. An entry is a name in the
+;; current context, [name context-ref mark-index ...], or a serialized mark in
+;; #(repr context-ref). A context-ref is #f for the current context.
+(def (phase-quotes entries)
+  (let ((quotes (make-vector (vector-length entries) #f))
+        (current (current-expander-context)))
+    (def (context ref)
+      (if ref (import-module ref) current))
+    (def (make entry)
+      (cond
+       ((symbol? entry)
+        (make-syntax-quote entry #f current [] #f))
+       ((vector? entry)
+        (core-deserialize-mark (vector-ref entry 0) (context (vector-ref entry 1))))
+       (else
+        (with ([id ref . marks] entry)
+          (make-syntax-quote id #f (context ref) (map (cut vector-ref quotes <>) marks) #f)))))
+    (let loop ((i 0))
+      (when (fx< i (vector-length entries))
+        (vector-set! quotes i (make (vector-ref entries i)))
+        (loop (fx1+ i))))
+    quotes))
+
+;; Evaluate one expression. It allocates everything that the code it stands
+;; for would have allocated, so that nothing mutable is shared.
+(def (phase-value code quotes . refs)
+  (def pos 0)
+  (def (next!)
+    (let (x (vector-ref code pos))
+      (set! pos (fx1+ pos))
+      x))
+
+  (def (value env)
+    (let (x (next!))
+      (cond
+       ((symbol? x) (datum->syntax #f x))
+       ((fixnum? x)
+        (let (n (fxarithmetic-shift-right x 3))
+          (case (fxand x 7)
+            ((0) (next!))
+            ((1) (list-ref refs n))
+            ((2) (vector-ref quotes n))
+            ((3) (list-ref env n))
+            ((4) (values-list n env (lambda () [])))
+            ((5) (values-list n env (lambda () (value env))))
+            ((6)
+             ;; both read the code, so the procedure has to come first
+             (let (proc (value env))
+               (call proc (values-list n env (lambda () [])))))
+            (else (body (bindings n env))))))
+       (else x))))
+
+  (def (values-list n env tail)
+    (if (fxzero? n)
+      (tail)
+      (let (hd (value env))
+        (cons hd (values-list (fx1- n) env tail)))))
+
+  ;; A stale reference may not be a procedure.
+  (def (call proc args)
+    (declare (safe))
+    (apply proc args))
+
+  (def (bindings n env)
+    (let loop ((n n) (new env))
+      (if (fxzero? n) new
+          (let (e (value env))
+            (loop (fx1- n) (cons e new))))))
+
+  (def (body env)
+    (let loop ((n (next!)))
+      (let (result (value env))
+        (if (fx= n 1) result
+            (loop (fx1- n))))))
+
+  (value []))

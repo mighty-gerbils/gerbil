@@ -1132,7 +1132,11 @@ namespace: gxc
 (def (generate-runtime-ref% self stx)
   (ast-case stx ()
     ((_ id)
-     (generate-runtime-binding-id #'id))))
+     (let (eid (generate-runtime-binding-id #'id))
+       (alet (mutable (current-compile-mutable-globals))
+         (when (and (syntax-quote? #'id) (mutable-binding? #'id))
+           (hash-put! mutable eid #t)))
+       eid))))
 
 ;; Resolve the destination exactly as a read would. Only the right hand side is
 ;; an expression.
@@ -1229,14 +1233,200 @@ namespace: gxc
      (cons 'begin (reverse (fold-runtime-imports load [] #'imports))))))
 
 ;;; runtime-phi
-(def (generate-runtime-phi stx)
+(def (generate-runtime-phi stx (data? #f))
   (let (lifts (box []))
     (parameterize ((current-compile-lift lifts)
                    (current-compile-identifiers (make-bound-identifier-table))
-                   (current-compile-marks (make-hash-table-eq)))
+                   (current-compile-marks (make-hash-table-eq))
+                   (current-compile-mutable-globals (and data? (make-hash-table-eq))))
       (let (code (apply-generate-runtime-phi stx))
-        (if (null? (unbox lifts)) code
-            ['begin (reverse (unbox lifts)) ... code])))))
+        (cond
+         (data? (phase-code->data (reverse (unbox lifts)) code))
+         ((null? (unbox lifts)) code)
+         (else ['begin (reverse (unbox lifts)) ... code]))))))
+
+;; A phase section initializes itself once, with a long sequence of calls that
+;; allocate syntax and type descriptions. Every call is a return point for
+;; Gambit and a case of a switch in C, so write the calls as data instead:
+;;   (define quotes (gx#phase-quotes '#(entry ...)))
+;;   (define name (gx#phase-value '#(code ...) quotes ref ...))
+;; Definitions stay in place, and an expression that isn't recognized stays code.
+;; So does the whole section when one of its quotes isn't recognized.
+(def (phase-code->data lifts code)
+  (def indexes (make-hash-table-eq))
+  (def table (and (pair? lifts) (generate-runtime-temporary #t)))
+  (def kept (make-hash-table-eq))
+
+  (def (context? expr)
+    (match expr
+      (['gx#import-module ['quote _]] #t)
+      (['gx#current-expander-context] #t)
+      (else #f)))
+  (def (context-ref expr)
+    (match expr
+      ([_ ['quote ref]] ref)
+      (else #f)))
+
+  ;; The marks of a quoted identifier as indexes of earlier lifts, or #f if
+  ;; this isn't such a list: a dropped mark would change what the name refers to.
+  (def (mark-indexes marks quote-index)
+    (match marks
+      (['quote []] [])
+      ([(or 'list '##list) ids ...]
+       (let (refs (map (cut hash-get indexes <>) ids))
+         (and (andmap (lambda (ref) (and ref (fx< ref quote-index))) refs)
+              refs)))
+      (else #f)))
+
+  ;; The two forms that generate-runtime-quote-syntax% lifts, or #f.
+  (def (quote-entry lift)
+    (match lift
+      (['define gid ['##structure 'gx#syntax-quote::t ['quote id] #f (? context? ctx) marks #f]]
+       (let ((ref (context-ref ctx))
+             (marks (mark-indexes marks (hash-get indexes gid))))
+         (and marks
+              (if (or ref (pair? marks)) [id ref . marks] id))))
+      (['define _ ['gx#core-deserialize-mark ['quote repr] (? context? ctx)]]
+       (vector repr (context-ref ctx)))
+      (else #f)))
+
+  (def (keep! expr)
+    (cond
+     ((pair? expr) (keep! (car expr)) (keep! (cdr expr)))
+     ((and (symbol? expr) (hash-get indexes expr)) (hash-put! kept expr #t))))
+
+  (def (convert form)
+    (match form
+      (['begin . forms] ['begin (map convert forms) ...])
+      (['define id expr]
+       (cond
+        ((phase-value-code expr indexes)
+         => (match <>
+              ([data . refs]
+               ['define id ['gx#phase-value ['quote data] table refs ...]])))
+        (else (keep! expr) form)))
+      (else (keep! form) form)))
+
+  (for-each (lambda (lift i) (hash-put! indexes (cadr lift) i))
+            lifts (iota (length lifts)))
+  (def entries (map quote-entry lifts))
+
+  (cond
+   ((null? lifts) (convert code))
+   ((memq #f entries) ['begin lifts ... code])
+   (else
+    (let (code (convert code))
+      ['begin
+       ['define table ['gx#phase-quotes ['quote (list->vector entries)]]]
+       (filter-map
+        (lambda (lift)
+          (let (id (cadr lift))
+            (and (hash-get kept id)
+                 ['define id ['##vector-ref table (hash-get indexes id)]])))
+        lifts) ...
+       code]))))
+
+;; Encode an expression for gx#phase-value: return [code . refs], where refs are
+;; the globals that it needs, or #f. They are read before the first call, so an
+;; expression with a global that can change isn't encoded: a call could change it.
+;; The code is in prefix order. A symbol stands
+;; for an identifier, and a fixnum for an operation in its low three bits with a
+;; count or an index above them:
+;;   0 a literal symbol or fixnum follows    4 list of n values
+;;   1 global in refs                        5 n values, and the tail
+;;   2 quoted identifier in the section      6 procedure, and n arguments
+;;   3 local variable                        7 let: n values, body length, body
+;; Anything else is a literal. Only names that can't be special forms are called.
+(def (phase-value-code expr quotes)
+  (def code [])
+  (def refs [])
+  (def calls 0)
+  (def mutable (current-compile-mutable-globals))
+
+  (def (emit! x)
+    (set! code (cons x code)))
+  (def (emit-op! op n)
+    (emit! (fx+ op (fx* n 8))))
+  (def (emit-literal! datum)
+    (when (or (symbol? datum) (fixnum? datum))
+      (emit-op! 0 0))
+    (emit! datum))
+  (def (index-of x lst)
+    (let (tail (memq x lst))
+      (and tail (fx- (length lst) (length tail)))))
+  (def (ref-index id)
+    (or (index-of id refs)
+        (begin
+          (set! refs (append refs [id]))
+          (fx1- (length refs)))))
+
+  (def (procedure-name? rator)
+    (and (symbol? rator)
+         (or (memq rator '(##structure ##unchecked-structure-set!))
+             (let (name (symbol->string rator))
+               (and (string-index name #\#)
+                    (not (string-prefix? "##" name)))))))
+  (def (binding? bind)
+    (match bind
+      ([(? symbol?) _] #t)
+      (else #f)))
+
+  (let/cc return
+    (def (encode* exprs env)
+      (for-each (cut encode <> env) exprs))
+
+    (def (encode-cons expr env)
+      (let loop ((expr expr) (heads []))
+        (match expr
+          (['cons hd tl] (loop tl (cons hd heads)))
+          (['quote []]
+           (emit-op! 4 (length heads))
+           (encode* (reverse heads) env))
+          (else
+           (emit-op! 5 (length heads))
+           (encode* (reverse heads) env)
+           (encode expr env)))))
+
+    (def (encode-let bindings body env)
+      (let (body (filter (lambda (e) (not (and (pair? e) (eq? (car e) 'declare)))) body))
+        (if (and (null? bindings) (fx= (length body) 1))
+          (encode (car body) env)
+          (begin
+            (emit-op! 7 (length bindings))
+            (encode* (map cadr bindings) env)
+            (emit! (length body))
+            (encode* body (foldl cons env (map car bindings)))))))
+
+    (def (encode expr env)
+      (match expr
+        ((? symbol?)
+         (cond
+          ((index-of expr env) => (cut emit-op! 3 <>))
+          ((hash-get quotes expr) => (cut emit-op! 2 <>))
+          ((and mutable (hash-get mutable expr)) (return #f))
+          (else (emit-op! 1 (ref-index expr)))))
+        (['quote datum] (emit-literal! datum))
+        ((? (not pair?)) (emit-literal! expr))
+        ((? (not list?)) (return #f))
+        (['let (? (and list? (cut andmap binding? <>)) bindings) body ...]
+         (encode-let bindings body env))
+        (['cons _ _] (encode-cons expr env))
+        (['list args ...]
+         (emit-op! 4 (length args))
+         (encode* args env))
+        ([(or 'gx#datum->syntax 'gx#datum->syntax__0) ['quote #f] ['quote (? symbol? id)]]
+         (set! calls (fx1+ calls))
+         (emit! id))
+        ([(? procedure-name? rator) args ...]
+         (set! calls (fx1+ calls))
+         (emit-op! 6 (length args))
+         (encode* expr env))
+        (else (return #f))))
+
+    (encode expr [])
+    ;; One call is as good as the call of gx#phase-value.
+    (and (fx> calls 1)
+         [(list->vector (reverse code)) . refs])))
 
 ;; Lift syntax constants into the phase body. Reconstruct their marks and
 ;; defining context so a later expansion resolves quoted identifiers
