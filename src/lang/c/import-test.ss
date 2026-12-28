@@ -229,6 +229,59 @@ END
       (let (p (allocate 8))
         (free-pointer p)
         (check (message (cut pointer-cast p 'int*)) => "this pointer was freed")))
+    (test-case "members of structs and unions"
+      (write-file "shapes.h" #<<END
+#include <time.h>
+struct shape;
+typedef struct point { double x, y; } point_t;
+typedef struct { unsigned char r, g, b; } color;
+typedef struct shape shape_type;
+struct shape {
+  const char *name;
+  struct { int width; struct { int deep; }; } size;
+  union { long number; void *data; };
+  color fill;
+  point_t corners[4];
+  struct shape *next;
+  int (*area)(const struct shape *);
+  unsigned visible : 1;
+  enum { ROUND, SQUARE } kind;
+  const int id;
+  long double unsupported;
+  int __private;
+};
+struct timespec;
+union either { int i; float f; };
+struct point;
+struct only_named;
+static inline double width(const struct shape *s) { return s->corners[1].x - s->corners[0].x; }
+static inline int same_name(void) { return 1; }
+struct same_name { int member; };
+static inline struct only_named *none(void) { return 0; }
+END
+      )
+      (check (with-header "shapes.h"
+                          '(let ((s (make-shape_type)) (p (make-point_t)))
+                             (point_t-x-set! p 2)
+                             (point_t-x-set! (pointer+ (shape_type-corners s) point_t::size) 5)
+                             (shape_type-name-set! s "box")
+                             (shape_type-size.width-set! s 3)
+                             (shape_type-size.deep-set! s 4)
+                             (shape_type-number-set! s -9)
+                             (shape_type-next-set! s s)
+                             (shape_type-visible-set! s 1)
+                             (shape_type-kind-set! s SQUARE)
+                             (color-g-set! (shape_type-fill s) 200)
+                             [(point_t-x p) (width s) (shape_type-name (shape_type-next s)) (shape_type-size.width s)
+                              (shape_type-size.deep s) (shape_type-number s) (shape_type-visible s) (shape_type-kind s)
+                              (color-g (shape_type-fill s)) (shape_type-area s) (shape_type-id s)]))
+             => [2. 5. "box" 3 4 -9 1 1 200 #f 0])
+      (check (with-header "shapes.h" '(let (e (make-either)) (either-f-set! e 1) [(either-i e) (same_name) (same_name-member (make-same_name))]))
+             => [1065353216 1 0])
+      (for-each (lambda (code) (check (message (cut with-header "shapes.h" code)) ? (cut string-contains <> "Unbound variable")))
+                '(shape_type-id-set! shape_type-unsupported shape_type-__private make-only_named make-timespec))
+      (check (message (cut with-header "shapes.h" '(point_t-x (make-color)))) => "argument 1 has to be a pointer (point_t*) or #f")
+      (check (with-header "shapes.h" '(color-b (make-color)) only: '(color)) => 0))
     (test-case "options"
       (create-directory (path-expand "a dir" directory))
       (write-file "a dir/deep.h" "#define DEEP 1\n")
@@ -273,9 +326,11 @@ END
         (library! "old" "int one(void) { return 1; }\n")
         (library! "new" "int one(void) { return 1; }\nint two(void) { return 2; }\n")
         (write-file "ages.h" "int one(void);\nint two(void);\n")
-        (def (old code)
-          (with-header "ages.h" code link: (string-append "-L" directory "/new -lages -Wl,-rpath," directory "/old")))
+        (def (old code . options)
+          (apply with-header "ages.h" code link: (string-append "-L" directory "/new -lages -Wl,-rpath," directory "/old") options))
         (check (old '(one)) => 1)
+        ;; as gcc of Ubuntu does it
+        (check (old '(one) flags: "-Wl,--as-needed") => 1)
         (check (message (cut old '(two))) ? (cut string-contains <> "don't have it")))))
     (test-case "errors in the import"
       (check (message (cut eval '(import (c "there-is-no-such.h")))) ? (cut string-contains <> "can't be read"))

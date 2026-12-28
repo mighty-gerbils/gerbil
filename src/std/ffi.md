@@ -6,6 +6,14 @@ Bind C functions and expressions in modules compiled for the C target.
 See the [FFI guide](../guide/ffi.md) for building and linking a module,
 and for the lifetime rules of storage passed to C.
 
+There are three levels, and they work together in one module:
+
+| Use | For |
+| --- | --- |
+| [`(import (c "header.h"))`](../lang/c/import.md) | A C library with a header. Its functions, constants, variables and structs are there without writing bindings. |
+| [`:std/ffi/pointer`](ffi/pointer.md) | Bindings by hand that check their arguments, for strings, buffers, pointers and structs from any caller. |
+| `:std/ffi`, this module | C code of your own, and calls that have to be fast or that work on Gerbil's storage. The caller has checked the arguments. |
+
 `:std/ffi` re-exports the low-level bindings from `:std/ffi/base`.
 Import [`:std/ffi/pointer`](ffi/pointer.md) alongside it for checked
 function declarations, pointer operations and output parameters.
@@ -169,6 +177,9 @@ The implementation string names a C function or contains code using `___return`.
 ```
 
 With `(def-C-struct point)` the compiler derives `point::size` from `sizeof(struct point)`. The constructor allocates zero-filled bytes or accepts an existing buffer. Supply adequate storage.
+
+The bytes are a u8vector, which the garbage collector can move, so C can only use the address during the call. For a struct whose
+address C keeps, or to read and set members from Gerbil, use [`def-C-struct/pointer`](ffi/pointer.md#def-c-structpointer).
 
 #### def-C-syscall
 

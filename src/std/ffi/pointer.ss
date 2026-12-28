@@ -9,12 +9,13 @@ namespace: std/ffi
 (import (for-syntax :gerbil/expander)
         :std/error
         (only-in ./base %def-C-lambda C-ffi-macrology C-declare raise-allocation-error))
-(export def-C-fun def-C-variable def-C-value def-C-values
+(export def-C-fun def-C-variable def-C-value def-C-values def-C-struct/pointer
         allocate free-pointer pointer? pointer-tags pointer-address pointer-cast
-        pointer->bytes pointer->string bytes->pointer string->pointer
+        pointer+ pointer->bytes pointer->string pointer-copy! bytes->pointer string->pointer
         make-cell cell? cell-ref cell-set!
         ;; for the code from the macros
-        convert-argument convert-char real->flonum unsigned-value)
+        convert-argument convert-char real->flonum unsigned-value
+        struct-argument allocate-struct address-getter pointer-getter pointer-setter)
 
 ;;; the C side
 ;;;
@@ -51,8 +52,69 @@ namespace: std/ffi
 ;;; pointers
 
 (def (pointer? obj) => :boolean (foreign? obj))
-(def (pointer-tags (p : :foreign)) => (Maybe :list) (:- (foreign-tags p) (Maybe :list)))
-(def (freed? p) (foreign-released? p))
+(def (pointer-tags (p : :foreign))
+  => (Maybe :list)
+  (:- (foreign-tags p) (Maybe :list)))
+
+;; What a pointer keeps alive, for as long as the pointer itself is. `outer` is the pointer whose memory it's in, or #f, and
+;; `members` is #f or a table of what was stored in the fields of structs in this memory, by the address of the field. It's only in
+;; the entry of the outermost pointer, so it doesn't matter which pointer into the memory was used. Pointers that are stored in
+;; each other stay until one is freed by hand, as the garbage collector doesn't see that nothing else has them.
+(defstruct Kept (outer members) final: #t)
+;; A foreign object never moves, so its address is a hash. The tables for eq? would take the address as it is, and are then slow
+;; to find that something isn't there, as those of many pointers follow each other
+(def (pointer-hash p)
+  (declare (fixnum) (not safe))
+  (let (n (##type-cast p 0))
+    (fxand (fxwrap* (fxxor n (fxarithmetic-shift-right n 15)) 331804471) 536870911)))
+(def kept-table (make-hash-table test: (lambda (a b) (eq? a b)) hash: pointer-hash weak-keys: #t))
+(def kept-mutex (make-mutex 'kept))
+
+(def (kept p)
+  (with-lock kept-mutex (lambda () (hash-get kept-table p))))
+
+;; the pointer that has the memory of `p`. The caller has the lock
+(def (owner p)
+  (let (k (hash-get kept-table p))
+    (if (and k (Kept-outer k)) (owner (Kept-outer k)) p)))
+
+;; the addresses of fields are multiples of 4 or 8, and follow each other
+(def (address-hash address)
+  (let (n (bitwise-and address 536870911))
+    (fxand (fxwrap* (fxxor n (fxarithmetic-shift-right n 15)) 331804471) 536870911)))
+
+;; `value`, or #f, was stored in the field at the address `field`, which is in the memory of `p`. A pointer into this same memory
+;; is only there as the testator of a will: with a strong one, the memory would keep itself alive.
+(def (keep-member! p field value)
+  (with-lock kept-mutex
+    (lambda ()
+      (let* ((outer (owner p)) (k (hash-get kept-table outer)) (members (and k (Kept-members k))))
+        (cond
+         (value
+          (let (members (or members (make-hash-table test: eqv? hash: address-hash)))
+            (hash-put! members field (if (eq? (owner value) outer) (make-will value void) value))
+            (unless (and k (Kept-members k))
+              (hash-put! kept-table outer (Kept #f members)))))
+         (members (hash-remove! members field)))))))
+
+;; what was stored in that field: a pointer, a will, or #f
+(def (kept-member p field)
+  (with-lock kept-mutex
+    (lambda ()
+      (let* ((k (hash-get kept-table (owner p))) (members (and k (Kept-members k))))
+        (and members (hash-get members field))))))
+
+;; `p` is in the memory of `outer`. `tags` have to be a constant or permanent
+(def (part-of p outer (tags : :list))
+  => :foreign
+  (with-lock kept-mutex (lambda () (hash-put! kept-table p (Kept outer #f))))
+  (:- (%tag p tags) :foreign))
+
+(def (freed? p)
+  (or (foreign-released? p)
+      (let (k (kept p))
+        (and k (Kept-outer k) (freed? (Kept-outer k))))))
+
 (def (pointer-address p)
   => :integer
   (if p (:- (%address (require-pointer 'pointer-address p)) :integer) 0))
@@ -61,10 +123,16 @@ namespace: std/ffi
   (let (str (symbol->string tag))
     (eqv? (string-ref str (fx1- (string-length str))) #\*)))
 
-;; `p` as another type, as in C. It's a new object, so keep `p` if its memory is freed with it
+;; `p` as another type, as in C. It's a new object, which keeps `p` alive
 (def (pointer-cast p (tag : :symbol))
   => (Maybe :foreign)
-  (and p (tagged (%at (%address (require-pointer 'pointer-cast p))) tag)))
+  (and p (part-of (%at (%address (require-pointer 'pointer-cast p))) p (permanent-tags tag))))
+
+;; `offset` bytes after `p`, with the same type if there's no `tag`. It keeps `p` alive too
+(def (pointer+ p (offset : :fixnum) (tag : (Maybe :symbol) := #f))
+  => :foreign
+  (part-of (%at (+ (%address (require-pointer 'pointer+ p)) offset)) p
+           (if tag (permanent-tags tag) (or (pointer-tags p) '(void*)))))
 
 ;; The garbage collector doesn't look into a foreign object, so its tags have to be an object that is never moved or freed: a
 ;; constant of a compiled module, or one of these. There is one for each tag, for good
@@ -84,6 +152,9 @@ namespace: std/ffi
 (def (tagged p tag) => :foreign
   (:- (%tag p (permanent-tags tag)) :foreign))
 
+(def (with-tags p tags)
+  (and p (%tag p tags)))
+
 ;; `size` bytes, which are 0. They are freed when nothing has the pointer any more, or by free-pointer
 (def (allocate (size : :fixnum) (tag : :symbol := 'void*))
   => :foreign
@@ -97,6 +168,7 @@ namespace: std/ffi
 (def (free-pointer (p : :foreign))
   => :void
   (foreign-release! p)
+  (with-lock kept-mutex (lambda () (hash-remove! kept-table p)))
   (void))
 
 (def (bytes->pointer (bytes : :u8vector) (tag : :symbol := 'void*))
@@ -116,6 +188,12 @@ namespace: std/ffi
   (let (bytes (make-u8vector size))
     (%copy-out p bytes offset size)
     bytes))
+
+;; Copy `bytes` to `p` plus `offset`. Nothing checks that there is room
+(def (pointer-copy! p (bytes : :u8vector) (offset : :fixnum := 0))
+  => :void
+  (%copy-in (require-pointer 'pointer-copy! p) bytes offset (u8vector-length bytes))
+  (void))
 
 ;; The text up to a 0, in UTF-8, from a pointer of any type
 (def (pointer->string p)
@@ -269,7 +347,58 @@ namespace: std/ffi
                      ((memory) "a cell, a u8vector, ")
                      (else ""))
                    "a pointer (" (symbol->string (car tags)) ") or #f")
-    where: who irritants: [(if (foreign? obj) (foreign-tags obj) obj)])))
+    where: who irritants: [(if (foreign? obj) (pointer-tags obj) obj)])))
+
+;; the first argument of a procedure for a member of a struct
+(def (struct-argument obj who tags)
+  (or (convert-argument obj who 1 'object tags)
+      (raise (ContractViolation
+              (string-append "argument 1 has to be a pointer (" (symbol->string (car tags)) "), and is NULL")
+              where: who irritants: []))))
+
+(def (allocate-struct size tags) => :foreign
+  (:- (%tag (allocate size) tags) :foreign))
+
+;; A pointer in a struct is the same object as the one that was stored there, unless C has changed it. If that one pointed into the
+;; memory of the struct and is gone, it's a new one, which keeps the memory alive as well
+(def (pointer-member p field (value : (Maybe :foreign)) tags)
+  (and value
+       (let* ((known (kept-member p field))
+              (inside? (will? known))
+              (known (if inside? (will-testator known) known)))
+         (cond
+          ((and known (eqv? (%address known) (%address value))) known)
+          (inside?
+           (let (value (part-of value p tags))
+             (keep-member! p field value)
+             value))
+          (else (with-tags value tags))))))
+
+;; Store `value` with `put`. The struct keeps it alive, also the copy of a string
+(def (pointer-member-set! p field who value kind tags put index)
+  => :void
+  (let (value (if (and (string? value) (eq? kind 'string))
+                (string->pointer value)
+                (convert-argument value who 2 'object tags)))
+    (put index p value)
+    (keep-member! p field value)
+    (void)))
+
+;; The procedures for members that are pointers. They are made here and not by the macro, as a header can have hundreds, and
+;; each would be compiled. `get`, `put` and `at` are functions in C, with a case for each `index`, which is `field` for `at`: that
+;; one returns the address of the member.
+(def (address-getter who tags own get index)
+  (lambda (p)
+    (let (p (struct-argument p who tags))
+      (part-of (get index p) p own))))
+(def (pointer-getter who tags at field own get index)
+  (lambda (p)
+    (let (p (struct-argument p who tags))
+      (pointer-member p (at field p) (get index p) own))))
+(def (pointer-setter who tags at field kind own put index)
+  (lambda (p value)
+    (let (p (struct-argument p who tags))
+      (pointer-member-set! p (at field p) who value kind own put index))))
 
 ;; It has a sign or not, which depends on the machine
 (def (convert-char n who index)
@@ -486,3 +615,155 @@ namespace: std/ffi
            #'(begin
                (%def-C-lambda get value-name ((index int)) return-type value-code)
                (def name (get i)) ...)))))))
+
+;; (def-C-struct/pointer name ((member type option ...) ...) [c-type: "struct name"] [tags: (name* ...)])
+;;
+;; For a struct in memory of C, by its pointers: make-name, name::size, and name-member and name-member-set! for each member.
+;; The type of a member can also be (address tag ...), for a struct or an array within it: a pointer to that. The options are
+;; path: "inner.x", if that isn't the name in C, and read-only: #t
+(begin-syntax
+  (defstruct Member (name spec path read-only?) final: #t)
+
+  (def (parse-member stx)
+    (syntax-case stx ()
+      ((name spec . options)
+       (and (identifier? #'name) (stx-plist? #'options)
+            (or (argument-spec? #'spec) (address-spec? #'spec)))
+       (Member #'name #'spec
+               (let (path (stx-getq path: #'options)) (if path (stx-e path) (symbol->string (stx-e #'name))))
+               (or (address-spec? #'spec)
+                   (let (read-only (stx-getq read-only: #'options)) (and read-only (stx-e read-only))))))
+      (_ (raise-syntax-error #f "Bad syntax; a member is (name type option ...)" stx))))
+
+  (def (address-spec? spec)
+    (and (stx-pair? spec) (eq? (stx-e (stx-car spec)) 'address) (stx-list? spec) (fx> (stx-length spec) 1)))
+
+  (def (member-kind spec)
+    (cond
+     ((address-spec? spec) 'address)
+     ((string-spec? spec) 'string)
+     ((pointer-spec? spec) (if (eq? (stx-e (stx-car spec)) 'string) 'string 'pointer))
+     (else 'number)))
+  (def (member-tags spec)
+    (if (pointer-spec? spec) (syntax->datum (stx-cdr spec)) '(char*)))
+
+  ;; There's a function in C for each type of c-lambda, with a case for each of the members. All pointers have the same type
+  (def (getter-type (m : Member))
+    (case (member-kind m.spec)
+      ((address pointer) '(pointer void*))
+      ((string) 'string)
+      (else (stx-e m.spec))))
+  (def (setter-type (m : Member))
+    (case (member-kind m.spec)
+      ((pointer string) 'scheme-object)
+      (else (stx-e m.spec)))))
+
+(defsyntax (def-C-struct/pointer stx)
+  (def (generate name members c-type tags)
+    (def prefix (string-append "((" c-type "*)GERBIL_POINTER(___arg2))->"))
+    (def (accessor (m : Member) suffix) (stx-identifier m.name name "-" m.name suffix))
+    ;; the forms for the members with one `type`, from `table`, which makes the function in C, and `accessor`
+    (def (by-type type-of members make)
+      (let loop ((rest members) (r []))
+        (match rest
+          ([m . _]
+           (let (type (type-of m))
+             (def (same? m) (equal? (type-of m) type))
+             (loop (filter (? (not same?)) rest) (cons (make type (filter same? rest)) r))))
+          (else (reverse r)))))
+    ;; the members that have a pointer to something else, and the function in C for their addresses
+    (def fields (filter (lambda (m) (memq (member-kind (Member-spec m)) '(pointer string))) members))
+    (def at (car (gentemps ['at])))
+    (def (field-index m)
+      (let loop ((rest fields) (i 0))
+        (if (eq? (car rest) m) i (loop (cdr rest) (fx1+ i)))))
+    (def (field-addresses)
+      (if (null? fields)
+        []
+        (with-syntax ((full (table-name stx)) (at at)
+                      (code (string-append
+                             (switch fields
+                               (lambda (m) (string-append "___return((___U64)&" prefix (Member-path m) ");")))
+                             "___return(0);")))
+          [#'(%def-C-lambda at full ((index int) (p scheme-object)) unsigned-int64 code)])))
+    (def (getters type members)
+      (with-syntax* ((full (table-name stx))
+                     (at at)
+                     (get (car (gentemps ['get])))
+                     (return-type (result-type type))
+                     (code (string-append
+                            (switch members
+                              (lambda (m)
+                                (return-code type (string-append (if (eq? (member-kind (Member-spec m)) 'address) "&" "")
+                                                                 prefix (Member-path m)))))
+                            "___return(0);"))
+                     (tags tags)
+                     ((definition ...)
+                      (map (lambda (m i)
+                             (using (m :- Member)
+                               (with-syntax ((proc (accessor m "")) (i i) (own (member-tags m.spec)))
+                                 (case (member-kind m.spec)
+                                   ((address) #'(def proc (address-getter 'proc 'tags 'own get i)))
+                                   ((pointer)
+                                    (with-syntax ((field (field-index m)))
+                                      #'(def proc (pointer-getter 'proc 'tags at field 'own get i))))
+                                   (else
+                                    #'(def (proc p) (get i (struct-argument p 'proc 'tags))))))))
+                           members (iota (length members)))))
+        #'(begin
+            (%def-C-lambda get full ((index int) (p scheme-object)) return-type code)
+            definition ...)))
+    (def (setters type members)
+      (with-syntax* ((full (table-name stx))
+                     (at at)
+                     (put (car (gentemps ['put])))
+                     (c-type (if (eq? type 'char) 'int type))
+                     (rhs (if (eq? type 'scheme-object) "GERBIL_POINTER(___arg3)" "___arg3"))
+                     (code (string-append
+                            (switch members
+                              (lambda (m) (string-append prefix (Member-path m) " = " (stx-e #'rhs) "; break;")))
+                            "___return;"))
+                     (tags tags)
+                     ((definition ...)
+                      (map (lambda (m i)
+                             (using (m :- Member)
+                               (with-syntax ((proc (accessor m "-set!")) (i i)
+                                             (kind (member-kind m.spec)) (own (member-tags m.spec)))
+                                 (case type
+                                   ((scheme-object)
+                                    (with-syntax ((field (field-index m)))
+                                      #'(def proc (pointer-setter 'proc 'tags at field 'kind 'own put i))))
+                                   ((char)
+                                    #'(def (proc p value)
+                                        (put i (struct-argument p 'proc 'tags) (convert-char value 'proc 2))))
+                                   ((float double)
+                                    #'(def (proc p value)
+                                        (put i (struct-argument p 'proc 'tags) (real->flonum value))))
+                                   (else
+                                    #'(def (proc p value) (put i (struct-argument p 'proc 'tags) value)))))))
+                           members (iota (length members)))))
+        #'(begin
+            (%def-C-lambda put full ((index int) (p scheme-object) (value c-type)) void code)
+            definition ...)))
+    (with-syntax ((size (stx-identifier name name "::size"))
+                  (make (stx-identifier name "make-" name))
+                  (size-code (string-append "sizeof(" c-type ")"))
+                  (tags tags)
+                  ((addresses ...) (field-addresses))
+                  ((get ...) (by-type getter-type members getters))
+                  ((put ...) (by-type setter-type (filter (lambda (m) (not (Member-read-only? m))) members) setters)))
+      #'(begin
+          (C-ffi-macrology)
+          (def-C-value size int size-code)
+          (def (make) (allocate-struct size 'tags))
+          addresses ... get ... put ...)))
+
+  (syntax-case stx ()
+    ((_ name (member ...) . options)
+     (and (identifier? #'name) (stx-plist? #'options))
+     (let ((c-type (stx-getq c-type: #'options))
+           (tags (stx-getq tags: #'options))
+           (str (symbol->string (stx-e #'name))))
+       (generate #'name (map parse-member #'(member ...))
+                 (if c-type (stx-e c-type) (string-append "struct " str))
+                 (if tags (syntax->datum tags) [(string->symbol (string-append str "*"))]))))))

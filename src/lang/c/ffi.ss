@@ -1,7 +1,8 @@
 ;;; -*- Gerbil -*-
 ;;; © Gerbil contributors
 ;;; from the Bindings of a header to a module in Gerbil, with the forms of :std/ffi/pointer
-(import ./header)
+(import (only-in :std/list/list append-map)
+        ./header)
 (export write-binding-module)
 
 ;; `package` is a string. `missing` are the names that the libraries don't have.
@@ -17,6 +18,7 @@
                                missing)))
          (names (append (map Function-name functions) (map Variable-name variables)
                         (map Constant-name bindings.constants) (map car bindings.aliases)
+                        (append-map struct-names bindings.structs)
                         (map Unbound-name unbound))))
     (def (form datum) (write datum port) (newline port))
     (def (comment . strs) (for-each (cut display <> port) [";;; " strs ...]) (newline port))
@@ -29,13 +31,14 @@
     (display "package: " port)
     (form (string->symbol package))
     (form '(import (only-in :std/ffi C-include)
-                   (only-in :std/ffi/pointer def-C-fun def-C-variable def-C-values)
+                   (only-in :std/ffi/pointer def-C-fun def-C-variable def-C-values def-C-struct/pointer)
                    :c/unbound))
     (form ['export names ...])
     (form ['C-include headers ...])
     (for-each (lambda (f) (form (function-form f))) functions)
     (for-each (lambda (v) (form (variable-form v))) variables)
     (write-constants form bindings.constants)
+    (for-each (lambda (s) (form (struct-form s))) bindings.structs)
     (for-each (match <> ([new . old] (form ['defalias new old]))) bindings.aliases)
     (for-each-part 100 unbound
       (lambda (part) (form ['C-unbound (map (lambda (u) [(Unbound-name u) (Unbound-reason u)]) part) ...])))))
@@ -72,6 +75,31 @@
 
 (def (variable-form (v : Variable))
   ['def-C-variable v.name (result-spec v.type)])
+
+;; what def-C-struct/pointer defines
+(def (struct-names (s : Struct))
+  (def (name . parts) (string->symbol (string-append* (map (lambda (x) (if (symbol? x) (symbol->string x) x)) parts))))
+  (append [(name "make-" s.name) (name s.name "::size")]
+          (append-map (lambda ((f : Field))
+                        (let (getter (name s.name "-" f.name))
+                          (if (or f.read-only? (Address? f.type)) [getter] [getter (name getter "-set!")])))
+                      s.fields)))
+
+(def (struct-form (s : Struct))
+  ['def-C-struct/pointer s.name
+    (map (lambda ((f : Field))
+           [f.name (member-spec f.type) path: f.path
+                   (if (and f.read-only? (not (Address? f.type))) [read-only: #t] []) ...])
+         s.fields)
+    c-type: s.type tags: s.tags])
+
+(def (member-spec type)
+  (cond
+   ((Address? type) (cons 'address (Address-tags type)))
+   ((PointerTo? type) (cons 'pointer (PointerTo-tags type)))
+   (else (argument-spec type))))
+
+(def (string-append* strs) (string-join strs ""))
 
 (def (argument-spec type)
   (cond

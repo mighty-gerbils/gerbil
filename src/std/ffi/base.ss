@@ -92,11 +92,14 @@ static ___SCMOBJ ffi_free (void *ptr)
 }
 
 /* Checked pointers arrive as #f, a foreign object or a borrowed byte vector. */
-#define GERBIL_POINTER(o) \
-  ((o) == ___FAL ? ___CAST(void*, 0) : \
-   (___HD_SUBTYPE(___SUBTYPED_HEADER(o)) == ___sFOREIGN \
-    ? ___CAST(void*, ___FOREIGN_PTR_FIELD(o)) \
-    : ___CAST(void*, ___BODY_AS(o, ___tSUBTYPED))))
+#define GERBIL_POINTER(o) gerbil_pointer(o)
+/* A function, as gcc warns about a literal null for strlen and others, when -Wnonnull is on. */
+static inline void *gerbil_pointer (___SCMOBJ o)
+{
+ if (o == ___FAL) return 0;
+ if (___HD_SUBTYPE(___SUBTYPED_HEADER(o)) == ___sFOREIGN) return ___CAST(void*, ___FOREIGN_PTR_FIELD(o));
+ return ___CAST(void*, ___BODY_AS(o, ___tSUBTYPED));
+}
 
 #endif
 END-C

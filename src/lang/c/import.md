@@ -53,7 +53,7 @@ A header in `include:` that isn't included yet comes first. Some headers need th
 `size_t`, but the header doesn't include the one that has it. The error for the constant says what is missing, and
 `(c "linux/fs.h" include: "stddef.h")` works.
 
-Names that are reserved in C, as `__x` and `_X`, are left out, and so are types and empty macros.
+Names that are reserved in C, as `__x` and `_X`, are left out, and so are empty macros and types, except for the [structs](#structs).
 
 ## What becomes what
 
@@ -62,6 +62,7 @@ Names that are reserved in C, as `__x` and `_X`, are left out, and so are types 
 | a function | a procedure |
 | `enum` constants, and a `#define` that is a constant | a value, which the C compiler computed |
 | a variable | a name that reads it each time |
+| a struct or union with its members | `make-X`, `X::size`, and `X-member` and `X-member-set!` for each member, see [below](#structs) |
 | `#define new old` | another name for `old` |
 
 | type | argument | result |
@@ -80,6 +81,39 @@ What isn't possible has a name too, and using it is a syntax error with the reas
 structs by value, `long double`, vectors, integers with a `mode` attribute, macros with parameters, and what the libraries in `link:` don't have.
 
 A string from C is read as UTF-8, and a byte that isn't becomes U+FFFD.
+
+## Structs
+
+A struct or a union whose members are in the header has procedures to make one, and to read and set its members:
+
+```scheme
+(import :c/import)
+(import (c "time.h"))
+
+(let (t (make-tm))
+  (tm-tm_year-set! t 126)
+  (tm-tm_mday-set! t 1)
+  (mktime t)                    ; fills in the rest
+  (tm-tm_wday t))               ; => 4, a Thursday
+```
+
+The name is that of the first `typedef` for it, as `z_stream`, or else the one after `struct`. The values are those of
+[the table](#what-becomes-what), and also:
+
+| member | |
+|---|---|
+| a struct, a union or an array | a pointer to it, within the outer one. It has no setter: set its own members, or use `pointer-copy!` |
+| one of a struct that has no name itself | its path, as `X-size.width`, or only its own name if the member has none either |
+| a pointer | the setter takes a pointer or `#f`, and the struct keeps that alive |
+| `const char *` | the setter also takes a string. It's copied, and the struct keeps the copy |
+| a bit-field | an integer, which is cut to its bits |
+| `const` | no setter |
+
+`make-X` is memory with zeros, which is freed when nothing has a pointer to it or into it any more. Some libraries need their own function
+to make or free one. Members with a type that isn't possible, and those with a reserved name, are left out, and so are structs that the
+header doesn't define itself. `include:` is for these too, and `only:` takes the name of a struct.
+
+An array of structs is one after the other: `(pointer+ p (* i X::size))` is the one at `i`.
 
 ## Pointers and memory
 
@@ -118,7 +152,9 @@ the original allocation.
 | `(allocate size [tag])` | memory with zeros, which is freed when nothing has the pointer any more, or with `(free-pointer p)` |
 | `(bytes->pointer bytes [tag])`, `(string->pointer str)` | a copy in such memory |
 | `(pointer->bytes p size [offset])`, `(pointer->string p)` | a copy of what is there; the second one up to a 0, in UTF-8 |
-| `(pointer-cast p tag)` | `p` as another type. Keep `p` as long as you use it |
+| `(pointer-copy! p bytes [offset])` | copy into memory that is there |
+| `(pointer-cast p tag)` | `p` as another type, which keeps `p` alive |
+| `(pointer+ p offset [tag])` | the address that many bytes after `p`, which keeps `p` alive too |
 | `(pointer? obj)`, `(pointer-tags p)`, `(pointer-address p)` | |
 
 ```scheme
@@ -146,7 +182,7 @@ one that Gambit was built with, as for all C in Gerbil. The generated code inclu
 
 ## Not there
 
-- Procedures of Gerbil as callbacks, and reading the members of a struct.
+- Procedures of Gerbil as callbacks.
 - A header with thousands of functions is bound as a whole, so it's slow the first time, also with `only-in`: a few minutes for
   `glib.h`. With `only:` it's fast: `(c "glib.h" pkg-config: "glib-2.0" only: (g_strrstr g_free))`.
 - Headers that conflict with those of the C library that Gambit includes, as `linux/signal.h` does.

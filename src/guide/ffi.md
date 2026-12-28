@@ -21,6 +21,7 @@ The first import supplies the `c` import form. The second asks it to
 generate just two bindings. Gerbil compiles and caches the result on
 first use. For a separate library, add its linker options to the
 import, as in `(c "zlib.h" only: (crc32) link: "-lz")`.
+[A library from its header](#a-library-from-its-header) goes on from there.
 
 ```scheme
 (def (read-hostname)
@@ -87,7 +88,7 @@ two forms are particularly useful.
   want the Gerbil argument contracts, direct access to a byte buffer,
   or a few lines of C to mediate between representations.
 
-Both generate C. Build the module before importing it into an
+These generate C. Build the module before importing it into an
 interpreted client.
 
 [The C Interface](../gambit-doc/c-interface.md) documents the calling
@@ -95,6 +96,78 @@ conventions of the Gambit version shipped with Gerbil. Consult the
 [type mappings](../gambit-doc/c-interface.md#the-mapping-of-types-between-c-and-scheme)
 when translating a C prototype. If C calls back into Gerbil, also read
 [Continuations and threads](../gambit-doc/c-interface.md#continuations-the-c-interface-and-threads).
+
+## A library from its header
+
+Save this as `query.ss`. It needs SQLite and its header.
+
+```scheme
+(import :c/import :std/ffi/pointer)
+(import (c "sqlite3.h" link: "-lsqlite3"))
+(export main)
+
+(def (check-sqlite db code)
+  (unless (memv code [SQLITE_OK SQLITE_ROW SQLITE_DONE])
+    (error (sqlite3_errmsg db))))
+
+(def (main . args)
+  (let (cell (make-cell 'sqlite3*))
+    (sqlite3_open ":memory:" cell)
+    (let (db (cell-ref cell))
+      (unwind-protect
+        (let (statement (make-cell 'sqlite3_stmt*))
+          (check-sqlite db (sqlite3_prepare_v2 db "select 'hello', 6 * 7" -1 statement #f))
+          (let (row (cell-ref statement))
+            (check-sqlite db (sqlite3_step row))
+            (displayln (pointer->string (sqlite3_column_text row 0)) " " (sqlite3_column_int row 1))
+            (sqlite3_finalize row)))
+        (sqlite3_close db)))))
+```
+
+```sh
+gxc -exe -o query query.ss
+./query
+```
+
+This prints `hello 42`. A string can be an argument where C has a
+`const char *`. An enum constant or a macro with a value is a Gerbil
+value. A pointer has the name of its C type, so giving the `sqlite3*` to
+`sqlite3_step` is an error and not a crash. A cell is room for a value
+that C returns through a pointer.
+
+The header doesn't say who owns memory, whether `NULL` is allowed or how
+large a buffer has to be. Read the documentation of the library for
+that, and call its functions to free what it allocated, as
+`sqlite3_close` here.
+
+The first import of a header takes from a few seconds to minutes for a
+very large one. After that it comes from a cache. Use `only:` to compile
+just the names you need. The [reference](../lang/c/import.md) has the
+options, the conversions, and what can't be imported.
+
+### Members of a struct
+
+The import also makes procedures for each struct.
+
+```scheme
+(import :c/import)
+(import (c "time.h"))
+
+(def (weekday year month day)
+  (let (t (make-tm))
+    (tm-tm_year-set! t (- year 1900))
+    (tm-tm_mon-set! t (- month 1))
+    (tm-tm_mday-set! t day)
+    (mktime t)
+    (tm-tm_wday t)))
+
+(displayln (weekday 2026 1 1))
+```
+
+This prints `4`, for a Thursday. `make-tm` allocates zeros in memory of C.
+Gerbil frees it when there is no pointer to it left. For a struct of
+your own C code, write the members yourself with
+[`def-C-struct/pointer`](../std/ffi/pointer.md#def-c-structpointer).
 
 ## One file, two kinds of binding
 
@@ -195,6 +268,10 @@ byte vector. It doesn't parse the field declarations. Define the
 operations you want Gerbil code to use. The C compiler knows the
 offsets and padding.
 
+The garbage collector can move the byte vector, so C can use its address
+during the call and can't keep it. If C has to keep it, or you want
+accessors for the members, use `def-C-struct/pointer`.
+
 `(point buf)` wraps an existing byte vector. Check its size and
 suitability for the C layout yourself. `(raw-c-struct-body p)` exposes
 the bytes. A native struct layout is a poor wire format. Its padding,
@@ -222,7 +299,11 @@ In `def-C` the uppercase `___ARG1` names that object. The lowercase
 Treat pointers into Gerbil storage as borrowed for the duration of a
 short call. Don't retain one in a C object or carry it across a call
 that may move the underlying object. If a library keeps a buffer, give
-it storage with a lifetime that meets its contract.
+it storage with a lifetime that meets its contract. `string->pointer`,
+`bytes->pointer` and `allocate` of [`:std/ffi/pointer`](../std/ffi/pointer.md)
+make memory of C, which doesn't move. It's freed when there is no
+pointer to it in Gerbil, or by `free-pointer`, so keep the pointer for
+as long as C uses the address.
 
 `string->c-string` produces a UTF-8 byte vector with a terminating
 zero. An interior zero still terminates a C string. For binary data,
@@ -299,11 +380,14 @@ function and keep the owner alive as long as the pointer is in use.
 
 ## Building a binding for an existing library
 
-Keep the raw bindings in a small module. Export the operations that
+Keep the raw bindings, or the import of the header, in a small module. Export the operations that
 express the library's ownership and failure conventions. A client
 shouldn't need to know which calls return null, which allocations need
 a matching release, or how the C library spells a flag.
 
+* Import the header, with a prefix if the names clash with those of
+  Gerbil: `(import (prefix-in (c "widget.h" link: "-lwidget") c-))`.
+  The rest of this list is for bindings by hand.
 * Use `C-include-file` for a local header or C fragment you want to
   embed at expansion time. A relative path is resolved from the
   source. For a system header use `C-include`.
@@ -313,7 +397,8 @@ a matching release, or how the C library spells a flag.
 * `def-C-const` imports an integer preprocessor constant. The generated
   fallback for an undefined macro is zero. If zero is meaningful,
   check for availability separately. `def-C-const*` handles several
-  names.
+  names. For an `enum` constant, a value that isn't a fixnum, or a name
+  that has to be there, use `def-C-value` of `:std/ffi/pointer`.
 * Use `def-C-type` for an additional foreign type and `def-C-lambda`
   for signatures using it.
 * Pass include directories to `gxc` with `-cc-options` and library

@@ -10,19 +10,23 @@
         (only-in :std/text/parser/base location-port)
         ./parser)
 (export preprocess preprocess-with text-files read-bindings only-bindings missing-names cc-command library-stamps shell-quote
-        (struct-out Bindings Function Variable Constant Unbound
-                    NumberType StringType PointerTo VoidResult Unsupported))
+        (struct-out Bindings Function Variable Constant Unbound Struct Field
+                    NumberType StringType PointerTo VoidResult Address Unsupported))
 
 ;;; the data
 
 ;; The files are those that the preprocessor read. The others are lists, in the order of the header.
-(defstruct Bindings (files functions variables constants aliases unbound) final: #t)
+(defstruct Bindings (files functions variables constants aliases structs unbound) final: #t)
 
 ;; `symbol` is its name for the linker, `parameters` a list of types and `result` a type
 (defstruct Function (name symbol parameters result) final: #t)
 (defstruct Variable (name symbol type) final: #t)
 ;; `kind` is integer, float, string, or a PointerTo. The value is what the C compiler says that `name` is
 (defstruct Constant (name kind) final: #t)
+;; A struct or union whose members the header has. `type` is what C calls it, and `tags` are those of a pointer to it
+(defstruct Struct (name type tags fields) final: #t)
+;; `path` is the name in C, as "inner.x". `type` is one of the types below, or an Address if it's a struct or an array
+(defstruct Field (name path type read-only?) final: #t)
 ;; something in the header that can't be used, and why
 (defstruct Unbound (name reason) final: #t)
 ;; `aliases` has pairs of names, for #define new old
@@ -36,6 +40,8 @@
 ;; names of the type of the pointer: as it's written, those of its typedefs, and the one without any typedef.
 (defstruct PointerTo (to tags) final: #t)
 (defstruct VoidResult () final: #t)
+;; what is within a struct
+(defstruct Address (tags) final: #t)
 (defstruct Unsupported (reason) final: #t)
 
 ;;; the preprocessor
@@ -493,6 +499,116 @@
    ((TypeDeclaration? node) (walk (TypeDeclaration-type node)))
    ((FunctionDefinition? node) (walk (FunctionDefinition-type node)))))
 
+;;; structs
+
+;; calls `f` with each RecordType in a type that has its members there
+(def (for-each-record f type)
+  (let walk ((type type))
+    (cond
+     ((RecordType? type)
+      (when (RecordType-members type)
+        (f type)
+        (for-each (lambda (m) (walk (Member-type m))) (RecordType-members type))))
+     ((PointerType? type) (walk (PointerType-to type)))
+     ((ArrayType? type) (walk (ArrayType-of type)))
+     ((FunctionType? type) (walk (FunctionType-result type))))))
+
+(def (record-key type)
+  (and (RecordType-tag type) (string->symbol (type-name type))))
+
+;; The Structs of the declarations for which `own?` is true, by the first typedef for one, or its tag. The compiler hasn't
+;; seen them yet, see accepted-structs.
+(def (header-structs declarations own?)
+  (let ((defined (make-hash-table-eq)) (named (make-hash-table-eq)) (seen (make-hash-table-eq)) (structs []))
+    (def (node-type d)
+      (cond
+       ((Declaration? d) (Declaration-type d))
+       ((TypeDeclaration? d) (TypeDeclaration-type d))
+       (else #f)))
+    (def (typedef? d) (and (Declaration? d) (memq 'typedef (Declaration-storage d))))
+    (def (add! name type record)
+      (let* ((pointer (PointerType [] type))
+             (tags (let ((values base names) (resolve pointer)) (pointer-tags* base names))))
+        (unless (or (hash-get seen record) (null? tags))
+          (hash-put! seen record #t)
+          (set! structs [(Struct name (type-name type) tags (record-fields record defined)) . structs]))))
+    (for-each
+      (lambda (d)
+        (alet (type (node-type d))
+          (for-each-record (lambda (r) (alet (key (record-key r)) (hash-put! defined key r))) type)
+          ;; typedef struct a b;
+          (when (and (typedef? d) (RecordType? type) (record-key type) (own? d) (not (reserved? (Declaration-name d))))
+            (unless (hash-get named (record-key type))
+              (hash-put! named (record-key type) (Declaration-name d))))))
+      declarations)
+    (for-each
+      (lambda (d)
+        (alet (type (and (own? d) (node-type d)))
+          (for-each-record
+           (lambda (r)
+             (alet (key (record-key r))
+               (let (name (hash-get named key))
+                 (cond
+                  (name (add! name (NamedType [] name) r))
+                  ((not (reserved? (RecordType-tag r))) (add! (RecordType-tag r) r r))))))
+           type)
+          ;; typedef struct { ... } b;
+          (when (and (typedef? d) (RecordType? type) (RecordType-members type) (not (RecordType-tag type))
+                     (not (reserved? (Declaration-name d))))
+            (add! (Declaration-name d) (NamedType [] (Declaration-name d)) type))))
+      declarations)
+    (reverse structs)))
+
+;; The Fields of a record. The members of one without a tag are those of the outer one, as C has no other name for it.
+(def (record-fields record defined)
+  (let recur ((record record) (path ""))
+    (append-map
+     (lambda (m)
+       (let* ((name (Member-name m)) (type (Member-type m)) (base (resolved type)))
+         (cond
+          ((not name) (if (and (RecordType? base) (RecordType-members base)) (recur base path) []))
+          ((reserved? name) [])
+          ((and (RecordType? type) (not (RecordType-tag type)) (RecordType-members type))
+           (recur type (string-append path (symbol->string name) ".")))
+          (else
+           (let* ((path (string-append path (symbol->string name)))
+                  (type (if (or (RecordType? base) (ArrayType? base)) (address-type type base) (value-type type))))
+             (if (Unsupported? type) [] [(Field (string->symbol path) path type #f)]))))))
+     (RecordType-members record))))
+
+;; an array is a pointer to its first element, as in C
+(def (address-type type base)
+  (let* ((type (if (ArrayType? base) base (PointerType [] type)))
+         ((values base names) (resolve type))
+         (tags (pointer-tags* base names)))
+    (Address (if (null? tags) '(anonymous*) tags))))
+
+;; Only what the C compiler takes: a struct can have a member whose name is a macro too, or const ones, which can't be set
+(def (accepted-structs structs accept)
+  (let* ((structs (accept structs (lambda ((s : Struct) name) (string-append "typedef char " name "[sizeof(" s.type ")];"))))
+         (fields (append-map (lambda (s) (map (cut cons s <>) (Struct-fields s))) structs))
+         (good (accept fields (cut field-check <> <> #f)))
+         (writable (accept (filter (lambda (p) (not (Address? (Field-type (cdr p))))) good) (cut field-check <> <> #t)))
+         (table (lambda (pairs) (let (t (make-hash-table-eq)) (for-each (lambda (p) (hash-put! t (cdr p) #t)) pairs) t)))
+         (good (table good)) (writable (table writable)))
+    (map (lambda ((s : Struct))
+           (Struct s.name s.type s.tags
+                   (map (lambda ((f : Field)) (Field f.name f.path f.type (not (hash-get writable f))))
+                        (filter (cut hash-get good <>) s.fields))))
+         structs)))
+
+(def (field-check pair name set?)
+  (using ((s (car pair) :- Struct) (f (cdr pair) :- Field))
+    (let (place (string-append "p->" f.path))
+      (string-append
+       (if (or set? (NumberType? f.type)) "void " "const void *") name "(" s.type " *p) { "
+       (cond
+        (set? (string-append place " = " place))
+        ((NumberType? f.type) (string-append "double d = " place "; (void)d"))
+        ((Address? f.type) (string-append "return (const void*)&" place))
+        (else (string-append "return (const void*)" place)))
+       "; }"))))
+
 ;;; constants
 
 ;; The kind of a constant expression: integer, float, string or a PointerTo. #f if it isn't one. `lookup` is for a name.
@@ -709,18 +825,20 @@
                   (good (append (accept bound name-check) (map Constant-name (accept constants constant-check))))
                   (good? (let (table (list->hash-table-eq (map (cut cons <> #t) good))) (cut hash-key? table <>)))
                   (bindings (map (cut hash-ref known <>) (filter good? bound)))
+                  (structs (accepted-structs (header-structs declarations own-node?) accept))
                   (rejected (filter (lambda (name) (not (good? name))) (append bound (map Constant-name constants))))
                   (unbound (append (filter Unbound? (map (cut hash-ref known <>) names))
                                    (reverse unbound)
                                    (filter Unbound? others)
                                    (map (cut Unbound <> "the C compiler doesn't take it as a value") rejected))))
-             (when (and (null? names) (null? constants) (null? aliases) (null? unbound))
+             (when (and (null? names) (null? constants) (null? aliases) (null? unbound) (null? structs))
                (error "C: the header has no names of its own. With include: you can have those of a header that it includes"))
              (Bindings files
                        (filter Function? bindings)
                        (filter Variable? bindings)
                        (filter (lambda (c) (good? (Constant-name c))) constants)
                        (reverse aliases)
+                       structs
                        unbound))))))))
 
 ;; what to say about a macro. Most often it isn't a value at all, but it can also need another header, as in C
@@ -766,10 +884,11 @@
                            (only Variable-name bindings.variables)
                            (only Constant-name bindings.constants)
                            (only car bindings.aliases)
+                           (only Struct-name bindings.structs)
                            (only Unbound-name bindings.unbound)))
          (found (using (result :- Bindings)
                   (append (map Function-name result.functions) (map Variable-name result.variables)
-                          (map Constant-name result.constants) (map car result.aliases)
+                          (map Constant-name result.constants) (map car result.aliases) (map Struct-name result.structs)
                           (map Unbound-name result.unbound)))))
     (for-each (lambda (name)
                 (unless (memq name found)
@@ -825,8 +944,8 @@
     (call-with-temporary-directory
      (lambda (dir)
        (let (program (path-expand "names" dir))
-         (def (link-program symbols before main)
-           (run-cc ["-x" "c" flags ... "-" "-o" program "-x" "none" link ...]
+         (def (link-program symbols before main (options []))
+           (run-cc ["-x" "c" flags ... "-" "-o" program "-x" "none" options ... link ...]
                    (string-append
                     (include-lines headers) before
                     (string-append*
@@ -861,7 +980,9 @@
          (string-append*
           (map (lambda (p i)
                  (string-append "if (!gerbil_name_" (number->string i) "()) puts(\"" (symbol->string (car p)) "\");\n"))
-               symbols (iota (length symbols))))))
+               symbols (iota (length symbols))))
+         ;; gcc of Ubuntu has --as-needed, and leaves out a library when only weak names are from it
+         (if (darwin?) [] ["-Wl,--no-as-needed"])))
     ;; if it still doesn't start, the error of the module says why
     (if (and (eqv? status 0) (runs? program))
       (filter-map (lambda (line) (and (not (string-empty? line)) (string->symbol line)))
@@ -872,6 +993,9 @@
   (let (status #f)
     (run-process [program] check-status: (lambda (exit-status _) (set! status exit-status)) stderr-redirection: #t)
     (eqv? status 0)))
+
+(def (darwin?)
+  (and (string-contains (object->string (system-type)) "darwin") #t))
 
 (def (undefined-symbols text)
   (let (table (make-hash-table))
