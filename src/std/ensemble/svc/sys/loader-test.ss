@@ -246,14 +246,14 @@
                 (loader.upload "pending" "test/unused" "unused" "v" (system-type-string) 1)
                 (check-exception (loader.upload "second" "test/unused" "unused" "v" (system-type-string) 1) ActorError?)
                 (check-exception (loader.delete-upload "pending") ActorError?)
-                (thread-sleep! 2)
+                (thread-sleep! 3)
                 (loader.upload "pending" "test/unused" "unused" "v" (system-type-string) 1)
                 (using (supervisor (server.supervisor) : Supervisor)
                   (supervisor.stop! actor:/sys/loader)
                   (check (directory-files [path: (path-expand "uploads" dir) ignore-hidden: 'dot-and-dot-dot]) => ["saved"])
                   (supervisor.restart! actor:/sys/loader))
                 (check (upload-names loader) => ["saved"]))
-              config: (LoaderConfig ttl: 1 max-transfers: 1)))))
+              config: (LoaderConfig ttl: 2 max-transfers: 1)))))
 
       (test-case "architecture is mandatory even with the load and reload version override"
         (call-with-temporary-directory "loader-version-test-"
