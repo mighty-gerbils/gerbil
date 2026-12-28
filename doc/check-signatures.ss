@@ -212,15 +212,16 @@
     (['U t] t)
     (else x)))
 
-;; a formal that a macro introduced has a name like $reader3202, for reader
+;; a formal that a macro introduced has a name like $%$reader3202, for reader
 (def (unhygienic name)
   (let* ((s (symbol->string name))
-         (n (string-length s)))
-    (if (and (> n 1) (char=? (string-ref s 0) #\$) (char-numeric? (string-ref s (1- n))))
+         (n (string-length s))
+         (start (if (string-prefix? "$%$" s) 3 1)))
+    (if (and (> n start) (char=? (string-ref s 0) #\$) (char-numeric? (string-ref s (1- n))))
       (let loop ((end (1- n)))
-        (if (and (> end 1) (char-numeric? (string-ref s (1- end))))
+        (if (and (> end start) (char-numeric? (string-ref s (1- end))))
           (loop (1- end))
-          (string->symbol (substring s 1 end))))
+          (string->symbol (substring s start end))))
       name)))
 
 (def (typed? sig)

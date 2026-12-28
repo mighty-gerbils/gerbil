@@ -18,6 +18,7 @@
      "binding: (BufferedWriter-write-json (writer : BufferedWriter) obj (ctx : JSONWriteContext)) => :fixnum")
     ("doc/testdata/union/src/std/serde/serialize.md" 0 "OK 1,")
     ("doc/testdata/union-both/src/std/serde/serialize.md" 0 "OK 1,")
+    ("doc/testdata/generated/src/std/format/ioutil.md" 0 "OK 1,")
     ("doc/testdata/syntax/src/std/misc/ports.md" 0 "ports.md:3: SYNTAX with-output")
     ("doc/testdata/overview/src/std/struct.md" 0 "SKIPPED 1,")
     ("doc/testdata/no-such-page.md" 1 "no-such-page.md:0: ERROR" "no such page")))
