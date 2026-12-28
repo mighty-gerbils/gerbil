@@ -907,8 +907,22 @@ namespace: gx
     (let (count (fx1+ (or (hash-get hidden-binding-counts ctx) 0)))
       (hash-put! hidden-binding-counts ctx count)
       (string->uninterned-symbol
-       (string-append (symbol->string name) "-" (number->string count))))
+       (string-append (if (generated-name? name)
+                        (generated-name-hint name)
+                        (symbol->string name))
+                      "-" (number->string count))))
     (gensym name)))
+
+;; The part of a generated name that is the same in every compilation: without its
+;; digits and the $% before them.
+(def (generated-name-hint name)
+  (let* ((str (symbol->string name))
+         (start (string-contains str "$%")))
+    (string-append
+     (substring str 0 start)
+     (list->string
+      (filter (lambda (c) (not (or (eq? c #\%) (char-numeric? c))))
+              (string->list (substring str (fx+ start 2) (string-length str))))))))
 
 (def (make-binding-id key
                       (syntax? #f)
@@ -919,6 +933,9 @@ namespace: gx
     (hidden-binding-id 'L ctx))
    ((pair? key)
     (hidden-binding-id (if (uninterned-symbol? (car key)) 'L (car key)) ctx))
+   ;; A macro can introduce a generated name without its mark.
+   ((and (module-context? ctx) (generated-name? key))
+    (hidden-binding-id key ctx))
    ((top-context? ctx)
     (let (ns (core-context-namespace ctx))
       (cond

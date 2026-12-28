@@ -932,8 +932,7 @@ namespace: gx
     (else stx)))
 (def (syntax-local-temp sym)
   (syntax-local-introduce
-   (make-symbol
-    (gensym sym))))
+   (make-generated-name sym)))
 
 (def (syntax-local-e stx (E raise-syntax-ref-error))
   (compile-resolved-syntax-e stx E (resolve-identifier stx)))

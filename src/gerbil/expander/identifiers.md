@@ -38,6 +38,19 @@ identifier. Its optional arguments provide a name hint and a source.
 (bound-identifier=? (genident 'x) (genident 'x)) ; #f
 ```
 
+A definition with a name from `genident` or `syntax-local-temp` gets the
+same runtime name in every compilation, and so does one whose name
+`stx-identifier` made from such a name. Pass the identifier or its symbol to
+`stx-identifier`, not a string of it. The name would differ between
+compilations if it were put together from a string or with `make-symbol`,
+and a module that imports the source by path would not find it.
+Generated names look like `$%x821`. Don't write such a name yourself: with the
+exact spelling of a name that was generated earlier in the same process, it is
+the same symbol, and its definition gets a generated runtime name as well. A
+module that imports the source by path, compiled in another process, may then
+look up the wrong runtime name.
+Other names with `$%` in them are safe.
+
 `syntax-local-temp` constructs a temporary from a symbol.
 `syntax-local-introduce` applies the current introduction mark, if
 present. `syntax-local-unwrap` removes the current expansion wrapping

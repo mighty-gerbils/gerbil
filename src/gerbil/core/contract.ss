@@ -3850,12 +3850,14 @@ package: gerbil/core
             (definterface-method Interface method prototype-call)))))
 
     (def (make-interface-namespace name)
-      (if (module-context? (current-expander-context))
-        (cond
-         ((module-context-ns (current-expander-context))
-          => (lambda (ns) (make-symbol ns "::" name)))
-         (else name))
-        (make-symbol (gensym name))))
+      (let (ctx (current-expander-context))
+        (if (module-context? ctx)
+          (let (name (module-type-name name ctx))
+            (cond
+             ((module-context-ns ctx)
+              => (lambda (ns) (make-symbol ns "::" name)))
+             (else name)))
+          (make-symbol (gensym name)))))
 
     ;; Try the current interface's namespaced selector first, then the mixins
     ;; that declare this method, in precedence order.
@@ -6493,7 +6495,7 @@ package: gerbil/core
                           (filter (lambda (slot) (not (memq slot slots)))
                                   mixin-slots))
                          ((values name)
-                          (symbol->string (stx-e id)))
+                          (stx-e id))
                          ((values super)
                           (map syntax-local-value super-ref))
                          ((values struct?)

@@ -737,7 +737,15 @@
                      => ""))
             '("provider" "shared-a" "shared-b" "client"))
           (check (run! "gxi" "-e" "(import :test/hidden-name-client)" "-e" "(main)")
-                 => "(first second plain inner a b)"))))
+                 => (string-append "(first second plain inner a b temporary generated derived"
+                                   " (1 2 3) (1 2 4) (1 5 6) 3 #t #f 9 (1 method) object 42 43 44"
+                                   " #t #t #f #f #f #f #f method-a method-b)"))
+          ;; names that are written in the source are the names at run time
+          (check (run! "gxi" "-e" "(import :test/hidden-name-provider)"
+                       "-e" (string-append "(write [test/hidden-name-provider#cost$%usd"
+                                           " test/hidden-name-provider#cost$%usd2"
+                                           " (##type-id test/hidden-name-provider#price$%tag::t)])"))
+                 => "(42 43 test/hidden-name-provider#price$%tag::t)"))))
     (test-case "relative imports confirm fixed entries in a fresh compiler"
       (call-with-temporary-directory "gxc-fixed"
         (lambda (out)

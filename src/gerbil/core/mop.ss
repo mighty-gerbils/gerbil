@@ -25,7 +25,7 @@ package: gerbil/core
 ;;; contract.ss. Both layers ultimately need the same runtime operations and the
 ;;; same mapping from a source name to a descriptor.
 (module MOP-1
-  (export #t (phi: +1 module-type-id make-class-type-id))
+  (export #t (phi: +1 module-type-id module-type-name make-class-type-id))
 
   (begin-syntax
 
@@ -33,13 +33,42 @@ package: gerbil/core
     ;; phase zero. A module can define the same class name at two phases, and an
     ;; importer must distinguish their descriptors.
     (def (module-type-id type-t)
-      (let ((ns (module-context-ns (current-expander-context)))
-            (phi (current-expander-phi)))
+      (let* ((ctx (current-expander-context))
+             (ns (module-context-ns ctx))
+             (phi (current-expander-phi))
+             (name (module-type-name (stx-e type-t) ctx)))
         (cond
          ((not (fxzero? phi))
-          (stx-identifier type-t (or ns "") "[" (number->string phi) "]#" type-t "::t"))
-         (ns (stx-identifier type-t ns "#" type-t "::t"))
-         (else (stx-identifier type-t type-t "::t")))))
+          (stx-identifier type-t (or ns "") "[" (number->string phi) "]#" name "::t"))
+         (ns (stx-identifier type-t ns "#" name "::t"))
+         (else (stx-identifier type-t name "::t")))))
+
+    ;; The names of genident and syntax-local-temp have a number that is another one
+    ;; in every compilation. Importers may expand the source again, so number the
+    ;; types that have such names within their module. Modules can share a namespace,
+    ;; so the name has the module id too.
+    (def generated-type-names
+      (make-hash-table-eq weak-keys: #t))
+
+    (def (module-type-name name ctx)
+      (if (generated-type-name? name)
+        (let (numbers (or (hash-get generated-type-names ctx)
+                          (let (numbers (make-hash-table-eq))
+                            (hash-put! generated-type-names ctx numbers)
+                            numbers)))
+          (make-symbol "$%" (expander-context-id ctx) ":"
+                       (or (hash-get numbers name)
+                           (let (number (fx1+ (hash-length numbers)))
+                             (hash-put! numbers name number)
+                             number))))
+        name))
+
+    ;; An older expander, which runs these macros to build this one, doesn't have the
+    ;; procedure. Then the name stays as it is.
+    (def (generated-type-name? name)
+      (let (generated-name? (##global-var-ref (##make-global-var 'gx#generated-name?)))
+        (and (procedure? generated-name?)
+             (generated-name? name))))
 
     ;; Module declarations need reproducible IDs across compilation units. A
     ;; local declaration gets a fresh name instead.
@@ -623,7 +652,7 @@ package: gerbil/core
       (check-duplicate-identifiers slots stx)
 
       (with-syntax* (((values name)
-                      (symbol->string (stx-e id)))
+                      (stx-e id))
                      ((values super)
                       (map syntax-local-value super-ref))
                      ((values struct?)

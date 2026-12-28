@@ -292,9 +292,33 @@ namespace: gx
   (not (stx-e x)))
 
 ;; identifier utils
+;; The names that genident and syntax-local-temp made, and the names that
+;; stx-identifier made of those. They have a number from a counter of the process,
+;; which is another one in every compilation. A name in the source can look the same.
+(def generated-names
+  (make-hash-table-eq weak-keys: #t))
+
+(def (generated-name? name)
+  (hash-get generated-names name))
+
+(def (make-generated-name hint)
+  (let (name (make-symbol "$%" (gensym hint)))
+    (hash-put! generated-names name #t)
+    name))
+
 (def (stx-identifier template . args)
-  (datum->syntax template (apply make-symbol (syntax->datum args))
-                 (stx-source template)))
+  (let* ((parts (syntax->datum args))
+         (name (apply make-symbol parts)))
+    (when (generated-part? parts)
+      (hash-put! generated-names name #t))
+    (datum->syntax template name (stx-source template))))
+
+;; make-symbol accepts nested lists, and with-id gives one
+(def (generated-part? part)
+  (cond
+   ((symbol? part) (generated-name? part))
+   ((pair? part) (or (generated-part? (car part)) (generated-part? (cdr part))))
+   (else #f)))
 
 (def (stx-identifier-marks stx)
   (stx-identifier-marks* (stx-unwrap stx)))
@@ -323,8 +347,7 @@ namespace: gx
 
 (def (genident (e 'g) (src #f))
   (datum->syntax (and (identifier? src) src)
-    (make-symbol "$%"
-                 (gensym (let (e (stx-e e)) (if (symbol? e) e 'g))))
+    (make-generated-name (let (e (stx-e e)) (if (symbol? e) e 'g)))
     src))
 
 (def (gentemps stx-lst)
