@@ -1,7 +1,84 @@
 # Calling C from Gerbil
 
-Use `:std/ffi` in a module compiled for the C target. There are two
-particularly useful ways to cross the boundary.
+For a library with a C header, start with [`:c/import`](../lang/c/import.md).
+It generates bindings you can use at the REPL or in a compiled module.
+If you want to control the declarations yourself, write the same bindings
+with [`:std/ffi/pointer`](../std/ffi/pointer.md). Both use
+[`:std/ffi`](../std/ffi.md), which also lets you supply C code, define
+foreign types and attach release procedures.
+
+## From a header to a Gerbil procedure
+
+On Unix, `gethostname` writes into a buffer supplied by the caller.
+Try this in `gxi` with a C compiler and the system headers installed.
+
+```scheme
+(import :c/import)
+(import (c "unistd.h" only: (gethostname gethostid)))
+```
+
+The first import supplies the `c` import form. The second asks it to
+generate just two bindings. Gerbil compiles and caches the result on
+first use. For a separate library, add its linker options to the
+import, as in `(c "zlib.h" only: (crc32) link: "-lz")`.
+
+```scheme
+(def (read-hostname)
+  => :string
+  (let (buf (make-u8vector 1024 0))
+    (unless (zero? (gethostname buf (u8vector-length buf)))
+      (error "gethostname failed"))
+    (let loop ((i 0))
+      (cond
+       ((= i (u8vector-length buf)) (error "Hostname was truncated"))
+       ((zero? (u8vector-ref buf i)) (utf8->string buf 0 i))
+       (else (loop (+ i 1)))))))
+
+(read-hostname)
+(gethostid)
+```
+
+The binding checks the argument representations. The wrapper supplies
+the actual byte count, checks the return code and looks for the terminating
+zero within the buffer. A successful call can still leave a truncated
+name on some systems. C borrows the byte vector for the call. Gerbil owns
+the buffer throughout.
+
+## Writing the same bindings by hand
+
+The standard library builds before the C header importer. Its
+[host identification module](../std/os/hostname.md) can use the same
+interface by declaring the two functions directly. In a compiled module,
+replace the two imports above with this block and keep `read-hostname`
+unchanged.
+
+```scheme
+(import :std/ffi
+        :std/ffi/pointer)
+
+(C-include "<unistd.h>")
+
+(def-C-fun gethostname ((bytes char*) size_t) int)
+(def-C-fun gethostid () long)
+```
+
+The header importer generates the same declarations. For `gethostid`,
+`def-C-fun` binds a Gambit `c-lambda` directly. For `gethostname`,
+it adds a Gerbil wrapper to check the buffer before passing its address
+to C. Gambit handles the integer conversions in both cases. The macros
+include the C helpers for pointer arguments automatically.
+
+`(bytes char*)` admits a byte vector where C expects a `char *`.
+The raw binding also accepts a foreign pointer or `#f` for `NULL`.
+The wrapper always supplies its own writable vector. If the library
+retains a pointer after returning, use storage with an explicit lifetime
+instead. The [pointer reference](../std/ffi/pointer.md) covers allocation,
+copying and output parameters.
+
+## Working directly with the FFI
+
+For a custom conversion or a C operation that has no function to bind,
+two forms are particularly useful.
 
 * `def-C-lambda` binds a C function using Gambit's foreign types. Use it
   when you have a C prototype and want the usual argument and result

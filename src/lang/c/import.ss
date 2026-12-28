@@ -13,8 +13,8 @@
 (export c)
 
 (begin-syntax
-  ;; has to change with the code in header.ss, ffi.ss and pointer.ss
-  (def generator-version "8")
+  ;; has to change with the code in header.ss, ffi.ss and :std/ffi/pointer
+  (def generator-version "12")
 
   (def (import-header stx)
     (unless (eq? (current-compilation-target) 'C)

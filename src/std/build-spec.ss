@@ -54,7 +54,11 @@
     "net/address"
     "net/netip"
 
+    "ffi/struct"
+    "ffi/base"
     "ffi"
+    "ffi/pointer"
+    "ffi/pointer-test-support"
     "ffi-test-support"
     "os/error"
     (gxc: "os/device" ,@(include-gambit-sharp))

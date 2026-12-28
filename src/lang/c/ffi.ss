@@ -1,6 +1,6 @@
 ;;; -*- Gerbil -*-
 ;;; © Gerbil contributors
-;;; from the Bindings of a header to a module in Gerbil, with the macros of ./pointer
+;;; from the Bindings of a header to a module in Gerbil, with the forms of :std/ffi/pointer
 (import ./header)
 (export write-binding-module)
 
@@ -28,9 +28,11 @@
     (for-each (cut comment "  " <>) bindings.files)
     (display "package: " port)
     (form (string->symbol package))
-    (form '(import :c/pointer))
+    (form '(import (only-in :std/ffi C-include)
+                   (only-in :std/ffi/pointer def-C-fun def-C-variable def-C-values)
+                   :c/unbound))
     (form ['export names ...])
-    (form ['C-headers headers ...])
+    (form ['C-include headers ...])
     (for-each (lambda (f) (form (function-form f))) functions)
     (for-each (lambda (v) (form (variable-form v))) variables)
     (write-constants form bindings.constants)
@@ -48,40 +50,28 @@
      (else (loop (cdr rest) [(car rest) . part] (fx1+ i))))))
 
 (def (write-constants form constants)
-  (def (of-kind pred) (filter (lambda (c) (pred (Constant-kind c))) constants))
-  (def (entry c) [(Constant-name c) (symbol->string (Constant-name c))])
+  (def (write-kind type constants)
+    (for-each-part 200 (map Constant-name constants)
+      (lambda (names) (form ['def-C-values type names ...]))))
   (for-each
     (match <>
-      ([head . kind]
-       (for-each-part 200 (of-kind (cut eq? <> kind))
-         (lambda (part) (form [head (map entry part) ...])))))
-    '((C-integers . integer) (C-floats . float) (C-strings . string)))
-  (for-each-part 100 (of-kind PointerTo?)
-    (lambda (part)
-      (form ['C-pointers (map (lambda (c)
-                                [(Constant-name c) (PointerTo-tags (Constant-kind c)) (symbol->string (Constant-name c))])
-                              part) ...]))))
+      ([type . kind] (write-kind type (filter (lambda (c) (eq? (Constant-kind c) kind)) constants))))
+    '((integer . integer) (double . float) (string . string)))
+  ;; those with the same type together
+  (let loop ((rest (filter (lambda (c) (PointerTo? (Constant-kind c))) constants)))
+    (match rest
+      ([c . _]
+       (let (tags (PointerTo-tags (Constant-kind c)))
+         (def (same? c) (equal? (PointerTo-tags (Constant-kind c)) tags))
+         (write-kind (cons 'pointer tags) (filter same? rest))
+         (loop (filter (? (not same?)) rest))))
+      (else (void)))))
 
 (def (function-form (f : Function))
-  (let* ((name (symbol->string f.name))
-         (arguments
-          (map (lambda (type i)
-                 (let (arg (string-append "___arg" (number->string i)))
-                   (if (NumberType? type) arg (string-append "GERBIL_POINTER(" arg ")"))))
-               f.parameters (iota (length f.parameters) 1)))
-         ;; in parentheses, it's the function and not a macro with the same name
-         (call (string-append "(" name ")(" (string-join arguments ", ") ")")))
-    ['C-function f.name (map argument-spec f.parameters) (result-spec f.result) (return-code f.result call)]))
+  ['def-C-fun f.name (map argument-spec f.parameters) (result-spec f.result)])
 
 (def (variable-form (v : Variable))
-  ['C-variable v.name (result-spec v.type) (return-code v.type (symbol->string v.name))])
-
-(def (return-code type code)
-  (cond
-   ((VoidResult? type) (string-append code "; ___return;"))
-   ((NumberType? type) (string-append "___return(" code ");"))
-   ((StringType? type) (string-append "___return(gerbil_c_text(" code "));"))
-   (else (string-append "___return((void*)" code ");"))))
+  ['def-C-variable v.name (result-spec v.type)])
 
 (def (argument-spec type)
   (cond
@@ -96,7 +86,7 @@
    ((VoidResult? type) 'void)
    (else (cons 'pointer (PointerTo-tags type)))))
 
-;; The names of c-lambda. A char is for the macros in pointer.ss, and an enum can be as large as its constants
+;; The names of c-lambda. An enum can be as large as its constants
 (def (number-spec (type : NumberType))
   (case type.name
     ((enum) 'long-long)

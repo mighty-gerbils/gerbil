@@ -11,7 +11,7 @@ Z_BEST_COMPRESSION                      ; 9
 ```
 
 `(c "header.h")` is an import like any other, in the REPL, in `gxi` and in compiled code. The first import of a header
-makes a module with `:std/ffi`, which takes from a few seconds to a minute or two for OpenSSL. After that it's in a cache.
+makes a module with the forms of [`:std/ffi/pointer`](../../std/ffi/pointer.md), which takes from a few seconds to a minute or two for OpenSSL. After that it's in a cache.
 
 `c` has to be imported in a form of its own before it's used. It only works for the C target.
 
@@ -84,7 +84,7 @@ A string from C is read as UTF-8, and a byte that isn't becomes U+FFFD.
 ## Pointers and memory
 
 ```scheme
-(import :c/pointer)
+(import :std/ffi/pointer)
 ```
 
 A pointer is a foreign object with the names of its type as tags. A pointer of another type is an error, except that `void*` goes with
@@ -103,7 +103,7 @@ For example, `strstr` returns a pointer into the first argument. Copy the matche
 the original allocation.
 
 ```scheme
-(import :c/import :c/pointer)
+(import :c/import :std/ffi/pointer)
 (import (only-in (c "string.h") strstr))
 
 (let (text (string->pointer "a needle"))

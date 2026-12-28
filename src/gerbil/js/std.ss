@@ -14,7 +14,7 @@
 (import :gerbil/compiler)
 
 ;; The modules that stay C only.
-(def c-only '("ffi"))
+(def c-only '("ffi" "ffi/struct" "ffi/base" "ffi/pointer"))
 
 (def (module-file name) (string-append "std/" name ".ss"))
 

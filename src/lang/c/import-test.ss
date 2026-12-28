@@ -1,8 +1,8 @@
 ;;; -*- Gerbil -*-
 ;;; © Gerbil contributors
-;;; tests for :c/import and :c/pointer. It needs a C compiler and zlib.
+;;; tests for :c/import. It needs a C compiler and zlib.
 (import :c/import
-        :c/pointer
+        :std/ffi/pointer
         :std/error
         :std/test
         (only-in :gerbil/expander current-compilation-target)
@@ -73,7 +73,7 @@ END
 
 ;; the value of `code` with a header of ours imported
 (def (with-header name code . options)
-  (eval ['begin '(import :c/import :c/pointer)
+  (eval ['begin '(import :c/import :std/ffi/pointer)
                 ['import ['c (path-expand name directory) options ...]]])
   (eval code))
 

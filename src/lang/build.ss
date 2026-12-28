@@ -48,7 +48,7 @@
     "c/parser/syntax"
     "c/parser/grammar"
     "c/parser"
-    "c/pointer"
+    "c/unbound"
     "c/header"
     "c/ffi"
     "c/import"

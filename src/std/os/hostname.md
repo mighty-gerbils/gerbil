@@ -40,3 +40,5 @@ Join the cached hostname, `+` and the decimal system host ID. Later calls reuse 
 ```
 
 Read the system hostname on the first call and cache the resulting string.
+If the system call fails or fills the buffer without a terminating zero,
+`hostname` raises an `IOError`. A later call retries the lookup.

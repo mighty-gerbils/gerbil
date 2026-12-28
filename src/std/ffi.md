@@ -6,6 +6,11 @@ Bind C functions and expressions in modules compiled for the C target.
 See the [FFI guide](../guide/ffi.md) for building and linking a module,
 and for the lifetime rules of storage passed to C.
 
+`:std/ffi` re-exports the low-level bindings from `:std/ffi/base`.
+Import [`:std/ffi/pointer`](ffi/pointer.md) alongside it for checked
+function declarations, pointer operations and output parameters.
+Both modules use [Gambit’s C interface](../gambit-doc/c-interface.md).
+
 For a small binding, start with the C declaration and the Gerbil types on
 either side of the call. If the result is a pointer, decide who owns the
 allocation before exposing it to callers.
@@ -32,6 +37,8 @@ Save the import and these forms in `distance.ss`. Compile with
 Use `def-C` when the boundary is expressed in Gerbil types. Use
 `def-C-lambda` when the natural declaration is a C prototype. Raw pointers
 into Gerbil storage must stay within the call for which they were obtained.
+For functions that take strings, bytes and pointers from any caller,
+[`def-C-fun`](ffi/pointer.md) checks them first.
 
 ## Exports
 
@@ -84,7 +91,10 @@ Pass literal C text at file scope. A single block makes declaration order explic
 (C-ffi-macrology)
 ```
 
-Include once in a module that uses the byte-vector, system call or allocation helpers.
+Use before hand-written C that needs byte-vector access, errno handling,
+`ffi_free` or `GERBIL_POINTER`. Checked [pointer bindings](ffi/pointer.md)
+request this same preamble automatically. It is emitted only once per
+compilation unit.
 
 #### C-include
 
@@ -132,7 +142,8 @@ The expression refers to converted arguments as `___arg1`, `___arg2` and so on. 
 (def-C-const name)
 ```
 
-Define a fixnum from a macro of the same name. An undefined macro produces zero.
+Define a fixnum from a macro of the same name. An undefined macro produces zero, and so does an `enum` constant, which isn't a macro.
+For those, and for values that aren't fixnums, use [`def-C-value`](ffi/pointer.md#def-c-value).
 
 #### def-C-const*
 
