@@ -1,6 +1,6 @@
 # Calling C from Gerbil
 
-For a library with a C header, start with [`:c/import`](../lang/c/import.md).
+For a library with a C header, start with [`:c/import`](../std/C/import.md).
 It generates bindings you can use at the REPL or in a compiled module.
 If you want to control the declarations yourself, write the same bindings
 with [`:std/ffi/pointer`](../std/ffi/pointer.md). Both use
@@ -47,9 +47,8 @@ the buffer throughout.
 
 ## Writing the same bindings by hand
 
-The standard library builds before the C header importer. Its
-[host identification module](../std/os/hostname.md) can use the same
-interface by declaring the two functions directly. In a compiled module,
+The [host identification module](../std/os/hostname.md) of the standard
+library declares the same two functions directly. In a compiled module,
 replace the two imports above with this block and keep `read-hostname`
 unchanged.
 
@@ -142,7 +141,7 @@ that, and call its functions to free what it allocated, as
 
 The first import of a header takes from a few seconds to minutes for a
 very large one. After that it comes from a cache. Use `only:` to compile
-just the names you need. The [reference](../lang/c/import.md) has the
+just the names you need. The [reference](../std/C/import.md) has the
 options, the conversions, and what can't be imported.
 
 ### Members of a struct

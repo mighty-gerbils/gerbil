@@ -1,0 +1,262 @@
+;;; -*- Gerbil -*-
+;;; © Gerbil contributors
+;;; (import (c "zlib.h" link: "-lz")): the names of a C header
+;;;
+;;; The build of std expands its modules before any of them is compiled, in the interpreter, which has no C. So nothing that is
+;;; imported here for-syntax can have C, and :std/os/flock can't be used.
+(import (for-syntax :gerbil/expander
+                    :std/error
+                    (only-in :std/misc/process run-process)
+                    ./hash
+                    ./header
+                    ./ffi))
+(export c)
+
+(begin-syntax
+  ;; has to change with the code in header.ss, ffi.ss and :std/ffi/pointer
+  (def generator-version "23")
+
+  (def (import-header stx)
+    (unless (eq? (current-compilation-target) 'C)
+      (raise-syntax-error #f "a C header can only be imported for the C target" stx (current-compilation-target)))
+    (syntax-case stx ()
+      ((_ arg ...)
+       (let ((values headers options) (parse-arguments stx (syntax->datum #'(arg ...))))
+         (let* ((packages (option-list stx options pkg-config:))
+                (flags (with-directories stx (append (option-list stx options flags:) (pkg-config stx packages "--cflags"))))
+                (link (with-directories stx (append (option-list stx options link:) (pkg-config stx packages "--libs"))))
+                (more (match (pgetq include: options [])
+                        (#t #t)
+                        ((? string? name) [(header-name stx name)])
+                        ((? (lambda (more) (and (list? more) (andmap string? more))) names) (map (cut header-name stx <>) names))
+                        (else (raise-syntax-error #f "Bad syntax; include: has names of headers, or #t" stx))))
+                (headers (map (cut header-name stx <>) headers))
+                (only (pgetq only: options)))
+           (unless (or (not only) (and (pair? only) (list? only) (andmap symbol? only)))
+             (raise-syntax-error #f "Bad syntax; only: has a list of names" stx only))
+           (datum->syntax (stx-car stx)
+             (binding-module stx headers flags link more only)))))))
+
+  ;; strings, and then options
+  (def (parse-arguments stx args)
+    (let loop ((rest args) (headers []))
+      (match rest
+        ([(? string? header) . rest] (loop rest [header . headers]))
+        (else
+         (when (null? headers)
+           (raise-syntax-error #f "Bad syntax; expected the name of a header, as in (c \"zlib.h\")" stx))
+         (let check ((options rest))
+           (match options
+             ([] #t)
+             ([key value . options]
+              (if (memq key '(link: flags: include: only: pkg-config:)) (check options) (bad-options stx)))
+             (else (bad-options stx))))
+         (values (reverse headers) rest)))))
+
+  (def (bad-options stx)
+    (raise-syntax-error #f "Bad syntax; the options are link:, flags:, include:, only: and pkg-config:" stx))
+
+  ;; a string with words as for a shell, or a list of strings that are taken as they are
+  (def (option-list stx options key)
+    (let (value (pgetq key options []))
+      (cond
+       ((string? value) (shell-words value))
+       ((and (list? value) (andmap string? value)) value)
+       (else (raise-syntax-error #f "Bad syntax; this option is a string or a list of strings" stx key)))))
+
+  (def (shell-words str)
+    (def (finish word words) (if word [(list->string (reverse word)) . words] words))
+    (let loop ((rest (string->list str)) (quote-char #f) (word #f) (words []))
+      (match rest
+        ([] (reverse (finish word words)))
+        ([c . rest]
+         (cond
+          ((and quote-char (eqv? c quote-char)) (loop rest #f (or word []) words))
+          ((and (eqv? c #\\) (not (eqv? quote-char #\')) (pair? rest))
+           (loop (cdr rest) quote-char (cons (car rest) (or word [])) words))
+          (quote-char (loop rest quote-char [c . word] words))
+          ((memv c '(#\' #\")) (loop rest c (or word []) words))
+          ((char-whitespace? c) (loop rest #f #f (finish word words)))
+          (else (loop rest #f (cons c (or word [])) words)))))))
+
+  ;; A directory in an option is relative to the source, as a header is, or else to the current directory. The C compiler
+  ;; runs in several places, so it gets the whole path.
+  (def (with-directories stx words)
+    (def (absolute dir)
+      (let (local (core-resolve-path dir (stx-source stx)))
+        (path-expand (if (file-exists? local) local dir))))
+    (let loop ((rest words) (r []))
+      (match rest
+        ([] (reverse r))
+        ([(? (cut member <> '("-I" "-L" "-isystem" "-iquote" "-idirafter")) option) dir . rest]
+         (loop rest (if (member option '("-I" "-L"))
+                      [(string-append option (absolute dir)) . r]
+                      [(absolute dir) option . r])))
+        ([word . rest]
+         (loop rest
+               [(if (or (string-prefix? "-I" word) (string-prefix? "-L" word))
+                  (string-append (substring word 0 2) (absolute (substring word 2 (string-length word))))
+                  word)
+                . r])))))
+
+  (def (pkg-config stx packages what)
+    (if (null? packages)
+      []
+      (let (text (with-catch
+                  (lambda (e) (raise-syntax-error #f "pkg-config doesn't know this" stx packages))
+                  (lambda () (run-process ["pkg-config" what packages ...]))))
+        (shell-words text))))
+
+  ;; As in C, "foo.h" is a file next to this one if there is one, and a header of the system otherwise
+  (def (header-name stx name)
+    (let (local (core-resolve-path name (stx-source stx)))
+      (if (file-exists? local)
+        (string-append "\"" (path-normalize local) "\"")
+        (string-append "<" name ">"))))
+
+  (def (binding-module stx headers flags link more only)
+    (with-catch
+     (lambda (e)
+       (raise-syntax-error #f (if (Error? e) (Error-message e) (call-with-output-string "" (cut display-exception e <>))) stx))
+     (lambda ()
+       (let* ((name (module-name (car headers)))
+              ((values text headers roots) (preprocess-with more headers flags))
+              (hash (module-hash text headers flags link roots only))
+              (root (path-expand "lib" (gerbil-path)))
+              (package (string-append "c-import/" hash)))
+         (unless (complete? root package name)
+           (build-module root package name text headers flags link roots only))
+         (unless (member root (load-path)) (add-load-path! root))
+         (string->symbol (string-append ":" package "/" name))))))
+
+  ;; The generated C code includes this first, which can change what a header defines
+  (def gambit-header
+    (string-append "\"" (path-expand "~~include/gambit.h") "\""))
+
+  (def (module-hash text headers flags link roots only)
+    (text-hash
+     (object->string
+      [generator-version (gerbil-version-string) (system-version) (object->string (system-type))
+       (cc-command) (run-process [(cc-command) ... "--version"])
+       headers flags link (library-stamps link) roots only text])))
+
+  (def (module-name header)
+    (let (base (path-strip-extension (path-strip-directory (substring header 1 (fx1- (string-length header))))))
+      (list->string (map (lambda (c) (if (or (char-alphabetic? c) (char-numeric? c) (memv c '(#\_ #\-))) c #\_))
+                         (string->list base)))))
+
+  ;; An entry of the cache has a list of its files, with their sizes: what gxi needs, what gxc needs to compile a
+  ;; user (.ssxi), and what it needs to link one (in static/). If one of them is missing, the entry is made again.
+  (def (complete? root package name)
+    (with-catch
+     false
+     (lambda ()
+       (let (files (call-with-input-file (path-expand (files-list package name) root) read))
+         (and (pair? files)
+              (andmap (lambda (file) (eqv? (file-size (path-expand (car file) root)) (cdr file))) files))))))
+
+  (def (file-size file) (file-info-size (file-info file)))
+
+  (def (files-list package name) (string-append package "/" name ".files"))
+
+  (def (write-files-list lib package name)
+    (def (files dir)
+      (map (lambda (file)
+             (let (file (string-append dir "/" file))
+               (cons file (file-size (path-expand file lib)))))
+           (directory-files (path-expand dir lib))))
+    (let (files (append (files package) (files "static")))
+      (call-with-output-file (path-expand (files-list package name) lib) (cut write files <>))))
+
+  ;; It's built in a directory of its own, and then renamed
+  (def (build-module root package name text headers flags link roots only)
+    (let* ((parent (path-expand "c-import" root))
+           (work (begin (make-directories parent)
+                        (create-temporary-directory (path-expand ".build-" parent))))
+           (source (path-expand (string-append name ".ss") work))
+           (lib (path-expand "lib" work)))
+      (unwind-protect
+        (begin
+          (let* ((bindings (read-bindings text headers flags roots [gambit-header]))
+                 (bindings (if only (only-bindings bindings only) bindings))
+                 (missing (missing-names bindings headers flags [link ... "-lm"])))
+            (call-with-output-file [path: source char-encoding: 'UTF-8]
+              (cut write-binding-module <> package headers flags link bindings missing)))
+          (run-gxc source lib flags link)
+          (copy-file source (path-expand (string-append package "/" name ".ss") lib))
+          (write-link-options (path-expand "static" lib) flags link)
+          (write-files-list lib package name)
+          (install root package name lib (path-expand "old" work)))
+        (delete-file-or-directory work #t))))
+
+  ;; gxc -exe links with the options in the .ldd next to the static code of a module
+  (def (write-link-options static flags link)
+    (for-each
+      (lambda (file)
+        (when (equal? (path-extension file) ".scm")
+          (call-with-output-file (path-expand (string-append (path-strip-extension file) ".ldd") static)
+            (lambda (port)
+              (write (map shell-quote link) port)
+              (write (cc-options flags) port)))))
+      (directory-files static)))
+
+  ;; the headers aren't ours to warn about
+  (def (cc-options flags) (string-join (map shell-quote ["-w" flags ...]) " "))
+
+  ;; create-directory* is an error when another process makes one of them at the same moment. It's there the next time
+  (def (make-directories dir)
+    (let loop ((tries 20))
+      (with-catch
+       (lambda (e) (if (fx> tries 0) (loop (fx1- tries)) (raise e)))
+       (lambda () (create-directory* dir)))))
+
+  ;; Another process can have made the entry in the meantime. A complete one stays as it is, as somebody may be using it.
+  ;; An incomplete one is replaced as a whole: the loader compares the times of the files, so those of two builds don't mix.
+  (def (install root package name lib old)
+    (with-directory-lock (path-expand (string-append "c-import/.installing-" (path-strip-directory package)) root)
+      (cut complete? root package name)
+      (lambda ()
+        (unless (complete? root package name)
+          (let ((entry (path-expand package root))
+                (static (path-expand "static" root)))
+            (when (file-exists? entry) (rename-file entry old))
+            (make-directories static)
+            (for-each (lambda (file)
+                        (rename-file (path-expand file (path-expand "static" lib)) (path-expand file static)))
+                      (directory-files (path-expand "static" lib)))
+            (rename-file (path-expand package lib) entry))))))
+
+  ;; Only one process can make the directory. It has it for a few renames, and the others wait until then, or until `done?`.
+  ;; Nobody takes it from another process: how old it is doesn't say that its owner was stopped, and between looking at it and
+  ;; removing it, it can be the one of the next owner.
+  (def (with-directory-lock dir done? thunk)
+    (let loop ((tries 500))
+      (unless (done?)
+        (let (failure (with-catch identity (lambda () (create-directory dir) #f)))
+          (cond
+           ((not failure)
+            (unwind-protect (thunk) (with-catch void (lambda () (delete-directory dir)))))
+           ((fx> tries 0) (thread-sleep! .02) (loop (fx1- tries)))
+           ((file-exists? dir)
+            (error (string-append "C: the entry of this header in the cache is locked, by an import that was stopped or that still runs. Check that no build or program is importing it, then remove this directory: "
+                                  dir)))
+           (else (raise failure)))))))
+
+  (def (run-gxc source lib flags link)
+    (let* ((status #f)
+           (output
+            (run-process
+             ["env" (string-append "GERBIL_LOADPATH=" (string-join (map (cut path-expand <>) (load-path)) ":"))
+              (getenv "GERBIL_GXC" (path-expand "~~bin/gxc")) "-d" lib
+              "-cc-options" (cc-options flags)
+              (if (null? link) [] ["-ld-options" (string-join (map shell-quote link) " ")]) ...
+              source]
+             check-status: (lambda (exit-status _) (set! status exit-status))
+             stderr-redirection: #t)))
+      (unless (eqv? status 0)
+        (error (string-append "C: the bindings of the header don't compile: " output) source)))))
+
+;; It's compiled once into $GERBIL_PATH/lib/c-import/<hash>, where everything that it depends on is in the hash. So
+;; the REPL, gxi and gxc all have the same module, and it's an ordinary import for the forms around it.
+(defsyntax-for-import (c stx)
+  (import-header stx))

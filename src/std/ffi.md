@@ -10,7 +10,7 @@ There are three levels, and they work together in one module:
 
 | Use | For |
 | --- | --- |
-| [`(import (c "header.h"))`](../lang/c/import.md) | A C library with a header. Its functions, constants, variables and structs are there without writing bindings. |
+| [`(import (c "header.h"))`](C/import.md) | A C library with a header. Its functions, constants, variables and structs are there without writing bindings. |
 | [`:std/ffi/pointer`](ffi/pointer.md) | Bindings by hand that check their arguments, for strings, buffers, pointers and structs from any caller. |
 | `:std/ffi`, this module | C code of your own, and calls that have to be fast or that work on Gerbil's storage. The caller has checked the arguments. |
 

@@ -1,6 +1,6 @@
 ;;; -*- Gerbil -*-
 ;;; © Gerbil contributors
-;;; from the structs of ./parser to the code of a Gerbil module
+;;; from the structs of :std/C/parser to the code of a Gerbil module
 ;;;
 ;;; Names
 ;;;
@@ -26,7 +26,7 @@
         (only-in :gerbil/expander/ast make-AST)
         (only-in :std/list/list append-map)
         (only-in :std/text/parser/base location location-port location-line location-col)
-        ./parser
+        :std/C/parser
         ./types
         ./common)
 (export compile-module check-attributes at-location c-source-path)

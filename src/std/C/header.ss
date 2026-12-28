@@ -2,7 +2,7 @@
 ;;; © Gerbil contributors
 ;;; what a C header declares, as data
 ;;;
-;;; This runs the preprocessor of the C compiler and :c/parser, and has nothing to do with Gambit. The
+;;; This runs the preprocessor of the C compiler and :std/C/parser, and has nothing to do with Gambit. The
 ;;; Bindings can be for another way to call C too.
 (import :std/error
         (only-in :std/list/list append-map filter-map)

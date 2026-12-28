@@ -1,6 +1,6 @@
 ;;; -*- Gerbil -*-
 ;;; © Gerbil contributors
-;;; :c/parser unit-tests
+;;; :std/C/parser unit-tests
 (export c-expression-test
         c-token-test
         c-declaration-test
@@ -9,7 +9,7 @@
         c-error-test)
 (import :std/test
         :std/error
-        :c/parser
+        :std/C/parser
         (only-in :std/text/parser/base location-port location-line location-col))
 
 ;;; the tree as a list. A type without qualifiers has none here, and nodes don't have their locations

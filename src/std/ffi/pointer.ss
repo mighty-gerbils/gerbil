@@ -2,7 +2,7 @@
 ;;; © Gerbil contributors
 ;;; C functions, variables and values with checked arguments, and memory of C for their callers
 ;;;
-;;; (import (c "header.h")) of :c/import makes these forms from a header.
+;;; (import (c "header.h")) of :std/C/import makes these forms from a header.
 namespace: std/ffi
 
 (require ,(compilation-target? C))

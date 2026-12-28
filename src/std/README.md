@@ -67,7 +67,7 @@ explains the contracts in the module pages.
 | Test and inspect a running program | [Testing](test.md), [interactive development](interactive.md), [debugging](debug.md) |
 | Define methods and use interfaces | [Interfaces](interface.md), [instance syntax](instance.md) |
 | Extend syntax, locate source or load bindings dynamically | [Syntax parameters](stxparam.md), [infix syntax](six.md), [source locations](source.md), [dynamic bindings](dynamic.md) |
-| Call another language | [C](ffi.md), [C from a header](../lang/c/import.md), [C pointers and structs](ffi/pointer.md), [JavaScript](js.md) |
+| Call another language | [C](ffi.md), [C from a header](C/import.md), [C pointers and structs](ffi/pointer.md), [JavaScript](js.md) |
 | Retire a library | [Deprecation notices](deprecation.md) |
 
 For a tour through a working program, start with the

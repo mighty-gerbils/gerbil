@@ -25,7 +25,7 @@ void upper(char *s) { for (; *s; s++) *s = toupper(*s); }
 ```
 
 The first line is `#lang :c`. The rest goes through the preprocessor of the C compiler, `$CC` or `cc`, so that has to be there when
-the module is read. `__GERBIL__` is defined. The syntax is that of C23 with much of what GCC adds, read by `:c/parser`.
+the module is read. `__GERBIL__` is defined. The syntax is that of C23 with much of what GCC adds, read by [`:std/C/parser`](../std/C/parser.md).
 
 ## Modules
 
@@ -93,7 +93,7 @@ So the number that a pointer converts to isn't an address of the machine, but it
 ### Not the pointers of the FFI
 
 A pointer here is managed: Gerbil owns the memory, knows its size, and checks each access. The FFI, with
-[`:c/import`](c/import.md), has native ones: a foreign object with an address in the memory of the process. Its type is checked, but not
+[`:std/C/import`](../std/C/import.md), has native ones: a foreign object with an address in the memory of the process. Its type is checked, but not
 the size of what's there, or whether C has freed it. Some procedures have the same names in both, but the rules aren't the same:
 
 | | `#lang :c`, from `:c` | FFI |

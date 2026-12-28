@@ -42,15 +42,7 @@
     "javascript/builtins"
     "javascript"
     "javascript/repl"
-    ;; C: the parser, and (import (c "header.h"))
-    "c/parser/ast"
-    "c/parser/lexical"
-    "c/parser/syntax"
-    "c/parser/grammar"
-    "c/parser"
-    "c/unbound"
-    "c/header"
-    "c/ffi"
+    ;; (import (c "header.h")), from std
     "c/import"
     ;; #lang :c
     "c/types"

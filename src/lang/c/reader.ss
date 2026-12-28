@@ -6,7 +6,7 @@
 (import (only-in :gerbil/expander raise-syntax-error current-module-reader-path)
         :std/error
         :std/text/parsec
-        ./parser
+        :std/C/parser
         ./compiler)
 (export read-module-body preprocess c-imports)
 

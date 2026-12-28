@@ -1,10 +1,10 @@
-# :c/parser
+# :std/C/parser
 
-A parser for C23 with what GCC and Clang add to it, written with [`:std/text/parsec`](../../std/text/parsec.md). It
+A parser for C23 with what GCC and Clang add to it, written with [`:std/text/parsec`](../text/parsec.md). It
 reads what a C preprocessor makes, and returns structs.
 
 ```scheme
-(import :c/parser)
+(import :std/C/parser)
 ```
 
 ```scheme

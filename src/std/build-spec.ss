@@ -359,6 +359,19 @@
     "number/writer"
 
     "misc/process"
+
+    ;; C headers. Nothing that these import can import one itself
+    "C/parser/ast"
+    "C/parser/lexical"
+    "C/parser/syntax"
+    "C/parser/grammar"
+    "C/parser"
+    "C/unbound"
+    "C/hash"
+    "C/header"
+    "C/ffi"
+    "C/import"
+
     "misc/ports"
     "shell"
 

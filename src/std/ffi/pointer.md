@@ -4,7 +4,7 @@
 
 Bind functions, variables and values of C whose arguments are checked before the call. A string, bytes, or a pointer of the
 right type can be an argument, and one of another type is an error that names it. The module also has the members of a struct, and
-memory of C for their callers. [`:c/import`](../../lang/c/import.md) makes these forms from a header.
+memory of C for their callers. [`:std/C/import`](../C/import.md) makes these forms from a header.
 
 This checks what an argument is, not what C does with it. The caller still has to know, from the documentation of the C library:
 
