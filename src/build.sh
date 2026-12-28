@@ -226,9 +226,14 @@ build_gambit() {
   fi
 }
 
+# The compiler that configure chose for Gambit, unless make has another.
+c_compiler () {
+  echo "${CC:-$(gambuild-C C_COMPILER)}"
+}
+
 build_boot_gxi () {
   feedback_low "Compiling bootstrap gxi shim"
-  (cd gerbil && ${CC:-cc} -O2 -o boot-gxi boot-gxi.c)
+  (cd gerbil && $(c_compiler) -O2 -o boot-gxi boot-gxi.c)
 }
 
 finalize_stage0 () {
@@ -408,7 +413,7 @@ build_srfi() {
 build_tools () {
   feedback_low "Building gerbil tools"
   (cd tools && gxi ./build.ss) || die
-  ${CC:-cc} -std=c11 -O2 -Wall -Wextra tools/gxexec.c -o "${GERBIL_BUILD_PREFIX}/bin/gxexec.tmp" || die
+  $(c_compiler) -std=c11 -O2 -Wall -Wextra tools/gxexec.c -o "${GERBIL_BUILD_PREFIX}/bin/gxexec.tmp" || die
   mv -f "${GERBIL_BUILD_PREFIX}/bin/gxexec.tmp" "${GERBIL_BUILD_PREFIX}/bin/gxexec" || die
   link_tools
 }
