@@ -302,7 +302,8 @@
   (write!
    (lambda (self status headers body)
      (response-handler-act! self 'write! status.code)
-     (let* ((body-length (u8vector-length body))
+     ;; a 204 or 304 has no body: sent, it would be taken for the next answer
+     (let* ((body-length (if (memv status.code '(204 304)) 0 (u8vector-length body)))
             (encoded? (content-encoding? headers))
             (negotiate? (and (not encoded?) (fx> body-length compress-threshold)))
             (compress-method (and negotiate? (response-compress-method self))))

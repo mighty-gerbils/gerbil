@@ -47,6 +47,8 @@
      ((equal? path "/too-long")
       (using (out (response.relay! OK '() 2) : BufferedWriter)
         (write-text! out "abc")))
+     ((equal? path "/none")
+      (response.write! No-Content '() (string->utf8 "no body goes with this")))
      ((equal? path "/upload")
       ;; the body comes after the server's request deadline
       (response.timeouts! !NoTimeout !NoTimeout)
@@ -133,6 +135,15 @@
          (check (string-prefix? "HTTP/1.1 200" (read-head reader)) => #t)
          (check (read-n reader 5) => "hello")
          (check (reader.read-u8) ? eof-object?))))
+    (test-case "a body given with 204 isn't sent, and the connection goes on"
+      (with-relay-server
+       (lambda ((reader : BufferedReader) (writer : BufferedWriter))
+         (send! writer "GET /none HTTP/1.1\r\nHost: localhost\r\n\r\n")
+         (let (head (read-head reader))
+           (check (string-prefix? "HTTP/1.1 204" head) => #t)
+           (check (string-contains head "Content-Length") => #f))
+         (send! writer "GET /length HTTP/1.1\r\nHost: localhost\r\n\r\n")
+         (check (string-prefix? "HTTP/1.1 200" (read-head reader)) => #t))))
     (test-case "a body without a length goes in chunks"
       (with-relay-server
        (lambda ((reader : BufferedReader) (writer : BufferedWriter))
