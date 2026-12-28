@@ -1,6 +1,7 @@
 #!/usr/bin/env gxi
 ;; -*- Gerbil -*-
-(import :std/build-script)
+(import :std/build-config
+        :std/build-script)
 
 (include "build-spec.ss")
 

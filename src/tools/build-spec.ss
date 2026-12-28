@@ -1,18 +1,21 @@
 ;;; -*- Gerbil -*-
 ;;; The loadable tools and their static objects must cover the same modules.
 (def tool-modules
-  '("env"
+  `("env"
     "gxrun"
     "gxensemble/options"
     "gxensemble/common"
     "gxensemble/identity"
     "gxensemble/alias"
-    "gxensemble/agent"
-    "gxensemble/cap"
-    "gxensemble/addr"
-    "gxensemble/console"
-    "gxensemble/remote"
-    "gxensemble/server"
+    ;; the address book and the capabilities are SQLite databases
+    ,@(if config-enable-sqlite
+        '("gxensemble/agent"
+          "gxensemble/cap"
+          "gxensemble/addr"
+          "gxensemble/console"
+          "gxensemble/remote"
+          "gxensemble/server")
+        '())
     "gxensemble/dispatch"
     "gxensemble"
     "gxtest"
