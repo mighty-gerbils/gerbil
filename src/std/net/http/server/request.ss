@@ -322,14 +322,9 @@
              (write-header! self.ctx.writer
                             "Content-Encoding"
                             compress-method))
-           (begin
-             (write-header! self.ctx.writer
-                            "Content-Length"
-                            (number->string (u8vector-length body)))
-             (unless encoded?
-               (write-header! self.ctx.writer
-                              "Content-Encoding"
-                              "identity")))))
+           (write-header! self.ctx.writer
+                          "Content-Length"
+                          (number->string (u8vector-length body)))))
      (__write-headers! self.ctx.writer headers)
      (write-newline! self.ctx.writer)
      (when (and (not self.head?) (fx> body-length 0))
@@ -358,15 +353,11 @@
        (write-header! self.ctx.writer
                       "Transfer-Encoding"
                       "chunked")
-       (cond
-        (compress-method
+       ;; without a coding there's no such field: "identity" is only for Accept-Encoding (RFC 9110, 8.4)
+       (when compress-method
          (write-header! self.ctx.writer
                         "Content-Encoding"
                         compress-method))
-        ((not encoded?)
-         (write-header! self.ctx.writer
-                        "Content-Encoding"
-                        "identity")))
        (__write-headers! self.ctx.writer headers)
        (write-newline! self.ctx.writer)
        (self.ctx.writer.flush)
