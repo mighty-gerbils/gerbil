@@ -4,7 +4,8 @@
 (import :std/test
         :std/error
         :std/misc/ports
-        (only-in "./gxpkg/test-support" setup-packages! cleanup-packages! test-path)
+        :std/misc/process
+        (only-in "./gxpkg/test-support" setup-packages! cleanup-packages! test-path gxpkg-loadpath)
         ./gxpkg)
 (export gxpkg-test test-setup! test-cleanup!)
 
@@ -72,7 +73,7 @@
              " (lambda (port) (display \"" name "\" port)))"))))
       (def (check-order . args)
         (write-file-string (test-path "order") "")
-        (apply main "build" "-g" args)
+        (apply run-command "build" "-g" args)
         (check (read-file-string (test-path "order")) => "abc"))
       (package "a" [])
       (package "b" ["a"])
@@ -118,6 +119,31 @@
       (check (pkg-ref-choose "v1" "v2") => "v2")
       (check (pkg-ref-choose "v2" "v1") => "v2")
       (check (pkg-ref-choose "stable" "v2") => "stable"))
+    (test-case "an error is one line that says what failed"
+      (def (report . args)
+        (run-process ["env" (string-append "GERBIL_LOADPATH=" gxpkg-loadpath) "gxpkg" args ...] stderr-redirection: #t check-status: #f))
+      (def output (report "uninstall" "-g" "example.org/../.."))
+      (check (and (string-contains output "*** ERROR ") #t) => #t)
+      (check (and (string-contains output "example.org/../..") #t) => #t)
+      (check (string-contains output "backtrace") => #f)
+      ;; how a process ended
+      (def (report-of script)
+        (with-catch error-report (lambda () (run-process ["sh" "-c" script]) #f)))
+      (check (report-of "exit 0") => #f)
+      (check (report-of "exit 2") => "sh -c exit 2: exit status 2")
+      (check (report-of "kill -TERM $$") => "sh -c kill -TERM $$: killed by signal 15")
+      ;; and the build of a package
+      (def (build-with script)
+        (create-directory* (test-path "pkg/example.org/ends"))
+        (write-file-string (test-path "pkg/example.org/ends/gerbil.pkg") "(package: ends)")
+        (def build.ss (test-path "pkg/example.org/ends/build.ss"))
+        (write-file-string build.ss (string-append "#!/bin/sh\n" script "\n"))
+        (run-process ["chmod" "+x" build.ss] coprocess: void)
+        (with-catch error-report (lambda () (run-command "build" "-g" "example.org/ends") #f)))
+      (check (build-with "exit 2")
+             => "The package failed to build; see its output above: example.org/ends")
+      (check (build-with "kill -KILL $$")
+             => "The build of the package was killed: example.org/ends killed by signal 9"))
     (test-case "package names stay in the package root"
       (check (valid-pkg-name? "github.com/user/repo") => #t)
       (check (valid-pkg-name? "repo") => #t)

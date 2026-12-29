@@ -41,7 +41,7 @@
         ./gxpkg/store
         ./gxpkg/cache
         ./gxpkg/report)
-(export main
+(export main run-command error-report
         ;; script api
         pkg-root-dir
         pkg-install pkg-uninstall pkg-update
@@ -58,7 +58,48 @@
 ;; TODO: have a generic version command, and a DSL to describe the API
 ;; with all of both CLI, REPL, JSON-RPC and Gerbil actor variants.
 
+;; What fails here is a package, a repository or the network, so say what it is.
+;; A backtrace of gxpkg helps only if it is gxpkg itself that is wrong.
 (def (main . args)
+  (with-catch
+   (lambda (e)
+     (cond
+      ((error-report e)
+       => (lambda (report)
+            (force-output (current-output-port))
+            (displayln/err "*** ERROR " report)
+            (exit 1)))
+      (else (raise e))))
+   (cut apply run-command args)))
+
+;; A line about an error that a user can do something about, or #f.
+(def (error-report e)
+  (cond
+   ((process-error? e)
+    (match (error-irritants e)
+      ([path status settings . _]
+       (string-append (string-join (cons path (pgetq arguments: settings [])) " ")
+                      ": " (how-it-ended status)))
+      (else #f)))
+   ((and (Error? e) (not (ContractViolation? e)) (string? (error-message e)))
+    (call-with-output-string
+     (lambda (port)
+       (display (error-message e) port)
+       (for-each (lambda (irritant) (display " " port) (display irritant port))
+                 (error-irritants e)))))
+   (else #f)))
+
+;; Of the status that process-status returns, the low 7 bits are the signal.
+(def (killed-by status)
+  (let (signal (bitwise-and status 127))
+    (and (not (zero? signal)) signal)))
+
+(def (how-it-ended status)
+  (cond
+   ((killed-by status) => (lambda (signal) (string-append "killed by signal " (number->string signal))))
+   (else (string-append "exit status " (number->string (quotient status 256))))))
+
+(def (run-command . args)
   (def force-flag
     (flag 'force "-f" "--force"
       help: "force the action"))
@@ -817,16 +858,26 @@
          ;; Run the build script that is in this copy of the source.
          (def (run-build source home)
            (displayln "... build " pkg)
-           (run-process [(if (equal? home target)
-                           []
-                           ["env" "-u" "GERBIL_LOADPATH" (string-append "GERBIL_PATH=" home)]) ...
-                         (build-script-command
-                          (path-normalize* (path-expand (or (pgetq build: (pkg-plist pkg)) "build.ss")
-                                                        source))) ...
-                         "compile" build-options ...]
-                        directory: source
-                        coprocess: void
-                        stdout-redirection: #f))
+           (with-catch
+            (lambda (e)
+              (cond
+               ((not (process-error? e)) (raise e))
+               ;; as when there is no memory left, so there may be no output
+               ((killed-by (cadr (error-irritants e)))
+                (error "The build of the package was killed:" pkg
+                  (how-it-ended (cadr (error-irritants e)))))
+               (else (error "The package failed to build; see its output above:" pkg))))
+            (lambda ()
+              (run-process [(if (equal? home target)
+                              []
+                              ["env" "-u" "GERBIL_LOADPATH" (string-append "GERBIL_PATH=" home)]) ...
+                            (build-script-command
+                             (path-normalize* (path-expand (or (pgetq build: (pkg-plist pkg)) "build.ss")
+                                                           source))) ...
+                            "compile" build-options ...]
+                           directory: source
+                           coprocess: void
+                           stdout-redirection: #f))))
          (pkg-manifest! pkg)
          (if reuse?
            (case (build-with-cache! key: (and (build-cache?) (pkg-build-key pkg)) name: pkg

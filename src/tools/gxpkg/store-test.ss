@@ -17,7 +17,7 @@
       (def c1 (publish! "c" "c1" [] "v1"))
       (def project (test-path "store-project"))
       (def store (test-path "store/git/locked.test%2Fc.git"))
-      (def (deps . args) (apply main "deps" args))
+      (def (deps . args) (apply run-command "deps" args))
       (def (forget!) (rm! (installed "c")))
       (def (away! thunk)
         (rename-file (test-path "repos") (test-path "away"))
@@ -329,7 +329,7 @@
     (call-with-output-file [path: (path-expand "gerbil.pkg" project) create: 'maybe truncate: #t]
       (cut write ['package: 'project 'depend: (map (cut string-append "locked.test/" <>) depend)] <>))
     (parameterize ((current-directory project))
-      (proc (lambda args (apply main "deps" args))))))
+      (proc (lambda args (apply run-command "deps" args))))))
 
 ;; #f is no setting at all
 (def (with-store setting thunk)

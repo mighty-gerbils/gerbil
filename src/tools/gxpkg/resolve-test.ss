@@ -31,7 +31,7 @@
 
 (def (deps . args)
   (parameterize ((current-directory project))
-    (apply main "deps" args)))
+    (apply run-command "deps" args)))
 
 (def (fails? . args)
   (not (eq? (failure (lambda () (apply deps args))) 'ok)))
@@ -143,7 +143,7 @@
       (deps "install")
       (git (repository "d") "checkout" "-q" "dev")
       (def d2 (publish! "d" "d2" []))
-      (main "update" "-g" (dep "d"))
+      (run-command "update" "-g" (dep "d"))
       (check (installed-version "d") => "d2")
       (git (repository "d") "checkout" "-q" "main")
       (git (repository "d") "branch" "-q" "-D" "dev")

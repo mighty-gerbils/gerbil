@@ -28,7 +28,7 @@
 
 (def (run dir . args)
   (parameterize ((current-directory (at dir)))
-    (with-output-to-string (lambda () (apply main args)))))
+    (with-output-to-string (lambda () (apply run-command args)))))
 
 (def (value expr module)
   (run-process ["gxi" "-e" (string-append "(import " module ")") "-e" (string-append "(display " expr ")")]))

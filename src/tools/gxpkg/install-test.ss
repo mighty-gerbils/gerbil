@@ -24,7 +24,7 @@
           (cut write [package: 'project depend: deps] <>)))
       (def (deps . args)
         (write-file-string (test-path "built") "")
-        (apply main "deps" args)
+        (apply run-command "deps" args)
         (read-file-string (test-path "built")))
       (def (lock) (read-lock (path-expand "gerbil.lock" project) valid-pkg-name?))
       (def (forget!)

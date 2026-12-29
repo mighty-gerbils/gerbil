@@ -33,7 +33,7 @@
         (check (report (cut deps-why "left"))
                => (lines "PACKAGE           WANTED  IN USE"
                          "locked.test/left  any     not locked, not installed"))
-        (main "deps" "install")
+        (run-command "deps" "install")
         (def lock (read-file-string "gerbil.lock"))
         (def why-tool
           (lines "PACKAGE             WANTED  IN USE"
@@ -65,8 +65,8 @@
 
         ;; update chooses the commits that outdated showed, here that of an annotated tag
         (rename-file (test-path "repos/moved") (repository "gone"))
-        (main "deps" "add" "-i" "locked.test/tool@v1.10")
-        (main "deps" "update")
+        (run-command "deps" "add" "-i" "locked.test/tool@v1.10")
+        (run-command "deps" "update")
         (check (installed-version "left") => "2")
         (check (report deps-outdated) => "Up to date: 4, outdated: 0, not checked: 0\n")))
     (test-case "in a workspace, the paths start at its packages"
@@ -84,7 +84,7 @@
                   (write-file-string (path-expand (string-append dir "/build.ss") root) "(void)"))
                 ["server" "util"])
       (parameterize ((current-directory (path-expand "server" root)))
-        (main "deps" "install")
+        (run-command "deps" "install")
         (def output (with-output-to-string (cut deps-why "base")))
         (check (map (lambda (line) (car (string-split (string-append (string-trim line) " ") #\space)))
                     (string-split output #\newline))
