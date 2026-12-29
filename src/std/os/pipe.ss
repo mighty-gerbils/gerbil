@@ -26,14 +26,9 @@
          (odev #f))
     (with-catch
      (lambda (e)
-       (ignore-errors
-        (if idev
-          (device-close idev)
-          (__close-fd ifd)))
-       (ignore-errors
-        (if odev
-          (device-close odev)
-          (__close-fd ofd)))
+       ;; each holds the raw port as soon as it exists, which owns the fd
+       (ignore-errors (__close-device/fd idev ifd))
+       (ignore-errors (__close-device/fd odev ofd))
        (raise e))
      (lambda ()
        (cond-expand
@@ -46,21 +41,21 @@
        (case direction
          ((in)
           (fcntl-setfl! ifd O_NONBLOCK)
-          (let (raw (__open-raw-device 'pipe ifd DIRECTION-IN))
-            (set! idev (FileDevice raw ifd DIRECTION-IN "pipe")))
+          (set! idev (__open-raw-device 'pipe ifd DIRECTION-IN))
+          (set! idev (FileDevice idev ifd DIRECTION-IN "pipe"))
           (values idev ofd))
          ((out)
           (fcntl-setfl! ofd O_NONBLOCK)
-          (let (raw (__open-raw-device 'pipe ofd DIRECTION-OUT))
-            (set! odev (FileDevice raw ofd DIRECTION-OUT "pipe")))
+          (set! odev (__open-raw-device 'pipe ofd DIRECTION-OUT))
+          (set! odev (FileDevice odev ofd DIRECTION-OUT "pipe"))
           (values ifd odev))
          ((inout)
           (fcntl-setfl! ifd O_NONBLOCK)
           (fcntl-setfl! ofd O_NONBLOCK)
-          (let (raw (__open-raw-device 'pipe ifd DIRECTION-IN))
-            (set! idev (FileDevice raw ifd DIRECTION-IN "pipe")))
-          (let (raw (__open-raw-device 'pipe ofd DIRECTION-OUT))
-            (set! odev (FileDevice raw ofd DIRECTION-OUT "pipe")))
+          (set! idev (__open-raw-device 'pipe ifd DIRECTION-IN))
+          (set! idev (FileDevice idev ifd DIRECTION-IN "pipe"))
+          (set! odev (__open-raw-device 'pipe ofd DIRECTION-OUT))
+          (set! odev (FileDevice odev ofd DIRECTION-OUT "pipe"))
           (values idev odev))
          (else
           (values ifd ofd)))))))

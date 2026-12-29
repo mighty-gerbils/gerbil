@@ -186,6 +186,14 @@
   => :fixnum
   (do-syscall (__close fd)))
 
+;; close fd after a failed open through what owns it: its device, the raw
+;; port of a device not yet built, or else the number
+(def (__close-device/fd dev (fd :- :fixnum))
+  (cond
+   ((OSDevice? dev) (device-close dev))
+   (dev (close-port dev))
+   (else (__close-fd fd))))
+
 (cond-expand
   (,(compilation-target? C)
    (import :std/ffi)

@@ -29,6 +29,26 @@
             => "injected port failure")
      (finally (##global-var-set! global make-port)))))
 
+;; check that (close fd) leaves fd closed once: another pipe's input takes its
+;; number, and survives collection; that pipe is made while fd is open, so
+;; neither of its ends has the number
+(def (check-closed-once close)
+  (let*-values (((input output) (pipe 'none))
+                ((other-input other-output) (pipe 'none)))
+    (close input)
+    (dup2 other-input input) ; raises if it fails
+    (__close-fd other-input)
+    (__close-fd output)
+    (try
+     (##gc) (##gc)
+     (def buffer (make-u8vector 3 0))
+     (check (__write other-output #u8(1 2 3) 0 3) => 3)
+     (check (__read input buffer 0 3) => 3)
+     (check buffer => #u8(1 2 3))
+     (finally
+      (__close-fd input)
+      (__close-fd other-output)))))
+
 (def pipe-test
   (test-suite "test :std/os/pipe"
     (test-case "a failed raw device port leaves the open descriptor with the caller"
@@ -40,25 +60,14 @@
         (check (__close-fd input) => 0)
         (__close-fd output)))
     (test-case "a failed raw device port does not close a reused descriptor"
-      ;; the other pipe is made while both ends are open, so neither of its
-      ;; ends has the number of input
-      (let*-values (((input output) (pipe 'none))
-                    ((other-input other-output) (pipe 'none)))
-        (open-raw-device/failing-port input)
-        ;; the caller closes fd, and the other pipe's input takes its number
-        (__close-fd input)
-        (dup2 other-input input) ; raises if it fails
-        (__close-fd other-input)
-        (__close-fd output)
-        (try
-         (##gc) (##gc)
-         (def buffer (make-u8vector 3 0))
-         (check (__write other-output #u8(1 2 3) 0 3) => 3)
-         (check (__read input buffer 0 3) => 3)
-         (check buffer => #u8(1 2 3))
-         (finally
-          (__close-fd input)
-          (__close-fd other-output)))))
+      ;; the caller closes fd
+      (check-closed-once
+       (lambda (fd) (open-raw-device/failing-port fd) (__close-fd fd))))
+    (test-case "a failed device wrapper does not close a reused descriptor"
+      ;; a FileDevice can't be made to fail here, as it is built in place, so this
+      ;; is the cleanup of pipe, pty and signal-handler after its raw port is made
+      (check-closed-once
+       (lambda (fd) (__close-device/fd (__open-raw-device 'pipe fd DIRECTION-IN) fd))))
     (test-case "close-on-exec is configurable for both ends in every direction"
       (for-each
        (lambda (direction)

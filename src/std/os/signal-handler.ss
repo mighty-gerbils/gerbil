@@ -57,8 +57,9 @@
                 (write-fd (ffi-signal-pipe-write-fd pipe))
                 (device #f))
            (try
-            (let (raw (__open-raw-device 'signal-handler read-fd DIRECTION-IN))
-              (set! device (OSDevice raw read-fd DIRECTION-IN)))
+            ;; device holds the raw port as soon as it exists, which owns read-fd
+            (set! device (__open-raw-device 'signal-handler read-fd DIRECTION-IN))
+            (set! device (OSDevice device read-fd DIRECTION-IN))
             (ffi-set-signal-write-fd! write-fd)
             (set! self.handlers (make-vector SIGMAX #f))
             (set! self.actions (make-vector SIGMAX #f))
@@ -73,9 +74,7 @@
             (spawn/name 'signal-handler signal-handler-wait self)
             (catch (e)
               (ffi-set-signal-write-fd! -1)
-              (if device
-                (with-catch void (cut device-close (:- device OSDevice)))
-                (with-catch void (cut __close-fd read-fd)))
+              (with-catch void (cut __close-device/fd device read-fd))
               (with-catch void (cut __close-fd write-fd))
               (raise e)))))))
 

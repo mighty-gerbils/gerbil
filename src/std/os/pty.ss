@@ -31,17 +31,18 @@
     (unwind-protect!
       (begin
         (fcntl-setfl! (__pty-master fds) O_NONBLOCK)
-        (let* ((m (FileDevice (__open-raw-device 'pty (__pty-master fds) DIRECTION-INOUT)
-                              (__pty-master fds) DIRECTION-INOUT "pty-master"))
+        ;; each holds its raw port as soon as it exists, which owns the fd
+        (set! master (__open-raw-device 'pty (__pty-master fds) DIRECTION-INOUT))
+        (let* ((m (FileDevice master (__pty-master fds) DIRECTION-INOUT "pty-master"))
                (_ (set! master m))
-               (s (FileDevice (__open-raw-device 'pty (__pty-slave fds) DIRECTION-INOUT)
-                              (__pty-slave fds) DIRECTION-INOUT "pty-slave")))
+               (_ (set! slave (__open-raw-device 'pty (__pty-slave fds) DIRECTION-INOUT)))
+               (s (FileDevice slave (__pty-slave fds) DIRECTION-INOUT "pty-slave")))
           (set! slave s)
           (set! owned? #t)
           (values m s)))
       (unless owned?
-        (if master (device-close master) (__close-fd (__pty-master fds)))
-        (if slave (device-close slave) (__close-fd (__pty-slave fds)))))))
+        (__close-device/fd master (__pty-master fds))
+        (__close-device/fd slave (__pty-slave fds))))))
 
 (def (terminal-size (fd : :fixnum))
   => (Values :fixnum :fixnum)
