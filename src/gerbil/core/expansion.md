@@ -71,7 +71,10 @@ invalidate reasoning about which paths return.
 3. `with-interface-method-signature` records the call signature.
    `with-interface-checked-method-signature` also identifies the
    unchecked target. `with-interface-unchecked-method-signature`
-   describes the implementation reached after the input checks.
+   describes the implementation reached after the input checks. An
+   extension method's body appears only in its unchecked entry, which
+   enforces the result contract. The checked entry checks the inputs
+   and calls it.
 4. `interface-dispatch-method` unpacks the wrapper and invokes the
    resolved operation with the underlying object as receiver. A direct
    unchecked call can expand this dispatch in place.

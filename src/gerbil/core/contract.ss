@@ -4547,7 +4547,7 @@ package: gerbil/core
                      (define-values (checked-method)
                        (lambda (self in ...)
                          (with-interface-checked-method-signature self (Interface signature return unchecked-method)
-                           body ...))
+                           (unchecked-method self out ...)))
                        macro: checked-macro type: checked-decl
                        extension: (register-interface-extension!
                                     (quote-syntax Interface) 'method (quote-syntax checked-method))
@@ -4569,7 +4569,7 @@ package: gerbil/core
                        (define-values (checked-method)
                          (lambda (self in ... . tail)
                            (with-interface-checked-method-signature self (Interface signature return unchecked-method)
-                             body ...))
+                             (apply unchecked-method self out ... tail-out)))
                          macro: checked-macro type: checked-decl
                          extension: (register-interface-extension!
                                       (quote-syntax Interface) 'method (quote-syntax checked-method))
@@ -4673,9 +4673,13 @@ package: gerbil/core
                  (using contract (with-formal-bindings args #f body ...))
                  return)))))))
 
+  ;; The checked entry checks its inputs and calls the unchecked entry, which
+  ;; runs the body once and enforces the result contract there.
+  (defrule (checked-entry-result expr return) expr)
+
   (defrule (with-interface-checked-method-signature self (Interface signature return unchecked-method)
              body ...)
-    (with-interface-method-signature self (Interface signature return unchecked-method) return-contract body ...))
+    (with-interface-method-signature self (Interface signature return unchecked-method) checked-entry-result body ...))
 
   (defrule (with-interface-unchecked-method-signature self (Interface signature return)
              body ...)
