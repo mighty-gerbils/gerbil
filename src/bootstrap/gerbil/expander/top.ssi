@@ -288,6 +288,9 @@ namespace: gx
                             gx#core-bind-alias!
                             type:
                             (%#ref gerbil/expander/top~0~types#core-bind-alias!))))
+         (%#define-runtime hidden-binding-counts gx#hidden-binding-counts)
+         (%#define-runtime hidden-binding-id gx#hidden-binding-id)
+         (%#define-runtime generated-name-hint gx#generated-name-hint)
          (%#begin (%#define-runtime make-binding-id__% gx#make-binding-id__%)
                   (%#begin (%#define-runtime
                             make-binding-id__0

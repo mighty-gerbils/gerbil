@@ -670,6 +670,7 @@ namespace: gx
                             gx#core-context-prelude
                             type:
                             (%#ref gerbil/expander/module~0~types#core-context-prelude))))
+         (%#define-runtime make-import-visitor gx#make-import-visitor)
          (%#define-runtime fold-runtime-imports gx#fold-runtime-imports)
          (%#define-runtime
           core-runtime-module-deps
@@ -684,6 +685,9 @@ namespace: gx
          (%#define-runtime
           core-runtime-module-dependency?
           gx#core-runtime-module-dependency?)
+         (%#define-runtime
+          __module-prelude-registry
+          gx#__module-prelude-registry)
          (%#define-runtime
           core-module->prelude-context
           gx#core-module->prelude-context)
@@ -806,9 +810,70 @@ namespace: gx
                             (%#ref gerbil/expander/module~0~types#core-module-export->import))))
          (%#define-runtime core-expand-module% gx#core-expand-module%)
          (%#define-runtime
-          core-expand-module-begin
-          gx#core-expand-module-begin)
-         (%#define-runtime core-expand-module-body gx#core-expand-module-body)
+          module-input-files-table
+          gx#module-input-files-table)
+         (%#define-runtime core-add-input-file! gx#core-add-input-file!)
+         (%#define-runtime input-file-time gx#input-file-time)
+         (%#define-runtime module-input-files gx#module-input-files)
+         (%#define-runtime expanded-export::t gx#expanded-export::t)
+         (%#define-runtime
+          expanded-export?
+          gx#expanded-export?
+          type:
+          (%#ref gerbil/expander/module~0~types#expanded-export?))
+         (%#define-runtime
+          make-expanded-export
+          gx#make-expanded-export
+          constructor-result:
+          (%#call (%#ref gerbil/core/mop~MOP-2#declaration-type-value)
+                  (%#quote-syntax expanded-export)))
+         (%#define-runtime
+          expanded-export-e
+          gx#expanded-export-e
+          type:
+          (%#ref gerbil/expander/module~0~types#expanded-export-e))
+         (%#define-runtime
+          expanded-export-e-set!
+          gx#expanded-export-e-set!
+          type:
+          (%#ref gerbil/expander/module~0~types#expanded-export-e-set!))
+         (%#define-runtime
+          &expanded-export-e
+          gx#&expanded-export-e
+          type:
+          (%#ref gerbil/expander/module~0~types#&expanded-export-e))
+         (%#define-runtime
+          &expanded-export-e-set!
+          gx#&expanded-export-e-set!
+          type:
+          (%#ref gerbil/expander/module~0~types#&expanded-export-e-set!))
+         (%#define-syntax expanded-export |gx[:0:]#expanded-export|)
+         (%#define-runtime
+          core-finish-module-body!
+          gx#core-finish-module-body!)
+         (%#define-runtime core-finish-imports! gx#core-finish-imports!)
+         (%#begin (%#define-runtime
+                   core-expand-module-begin__%
+                   gx#core-expand-module-begin__%)
+                  (%#begin (%#define-runtime
+                            core-expand-module-begin__0
+                            gx#core-expand-module-begin__0)
+                           (%#define-runtime
+                            core-expand-module-begin
+                            gx#core-expand-module-begin
+                            type:
+                            (%#ref gerbil/expander/module~0~types#core-expand-module-begin))))
+         (%#begin (%#define-runtime
+                   core-expand-module-body__%
+                   gx#core-expand-module-body__%)
+                  (%#begin (%#define-runtime
+                            core-expand-module-body__0
+                            gx#core-expand-module-body__0)
+                           (%#define-runtime
+                            core-expand-module-body
+                            gx#core-expand-module-body
+                            type:
+                            (%#ref gerbil/expander/module~0~types#core-expand-module-body))))
          (%#define-runtime
           core-expand-import/export
           gx#core-expand-import/export)
@@ -861,6 +926,12 @@ namespace: gx
                             gx#core-bind-feature!
                             type:
                             (%#ref gerbil/expander/module~0~types#core-bind-feature!))))
+         (%#define-runtime phase-quotes gx#phase-quotes)
+         (%#define-runtime
+          phase-value
+          gx#phase-value
+          type:
+          (%#ref gerbil/expander/module~0~types#phase-value))
          (%#begin-syntax
           (%#call (%#ref load-module)
                   (%#quote "gerbil/expander/module~0~types"))))

@@ -33,6 +33,9 @@ namespace: gx
           current-expander-compiling?
           gx#current-expander-compiling?)
          (%#define-runtime
+          current-expander-postpone-bodies?
+          gx#current-expander-postpone-bodies?)
+         (%#define-runtime
           current-compilation-target
           gx#current-compilation-target)
          (%#define-runtime
@@ -3199,6 +3202,7 @@ namespace: gx
                             gx#core-resolve-identifier
                             type:
                             (%#ref gerbil/expander/core~0~types#core-resolve-identifier))))
+         (%#define-runtime core-resolve-binding-in gx#core-resolve-binding-in)
          (%#define-runtime core-resolve-binding gx#core-resolve-binding)
          (%#begin (%#define-runtime core-bind!__% gx#core-bind!__%)
                   (%#begin (%#define-runtime core-bind!__0 gx#core-bind!__0)
@@ -3221,6 +3225,11 @@ namespace: gx
                   (%#quote #f)
                   (%#quote #f)
                   (%#quote #f)))
+         (%#define-runtime
+          core-context-shift-alloc
+          gx#core-context-shift-alloc)
+         (%#define-runtime core-context-shift-up gx#core-context-shift-up)
+         (%#define-runtime core-context-shift-down gx#core-context-shift-down)
          (%#define-runtime core-context-shift gx#core-context-shift)
          (%#define-runtime core-context-get gx#core-context-get)
          (%#define-runtime core-context-put! gx#core-context-put!)

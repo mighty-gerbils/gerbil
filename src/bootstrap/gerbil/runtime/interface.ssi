@@ -251,7 +251,7 @@ namespace: #f
           type:
           (%#call (%#ref gerbil/core/mop~MOP-2#declaration-type-value)
                   (%#let-values
-                   (((_g208640_)
+                   (((_g208838_)
                      (%#call (%#ref ##structure)
                              (%#ref gx#syntax-quote::t)
                              (%#quote :fixnum)
@@ -261,7 +261,7 @@ namespace: #f
                                                MOP-system-classes)))
                              (%#quote ())
                              (%#quote #f))))
-                   (%#ref _g208640_))))
+                   (%#ref _g208838_))))
          (%#define-runtime
           __next-interface-index-lock
           __next-interface-index-lock)

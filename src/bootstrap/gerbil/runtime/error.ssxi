@@ -65,6 +65,7 @@
 (declare-type __raise-contract-violation-error__% (@lambda 5 #f signature: (return: (abort) effect: #f arguments: #f unchecked: #f origin: gerbil/runtime/error)) 5)
 (declare-type __raise-contract-violation-error__@ (@kw-lambda-dispatch (context: contract: value:) __raise-contract-violation-error__%))
 (declare-type __raise-contract-violation-error (@kw-lambda (context: value: contract:) __raise-contract-violation-error__@))
+(declare-type __raise-contract-violation-impl (@lambda 3 #f signature: (return: (abort) effect: #f arguments: #f unchecked: #f origin: gerbil/runtime/error)) 3)
 (declare-type contract-violation-error? (@predicate ContractViolation::t))
 (declare-type __with-exception-handler (@type (forall 2 (fn (2 ((fn (1 (t::t) #f () #f (parameter 0 0))) (fn (0 () #f () #f (parameter 0 1)))) #f () #f (union (parameter 0 0) (parameter 0 1)))))) 2)
 (declare-higher-order-summary __with-exception-handler (escapes: (0 1)))

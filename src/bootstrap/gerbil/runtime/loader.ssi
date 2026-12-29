@@ -23,7 +23,7 @@ namespace: #f
           inferred-type:
           (%#call (%#ref gerbil/core/mop~MOP-2#declaration-type-value)
                   (%#let-values
-                   (((_g231648_)
+                   (((_g231876_)
                      (%#call (%#ref ##structure)
                              (%#ref gx#syntax-quote::t)
                              (%#quote HashTable)
@@ -32,7 +32,7 @@ namespace: #f
                                      (%#quote :gerbil/runtime/hash))
                              (%#quote ())
                              (%#quote #f))))
-                   (%#ref _g231648_))))
+                   (%#ref _g231876_))))
          (%#define-runtime __load-mx __load-mx)
          (%#define-runtime __load-cv __load-cv)
          (%#define-runtime
@@ -48,7 +48,7 @@ namespace: #f
           inferred-type:
           (%#call (%#ref gerbil/core/mop~MOP-2#declaration-type-value)
                   (%#let-values
-                   (((_g231649_)
+                   (((_g231877_)
                      (%#call (%#ref ##structure)
                              (%#ref gx#syntax-quote::t)
                              (%#quote HashTable)
@@ -57,7 +57,7 @@ namespace: #f
                                      (%#quote :gerbil/runtime/hash))
                              (%#quote ())
                              (%#quote #f))))
-                   (%#ref _g231649_))))
+                   (%#ref _g231877_))))
          (%#define-runtime
           __load-order-next
           __load-order-next
@@ -66,7 +66,7 @@ namespace: #f
           type:
           (%#call (%#ref gerbil/core/mop~MOP-2#declaration-type-value)
                   (%#let-values
-                   (((_g231650_)
+                   (((_g231878_)
                      (%#call (%#ref ##structure)
                              (%#ref gx#syntax-quote::t)
                              (%#quote :integer)
@@ -76,7 +76,7 @@ namespace: #f
                                                MOP-system-classes)))
                              (%#quote ())
                              (%#quote #f))))
-                   (%#ref _g231650_))))
+                   (%#ref _g231878_))))
          (%#define-runtime
           __fetch-library-module
           __fetch-library-module

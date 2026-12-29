@@ -1,93 +1,94 @@
 (declare (block) (standard-bindings) (extended-bindings))
 (begin
   (define raise-contract-violation-error
-    (let ((_%val179569%_ error))
-      (if (procedure? _%val179569%_)
-          _%val179569%_
+    (let ((_%val179758%_ error))
+      (if (procedure? _%val179758%_)
+          _%val179758%_
           (begin
             (let ()
               (declare (not safe))
-              (raise-contract-violation-error
-               '"contract violation"
-               'context:
+              (__raise-contract-violation
                '"\"gerbil/runtime/util.ss\"@13.37-13.42"
-               'contract:
                '(procedure? val)
-               'value:
-               _%val179569%_))
+               _%val179758%_))
             '#!void))))
   (set! raise-contract-violation-error
-        (let ((_%val179566%_ raise-contract-violation-error)) _%val179566%_))
+        (let ((_%val179755%_ raise-contract-violation-error)) _%val179755%_))
+  (define __raise-contract-violation
+    (let ((_%val179752%_
+           (lambda (_%ctx179748%_ _%contract-expr179749%_ _%value179750%_)
+             (error '"contract violation"
+                    'context:
+                    _%ctx179748%_
+                    'contract:
+                    _%contract-expr179749%_
+                    'value:
+                    _%value179750%_))))
+      _%val179752%_))
+  (set! __raise-contract-violation
+        (let ((_%val179745%_ __raise-contract-violation)) _%val179745%_))
   (define displayln
-    (lambda _%args179563%_
-      (let () (for-each display _%args179563%_) (newline))))
-  (define display* (lambda _%args179560%_ (for-each display _%args179560%_)))
+    (lambda _%args179742%_
+      (let () (for-each display _%args179742%_) (newline))))
+  (define display* (lambda _%args179739%_ (for-each display _%args179739%_)))
   (define __file-newer?
-    (lambda (_%file1179467%_ _%file2179468%_)
-      (let* ((_%file1179477%_ _%file1179467%_)
-             (_%file2179482%_ _%file2179468%_))
-        (letrec ((_%__modification-time179495%_
-                  (lambda (_%file179539%_)
-                    (let ((_%file179548%_ _%file179539%_))
+    (lambda (_%file1179646%_ _%file2179647%_)
+      (let* ((_%file1179656%_ _%file1179646%_)
+             (_%file2179661%_ _%file2179647%_))
+        (letrec ((_%__modification-time179674%_
+                  (lambda (_%file179718%_)
+                    (let ((_%file179727%_ _%file179718%_))
                       (##time->seconds
                        (##file-info-last-modification-time
-                        (##file-info _%file179548%_ '#t))))))
-                 (_%modification-time179496%_
-                  (lambda (_%file179518%_)
-                    (let ((_%file179527%_ _%file179518%_))
+                        (##file-info _%file179727%_ '#t))))))
+                 (_%modification-time179675%_
+                  (lambda (_%file179697%_)
+                    (let ((_%file179706%_ _%file179697%_))
                       (declare (not safe))
-                      (_%__modification-time179495%_ _%file179527%_)))))
-          (##fl> (let* ((_%file179498%_ _%file1179477%_)
-                        (_%file179502%_ _%file179498%_))
+                      (_%__modification-time179674%_ _%file179706%_)))))
+          (##fl> (let* ((_%file179677%_ _%file1179656%_)
+                        (_%file179681%_ _%file179677%_))
                    (declare (not safe))
-                   (_%__modification-time179495%_ _%file179502%_))
-                 (let* ((_%file179508%_ _%file2179482%_)
-                        (_%file179512%_ _%file179508%_))
+                   (_%__modification-time179674%_ _%file179681%_))
+                 (let* ((_%file179687%_ _%file2179661%_)
+                        (_%file179691%_ _%file179687%_))
                    (declare (not safe))
-                   (_%__modification-time179495%_ _%file179512%_)))))))
+                   (_%__modification-time179674%_ _%file179691%_)))))))
   (define file-newer?
-    (lambda (_%file1179436%_ _%file2179437%_)
-      (let* ((_%file1179449%_
-              (let ((_%val179446%_ _%file1179436%_))
-                (if (string? _%val179446%_)
-                    _%val179446%_
+    (lambda (_%file1179615%_ _%file2179616%_)
+      (let* ((_%file1179628%_
+              (let ((_%val179625%_ _%file1179615%_))
+                (if (string? _%val179625%_)
+                    _%val179625%_
                     (begin
                       (let ()
                         (declare (not safe))
-                        (raise-contract-violation-error
-                         '"contract violation"
-                         'context:
-                         '"\"gerbil/runtime/util.ss\"@75.20-75.25"
-                         'contract:
+                        (__raise-contract-violation
+                         '"\"gerbil/runtime/util.ss\"@81.20-81.25"
                          '(string? val)
-                         'value:
-                         _%val179446%_))
+                         _%val179625%_))
                       '#!void))))
-             (_%file2179457%_
-              (let ((_%val179454%_ _%file2179437%_))
-                (if (string? _%val179454%_)
-                    _%val179454%_
+             (_%file2179636%_
+              (let ((_%val179633%_ _%file2179616%_))
+                (if (string? _%val179633%_)
+                    _%val179633%_
                     (begin
                       (let ()
                         (declare (not safe))
-                        (raise-contract-violation-error
-                         '"contract violation"
-                         'context:
-                         '"\"gerbil/runtime/util.ss\"@76.20-76.25"
-                         'contract:
+                        (__raise-contract-violation
+                         '"\"gerbil/runtime/util.ss\"@82.20-82.25"
                          '(string? val)
-                         'value:
-                         _%val179454%_))
+                         _%val179633%_))
                       '#!void)))))
-        (__file-newer? _%file1179449%_ _%file2179457%_))))
+        (__file-newer? _%file1179628%_ _%file2179636%_))))
   (define __create-directory*__%
-    (lambda (_%dir179222%_ _%perms179223%_)
-      (let* ((_%dir179232%_ _%dir179222%_) (_%perms179237%_ _%perms179223%_))
-        (letrec ((_%__create1179250%_
-                  (lambda (_%path179402%_)
-                    (let ((_%path179411%_ _%path179402%_))
-                      (if (##file-exists? _%path179411%_)
-                          (if (eq? (file-type _%path179411%_) 'directory)
+    (lambda (_%dir179399%_ _%perms179400%_)
+      (let* ((_%dir179409%_ _%dir179399%_) (_%perms179414%_ _%perms179400%_))
+        (letrec ((_%__create1179427%_
+                  (lambda (_%path179579%_)
+                    (let ((_%path179588%_ _%path179579%_))
+                      (if (##file-exists? _%path179588%_)
+                          (if (eq? (file-type _%path179588%_) 'directory)
                               '#!void
                               (begin
                                 (let ()
@@ -95,3612 +96,3245 @@
                                   (raise-contract-violation-error
                                    '"Path component is not a directory"
                                    'value:
-                                   _%path179411%_))
+                                   _%path179588%_))
                                 '#!void))
-                          (if _%perms179237%_
-                              (create-directory
-                               (cons 'path:
-                                     (cons _%path179411%_
-                                           (cons 'permissions:
-                                                 (cons _%perms179237%_ '())))))
-                              (create-directory _%path179411%_))))))
-                 (_%create1179251%_
-                  (lambda (_%path179381%_)
-                    (let ((_%path179390%_ _%path179381%_))
+                          (with-exception-catcher
+                           (lambda (_%exn179602%_)
+                             (if (and (##file-exists? _%path179588%_)
+                                      (eq? (file-type _%path179588%_)
+                                           'directory))
+                                 '#!void
+                                 (raise _%exn179602%_)))
+                           (lambda ()
+                             (create-directory
+                              (if _%perms179414%_
+                                  (cons 'path:
+                                        (cons _%path179588%_
+                                              (cons 'permissions:
+                                                    (cons _%perms179414%_
+                                                          '()))))
+                                  _%path179588%_))))))))
+                 (_%create1179428%_
+                  (lambda (_%path179558%_)
+                    (let ((_%path179567%_ _%path179558%_))
                       (declare (not safe))
-                      (_%__create1179250%_ _%path179390%_)))))
-          (if (##file-exists? _%dir179232%_)
+                      (_%__create1179427%_ _%path179567%_)))))
+          (if (##file-exists? _%dir179409%_)
               '#!void
-              (let _%lp179253%_ ((_%start179255%_ '0))
-                (let* ((_%start179265%_ _%start179255%_)
-                       (_%$e179333%_
-                        (let* ((_%str179277%_ _%dir179232%_)
-                               (_%criterion179280%_ '#\/)
-                               (_%start179283%_ _%start179265%_)
-                               (_%end179286%_ '#f)
-                               (_%str179293%_
-                                (let ((_%val179290%_ _%str179277%_))
-                                  _%val179290%_)))
-                          (if (let ((_%$e179305%_ '#t))
-                                (and _%$e179305%_ _%$e179305%_))
-                              (let ((_%criterion179309%_ _%criterion179280%_))
-                                (if (fx>=0? _%start179283%_)
-                                    (let ((_%start179314%_ _%start179283%_))
-                                      (if (let ((_%$e179321%_ '#t))
-                                            (and _%$e179321%_ _%$e179321%_))
-                                          (let ((_%end179328%_ _%end179286%_))
+              (let _%lp179430%_ ((_%start179432%_ '0))
+                (let* ((_%start179442%_ _%start179432%_)
+                       (_%$e179510%_
+                        (let* ((_%str179454%_ _%dir179409%_)
+                               (_%criterion179457%_ '#\/)
+                               (_%start179460%_ _%start179442%_)
+                               (_%end179463%_ '#f)
+                               (_%str179470%_
+                                (let ((_%val179467%_ _%str179454%_))
+                                  _%val179467%_)))
+                          (if (let ((_%$e179482%_ '#t))
+                                (and _%$e179482%_ _%$e179482%_))
+                              (let ((_%criterion179486%_ _%criterion179457%_))
+                                (if (fx>=0? _%start179460%_)
+                                    (let ((_%start179491%_ _%start179460%_))
+                                      (if (let ((_%$e179498%_ '#t))
+                                            (and _%$e179498%_ _%$e179498%_))
+                                          (let ((_%end179505%_ _%end179463%_))
                                             (__string-index__%
-                                             _%str179293%_
-                                             _%criterion179309%_
-                                             _%start179314%_
-                                             _%end179328%_))
+                                             _%str179470%_
+                                             _%criterion179486%_
+                                             _%start179491%_
+                                             _%end179505%_))
                                           (begin
                                             (let ()
                                               (declare (not safe))
-                                              (raise-contract-violation-error
-                                               '"contract violation"
-                                               'context:
+                                              (__raise-contract-violation
                                                'gerbil/runtime/util
-                                               'contract:
                                                '(maybe (in-range-inclusive?
                                                         #f
                                                         (string-length str)))
-                                               'value:
-                                               _%end179286%_))
+                                               _%end179463%_))
                                             '#!void)))
                                     (begin
                                       (let ()
                                         (declare (not safe))
-                                        (raise-contract-violation-error
-                                         '"contract violation"
-                                         'context:
+                                        (__raise-contract-violation
                                          'gerbil/runtime/util
-                                         'contract:
                                          'fx>=0?
-                                         'value:
-                                         _%start179283%_))
+                                         _%start179460%_))
                                       '#!void)))
                               (begin
                                 (let ()
                                   (declare (not safe))
-                                  (raise-contract-violation-error
-                                   '"contract violation"
-                                   'context:
+                                  (__raise-contract-violation
                                    'gerbil/runtime/util
-                                   'contract:
                                    '(? (or char? procedure?))
-                                   'value:
-                                   _%criterion179280%_))
+                                   _%criterion179457%_))
                                 '#!void)))))
-                  (if _%$e179333%_
-                      (let ((_%x179346%_ _%$e179333%_))
-                        (if (##fx> _%x179346%_ '0)
-                            (let* ((_%path179358%_
-                                    (substring _%dir179232%_ '0 _%x179346%_))
-                                   (_%path179362%_ _%path179358%_))
+                  (if _%$e179510%_
+                      (let ((_%x179523%_ _%$e179510%_))
+                        (if (##fx> _%x179523%_ '0)
+                            (let* ((_%path179535%_
+                                    (substring _%dir179409%_ '0 _%x179523%_))
+                                   (_%path179539%_ _%path179535%_))
                               (declare (not safe))
-                              (_%__create1179250%_ _%path179362%_))
+                              (_%__create1179427%_ _%path179539%_))
                             '#!void)
-                        (let ((__tmp183254 (##fx+ _%x179346%_ '1)))
+                        (let ((__tmp183443 (##fx+ _%x179523%_ '1)))
                           (declare (not safe))
-                          (_%lp179253%_ __tmp183254)))
-                      (let* ((_%path179370%_ _%dir179232%_)
-                             (_%path179374%_ _%path179370%_))
+                          (_%lp179430%_ __tmp183443)))
+                      (let* ((_%path179547%_ _%dir179409%_)
+                             (_%path179551%_ _%path179547%_))
                         (declare (not safe))
-                        (_%__create1179250%_ _%path179374%_))))))
+                        (_%__create1179427%_ _%path179551%_))))))
           '#!void))))
   (define __create-directory*__0
-    (lambda (_%dir179429%_)
-      (let ((_%perms179431%_ '493))
-        (__create-directory*__% _%dir179429%_ _%perms179431%_))))
+    (lambda (_%dir179608%_)
+      (let ((_%perms179610%_ '493))
+        (__create-directory*__% _%dir179608%_ _%perms179610%_))))
   (define __create-directory*
-    (lambda (_g183255_ #!optional (_g183256_ '#!missing-argument))
-      (cond ((##eq? _g183256_ '#!missing-argument)
-             (__create-directory*__0 _g183255_))
-            (else (__create-directory*__% _g183255_ _g183256_)))))
+    (lambda (_g183444_ #!optional (_g183445_ '#!missing-argument))
+      (cond ((##eq? _g183445_ '#!missing-argument)
+             (__create-directory*__0 _g183444_))
+            (else (__create-directory*__% _g183444_ _g183445_)))))
   (define create-directory*__%
-    (lambda (_%dir179180%_ _%perms179181%_)
-      (let* ((_%dir179193%_
-              (let ((_%val179190%_ _%dir179180%_))
-                (if (string? _%val179190%_)
-                    _%val179190%_
+    (lambda (_%dir179357%_ _%perms179358%_)
+      (let* ((_%dir179370%_
+              (let ((_%val179367%_ _%dir179357%_))
+                (if (string? _%val179367%_)
+                    _%val179367%_
                     (begin
                       (let ()
                         (declare (not safe))
-                        (raise-contract-violation-error
-                         '"contract violation"
-                         'context:
-                         '"\"gerbil/runtime/util.ss\"@86.26-86.29"
-                         'contract:
+                        (__raise-contract-violation
+                         '"\"gerbil/runtime/util.ss\"@92.26-92.29"
                          '(string? val)
-                         'value:
-                         _%val179190%_))
+                         _%val179367%_))
                       '#!void))))
-             (_%perms179201%_
-              (let ((_%val179198%_ _%perms179181%_))
-                (if (fixnum? _%val179198%_)
-                    _%val179198%_
+             (_%perms179378%_
+              (let ((_%val179375%_ _%perms179358%_))
+                (if (fixnum? _%val179375%_)
+                    _%val179375%_
                     (begin
                       (let ()
                         (declare (not safe))
-                        (raise-contract-violation-error
-                         '"contract violation"
-                         'context:
-                         '"\"gerbil/runtime/util.ss\"@87.26-87.31"
-                         'contract:
+                        (__raise-contract-violation
+                         '"\"gerbil/runtime/util.ss\"@93.26-93.31"
                          '(fixnum? val)
-                         'value:
-                         _%val179198%_))
+                         _%val179375%_))
                       '#!void)))))
-        (__create-directory*__% _%dir179193%_ _%perms179201%_))))
+        (__create-directory*__% _%dir179370%_ _%perms179378%_))))
   (define create-directory*__0
-    (lambda (_%dir179214%_)
-      (let ((_%perms179216%_ '493))
-        (create-directory*__% _%dir179214%_ _%perms179216%_))))
+    (lambda (_%dir179391%_)
+      (let ((_%perms179393%_ '493))
+        (create-directory*__% _%dir179391%_ _%perms179393%_))))
   (define create-directory*
-    (lambda (_g183257_ #!optional (_g183258_ '#!missing-argument))
-      (cond ((##eq? _g183258_ '#!missing-argument)
-             (create-directory*__0 _g183257_))
-            (else (create-directory*__% _g183257_ _g183258_)))))
+    (lambda (_g183446_ #!optional (_g183447_ '#!missing-argument))
+      (cond ((##eq? _g183447_ '#!missing-argument)
+             (create-directory*__0 _g183446_))
+            (else (create-directory*__% _g183446_ _g183447_)))))
   (define __move-file__%
-    (lambda (_%src179124%_ _%dest179125%_ _%replace?179126%_)
-      (let* ((_%src179135%_ _%src179124%_)
-             (_%dest179140%_ _%dest179125%_)
-             (_%replace?179143%_ _%replace?179126%_))
-        (letrec ((_%force-move-it179153%_
+    (lambda (_%src179301%_ _%dest179302%_ _%replace?179303%_)
+      (let* ((_%src179312%_ _%src179301%_)
+             (_%dest179317%_ _%dest179302%_)
+             (_%replace?179320%_ _%replace?179303%_))
+        (letrec ((_%force-move-it179330%_
                   (lambda ()
-                    (let ((_%tmp179159%_
-                           (if _%replace?179143%_
-                               (if (##file-exists? _%dest179140%_)
+                    (let ((_%tmp179336%_
+                           (if _%replace?179320%_
+                               (if (##file-exists? _%dest179317%_)
                                    (##string-append
-                                    _%dest179140%_
+                                    _%dest179317%_
                                     '"."
                                     (number->string (##current-time-point)))
                                    '#f)
                                '#f)))
-                      (if _%tmp179159%_
-                          (##rename-file _%dest179140%_ _%tmp179159%_)
+                      (if _%tmp179336%_
+                          (##rename-file _%dest179317%_ _%tmp179336%_)
                           '#!void)
                       (with-exception-catcher
-                       (lambda (_%e179161%_)
-                         (if _%tmp179159%_
-                             (##rename-file _%tmp179159%_ _%dest179140%_ '#t)
+                       (lambda (_%e179338%_)
+                         (if _%tmp179336%_
+                             (##rename-file _%tmp179336%_ _%dest179317%_ '#t)
                              '#!void)
-                         (raise _%e179161%_))
+                         (raise _%e179338%_))
                        (lambda ()
-                         (let ((_%fi179164%_ (##file-info _%src179135%_ '#f)))
-                           (if (eq? (##file-info-type _%fi179164%_)
+                         (let ((_%fi179341%_ (##file-info _%src179312%_ '#f)))
+                           (if (eq? (##file-info-type _%fi179341%_)
                                     'symbolic-link)
                                (##create-symbolic-link
-                                (path-normalize _%src179135%_)
-                                _%dest179140%_)
-                               (##copy-file _%src179135%_ _%dest179140%_)))
-                         (##delete-file _%src179135%_)
-                         (if _%tmp179159%_
+                                (path-normalize _%src179312%_)
+                                _%dest179317%_)
+                               (##copy-file _%src179312%_ _%dest179317%_)))
+                         (##delete-file _%src179312%_)
+                         (if _%tmp179336%_
                              (with-exception-catcher
                               void
-                              (lambda () (##delete-file _%tmp179159%_)))
+                              (lambda () (##delete-file _%tmp179336%_)))
                              '#!void)))))))
           (with-exception-catcher
-           (lambda (_%e179155%_)
-             (if (##file-exists? _%src179135%_)
-                 (let () (declare (not safe)) (_%force-move-it179153%_))
-                 (raise _%e179155%_)))
+           (lambda (_%e179332%_)
+             (if (##file-exists? _%src179312%_)
+                 (let () (declare (not safe)) (_%force-move-it179330%_))
+                 (raise _%e179332%_)))
            (lambda ()
-             (##rename-file _%src179135%_ _%dest179140%_ _%replace?179143%_)))
+             (##rename-file _%src179312%_ _%dest179317%_ _%replace?179320%_)))
           '#!void))))
   (define __move-file__0
-    (lambda (_%src179170%_ _%dest179171%_)
-      (let ((_%replace?179173%_ '#t))
-        (__move-file__% _%src179170%_ _%dest179171%_ _%replace?179173%_))))
+    (lambda (_%src179347%_ _%dest179348%_)
+      (let ((_%replace?179350%_ '#t))
+        (__move-file__% _%src179347%_ _%dest179348%_ _%replace?179350%_))))
   (define __move-file
-    (lambda (_g183259_ _g183260_ #!optional (_g183261_ '#!missing-argument))
-      (cond ((##eq? _g183261_ '#!missing-argument)
-             (__move-file__0 _g183259_ _g183260_))
-            (else (__move-file__% _g183259_ _g183260_ _g183261_)))))
+    (lambda (_g183448_ _g183449_ #!optional (_g183450_ '#!missing-argument))
+      (cond ((##eq? _g183450_ '#!missing-argument)
+             (__move-file__0 _g183448_ _g183449_))
+            (else (__move-file__% _g183448_ _g183449_ _g183450_)))))
   (define move-file__%
-    (lambda (_%src179073%_ _%dest179074%_ _%replace?179075%_)
-      (let* ((_%src179087%_
-              (let ((_%val179084%_ _%src179073%_))
-                (if (string? _%val179084%_)
-                    _%val179084%_
+    (lambda (_%src179250%_ _%dest179251%_ _%replace?179252%_)
+      (let* ((_%src179264%_
+              (let ((_%val179261%_ _%src179250%_))
+                (if (string? _%val179261%_)
+                    _%val179261%_
                     (begin
                       (let ()
                         (declare (not safe))
-                        (raise-contract-violation-error
-                         '"contract violation"
-                         'context:
-                         '"\"gerbil/runtime/util.ss\"@112.18-112.21"
-                         'contract:
+                        (__raise-contract-violation
+                         '"\"gerbil/runtime/util.ss\"@122.18-122.21"
                          '(string? val)
-                         'value:
-                         _%val179084%_))
+                         _%val179261%_))
                       '#!void))))
-             (_%dest179095%_
-              (let ((_%val179092%_ _%dest179074%_))
-                (if (string? _%val179092%_)
-                    _%val179092%_
+             (_%dest179272%_
+              (let ((_%val179269%_ _%dest179251%_))
+                (if (string? _%val179269%_)
+                    _%val179269%_
                     (begin
                       (let ()
                         (declare (not safe))
-                        (raise-contract-violation-error
-                         '"contract violation"
-                         'context:
-                         '"\"gerbil/runtime/util.ss\"@112.34-112.38"
-                         'contract:
+                        (__raise-contract-violation
+                         '"\"gerbil/runtime/util.ss\"@122.34-122.38"
                          '(string? val)
-                         'value:
-                         _%val179092%_))
+                         _%val179269%_))
                       '#!void))))
-             (_%replace?179101%_
-              (let ((_%val179098%_ _%replace?179075%_))
-                (if (boolean? _%val179098%_)
-                    _%val179098%_
+             (_%replace?179278%_
+              (let ((_%val179275%_ _%replace?179252%_))
+                (if (boolean? _%val179275%_)
+                    _%val179275%_
                     (begin
                       (let ()
                         (declare (not safe))
-                        (raise-contract-violation-error
-                         '"contract violation"
-                         'context:
-                         '"\"gerbil/runtime/util.ss\"@112.51-112.59"
-                         'contract:
+                        (__raise-contract-violation
+                         '"\"gerbil/runtime/util.ss\"@122.51-122.59"
                          '(boolean? val)
-                         'value:
-                         _%val179098%_))
+                         _%val179275%_))
                       '#!void)))))
-        (__move-file__% _%src179087%_ _%dest179095%_ _%replace?179101%_))))
+        (__move-file__% _%src179264%_ _%dest179272%_ _%replace?179278%_))))
   (define move-file__0
-    (lambda (_%src179114%_ _%dest179115%_)
-      (let ((_%replace?179117%_ '#t))
-        (move-file__% _%src179114%_ _%dest179115%_ _%replace?179117%_))))
+    (lambda (_%src179291%_ _%dest179292%_)
+      (let ((_%replace?179294%_ '#t))
+        (move-file__% _%src179291%_ _%dest179292%_ _%replace?179294%_))))
   (define move-file
-    (lambda (_g183262_ _g183263_ #!optional (_g183264_ '#!missing-argument))
-      (cond ((##eq? _g183264_ '#!missing-argument)
-             (move-file__0 _g183262_ _g183263_))
-            (else (move-file__% _g183262_ _g183263_ _g183264_)))))
+    (lambda (_g183451_ _g183452_ #!optional (_g183453_ '#!missing-argument))
+      (cond ((##eq? _g183453_ '#!missing-argument)
+             (move-file__0 _g183451_ _g183452_))
+            (else (move-file__% _g183451_ _g183452_ _g183453_)))))
   (define absent-obj (##absent-object))
   (define absent-value '#(#!void))
-  (define true (lambda _%ignore179069%_ '#t))
-  (define true? (lambda (_%obj179066%_) (eq? _%obj179066%_ '#t)))
-  (define false (lambda _%ignore179063%_ '#f))
-  (define void (lambda _%ignore179060%_ '#!void))
-  (define void? (lambda (_%obj179057%_) (eq? _%obj179057%_ '#!void)))
+  (define true (lambda _%ignore179246%_ '#t))
+  (define true? (lambda (_%obj179243%_) (eq? _%obj179243%_ '#t)))
+  (define false (lambda _%ignore179240%_ '#f))
+  (define void (lambda _%ignore179237%_ '#!void))
+  (define void? (lambda (_%obj179234%_) (eq? _%obj179234%_ '#!void)))
   (define dssl-object?
-    (lambda (_%obj179054%_)
-      (if (memq _%obj179054%_ '(#!key #!rest #!optional)) '#t '#f)))
-  (define dssl-key-object? (lambda (_%obj179051%_) (eq? _%obj179051%_ '#!key)))
+    (lambda (_%obj179231%_)
+      (if (memq _%obj179231%_ '(#!key #!rest #!optional)) '#t '#f)))
+  (define dssl-key-object? (lambda (_%obj179228%_) (eq? _%obj179228%_ '#!key)))
   (define dssl-rest-object?
-    (lambda (_%obj179048%_) (eq? _%obj179048%_ '#!rest)))
+    (lambda (_%obj179225%_) (eq? _%obj179225%_ '#!rest)))
   (define dssl-optional-object?
-    (lambda (_%obj179045%_) (eq? _%obj179045%_ '#!optional)))
+    (lambda (_%obj179222%_) (eq? _%obj179222%_ '#!optional)))
   (define immediate?
-    (lambda (_%obj179042%_) (not (##mem-allocated? _%obj179042%_))))
+    (lambda (_%obj179219%_) (not (##mem-allocated? _%obj179219%_))))
   (define u8?
-    (lambda (_%x179039%_)
-      (if (fixnum? _%x179039%_) (##fx<= '0 _%x179039%_ '255) '#f)))
+    (lambda (_%x179216%_)
+      (if (fixnum? _%x179216%_) (##fx<= '0 _%x179216%_ '255) '#f)))
   (define s8?
-    (lambda (_%x179036%_)
-      (if (fixnum? _%x179036%_) (##fx<= '-128 _%x179036%_ '127) '#f)))
+    (lambda (_%x179213%_)
+      (if (fixnum? _%x179213%_) (##fx<= '-128 _%x179213%_ '127) '#f)))
   (define u16?
-    (lambda (_%x179033%_)
-      (if (fixnum? _%x179033%_) (##fx<= '0 _%x179033%_ '65535) '#f)))
+    (lambda (_%x179210%_)
+      (if (fixnum? _%x179210%_) (##fx<= '0 _%x179210%_ '65535) '#f)))
   (define s16?
-    (lambda (_%x179029%_)
-      (if (fixnum? _%x179029%_) (##fx<= '-32768 _%x179029%_ '32767) '#f)))
+    (lambda (_%x179206%_)
+      (if (fixnum? _%x179206%_) (##fx<= '-32768 _%x179206%_ '32767) '#f)))
   (define u32?
-    (lambda (_%x179026%_)
-      (if (exact-integer? _%x179026%_) (<= '0 _%x179026%_ '4294967295) '#f)))
+    (lambda (_%x179203%_)
+      (if (exact-integer? _%x179203%_) (<= '0 _%x179203%_ '4294967295) '#f)))
   (define s32?
-    (lambda (_%x179023%_)
-      (if (exact-integer? _%x179023%_)
-          (<= '-2147483648 _%x179023%_ '2147483647)
+    (lambda (_%x179200%_)
+      (if (exact-integer? _%x179200%_)
+          (<= '-2147483648 _%x179200%_ '2147483647)
           '#f)))
   (define u64?
-    (lambda (_%x179020%_)
-      (if (exact-integer? _%x179020%_)
-          (<= '0 _%x179020%_ '18446744073709551615)
+    (lambda (_%x179197%_)
+      (if (exact-integer? _%x179197%_)
+          (<= '0 _%x179197%_ '18446744073709551615)
           '#f)))
   (define s64?
-    (lambda (_%x179016%_)
-      (if (exact-integer? _%x179016%_)
-          (<= '-9223372036854775808 _%x179016%_ '9223372036854775807)
+    (lambda (_%x179193%_)
+      (if (exact-integer? _%x179193%_)
+          (<= '-9223372036854775808 _%x179193%_ '9223372036854775807)
           '#f)))
   (define pair-or-null?
-    (lambda (_%obj179010%_)
-      (let ((_%$e179013%_ (pair? _%obj179010%_)))
-        (if _%$e179013%_ _%$e179013%_ (null? _%obj179010%_)))))
+    (lambda (_%obj179187%_)
+      (let ((_%$e179190%_ (pair? _%obj179187%_)))
+        (if _%$e179190%_ _%$e179190%_ (null? _%obj179187%_)))))
   (define values-count
-    (lambda (_%obj179007%_)
-      (if (##values? _%obj179007%_) (##values-length _%obj179007%_) '1)))
+    (lambda (_%obj179184%_)
+      (if (##values? _%obj179184%_) (##values-length _%obj179184%_) '1)))
   (define __values-ref
-    (lambda (_%obj178985%_ _%k178986%_)
-      (let ((_%k178995%_ _%k178986%_))
-        (if (##values? _%obj178985%_)
-            (##values-ref _%obj178985%_ _%k178995%_)
-            _%obj178985%_))))
+    (lambda (_%obj179162%_ _%k179163%_)
+      (let ((_%k179172%_ _%k179163%_))
+        (if (##values? _%obj179162%_)
+            (##values-ref _%obj179162%_ _%k179172%_)
+            _%obj179162%_))))
   (define values-ref
-    (lambda (_%obj178960%_ _%k178961%_)
-      (let ((_%k178973%_
-             (let ((_%val178970%_ _%k178961%_))
-               (if (fixnum? _%val178970%_)
-                   _%val178970%_
+    (lambda (_%obj179137%_ _%k179138%_)
+      (let ((_%k179150%_
+             (let ((_%val179147%_ _%k179138%_))
+               (if (fixnum? _%val179147%_)
+                   _%val179147%_
                    (begin
                      (let ()
                        (declare (not safe))
-                       (raise-contract-violation-error
-                        '"contract violation"
-                        'context:
-                        '"\"gerbil/runtime/util.ss\"@269.23-269.24"
-                        'contract:
+                       (__raise-contract-violation
+                        '"\"gerbil/runtime/util.ss\"@279.23-279.24"
                         '(fixnum? val)
-                        'value:
-                        _%val178970%_))
+                        _%val179147%_))
                      '#!void)))))
-        (__values-ref _%obj178960%_ _%k178973%_))))
+        (__values-ref _%obj179137%_ _%k179150%_))))
   (define values->list
-    (lambda (_%obj178957%_)
-      (if (##values? _%obj178957%_)
-          (##values->list _%obj178957%_)
-          (list _%obj178957%_))))
+    (lambda (_%obj179134%_)
+      (if (##values? _%obj179134%_)
+          (##values->list _%obj179134%_)
+          (list _%obj179134%_))))
   (define __foldl1
-    (lambda (_%f178891%_ _%iv178892%_ _%lst178893%_)
-      (let* ((_%f178903%_ _%f178891%_) (_%iv178908%_ _%iv178892%_))
-        (let _%lp178919%_ ((_%rest178921%_ _%lst178893%_)
-                           (_%r178922%_ _%iv178908%_))
-          (let* ((_%$%rest178923178931%_ _%rest178921%_)
-                 (_%$%else178925178939%_ (lambda () _%r178922%_))
-                 (_%$%K178927178945%_
-                  (lambda (_%rest178942%_ _%x178943%_)
-                    (let ((__tmp183265
+    (lambda (_%f179068%_ _%iv179069%_ _%lst179070%_)
+      (let* ((_%f179080%_ _%f179068%_) (_%iv179085%_ _%iv179069%_))
+        (let _%lp179096%_ ((_%rest179098%_ _%lst179070%_)
+                           (_%r179099%_ _%iv179085%_))
+          (let* ((_%$%rest179100179108%_ _%rest179098%_)
+                 (_%$%else179102179116%_ (lambda () _%r179099%_))
+                 (_%$%K179104179122%_
+                  (lambda (_%rest179119%_ _%x179120%_)
+                    (let ((__tmp183454
                            (let ()
                              (declare (not safe))
-                             (_%f178903%_ _%x178943%_ _%r178922%_))))
+                             (_%f179080%_ _%x179120%_ _%r179099%_))))
                       (declare (not safe))
-                      (_%lp178919%_ _%rest178942%_ __tmp183265)))))
-            (if (pair? _%$%rest178923178931%_)
-                (let ((_%$%hd178928178948%_ (##car _%$%rest178923178931%_))
-                      (_%$%tl178929178950%_ (##cdr _%$%rest178923178931%_)))
-                  (let* ((_%x178953%_ _%$%hd178928178948%_)
-                         (_%rest178955%_ _%$%tl178929178950%_))
+                      (_%lp179096%_ _%rest179119%_ __tmp183454)))))
+            (if (pair? _%$%rest179100179108%_)
+                (let ((_%$%hd179105179125%_ (##car _%$%rest179100179108%_))
+                      (_%$%tl179106179127%_ (##cdr _%$%rest179100179108%_)))
+                  (let* ((_%x179130%_ _%$%hd179105179125%_)
+                         (_%rest179132%_ _%$%tl179106179127%_))
                     (declare (not safe))
-                    (_%$%K178927178945%_ _%rest178955%_ _%x178953%_)))
-                (let () (declare (not safe)) (_%$%else178925178939%_))))))))
+                    (_%$%K179104179122%_ _%rest179132%_ _%x179130%_)))
+                (let () (declare (not safe)) (_%$%else179102179116%_))))))))
   (define foldl1
-    (lambda (_%f178858%_ _%iv178859%_ _%lst178860%_)
-      (if (procedure? _%f178858%_)
-          (let* ((_%f178871%_ _%f178858%_) (_%iv178877%_ _%iv178859%_))
+    (lambda (_%f179035%_ _%iv179036%_ _%lst179037%_)
+      (if (procedure? _%f179035%_)
+          (let* ((_%f179048%_ _%f179035%_) (_%iv179054%_ _%iv179036%_))
             (declare (not safe))
-            (__foldl1 _%f178871%_ _%iv178877%_ _%lst178860%_))
+            (__foldl1 _%f179048%_ _%iv179054%_ _%lst179037%_))
           (begin
             (let ()
               (declare (not safe))
-              (raise-contract-violation-error
-               '"contract violation"
-               'context:
-               '"\"gerbil/runtime/util.ss\"@292.23-292.24"
-               'contract:
+              (__raise-contract-violation
+               '"\"gerbil/runtime/util.ss\"@302.23-302.24"
                'procedure?
-               'value:
-               _%f178858%_))
+               _%f179035%_))
             '#!void))))
   (define __foldl2
-    (lambda (_%f178753%_ _%iv178754%_ _%lst1178755%_ _%lst2178756%_)
-      (let* ((_%f178766%_ _%f178753%_) (_%iv178771%_ _%iv178754%_))
-        (let _%lp178782%_ ((_%rest1178784%_ _%lst1178755%_)
-                           (_%rest2178785%_ _%lst2178756%_)
-                           (_%r178786%_ _%iv178771%_))
-          (let* ((_%$%rest1178787178795%_ _%rest1178784%_)
-                 (_%$%else178789178803%_ (lambda () _%r178786%_))
-                 (_%$%K178791178842%_
-                  (lambda (_%rest1178806%_ _%x1178807%_)
-                    (let* ((_%$%rest2178808178816%_ _%rest2178785%_)
-                           (_%$%else178810178824%_ (lambda () _%r178786%_))
-                           (_%$%K178812178830%_
-                            (lambda (_%rest2178827%_ _%x2178828%_)
-                              (let ((__tmp183266
+    (lambda (_%f178930%_ _%iv178931%_ _%lst1178932%_ _%lst2178933%_)
+      (let* ((_%f178943%_ _%f178930%_) (_%iv178948%_ _%iv178931%_))
+        (let _%lp178959%_ ((_%rest1178961%_ _%lst1178932%_)
+                           (_%rest2178962%_ _%lst2178933%_)
+                           (_%r178963%_ _%iv178948%_))
+          (let* ((_%$%rest1178964178972%_ _%rest1178961%_)
+                 (_%$%else178966178980%_ (lambda () _%r178963%_))
+                 (_%$%K178968179019%_
+                  (lambda (_%rest1178983%_ _%x1178984%_)
+                    (let* ((_%$%rest2178985178993%_ _%rest2178962%_)
+                           (_%$%else178987179001%_ (lambda () _%r178963%_))
+                           (_%$%K178989179007%_
+                            (lambda (_%rest2179004%_ _%x2179005%_)
+                              (let ((__tmp183455
                                      (let ()
                                        (declare (not safe))
-                                       (_%f178766%_
-                                        _%x1178807%_
-                                        _%x2178828%_
-                                        _%r178786%_))))
+                                       (_%f178943%_
+                                        _%x1178984%_
+                                        _%x2179005%_
+                                        _%r178963%_))))
                                 (declare (not safe))
-                                (_%lp178782%_
-                                 _%rest1178806%_
-                                 _%rest2178827%_
-                                 __tmp183266)))))
-                      (if (pair? _%$%rest2178808178816%_)
-                          (let ((_%$%hd178813178833%_
-                                 (##car _%$%rest2178808178816%_))
-                                (_%$%tl178814178835%_
-                                 (##cdr _%$%rest2178808178816%_)))
-                            (let* ((_%x2178838%_ _%$%hd178813178833%_)
-                                   (_%rest2178840%_ _%$%tl178814178835%_))
+                                (_%lp178959%_
+                                 _%rest1178983%_
+                                 _%rest2179004%_
+                                 __tmp183455)))))
+                      (if (pair? _%$%rest2178985178993%_)
+                          (let ((_%$%hd178990179010%_
+                                 (##car _%$%rest2178985178993%_))
+                                (_%$%tl178991179012%_
+                                 (##cdr _%$%rest2178985178993%_)))
+                            (let* ((_%x2179015%_ _%$%hd178990179010%_)
+                                   (_%rest2179017%_ _%$%tl178991179012%_))
                               (declare (not safe))
-                              (_%$%K178812178830%_
-                               _%rest2178840%_
-                               _%x2178838%_)))
+                              (_%$%K178989179007%_
+                               _%rest2179017%_
+                               _%x2179015%_)))
                           (let ()
                             (declare (not safe))
-                            (_%$%else178810178824%_)))))))
-            (if (pair? _%$%rest1178787178795%_)
-                (let ((_%$%hd178792178845%_ (##car _%$%rest1178787178795%_))
-                      (_%$%tl178793178847%_ (##cdr _%$%rest1178787178795%_)))
-                  (let* ((_%x1178850%_ _%$%hd178792178845%_)
-                         (_%rest1178852%_ _%$%tl178793178847%_))
+                            (_%$%else178987179001%_)))))))
+            (if (pair? _%$%rest1178964178972%_)
+                (let ((_%$%hd178969179022%_ (##car _%$%rest1178964178972%_))
+                      (_%$%tl178970179024%_ (##cdr _%$%rest1178964178972%_)))
+                  (let* ((_%x1179027%_ _%$%hd178969179022%_)
+                         (_%rest1179029%_ _%$%tl178970179024%_))
                     (declare (not safe))
-                    (_%$%K178791178842%_ _%rest1178852%_ _%x1178850%_)))
-                (let () (declare (not safe)) (_%$%else178789178803%_))))))))
+                    (_%$%K178968179019%_ _%rest1179029%_ _%x1179027%_)))
+                (let () (declare (not safe)) (_%$%else178966178980%_))))))))
   (define foldl2
-    (lambda (_%f178718%_ _%iv178719%_ _%lst1178720%_ _%lst2178721%_)
-      (if (procedure? _%f178718%_)
-          (let* ((_%f178732%_ _%f178718%_) (_%iv178738%_ _%iv178719%_))
+    (lambda (_%f178895%_ _%iv178896%_ _%lst1178897%_ _%lst2178898%_)
+      (if (procedure? _%f178895%_)
+          (let* ((_%f178909%_ _%f178895%_) (_%iv178915%_ _%iv178896%_))
             (declare (not safe))
-            (__foldl2 _%f178732%_ _%iv178738%_ _%lst1178720%_ _%lst2178721%_))
+            (__foldl2 _%f178909%_ _%iv178915%_ _%lst1178897%_ _%lst2178898%_))
           (begin
             (let ()
               (declare (not safe))
-              (raise-contract-violation-error
-               '"contract violation"
-               'context:
-               '"\"gerbil/runtime/util.ss\"@302.27-302.28"
-               'contract:
+              (__raise-contract-violation
+               '"\"gerbil/runtime/util.ss\"@312.27-312.28"
                'procedure?
-               'value:
-               _%f178718%_))
+               _%f178895%_))
             '#!void))))
   (define __foldl__case0
-    (lambda (_%f178685%_ _%iv178686%_ _%lst178687%_)
-      (let* ((_%f178697%_ _%f178685%_) (_%iv178702%_ _%iv178686%_))
+    (lambda (_%f178862%_ _%iv178863%_ _%lst178864%_)
+      (let* ((_%f178874%_ _%f178862%_) (_%iv178879%_ _%iv178863%_))
         (declare (not safe))
-        (__foldl1 _%f178697%_ _%iv178702%_ _%lst178687%_))))
+        (__foldl1 _%f178874%_ _%iv178879%_ _%lst178864%_))))
   (define foldl__case0
-    (lambda (_%f178649%_ _%iv178650%_ _%lst178651%_)
-      (if (procedure? _%f178649%_)
-          (let* ((_%f178662%_ _%f178649%_) (_%iv178668%_ _%iv178650%_))
+    (lambda (_%f178826%_ _%iv178827%_ _%lst178828%_)
+      (if (procedure? _%f178826%_)
+          (let* ((_%f178839%_ _%f178826%_) (_%iv178845%_ _%iv178827%_))
             (declare (not safe))
-            (__foldl__case0 _%f178662%_ _%iv178668%_ _%lst178651%_))
+            (__foldl__case0 _%f178839%_ _%iv178845%_ _%lst178828%_))
           (begin
             (let ()
               (declare (not safe))
-              (raise-contract-violation-error
-               '"contract violation"
-               'context:
-               '"\"gerbil/runtime/util.ss\"@317.6-317.7"
-               'contract:
+              (__raise-contract-violation
+               '"\"gerbil/runtime/util.ss\"@327.6-327.7"
                'procedure?
-               'value:
-               _%f178649%_))
+               _%f178826%_))
             '#!void))))
   (define __foldl__case1
-    (lambda (_%f178613%_ _%iv178614%_ _%lst1178615%_ _%lst2178616%_)
-      (let* ((_%f178626%_ _%f178613%_) (_%iv178631%_ _%iv178614%_))
+    (lambda (_%f178790%_ _%iv178791%_ _%lst1178792%_ _%lst2178793%_)
+      (let* ((_%f178803%_ _%f178790%_) (_%iv178808%_ _%iv178791%_))
         (declare (not safe))
-        (__foldl2 _%f178626%_ _%iv178631%_ _%lst1178615%_ _%lst2178616%_))))
+        (__foldl2 _%f178803%_ _%iv178808%_ _%lst1178792%_ _%lst2178793%_))))
   (define foldl__case1
-    (lambda (_%f178576%_ _%iv178577%_ _%lst1178578%_ _%lst2178579%_)
-      (if (procedure? _%f178576%_)
-          (let* ((_%f178590%_ _%f178576%_) (_%iv178596%_ _%iv178577%_))
+    (lambda (_%f178753%_ _%iv178754%_ _%lst1178755%_ _%lst2178756%_)
+      (if (procedure? _%f178753%_)
+          (let* ((_%f178767%_ _%f178753%_) (_%iv178773%_ _%iv178754%_))
             (declare (not safe))
             (__foldl__case1
-             _%f178590%_
-             _%iv178596%_
-             _%lst1178578%_
-             _%lst2178579%_))
+             _%f178767%_
+             _%iv178773%_
+             _%lst1178755%_
+             _%lst2178756%_))
           (begin
             (let ()
               (declare (not safe))
-              (raise-contract-violation-error
-               '"contract violation"
-               'context:
-               '"\"gerbil/runtime/util.ss\"@322.6-322.7"
-               'contract:
+              (__raise-contract-violation
+               '"\"gerbil/runtime/util.ss\"@332.6-332.7"
                'procedure?
-               'value:
-               _%f178576%_))
+               _%f178753%_))
             '#!void))))
   (define foldl__0
-    (lambda (_%$%arg163994178444%_ _%$%arg163995178445%_ _%$%arg163996178446%_)
-      (let* ((_%f178463%_ _%$%arg163994178444%_)
-             (_%iv178466%_ _%$%arg163995178445%_)
-             (_%lst178469%_ _%$%arg163996178446%_))
-        (if (procedure? _%f178463%_)
+    (lambda (_%$%arg164171178621%_ _%$%arg164172178622%_ _%$%arg164173178623%_)
+      (let* ((_%f178640%_ _%$%arg164171178621%_)
+             (_%iv178643%_ _%$%arg164172178622%_)
+             (_%lst178646%_ _%$%arg164173178623%_))
+        (if (procedure? _%f178640%_)
             (let ()
               (declare (not safe))
-              (__foldl__case0 _%f178463%_ _%iv178466%_ _%lst178469%_))
+              (__foldl__case0 _%f178640%_ _%iv178643%_ _%lst178646%_))
             (begin
               (let ()
                 (declare (not safe))
-                (raise-contract-violation-error
-                 '"contract violation"
-                 'context:
+                (__raise-contract-violation
                  'gerbil/runtime/util
-                 'contract:
                  'procedure?
-                 'value:
-                 _%f178463%_))
+                 _%f178640%_))
               '#!void)))))
   (define foldl__1
-    (lambda (_%$%arg163997178475%_
-             _%$%arg163998178476%_
-             _%$%arg163999178477%_
-             _%$%arg164000178478%_)
-      (let* ((_%f178494%_ _%$%arg163997178475%_)
-             (_%iv178497%_ _%$%arg163998178476%_)
-             (_%lst1178500%_ _%$%arg163999178477%_)
-             (_%lst2178503%_ _%$%arg164000178478%_))
-        (if (procedure? _%f178494%_)
+    (lambda (_%$%arg164174178652%_
+             _%$%arg164175178653%_
+             _%$%arg164176178654%_
+             _%$%arg164177178655%_)
+      (let* ((_%f178671%_ _%$%arg164174178652%_)
+             (_%iv178674%_ _%$%arg164175178653%_)
+             (_%lst1178677%_ _%$%arg164176178654%_)
+             (_%lst2178680%_ _%$%arg164177178655%_))
+        (if (procedure? _%f178671%_)
             (let ()
               (declare (not safe))
               (__foldl__case1
-               _%f178494%_
-               _%iv178497%_
-               _%lst1178500%_
-               _%lst2178503%_))
+               _%f178671%_
+               _%iv178674%_
+               _%lst1178677%_
+               _%lst2178680%_))
             (begin
               (let ()
                 (declare (not safe))
-                (raise-contract-violation-error
-                 '"contract violation"
-                 'context:
+                (__raise-contract-violation
                  'gerbil/runtime/util
-                 'contract:
                  'procedure?
-                 'value:
-                 _%f178494%_))
+                 _%f178671%_))
               '#!void)))))
   (define foldl__2
-    (lambda (_%f178509%_
-             _%iv178510%_
-             _%lst1178511%_
-             _%lst2178512%_
-             _%lst3178513%_
+    (lambda (_%f178686%_
+             _%iv178687%_
+             _%lst1178688%_
+             _%lst2178689%_
+             _%lst3178690%_
              .
-             _%rest178514%_)
-      (if (procedure? _%f178509%_)
-          (let* ((_%f178524%_ _%f178509%_) (_%iv178530%_ _%iv178510%_))
+             _%rest178691%_)
+      (if (procedure? _%f178686%_)
+          (let* ((_%f178701%_ _%f178686%_) (_%iv178707%_ _%iv178687%_))
             (##apply __foldl*
-                     _%f178524%_
-                     _%iv178530%_
-                     _%lst1178511%_
-                     _%lst2178512%_
-                     _%lst3178513%_
-                     _%rest178514%_))
+                     _%f178701%_
+                     _%iv178707%_
+                     _%lst1178688%_
+                     _%lst2178689%_
+                     _%lst3178690%_
+                     _%rest178691%_))
           (begin
             (let ()
               (declare (not safe))
-              (raise-contract-violation-error
-               '"contract violation"
-               'context:
-               '"\"gerbil/runtime/util.ss\"@328.6-328.7"
-               'contract:
+              (__raise-contract-violation
+               '"\"gerbil/runtime/util.ss\"@338.6-338.7"
                'procedure?
-               'value:
-               _%f178509%_))
+               _%f178686%_))
             '#!void))))
   (define foldl
-    (lambda (_g183267_
-             _g183268_
-             _g183269_
+    (lambda (_g183456_
+             _g183457_
+             _g183458_
              #!optional
-             (_g183270_ '#!missing-argument)
-             (_g183271_ '#!missing-argument)
+             (_g183459_ '#!missing-argument)
+             (_g183460_ '#!missing-argument)
              #!rest
-             _g183272_)
-      (cond ((##eq? _g183270_ '#!missing-argument)
-             (foldl__0 _g183267_ _g183268_ _g183269_))
-            ((##eq? _g183271_ '#!missing-argument)
-             (foldl__1 _g183267_ _g183268_ _g183269_ _g183270_))
+             _g183461_)
+      (cond ((##eq? _g183459_ '#!missing-argument)
+             (foldl__0 _g183456_ _g183457_ _g183458_))
+            ((##eq? _g183460_ '#!missing-argument)
+             (foldl__1 _g183456_ _g183457_ _g183458_ _g183459_))
             (else
-             ((lambda (_%f178509%_
-                       _%iv178510%_
-                       _%lst1178511%_
-                       _%lst2178512%_
-                       _%lst3178513%_
-                       _%rest178514%_)
+             ((lambda (_%f178686%_
+                       _%iv178687%_
+                       _%lst1178688%_
+                       _%lst2178689%_
+                       _%lst3178690%_
+                       _%rest178691%_)
                 (##apply foldl__2
-                         _%f178509%_
-                         _%iv178510%_
-                         _%lst1178511%_
-                         _%lst2178512%_
-                         _%lst3178513%_
-                         _%rest178514%_))
-              _g183267_
-              _g183268_
-              _g183269_
-              _g183270_
-              _g183271_
-              _g183272_)))))
+                         _%f178686%_
+                         _%iv178687%_
+                         _%lst1178688%_
+                         _%lst2178689%_
+                         _%lst3178690%_
+                         _%rest178691%_))
+              _g183456_
+              _g183457_
+              _g183458_
+              _g183459_
+              _g183460_
+              _g183461_)))))
   (define __foldl*
-    (lambda (_%f178372%_ _%iv178373%_ . _%rest178374%_)
-      (let ((_%f178383%_ _%f178372%_))
-        (let _%recur178395%_ ((_%iv178397%_ _%iv178373%_)
-                              (_%rest178398%_ _%rest178374%_))
-          (if (let* ((_%f178406%_ pair?) (_%lst178409%_ _%rest178398%_))
+    (lambda (_%f178549%_ _%iv178550%_ . _%rest178551%_)
+      (let ((_%f178560%_ _%f178549%_))
+        (let _%recur178572%_ ((_%iv178574%_ _%iv178550%_)
+                              (_%rest178575%_ _%rest178551%_))
+          (if (let* ((_%f178583%_ pair?) (_%lst178586%_ _%rest178575%_))
                 (declare (not safe))
-                (__andmap1 _%f178406%_ _%lst178409%_))
-              (let ((__tmp183274
-                     (let ((_g183248_ _%f178383%_)
-                           (_g183249_
-                            (let* ((_%f178425%_
-                                    (lambda (_%xs178422%_ _%r178423%_)
-                                      (cons (car _%xs178422%_) _%r178423%_)))
-                                   (_%iv178428%_ (list _%iv178397%_))
-                                   (_%lst178431%_ _%rest178398%_))
+                (__andmap1 _%f178583%_ _%lst178586%_))
+              (let ((__tmp183463
+                     (let ((_g183437_ _%f178560%_)
+                           (_g183438_
+                            (let* ((_%f178602%_
+                                    (lambda (_%xs178599%_ _%r178600%_)
+                                      (cons (car _%xs178599%_) _%r178600%_)))
+                                   (_%iv178605%_ (list _%iv178574%_))
+                                   (_%lst178608%_ _%rest178575%_))
                               (declare (not safe))
                               (__foldr1
-                               _%f178425%_
-                               _%iv178428%_
-                               _%lst178431%_))))
-                       (if (list? _g183249_)
-                           (##apply _g183248_ _g183249_)
-                           (apply _g183248_ _g183249_))))
-                    (__tmp183273 (map cdr _%rest178398%_)))
+                               _%f178602%_
+                               _%iv178605%_
+                               _%lst178608%_))))
+                       (if (list? _g183438_)
+                           (##apply _g183437_ _g183438_)
+                           (apply _g183437_ _g183438_))))
+                    (__tmp183462 (map cdr _%rest178575%_)))
                 (declare (not safe))
-                (_%recur178395%_ __tmp183274 __tmp183273))
-              _%iv178397%_)))))
+                (_%recur178572%_ __tmp183463 __tmp183462))
+              _%iv178574%_)))))
   (define foldl*
-    (lambda (_%f178346%_ _%iv178347%_ . _%rest178348%_)
-      (let ((_%f178360%_
-             (let ((_%val178357%_ _%f178346%_))
-               (if (procedure? _%val178357%_)
-                   _%val178357%_
+    (lambda (_%f178523%_ _%iv178524%_ . _%rest178525%_)
+      (let ((_%f178537%_
+             (let ((_%val178534%_ _%f178523%_))
+               (if (procedure? _%val178534%_)
+                   _%val178534%_
                    (begin
                      (let ()
                        (declare (not safe))
-                       (raise-contract-violation-error
-                        '"contract violation"
-                        'context:
-                        '"\"gerbil/runtime/util.ss\"@337.15-337.16"
-                        'contract:
+                       (__raise-contract-violation
+                        '"\"gerbil/runtime/util.ss\"@347.15-347.16"
                         '(procedure? val)
-                        'value:
-                        _%val178357%_))
+                        _%val178534%_))
                      '#!void)))))
-        (##apply __foldl* _%f178360%_ _%iv178347%_ _%rest178348%_))))
+        (##apply __foldl* _%f178537%_ _%iv178524%_ _%rest178525%_))))
   (define __foldr1
-    (lambda (_%f178281%_ _%iv178282%_ _%lst178283%_)
-      (let* ((_%f178293%_ _%f178281%_) (_%iv178298%_ _%iv178282%_))
-        (let _%recur178309%_ ((_%rest178311%_ _%lst178283%_))
-          (let* ((_%$%rest178312178320%_ _%rest178311%_)
-                 (_%$%else178314178328%_ (lambda () _%iv178298%_))
-                 (_%$%K178316178334%_
-                  (lambda (_%rest178331%_ _%x178332%_)
-                    (let ((__tmp183275
+    (lambda (_%f178458%_ _%iv178459%_ _%lst178460%_)
+      (let* ((_%f178470%_ _%f178458%_) (_%iv178475%_ _%iv178459%_))
+        (let _%recur178486%_ ((_%rest178488%_ _%lst178460%_))
+          (let* ((_%$%rest178489178497%_ _%rest178488%_)
+                 (_%$%else178491178505%_ (lambda () _%iv178475%_))
+                 (_%$%K178493178511%_
+                  (lambda (_%rest178508%_ _%x178509%_)
+                    (let ((__tmp183464
                            (let ()
                              (declare (not safe))
-                             (_%recur178309%_ _%rest178331%_))))
+                             (_%recur178486%_ _%rest178508%_))))
                       (declare (not safe))
-                      (_%f178293%_ _%x178332%_ __tmp183275)))))
-            (if (pair? _%$%rest178312178320%_)
-                (let ((_%$%hd178317178337%_ (##car _%$%rest178312178320%_))
-                      (_%$%tl178318178339%_ (##cdr _%$%rest178312178320%_)))
-                  (let* ((_%x178342%_ _%$%hd178317178337%_)
-                         (_%rest178344%_ _%$%tl178318178339%_))
+                      (_%f178470%_ _%x178509%_ __tmp183464)))))
+            (if (pair? _%$%rest178489178497%_)
+                (let ((_%$%hd178494178514%_ (##car _%$%rest178489178497%_))
+                      (_%$%tl178495178516%_ (##cdr _%$%rest178489178497%_)))
+                  (let* ((_%x178519%_ _%$%hd178494178514%_)
+                         (_%rest178521%_ _%$%tl178495178516%_))
                     (declare (not safe))
-                    (_%$%K178316178334%_ _%rest178344%_ _%x178342%_)))
-                (let () (declare (not safe)) (_%$%else178314178328%_))))))))
+                    (_%$%K178493178511%_ _%rest178521%_ _%x178519%_)))
+                (let () (declare (not safe)) (_%$%else178491178505%_))))))))
   (define foldr1
-    (lambda (_%f178248%_ _%iv178249%_ _%lst178250%_)
-      (if (procedure? _%f178248%_)
-          (let* ((_%f178261%_ _%f178248%_) (_%iv178267%_ _%iv178249%_))
+    (lambda (_%f178425%_ _%iv178426%_ _%lst178427%_)
+      (if (procedure? _%f178425%_)
+          (let* ((_%f178438%_ _%f178425%_) (_%iv178444%_ _%iv178426%_))
             (declare (not safe))
-            (__foldr1 _%f178261%_ _%iv178267%_ _%lst178250%_))
+            (__foldr1 _%f178438%_ _%iv178444%_ _%lst178427%_))
           (begin
             (let ()
               (declare (not safe))
-              (raise-contract-violation-error
-               '"contract violation"
-               'context:
-               '"\"gerbil/runtime/util.ss\"@347.23-347.24"
-               'contract:
+              (__raise-contract-violation
+               '"\"gerbil/runtime/util.ss\"@357.23-357.24"
                'procedure?
-               'value:
-               _%f178248%_))
+               _%f178425%_))
             '#!void))))
   (define __foldr2
-    (lambda (_%f178144%_ _%iv178145%_ _%lst1178146%_ _%lst2178147%_)
-      (let* ((_%f178157%_ _%f178144%_) (_%iv178162%_ _%iv178145%_))
-        (let _%recur178173%_ ((_%rest1178175%_ _%lst1178146%_)
-                              (_%rest2178176%_ _%lst2178147%_))
-          (let* ((_%$%rest1178177178185%_ _%rest1178175%_)
-                 (_%$%else178179178193%_ (lambda () _%iv178162%_))
-                 (_%$%K178181178232%_
-                  (lambda (_%rest1178196%_ _%x1178197%_)
-                    (let* ((_%$%rest2178198178206%_ _%rest2178176%_)
-                           (_%$%else178200178214%_ (lambda () _%iv178162%_))
-                           (_%$%K178202178220%_
-                            (lambda (_%rest2178217%_ _%x2178218%_)
-                              (let ((__tmp183276
+    (lambda (_%f178321%_ _%iv178322%_ _%lst1178323%_ _%lst2178324%_)
+      (let* ((_%f178334%_ _%f178321%_) (_%iv178339%_ _%iv178322%_))
+        (let _%recur178350%_ ((_%rest1178352%_ _%lst1178323%_)
+                              (_%rest2178353%_ _%lst2178324%_))
+          (let* ((_%$%rest1178354178362%_ _%rest1178352%_)
+                 (_%$%else178356178370%_ (lambda () _%iv178339%_))
+                 (_%$%K178358178409%_
+                  (lambda (_%rest1178373%_ _%x1178374%_)
+                    (let* ((_%$%rest2178375178383%_ _%rest2178353%_)
+                           (_%$%else178377178391%_ (lambda () _%iv178339%_))
+                           (_%$%K178379178397%_
+                            (lambda (_%rest2178394%_ _%x2178395%_)
+                              (let ((__tmp183465
                                      (let ()
                                        (declare (not safe))
-                                       (_%recur178173%_
-                                        _%rest1178196%_
-                                        _%rest2178217%_))))
+                                       (_%recur178350%_
+                                        _%rest1178373%_
+                                        _%rest2178394%_))))
                                 (declare (not safe))
-                                (_%f178157%_
-                                 _%x1178197%_
-                                 _%x2178218%_
-                                 __tmp183276)))))
-                      (if (pair? _%$%rest2178198178206%_)
-                          (let ((_%$%hd178203178223%_
-                                 (##car _%$%rest2178198178206%_))
-                                (_%$%tl178204178225%_
-                                 (##cdr _%$%rest2178198178206%_)))
-                            (let* ((_%x2178228%_ _%$%hd178203178223%_)
-                                   (_%rest2178230%_ _%$%tl178204178225%_))
+                                (_%f178334%_
+                                 _%x1178374%_
+                                 _%x2178395%_
+                                 __tmp183465)))))
+                      (if (pair? _%$%rest2178375178383%_)
+                          (let ((_%$%hd178380178400%_
+                                 (##car _%$%rest2178375178383%_))
+                                (_%$%tl178381178402%_
+                                 (##cdr _%$%rest2178375178383%_)))
+                            (let* ((_%x2178405%_ _%$%hd178380178400%_)
+                                   (_%rest2178407%_ _%$%tl178381178402%_))
                               (declare (not safe))
-                              (_%$%K178202178220%_
-                               _%rest2178230%_
-                               _%x2178228%_)))
+                              (_%$%K178379178397%_
+                               _%rest2178407%_
+                               _%x2178405%_)))
                           (let ()
                             (declare (not safe))
-                            (_%$%else178200178214%_)))))))
-            (if (pair? _%$%rest1178177178185%_)
-                (let ((_%$%hd178182178235%_ (##car _%$%rest1178177178185%_))
-                      (_%$%tl178183178237%_ (##cdr _%$%rest1178177178185%_)))
-                  (let* ((_%x1178240%_ _%$%hd178182178235%_)
-                         (_%rest1178242%_ _%$%tl178183178237%_))
+                            (_%$%else178377178391%_)))))))
+            (if (pair? _%$%rest1178354178362%_)
+                (let ((_%$%hd178359178412%_ (##car _%$%rest1178354178362%_))
+                      (_%$%tl178360178414%_ (##cdr _%$%rest1178354178362%_)))
+                  (let* ((_%x1178417%_ _%$%hd178359178412%_)
+                         (_%rest1178419%_ _%$%tl178360178414%_))
                     (declare (not safe))
-                    (_%$%K178181178232%_ _%rest1178242%_ _%x1178240%_)))
-                (let () (declare (not safe)) (_%$%else178179178193%_))))))))
+                    (_%$%K178358178409%_ _%rest1178419%_ _%x1178417%_)))
+                (let () (declare (not safe)) (_%$%else178356178370%_))))))))
   (define foldr2
-    (lambda (_%f178109%_ _%iv178110%_ _%lst1178111%_ _%lst2178112%_)
-      (if (procedure? _%f178109%_)
-          (let* ((_%f178123%_ _%f178109%_) (_%iv178129%_ _%iv178110%_))
+    (lambda (_%f178286%_ _%iv178287%_ _%lst1178288%_ _%lst2178289%_)
+      (if (procedure? _%f178286%_)
+          (let* ((_%f178300%_ _%f178286%_) (_%iv178306%_ _%iv178287%_))
             (declare (not safe))
-            (__foldr2 _%f178123%_ _%iv178129%_ _%lst1178111%_ _%lst2178112%_))
+            (__foldr2 _%f178300%_ _%iv178306%_ _%lst1178288%_ _%lst2178289%_))
           (begin
             (let ()
               (declare (not safe))
-              (raise-contract-violation-error
-               '"contract violation"
-               'context:
-               '"\"gerbil/runtime/util.ss\"@357.27-357.28"
-               'contract:
+              (__raise-contract-violation
+               '"\"gerbil/runtime/util.ss\"@367.27-367.28"
                'procedure?
-               'value:
-               _%f178109%_))
+               _%f178286%_))
             '#!void))))
   (define __foldr__case0
-    (lambda (_%f178076%_ _%iv178077%_ _%lst178078%_)
-      (let* ((_%f178088%_ _%f178076%_) (_%iv178093%_ _%iv178077%_))
+    (lambda (_%f178253%_ _%iv178254%_ _%lst178255%_)
+      (let* ((_%f178265%_ _%f178253%_) (_%iv178270%_ _%iv178254%_))
         (declare (not safe))
-        (__foldr1 _%f178088%_ _%iv178093%_ _%lst178078%_))))
+        (__foldr1 _%f178265%_ _%iv178270%_ _%lst178255%_))))
   (define foldr__case0
-    (lambda (_%f178040%_ _%iv178041%_ _%lst178042%_)
-      (if (procedure? _%f178040%_)
-          (let* ((_%f178053%_ _%f178040%_) (_%iv178059%_ _%iv178041%_))
+    (lambda (_%f178217%_ _%iv178218%_ _%lst178219%_)
+      (if (procedure? _%f178217%_)
+          (let* ((_%f178230%_ _%f178217%_) (_%iv178236%_ _%iv178218%_))
             (declare (not safe))
-            (__foldr__case0 _%f178053%_ _%iv178059%_ _%lst178042%_))
+            (__foldr__case0 _%f178230%_ _%iv178236%_ _%lst178219%_))
           (begin
             (let ()
               (declare (not safe))
-              (raise-contract-violation-error
-               '"contract violation"
-               'context:
-               '"\"gerbil/runtime/util.ss\"@372.6-372.7"
-               'contract:
+              (__raise-contract-violation
+               '"\"gerbil/runtime/util.ss\"@382.6-382.7"
                'procedure?
-               'value:
-               _%f178040%_))
+               _%f178217%_))
             '#!void))))
   (define __foldr__case1
-    (lambda (_%f178004%_ _%iv178005%_ _%lst1178006%_ _%lst2178007%_)
-      (let* ((_%f178017%_ _%f178004%_) (_%iv178022%_ _%iv178005%_))
+    (lambda (_%f178181%_ _%iv178182%_ _%lst1178183%_ _%lst2178184%_)
+      (let* ((_%f178194%_ _%f178181%_) (_%iv178199%_ _%iv178182%_))
         (declare (not safe))
-        (__foldr2 _%f178017%_ _%iv178022%_ _%lst1178006%_ _%lst2178007%_))))
+        (__foldr2 _%f178194%_ _%iv178199%_ _%lst1178183%_ _%lst2178184%_))))
   (define foldr__case1
-    (lambda (_%f177967%_ _%iv177968%_ _%lst1177969%_ _%lst2177970%_)
-      (if (procedure? _%f177967%_)
-          (let* ((_%f177981%_ _%f177967%_) (_%iv177987%_ _%iv177968%_))
+    (lambda (_%f178144%_ _%iv178145%_ _%lst1178146%_ _%lst2178147%_)
+      (if (procedure? _%f178144%_)
+          (let* ((_%f178158%_ _%f178144%_) (_%iv178164%_ _%iv178145%_))
             (declare (not safe))
             (__foldr__case1
-             _%f177981%_
-             _%iv177987%_
-             _%lst1177969%_
-             _%lst2177970%_))
+             _%f178158%_
+             _%iv178164%_
+             _%lst1178146%_
+             _%lst2178147%_))
           (begin
             (let ()
               (declare (not safe))
-              (raise-contract-violation-error
-               '"contract violation"
-               'context:
-               '"\"gerbil/runtime/util.ss\"@377.6-377.7"
-               'contract:
+              (__raise-contract-violation
+               '"\"gerbil/runtime/util.ss\"@387.6-387.7"
                'procedure?
-               'value:
-               _%f177967%_))
+               _%f178144%_))
             '#!void))))
   (define foldr__0
-    (lambda (_%$%arg164448177835%_ _%$%arg164449177836%_ _%$%arg164450177837%_)
-      (let* ((_%f177854%_ _%$%arg164448177835%_)
-             (_%iv177857%_ _%$%arg164449177836%_)
-             (_%lst177860%_ _%$%arg164450177837%_))
-        (if (procedure? _%f177854%_)
+    (lambda (_%$%arg164625178012%_ _%$%arg164626178013%_ _%$%arg164627178014%_)
+      (let* ((_%f178031%_ _%$%arg164625178012%_)
+             (_%iv178034%_ _%$%arg164626178013%_)
+             (_%lst178037%_ _%$%arg164627178014%_))
+        (if (procedure? _%f178031%_)
             (let ()
               (declare (not safe))
-              (__foldr__case0 _%f177854%_ _%iv177857%_ _%lst177860%_))
+              (__foldr__case0 _%f178031%_ _%iv178034%_ _%lst178037%_))
             (begin
               (let ()
                 (declare (not safe))
-                (raise-contract-violation-error
-                 '"contract violation"
-                 'context:
+                (__raise-contract-violation
                  'gerbil/runtime/util
-                 'contract:
                  'procedure?
-                 'value:
-                 _%f177854%_))
+                 _%f178031%_))
               '#!void)))))
   (define foldr__1
-    (lambda (_%$%arg164451177866%_
-             _%$%arg164452177867%_
-             _%$%arg164453177868%_
-             _%$%arg164454177869%_)
-      (let* ((_%f177885%_ _%$%arg164451177866%_)
-             (_%iv177888%_ _%$%arg164452177867%_)
-             (_%lst1177891%_ _%$%arg164453177868%_)
-             (_%lst2177894%_ _%$%arg164454177869%_))
-        (if (procedure? _%f177885%_)
+    (lambda (_%$%arg164628178043%_
+             _%$%arg164629178044%_
+             _%$%arg164630178045%_
+             _%$%arg164631178046%_)
+      (let* ((_%f178062%_ _%$%arg164628178043%_)
+             (_%iv178065%_ _%$%arg164629178044%_)
+             (_%lst1178068%_ _%$%arg164630178045%_)
+             (_%lst2178071%_ _%$%arg164631178046%_))
+        (if (procedure? _%f178062%_)
             (let ()
               (declare (not safe))
               (__foldr__case1
-               _%f177885%_
-               _%iv177888%_
-               _%lst1177891%_
-               _%lst2177894%_))
+               _%f178062%_
+               _%iv178065%_
+               _%lst1178068%_
+               _%lst2178071%_))
             (begin
               (let ()
                 (declare (not safe))
-                (raise-contract-violation-error
-                 '"contract violation"
-                 'context:
+                (__raise-contract-violation
                  'gerbil/runtime/util
-                 'contract:
                  'procedure?
-                 'value:
-                 _%f177885%_))
+                 _%f178062%_))
               '#!void)))))
   (define foldr__2
-    (lambda (_%f177900%_
-             _%iv177901%_
-             _%lst1177902%_
-             _%lst2177903%_
-             _%lst3177904%_
+    (lambda (_%f178077%_
+             _%iv178078%_
+             _%lst1178079%_
+             _%lst2178080%_
+             _%lst3178081%_
              .
-             _%rest177905%_)
-      (if (procedure? _%f177900%_)
-          (let* ((_%f177915%_ _%f177900%_) (_%iv177921%_ _%iv177901%_))
+             _%rest178082%_)
+      (if (procedure? _%f178077%_)
+          (let* ((_%f178092%_ _%f178077%_) (_%iv178098%_ _%iv178078%_))
             (##apply __foldr*
-                     _%f177915%_
-                     _%iv177921%_
-                     _%lst1177902%_
-                     _%lst2177903%_
-                     _%lst3177904%_
-                     _%rest177905%_))
+                     _%f178092%_
+                     _%iv178098%_
+                     _%lst1178079%_
+                     _%lst2178080%_
+                     _%lst3178081%_
+                     _%rest178082%_))
           (begin
             (let ()
               (declare (not safe))
-              (raise-contract-violation-error
-               '"contract violation"
-               'context:
-               '"\"gerbil/runtime/util.ss\"@383.6-383.7"
-               'contract:
+              (__raise-contract-violation
+               '"\"gerbil/runtime/util.ss\"@393.6-393.7"
                'procedure?
-               'value:
-               _%f177900%_))
+               _%f178077%_))
             '#!void))))
   (define foldr
-    (lambda (_g183277_
-             _g183278_
-             _g183279_
+    (lambda (_g183466_
+             _g183467_
+             _g183468_
              #!optional
-             (_g183280_ '#!missing-argument)
-             (_g183281_ '#!missing-argument)
+             (_g183469_ '#!missing-argument)
+             (_g183470_ '#!missing-argument)
              #!rest
-             _g183282_)
-      (cond ((##eq? _g183280_ '#!missing-argument)
-             (foldr__0 _g183277_ _g183278_ _g183279_))
-            ((##eq? _g183281_ '#!missing-argument)
-             (foldr__1 _g183277_ _g183278_ _g183279_ _g183280_))
+             _g183471_)
+      (cond ((##eq? _g183469_ '#!missing-argument)
+             (foldr__0 _g183466_ _g183467_ _g183468_))
+            ((##eq? _g183470_ '#!missing-argument)
+             (foldr__1 _g183466_ _g183467_ _g183468_ _g183469_))
             (else
-             ((lambda (_%f177900%_
-                       _%iv177901%_
-                       _%lst1177902%_
-                       _%lst2177903%_
-                       _%lst3177904%_
-                       _%rest177905%_)
+             ((lambda (_%f178077%_
+                       _%iv178078%_
+                       _%lst1178079%_
+                       _%lst2178080%_
+                       _%lst3178081%_
+                       _%rest178082%_)
                 (##apply foldr__2
-                         _%f177900%_
-                         _%iv177901%_
-                         _%lst1177902%_
-                         _%lst2177903%_
-                         _%lst3177904%_
-                         _%rest177905%_))
-              _g183277_
-              _g183278_
-              _g183279_
-              _g183280_
-              _g183281_
-              _g183282_)))))
+                         _%f178077%_
+                         _%iv178078%_
+                         _%lst1178079%_
+                         _%lst2178080%_
+                         _%lst3178081%_
+                         _%rest178082%_))
+              _g183466_
+              _g183467_
+              _g183468_
+              _g183469_
+              _g183470_
+              _g183471_)))))
   (define __foldr*
-    (lambda (_%f177764%_ _%iv177765%_ . _%rest177766%_)
-      (let ((_%f177775%_ _%f177764%_))
-        (let _%recur177787%_ ((_%rest177789%_ _%rest177766%_))
-          (if (let* ((_%f177797%_ pair?) (_%lst177800%_ _%rest177789%_))
+    (lambda (_%f177941%_ _%iv177942%_ . _%rest177943%_)
+      (let ((_%f177952%_ _%f177941%_))
+        (let _%recur177964%_ ((_%rest177966%_ _%rest177943%_))
+          (if (let* ((_%f177974%_ pair?) (_%lst177977%_ _%rest177966%_))
                 (declare (not safe))
-                (__andmap1 _%f177797%_ _%lst177800%_))
-              (let ((_g183250_ _%f177775%_)
-                    (_g183251_
-                     (let* ((_%f177816%_
-                             (lambda (_%xs177813%_ _%r177814%_)
-                               (cons (car _%xs177813%_) _%r177814%_)))
-                            (_%iv177819%_
-                             (list (let ((__tmp183283
-                                          (map cdr _%rest177789%_)))
+                (__andmap1 _%f177974%_ _%lst177977%_))
+              (let ((_g183439_ _%f177952%_)
+                    (_g183440_
+                     (let* ((_%f177993%_
+                             (lambda (_%xs177990%_ _%r177991%_)
+                               (cons (car _%xs177990%_) _%r177991%_)))
+                            (_%iv177996%_
+                             (list (let ((__tmp183472
+                                          (map cdr _%rest177966%_)))
                                      (declare (not safe))
-                                     (_%recur177787%_ __tmp183283))))
-                            (_%lst177822%_ _%rest177789%_))
+                                     (_%recur177964%_ __tmp183472))))
+                            (_%lst177999%_ _%rest177966%_))
                        (declare (not safe))
-                       (__foldr1 _%f177816%_ _%iv177819%_ _%lst177822%_))))
-                (if (list? _g183251_)
-                    (##apply _g183250_ _g183251_)
-                    (apply _g183250_ _g183251_)))
-              _%iv177765%_)))))
+                       (__foldr1 _%f177993%_ _%iv177996%_ _%lst177999%_))))
+                (if (list? _g183440_)
+                    (##apply _g183439_ _g183440_)
+                    (apply _g183439_ _g183440_)))
+              _%iv177942%_)))))
   (define foldr*
-    (lambda (_%f177738%_ _%iv177739%_ . _%rest177740%_)
-      (let ((_%f177752%_
-             (let ((_%val177749%_ _%f177738%_))
-               (if (procedure? _%val177749%_)
-                   _%val177749%_
+    (lambda (_%f177915%_ _%iv177916%_ . _%rest177917%_)
+      (let ((_%f177929%_
+             (let ((_%val177926%_ _%f177915%_))
+               (if (procedure? _%val177926%_)
+                   _%val177926%_
                    (begin
                      (let ()
                        (declare (not safe))
-                       (raise-contract-violation-error
-                        '"contract violation"
-                        'context:
-                        '"\"gerbil/runtime/util.ss\"@392.15-392.16"
-                        'contract:
+                       (__raise-contract-violation
+                        '"\"gerbil/runtime/util.ss\"@402.15-402.16"
                         '(procedure? val)
-                        'value:
-                        _%val177749%_))
+                        _%val177926%_))
                      '#!void)))))
-        (##apply __foldr* _%f177752%_ _%iv177739%_ _%rest177740%_))))
+        (##apply __foldr* _%f177929%_ _%iv177916%_ _%rest177917%_))))
   (define remove-nulls!
-    (lambda (_%lists177625%_)
-      (letrec ((_%process-tails!177627%_
-                (lambda (_%previous-cell177682%_ _%rest177683%_)
-                  (let* ((_%$%rest177684177697%_ _%rest177683%_)
-                         (_%$%E177688177701%_
+    (lambda (_%lists177802%_)
+      (letrec ((_%process-tails!177804%_
+                (lambda (_%previous-cell177859%_ _%rest177860%_)
+                  (let* ((_%$%rest177861177874%_ _%rest177860%_)
+                         (_%$%E177865177878%_
                           (lambda ()
                             (error '"No clause matching"
-                                   _%$%rest177684177697%_
+                                   _%$%rest177861177874%_
                                    '([[] . r])
                                    '([_ . r])
                                    '(_))
                             '#!void)))
-                    (let ((_%$%K177693177728%_
-                           (lambda (_%r177726%_)
+                    (let ((_%$%K177870177905%_
+                           (lambda (_%r177903%_)
                              (##set-cdr!
-                              _%previous-cell177682%_
-                              (remove-nulls! _%r177726%_))))
-                          (_%$%K177690177715%_
-                           (lambda (_%r177713%_)
+                              _%previous-cell177859%_
+                              (remove-nulls! _%r177903%_))))
+                          (_%$%K177867177892%_
+                           (lambda (_%r177890%_)
                              (let ()
                                (declare (not safe))
-                               (_%process-tails!177627%_
-                                _%rest177683%_
-                                _%r177713%_))))
-                          (_%$%K177689177706%_ (lambda () '#!void)))
-                      (if (pair? _%$%rest177684177697%_)
-                          (let ((_%$%tl177695177733%_
-                                 (##cdr _%$%rest177684177697%_))
-                                (_%$%hd177694177731%_
-                                 (##car _%$%rest177684177697%_)))
-                            (if (null? _%$%hd177694177731%_)
-                                (let ((_%r177736%_ _%$%tl177695177733%_))
+                               (_%process-tails!177804%_
+                                _%rest177860%_
+                                _%r177890%_))))
+                          (_%$%K177866177883%_ (lambda () '#!void)))
+                      (if (pair? _%$%rest177861177874%_)
+                          (let ((_%$%tl177872177910%_
+                                 (##cdr _%$%rest177861177874%_))
+                                (_%$%hd177871177908%_
+                                 (##car _%$%rest177861177874%_)))
+                            (if (null? _%$%hd177871177908%_)
+                                (let ((_%r177913%_ _%$%tl177872177910%_))
                                   (declare (not safe))
-                                  (_%$%K177693177728%_ _%r177736%_))
-                                (let ((_%r177721%_ _%$%tl177695177733%_))
+                                  (_%$%K177870177905%_ _%r177913%_))
+                                (let ((_%r177898%_ _%$%tl177872177910%_))
                                   (declare (not safe))
-                                  (_%$%K177690177715%_ _%r177721%_))))
+                                  (_%$%K177867177892%_ _%r177898%_))))
                           '#!void))))))
-        (let* ((_%$%lists177628177641%_ _%lists177625%_)
-               (_%$%E177632177645%_
+        (let* ((_%$%lists177805177818%_ _%lists177802%_)
+               (_%$%E177809177822%_
                 (lambda ()
                   (error '"No clause matching"
-                         _%$%lists177628177641%_
+                         _%$%lists177805177818%_
                          '([[] . r])
                          '([_ . r])
                          '(_))
                   '#!void)))
-          (let ((_%$%K177637177672%_
-                 (lambda (_%r177670%_) (remove-nulls! _%r177670%_)))
-                (_%$%K177634177659%_
-                 (lambda (_%r177657%_)
+          (let ((_%$%K177814177849%_
+                 (lambda (_%r177847%_) (remove-nulls! _%r177847%_)))
+                (_%$%K177811177836%_
+                 (lambda (_%r177834%_)
                    (let ()
                      (declare (not safe))
-                     (_%process-tails!177627%_ _%lists177625%_ _%r177657%_))
-                   _%lists177625%_))
-                (_%$%K177633177650%_ (lambda () _%lists177625%_)))
-            (if (pair? _%$%lists177628177641%_)
-                (let ((_%$%tl177639177677%_ (##cdr _%$%lists177628177641%_))
-                      (_%$%hd177638177675%_ (##car _%$%lists177628177641%_)))
-                  (if (null? _%$%hd177638177675%_)
-                      (let ((_%r177680%_ _%$%tl177639177677%_))
-                        (remove-nulls! _%r177680%_))
-                      (let ((_%r177665%_ _%$%tl177639177677%_))
+                     (_%process-tails!177804%_ _%lists177802%_ _%r177834%_))
+                   _%lists177802%_))
+                (_%$%K177810177827%_ (lambda () _%lists177802%_)))
+            (if (pair? _%$%lists177805177818%_)
+                (let ((_%$%tl177816177854%_ (##cdr _%$%lists177805177818%_))
+                      (_%$%hd177815177852%_ (##car _%$%lists177805177818%_)))
+                  (if (null? _%$%hd177815177852%_)
+                      (let ((_%r177857%_ _%$%tl177816177854%_))
+                        (remove-nulls! _%r177857%_))
+                      (let ((_%r177842%_ _%$%tl177816177854%_))
                         (declare (not safe))
-                        (_%$%K177634177659%_ _%r177665%_))))
-                (let () (declare (not safe)) (_%$%K177633177650%_))))))))
+                        (_%$%K177811177836%_ _%r177842%_))))
+                (let () (declare (not safe)) (_%$%K177810177827%_))))))))
   (define append1!
-    (lambda (_%l177619%_ _%x177620%_)
-      (let ((_%l2177623%_ (cons _%x177620%_ '())))
-        (if (pair? _%l177619%_)
+    (lambda (_%l177796%_ _%x177797%_)
+      (let ((_%l2177800%_ (cons _%x177797%_ '())))
+        (if (pair? _%l177796%_)
             (begin
-              (##set-cdr! (##last-pair _%l177619%_) _%l2177623%_)
-              _%l177619%_)
-            _%l2177623%_))))
+              (##set-cdr! (##last-pair _%l177796%_) _%l2177800%_)
+              _%l177796%_)
+            _%l2177800%_))))
   (define __append-reverse-until
-    (lambda (_%pred177552%_ _%rhead177553%_ _%tail177554%_)
-      (let ((_%pred177563%_ _%pred177552%_))
-        (let _%loop177575%_ ((_%rhead177577%_ _%rhead177553%_)
-                             (_%tail177578%_ _%tail177554%_))
-          (let* ((_%$%rhead177580177589%_ _%rhead177577%_)
-                 (_%$%E177583177593%_
+    (lambda (_%pred177729%_ _%rhead177730%_ _%tail177731%_)
+      (let ((_%pred177740%_ _%pred177729%_))
+        (let _%loop177752%_ ((_%rhead177754%_ _%rhead177730%_)
+                             (_%tail177755%_ _%tail177731%_))
+          (let* ((_%$%rhead177757177766%_ _%rhead177754%_)
+                 (_%$%E177760177770%_
                   (lambda ()
                     (error '"No clause matching"
-                           _%$%rhead177580177589%_
+                           _%$%rhead177757177766%_
                            '([])
                            '([a :: r]))
                     '#!void)))
-            (let ((_%$%K177587177616%_ (lambda () (values '() _%tail177578%_)))
-                  (_%$%K177584177600%_
-                   (lambda (_%r177597%_ _%a177598%_)
+            (let ((_%$%K177764177793%_ (lambda () (values '() _%tail177755%_)))
+                  (_%$%K177761177777%_
+                   (lambda (_%r177774%_ _%a177775%_)
                      (if (let ()
                            (declare (not safe))
-                           (_%pred177563%_ _%a177598%_))
-                         (values _%rhead177577%_ _%tail177578%_)
-                         (let ((__tmp183284 (cons _%a177598%_ _%tail177578%_)))
+                           (_%pred177740%_ _%a177775%_))
+                         (values _%rhead177754%_ _%tail177755%_)
+                         (let ((__tmp183473 (cons _%a177775%_ _%tail177755%_)))
                            (declare (not safe))
-                           (_%loop177575%_ _%r177597%_ __tmp183284))))))
-              (let ((_%$%try-match177582177612%_
+                           (_%loop177752%_ _%r177774%_ __tmp183473))))))
+              (let ((_%$%try-match177759177789%_
                      (lambda ()
-                       (if (pair? _%$%rhead177580177589%_)
-                           (let ((_%$%tl177586177605%_
-                                  (##cdr _%$%rhead177580177589%_))
-                                 (_%$%hd177585177603%_
-                                  (##car _%$%rhead177580177589%_)))
-                             (let ((_%a177608%_ _%$%hd177585177603%_)
-                                   (_%r177610%_ _%$%tl177586177605%_))
+                       (if (pair? _%$%rhead177757177766%_)
+                           (let ((_%$%tl177763177782%_
+                                  (##cdr _%$%rhead177757177766%_))
+                                 (_%$%hd177762177780%_
+                                  (##car _%$%rhead177757177766%_)))
+                             (let ((_%a177785%_ _%$%hd177762177780%_)
+                                   (_%r177787%_ _%$%tl177763177782%_))
                                (let ()
                                  (declare (not safe))
-                                 (_%$%K177584177600%_
-                                  _%r177610%_
-                                  _%a177608%_))))
+                                 (_%$%K177761177777%_
+                                  _%r177787%_
+                                  _%a177785%_))))
                            (let ()
                              (declare (not safe))
-                             (_%$%E177583177593%_))))))
-                (if (null? _%$%rhead177580177589%_)
-                    (let () (declare (not safe)) (_%$%K177587177616%_))
+                             (_%$%E177760177770%_))))))
+                (if (null? _%$%rhead177757177766%_)
+                    (let () (declare (not safe)) (_%$%K177764177793%_))
                     (let ()
                       (declare (not safe))
-                      (_%$%try-match177582177612%_))))))))))
+                      (_%$%try-match177759177789%_))))))))))
   (define append-reverse-until
-    (lambda (_%pred177526%_ _%rhead177527%_ _%tail177528%_)
-      (let ((_%pred177540%_
-             (let ((_%val177537%_ _%pred177526%_))
-               (if (procedure? _%val177537%_)
-                   _%val177537%_
+    (lambda (_%pred177703%_ _%rhead177704%_ _%tail177705%_)
+      (let ((_%pred177717%_
+             (let ((_%val177714%_ _%pred177703%_))
+               (if (procedure? _%val177714%_)
+                   _%val177714%_
                    (begin
                      (let ()
                        (declare (not safe))
-                       (raise-contract-violation-error
-                        '"contract violation"
-                        'context:
-                        '"\"gerbil/runtime/util.ss\"@431.29-431.33"
-                        'contract:
+                       (__raise-contract-violation
+                        '"\"gerbil/runtime/util.ss\"@441.29-441.33"
                         '(procedure? val)
-                        'value:
-                        _%val177537%_))
+                        _%val177714%_))
                      '#!void)))))
         (__append-reverse-until
-         _%pred177540%_
-         _%rhead177527%_
-         _%tail177528%_))))
+         _%pred177717%_
+         _%rhead177704%_
+         _%tail177705%_))))
   (define __box-of?__case0
-    (lambda (_%pred177484%_)
-      (let ((_%pred177493%_ _%pred177484%_))
-        (lambda (_%value177505%_)
-          (let* ((_%pred177507%_ _%pred177493%_)
-                 (_%value177510%_ _%value177505%_)
-                 (_%pred177517%_
-                  (let ((_%val177514%_ _%pred177507%_)) _%val177514%_)))
-            (__box-of?__case1 _%pred177517%_ _%value177510%_))))))
+    (lambda (_%pred177661%_)
+      (let ((_%pred177670%_ _%pred177661%_))
+        (lambda (_%value177682%_)
+          (let* ((_%pred177684%_ _%pred177670%_)
+                 (_%value177687%_ _%value177682%_)
+                 (_%pred177694%_
+                  (let ((_%val177691%_ _%pred177684%_)) _%val177691%_)))
+            (__box-of?__case1 _%pred177694%_ _%value177687%_))))))
   (define box-of?__case0
-    (lambda (_%pred177460%_)
-      (let ((_%pred177472%_
-             (let ((_%val177469%_ _%pred177460%_))
-               (if (procedure? _%val177469%_)
-                   _%val177469%_
+    (lambda (_%pred177637%_)
+      (let ((_%pred177649%_
+             (let ((_%val177646%_ _%pred177637%_))
+               (if (procedure? _%val177646%_)
+                   _%val177646%_
                    (begin
                      (let ()
                        (declare (not safe))
-                       (raise-contract-violation-error
-                        '"contract violation"
-                        'context:
-                        '"\"gerbil/runtime/util.ss\"@443.6-443.10"
-                        'contract:
+                       (__raise-contract-violation
+                        '"\"gerbil/runtime/util.ss\"@453.6-453.10"
                         '(procedure? val)
-                        'value:
-                        _%val177469%_))
+                        _%val177646%_))
                      '#!void)))))
-        (__box-of?__case0 _%pred177472%_))))
+        (__box-of?__case0 _%pred177649%_))))
   (define __box-of?__case1
-    (lambda (_%pred177438%_ _%value177439%_)
-      (let ((_%pred177448%_ _%pred177438%_))
-        (if (box? _%value177439%_)
-            (if (let ((__tmp183285 (unbox _%value177439%_)))
+    (lambda (_%pred177615%_ _%value177616%_)
+      (let ((_%pred177625%_ _%pred177615%_))
+        (if (box? _%value177616%_)
+            (if (let ((__tmp183474 (unbox _%value177616%_)))
                   (declare (not safe))
-                  (_%pred177448%_ __tmp183285))
+                  (_%pred177625%_ __tmp183474))
                 '#t
                 '#f)
             '#f))))
   (define box-of?__case1
-    (lambda (_%pred177413%_ _%value177414%_)
-      (let ((_%pred177426%_
-             (let ((_%val177423%_ _%pred177413%_))
-               (if (procedure? _%val177423%_)
-                   _%val177423%_
+    (lambda (_%pred177590%_ _%value177591%_)
+      (let ((_%pred177603%_
+             (let ((_%val177600%_ _%pred177590%_))
+               (if (procedure? _%val177600%_)
+                   _%val177600%_
                    (begin
                      (let ()
                        (declare (not safe))
-                       (raise-contract-violation-error
-                        '"contract violation"
-                        'context:
-                        '"\"gerbil/runtime/util.ss\"@445.6-445.10"
-                        'contract:
+                       (__raise-contract-violation
+                        '"\"gerbil/runtime/util.ss\"@455.6-455.10"
                         '(procedure? val)
-                        'value:
-                        _%val177423%_))
+                        _%val177600%_))
                      '#!void)))))
-        (__box-of?__case1 _%pred177426%_ _%value177414%_))))
+        (__box-of?__case1 _%pred177603%_ _%value177591%_))))
   (define box-of?__0
-    (lambda (_%$%arg164902177376%_)
-      (let* ((_%pred177378%_ _%$%arg164902177376%_)
-             (_%pred177385%_
-              (let ((_%val177382%_ _%pred177378%_))
-                (if (procedure? _%val177382%_)
-                    _%val177382%_
+    (lambda (_%$%arg165079177553%_)
+      (let* ((_%pred177555%_ _%$%arg165079177553%_)
+             (_%pred177562%_
+              (let ((_%val177559%_ _%pred177555%_))
+                (if (procedure? _%val177559%_)
+                    _%val177559%_
                     (begin
                       (let ()
                         (declare (not safe))
-                        (raise-contract-violation-error
-                         '"contract violation"
-                         'context:
+                        (__raise-contract-violation
                          'gerbil/runtime/util
-                         'contract:
                          '(procedure? val)
-                         'value:
-                         _%val177382%_))
+                         _%val177559%_))
                       '#!void)))))
-        (__box-of?__case0 _%pred177385%_))))
+        (__box-of?__case0 _%pred177562%_))))
   (define box-of?__1
-    (lambda (_%$%arg164903177392%_ _%$%arg164904177393%_)
-      (let* ((_%pred177395%_ _%$%arg164903177392%_)
-             (_%value177398%_ _%$%arg164904177393%_)
-             (_%pred177405%_
-              (let ((_%val177402%_ _%pred177395%_))
-                (if (procedure? _%val177402%_)
-                    _%val177402%_
+    (lambda (_%$%arg165080177569%_ _%$%arg165081177570%_)
+      (let* ((_%pred177572%_ _%$%arg165080177569%_)
+             (_%value177575%_ _%$%arg165081177570%_)
+             (_%pred177582%_
+              (let ((_%val177579%_ _%pred177572%_))
+                (if (procedure? _%val177579%_)
+                    _%val177579%_
                     (begin
                       (let ()
                         (declare (not safe))
-                        (raise-contract-violation-error
-                         '"contract violation"
-                         'context:
+                        (__raise-contract-violation
                          'gerbil/runtime/util
-                         'contract:
                          '(procedure? val)
-                         'value:
-                         _%val177402%_))
+                         _%val177579%_))
                       '#!void)))))
-        (__box-of?__case1 _%pred177405%_ _%value177398%_))))
+        (__box-of?__case1 _%pred177582%_ _%value177575%_))))
   (define box-of?
-    (lambda (_g183286_ #!optional (_g183287_ '#!missing-argument))
-      (cond ((##eq? _g183287_ '#!missing-argument) (box-of?__0 _g183286_))
-            (else (box-of?__1 _g183286_ _g183287_)))))
+    (lambda (_g183475_ #!optional (_g183476_ '#!missing-argument))
+      (cond ((##eq? _g183476_ '#!missing-argument) (box-of?__0 _g183475_))
+            (else (box-of?__1 _g183475_ _g183476_)))))
   (define __pair-of?__case0
-    (lambda (_%head?177320%_ _%tail?177321%_)
-      (let* ((_%head?177330%_ _%head?177320%_)
-             (_%tail?177335%_ _%tail?177321%_))
-        (lambda (_%val177345%_)
-          (let* ((_%head?177347%_ _%head?177330%_)
-                 (_%tail?177350%_ _%tail?177335%_)
-                 (_%val177353%_ _%val177345%_)
-                 (_%head?177360%_
-                  (let ((_%val177357%_ _%head?177347%_)) _%val177357%_))
-                 (_%tail?177372%_
-                  (let ((_%val177369%_ _%tail?177350%_)) _%val177369%_)))
+    (lambda (_%head?177497%_ _%tail?177498%_)
+      (let* ((_%head?177507%_ _%head?177497%_)
+             (_%tail?177512%_ _%tail?177498%_))
+        (lambda (_%val177522%_)
+          (let* ((_%head?177524%_ _%head?177507%_)
+                 (_%tail?177527%_ _%tail?177512%_)
+                 (_%val177530%_ _%val177522%_)
+                 (_%head?177537%_
+                  (let ((_%val177534%_ _%head?177524%_)) _%val177534%_))
+                 (_%tail?177549%_
+                  (let ((_%val177546%_ _%tail?177527%_)) _%val177546%_)))
             (__pair-of?__case1
-             _%head?177360%_
-             _%tail?177372%_
-             _%val177353%_))))))
+             _%head?177537%_
+             _%tail?177549%_
+             _%val177530%_))))))
   (define pair-of?__case0
-    (lambda (_%head?177289%_ _%tail?177290%_)
-      (let* ((_%head?177302%_
-              (let ((_%val177299%_ _%head?177289%_))
-                (if (procedure? _%val177299%_)
-                    _%val177299%_
+    (lambda (_%head?177466%_ _%tail?177467%_)
+      (let* ((_%head?177479%_
+              (let ((_%val177476%_ _%head?177466%_))
+                (if (procedure? _%val177476%_)
+                    _%val177476%_
                     (begin
                       (let ()
                         (declare (not safe))
-                        (raise-contract-violation-error
-                         '"contract violation"
-                         'context:
-                         '"\"gerbil/runtime/util.ss\"@450.6-450.11"
-                         'contract:
+                        (__raise-contract-violation
+                         '"\"gerbil/runtime/util.ss\"@460.6-460.11"
                          '(procedure? val)
-                         'value:
-                         _%val177299%_))
+                         _%val177476%_))
                       '#!void))))
-             (_%tail?177310%_
-              (let ((_%val177307%_ _%tail?177290%_))
-                (if (procedure? _%val177307%_)
-                    _%val177307%_
+             (_%tail?177487%_
+              (let ((_%val177484%_ _%tail?177467%_))
+                (if (procedure? _%val177484%_)
+                    _%val177484%_
                     (begin
                       (let ()
                         (declare (not safe))
-                        (raise-contract-violation-error
-                         '"contract violation"
-                         'context:
-                         '"\"gerbil/runtime/util.ss\"@450.27-450.32"
-                         'contract:
+                        (__raise-contract-violation
+                         '"\"gerbil/runtime/util.ss\"@460.27-460.32"
                          '(procedure? val)
-                         'value:
-                         _%val177307%_))
+                         _%val177484%_))
                       '#!void)))))
-        (__pair-of?__case0 _%head?177302%_ _%tail?177310%_))))
+        (__pair-of?__case0 _%head?177479%_ _%tail?177487%_))))
   (define __pair-of?__case1
-    (lambda (_%head?177263%_ _%tail?177264%_ _%val177265%_)
-      (let* ((_%head?177274%_ _%head?177263%_)
-             (_%tail?177279%_ _%tail?177264%_))
-        (if (pair? _%val177265%_)
-            (if (let ((__tmp183288 (##car _%val177265%_)))
+    (lambda (_%head?177440%_ _%tail?177441%_ _%val177442%_)
+      (let* ((_%head?177451%_ _%head?177440%_)
+             (_%tail?177456%_ _%tail?177441%_))
+        (if (pair? _%val177442%_)
+            (if (let ((__tmp183477 (##car _%val177442%_)))
                   (declare (not safe))
-                  (_%head?177274%_ __tmp183288))
-                (if (let ((__tmp183289 (##cdr _%val177265%_)))
+                  (_%head?177451%_ __tmp183477))
+                (if (let ((__tmp183478 (##cdr _%val177442%_)))
                       (declare (not safe))
-                      (_%tail?177279%_ __tmp183289))
+                      (_%tail?177456%_ __tmp183478))
                     '#t
                     '#f)
                 '#f)
             '#f))))
   (define pair-of?__case1
-    (lambda (_%head?177231%_ _%tail?177232%_ _%val177233%_)
-      (let* ((_%head?177245%_
-              (let ((_%val177242%_ _%head?177231%_))
-                (if (procedure? _%val177242%_)
-                    _%val177242%_
+    (lambda (_%head?177408%_ _%tail?177409%_ _%val177410%_)
+      (let* ((_%head?177422%_
+              (let ((_%val177419%_ _%head?177408%_))
+                (if (procedure? _%val177419%_)
+                    _%val177419%_
                     (begin
                       (let ()
                         (declare (not safe))
-                        (raise-contract-violation-error
-                         '"contract violation"
-                         'context:
-                         '"\"gerbil/runtime/util.ss\"@452.6-452.11"
-                         'contract:
+                        (__raise-contract-violation
+                         '"\"gerbil/runtime/util.ss\"@462.6-462.11"
                          '(procedure? val)
-                         'value:
-                         _%val177242%_))
+                         _%val177419%_))
                       '#!void))))
-             (_%tail?177253%_
-              (let ((_%val177250%_ _%tail?177232%_))
-                (if (procedure? _%val177250%_)
-                    _%val177250%_
+             (_%tail?177430%_
+              (let ((_%val177427%_ _%tail?177409%_))
+                (if (procedure? _%val177427%_)
+                    _%val177427%_
                     (begin
                       (let ()
                         (declare (not safe))
-                        (raise-contract-violation-error
-                         '"contract violation"
-                         'context:
-                         '"\"gerbil/runtime/util.ss\"@452.27-452.32"
-                         'contract:
+                        (__raise-contract-violation
+                         '"\"gerbil/runtime/util.ss\"@462.27-462.32"
                          '(procedure? val)
-                         'value:
-                         _%val177250%_))
+                         _%val177427%_))
                       '#!void)))))
-        (__pair-of?__case1 _%head?177245%_ _%tail?177253%_ _%val177233%_))))
+        (__pair-of?__case1 _%head?177422%_ _%tail?177430%_ _%val177410%_))))
   (define pair-of?__0
-    (lambda (_%$%arg165090177172%_ _%$%arg165091177173%_)
-      (let* ((_%head?177175%_ _%$%arg165090177172%_)
-             (_%tail?177178%_ _%$%arg165091177173%_)
-             (_%head?177185%_
-              (let ((_%val177182%_ _%head?177175%_))
-                (if (procedure? _%val177182%_)
-                    _%val177182%_
+    (lambda (_%$%arg165267177349%_ _%$%arg165268177350%_)
+      (let* ((_%head?177352%_ _%$%arg165267177349%_)
+             (_%tail?177355%_ _%$%arg165268177350%_)
+             (_%head?177362%_
+              (let ((_%val177359%_ _%head?177352%_))
+                (if (procedure? _%val177359%_)
+                    _%val177359%_
                     (begin
                       (let ()
                         (declare (not safe))
-                        (raise-contract-violation-error
-                         '"contract violation"
-                         'context:
+                        (__raise-contract-violation
                          'gerbil/runtime/util
-                         'contract:
                          '(procedure? val)
-                         'value:
-                         _%val177182%_))
+                         _%val177359%_))
                       '#!void))))
-             (_%tail?177195%_
-              (let ((_%val177192%_ _%tail?177178%_))
-                (if (procedure? _%val177192%_)
-                    _%val177192%_
+             (_%tail?177372%_
+              (let ((_%val177369%_ _%tail?177355%_))
+                (if (procedure? _%val177369%_)
+                    _%val177369%_
                     (begin
                       (let ()
                         (declare (not safe))
-                        (raise-contract-violation-error
-                         '"contract violation"
-                         'context:
+                        (__raise-contract-violation
                          'gerbil/runtime/util
-                         'contract:
                          '(procedure? val)
-                         'value:
-                         _%val177192%_))
+                         _%val177369%_))
                       '#!void)))))
-        (__pair-of?__case0 _%head?177185%_ _%tail?177195%_))))
+        (__pair-of?__case0 _%head?177362%_ _%tail?177372%_))))
   (define pair-of?__1
-    (lambda (_%$%arg165092177199%_ _%$%arg165093177200%_ _%$%arg165094177201%_)
-      (let* ((_%head?177203%_ _%$%arg165092177199%_)
-             (_%tail?177206%_ _%$%arg165093177200%_)
-             (_%val177209%_ _%$%arg165094177201%_)
-             (_%head?177216%_
-              (let ((_%val177213%_ _%head?177203%_))
+    (lambda (_%$%arg165269177376%_ _%$%arg165270177377%_ _%$%arg165271177378%_)
+      (let* ((_%head?177380%_ _%$%arg165269177376%_)
+             (_%tail?177383%_ _%$%arg165270177377%_)
+             (_%val177386%_ _%$%arg165271177378%_)
+             (_%head?177393%_
+              (let ((_%val177390%_ _%head?177380%_))
+                (if (procedure? _%val177390%_)
+                    _%val177390%_
+                    (begin
+                      (let ()
+                        (declare (not safe))
+                        (__raise-contract-violation
+                         'gerbil/runtime/util
+                         '(procedure? val)
+                         _%val177390%_))
+                      '#!void))))
+             (_%tail?177404%_
+              (let ((_%val177401%_ _%tail?177383%_))
+                (if (procedure? _%val177401%_)
+                    _%val177401%_
+                    (begin
+                      (let ()
+                        (declare (not safe))
+                        (__raise-contract-violation
+                         'gerbil/runtime/util
+                         '(procedure? val)
+                         _%val177401%_))
+                      '#!void)))))
+        (__pair-of?__case1 _%head?177393%_ _%tail?177404%_ _%val177386%_))))
+  (define pair-of?
+    (lambda (_g183479_ _g183480_ #!optional (_g183481_ '#!missing-argument))
+      (cond ((##eq? _g183481_ '#!missing-argument)
+             (pair-of?__0 _g183479_ _g183480_))
+            (else (pair-of?__1 _g183479_ _g183480_ _g183481_)))))
+  (define __list-of?__case0
+    (lambda (_%pred177307%_)
+      (let ((_%pred177316%_ _%pred177307%_))
+        (lambda (_%xs177328%_)
+          (let* ((_%pred177330%_ _%pred177316%_)
+                 (_%xs177333%_ _%xs177328%_)
+                 (_%pred177340%_
+                  (let ((_%val177337%_ _%pred177330%_)) _%val177337%_)))
+            (__list-of?__case1 _%pred177340%_ _%xs177333%_))))))
+  (define list-of?__case0
+    (lambda (_%pred177283%_)
+      (let ((_%pred177295%_
+             (let ((_%val177292%_ _%pred177283%_))
+               (if (procedure? _%val177292%_)
+                   _%val177292%_
+                   (begin
+                     (let ()
+                       (declare (not safe))
+                       (__raise-contract-violation
+                        '"\"gerbil/runtime/util.ss\"@469.6-469.10"
+                        '(procedure? val)
+                        _%val177292%_))
+                     '#!void)))))
+        (__list-of?__case0 _%pred177295%_))))
+  (define __list-of?__case1
+    (lambda (_%pred177249%_ _%xs177250%_)
+      (let ((_%pred177259%_ _%pred177249%_))
+        (let _%loop177271%_ ((_%rest177273%_ _%xs177250%_)
+                             (_%slow177274%_ _%xs177250%_)
+                             (_%advance?177275%_ '#f))
+          (if (pair? _%rest177273%_)
+              (if (let ((__tmp183482 (##car _%rest177273%_)))
+                    (declare (not safe))
+                    (_%pred177259%_ __tmp183482))
+                  (let ((_%next177279%_ (##cdr _%rest177273%_))
+                        (_%slow177280%_
+                         (if _%advance?177275%_
+                             (cdr _%slow177274%_)
+                             _%slow177274%_)))
+                    (if (eq? _%next177279%_ _%slow177280%_)
+                        '#f
+                        (let ((__tmp183483 (not _%advance?177275%_)))
+                          (declare (not safe))
+                          (_%loop177271%_
+                           _%next177279%_
+                           _%slow177280%_
+                           __tmp183483))))
+                  '#f)
+              (null? _%rest177273%_))))))
+  (define list-of?__case1
+    (lambda (_%pred177224%_ _%xs177225%_)
+      (let ((_%pred177237%_
+             (let ((_%val177234%_ _%pred177224%_))
+               (if (procedure? _%val177234%_)
+                   _%val177234%_
+                   (begin
+                     (let ()
+                       (declare (not safe))
+                       (__raise-contract-violation
+                        '"\"gerbil/runtime/util.ss\"@471.6-471.10"
+                        '(procedure? val)
+                        _%val177234%_))
+                     '#!void)))))
+        (__list-of?__case1 _%pred177237%_ _%xs177225%_))))
+  (define list-of?__0
+    (lambda (_%$%arg165495177187%_)
+      (let* ((_%pred177189%_ _%$%arg165495177187%_)
+             (_%pred177196%_
+              (let ((_%val177193%_ _%pred177189%_))
+                (if (procedure? _%val177193%_)
+                    _%val177193%_
+                    (begin
+                      (let ()
+                        (declare (not safe))
+                        (__raise-contract-violation
+                         'gerbil/runtime/util
+                         '(procedure? val)
+                         _%val177193%_))
+                      '#!void)))))
+        (__list-of?__case0 _%pred177196%_))))
+  (define list-of?__1
+    (lambda (_%$%arg165496177203%_ _%$%arg165497177204%_)
+      (let* ((_%pred177206%_ _%$%arg165496177203%_)
+             (_%xs177209%_ _%$%arg165497177204%_)
+             (_%pred177216%_
+              (let ((_%val177213%_ _%pred177206%_))
                 (if (procedure? _%val177213%_)
                     _%val177213%_
                     (begin
                       (let ()
                         (declare (not safe))
-                        (raise-contract-violation-error
-                         '"contract violation"
-                         'context:
+                        (__raise-contract-violation
                          'gerbil/runtime/util
-                         'contract:
                          '(procedure? val)
-                         'value:
                          _%val177213%_))
-                      '#!void))))
-             (_%tail?177227%_
-              (let ((_%val177224%_ _%tail?177206%_))
-                (if (procedure? _%val177224%_)
-                    _%val177224%_
-                    (begin
-                      (let ()
-                        (declare (not safe))
-                        (raise-contract-violation-error
-                         '"contract violation"
-                         'context:
-                         'gerbil/runtime/util
-                         'contract:
-                         '(procedure? val)
-                         'value:
-                         _%val177224%_))
                       '#!void)))))
-        (__pair-of?__case1 _%head?177216%_ _%tail?177227%_ _%val177209%_))))
-  (define pair-of?
-    (lambda (_g183290_ _g183291_ #!optional (_g183292_ '#!missing-argument))
-      (cond ((##eq? _g183292_ '#!missing-argument)
-             (pair-of?__0 _g183290_ _g183291_))
-            (else (pair-of?__1 _g183290_ _g183291_ _g183292_)))))
-  (define __list-of?__case0
-    (lambda (_%pred177130%_)
-      (let ((_%pred177139%_ _%pred177130%_))
-        (lambda (_%xs177151%_)
-          (let* ((_%pred177153%_ _%pred177139%_)
-                 (_%xs177156%_ _%xs177151%_)
-                 (_%pred177163%_
-                  (let ((_%val177160%_ _%pred177153%_)) _%val177160%_)))
-            (__list-of?__case1 _%pred177163%_ _%xs177156%_))))))
-  (define list-of?__case0
-    (lambda (_%pred177106%_)
-      (let ((_%pred177118%_
-             (let ((_%val177115%_ _%pred177106%_))
-               (if (procedure? _%val177115%_)
-                   _%val177115%_
-                   (begin
-                     (let ()
-                       (declare (not safe))
-                       (raise-contract-violation-error
-                        '"contract violation"
-                        'context:
-                        '"\"gerbil/runtime/util.ss\"@459.6-459.10"
-                        'contract:
-                        '(procedure? val)
-                        'value:
-                        _%val177115%_))
-                     '#!void)))))
-        (__list-of?__case0 _%pred177118%_))))
-  (define __list-of?__case1
-    (lambda (_%pred177072%_ _%xs177073%_)
-      (let ((_%pred177082%_ _%pred177072%_))
-        (let _%loop177094%_ ((_%rest177096%_ _%xs177073%_)
-                             (_%slow177097%_ _%xs177073%_)
-                             (_%advance?177098%_ '#f))
-          (if (pair? _%rest177096%_)
-              (if (let ((__tmp183293 (##car _%rest177096%_)))
-                    (declare (not safe))
-                    (_%pred177082%_ __tmp183293))
-                  (let ((_%next177102%_ (##cdr _%rest177096%_))
-                        (_%slow177103%_
-                         (if _%advance?177098%_
-                             (cdr _%slow177097%_)
-                             _%slow177097%_)))
-                    (if (eq? _%next177102%_ _%slow177103%_)
-                        '#f
-                        (let ((__tmp183294 (not _%advance?177098%_)))
-                          (declare (not safe))
-                          (_%loop177094%_
-                           _%next177102%_
-                           _%slow177103%_
-                           __tmp183294))))
-                  '#f)
-              (null? _%rest177096%_))))))
-  (define list-of?__case1
-    (lambda (_%pred177047%_ _%xs177048%_)
-      (let ((_%pred177060%_
-             (let ((_%val177057%_ _%pred177047%_))
-               (if (procedure? _%val177057%_)
-                   _%val177057%_
-                   (begin
-                     (let ()
-                       (declare (not safe))
-                       (raise-contract-violation-error
-                        '"contract violation"
-                        'context:
-                        '"\"gerbil/runtime/util.ss\"@461.6-461.10"
-                        'contract:
-                        '(procedure? val)
-                        'value:
-                        _%val177057%_))
-                     '#!void)))))
-        (__list-of?__case1 _%pred177060%_ _%xs177048%_))))
-  (define list-of?__0
-    (lambda (_%$%arg165318177010%_)
-      (let* ((_%pred177012%_ _%$%arg165318177010%_)
-             (_%pred177019%_
-              (let ((_%val177016%_ _%pred177012%_))
-                (if (procedure? _%val177016%_)
-                    _%val177016%_
-                    (begin
-                      (let ()
-                        (declare (not safe))
-                        (raise-contract-violation-error
-                         '"contract violation"
-                         'context:
-                         'gerbil/runtime/util
-                         'contract:
-                         '(procedure? val)
-                         'value:
-                         _%val177016%_))
-                      '#!void)))))
-        (__list-of?__case0 _%pred177019%_))))
-  (define list-of?__1
-    (lambda (_%$%arg165319177026%_ _%$%arg165320177027%_)
-      (let* ((_%pred177029%_ _%$%arg165319177026%_)
-             (_%xs177032%_ _%$%arg165320177027%_)
-             (_%pred177039%_
-              (let ((_%val177036%_ _%pred177029%_))
-                (if (procedure? _%val177036%_)
-                    _%val177036%_
-                    (begin
-                      (let ()
-                        (declare (not safe))
-                        (raise-contract-violation-error
-                         '"contract violation"
-                         'context:
-                         'gerbil/runtime/util
-                         'contract:
-                         '(procedure? val)
-                         'value:
-                         _%val177036%_))
-                      '#!void)))))
-        (__list-of?__case1 _%pred177039%_ _%xs177032%_))))
+        (__list-of?__case1 _%pred177216%_ _%xs177209%_))))
   (define list-of?
-    (lambda (_g183295_ #!optional (_g183296_ '#!missing-argument))
-      (cond ((##eq? _g183296_ '#!missing-argument) (list-of?__0 _g183295_))
-            (else (list-of?__1 _g183295_ _g183296_)))))
+    (lambda (_g183484_ #!optional (_g183485_ '#!missing-argument))
+      (cond ((##eq? _g183485_ '#!missing-argument) (list-of?__0 _g183484_))
+            (else (list-of?__1 _g183484_ _g183485_)))))
   (define __vector-of?__case0
-    (lambda (_%pred176968%_)
-      (let ((_%pred176977%_ _%pred176968%_))
-        (lambda (_%v176989%_)
-          (let* ((_%pred176991%_ _%pred176977%_)
-                 (_%v176994%_ _%v176989%_)
-                 (_%pred177001%_
-                  (let ((_%val176998%_ _%pred176991%_)) _%val176998%_)))
-            (__vector-of?__case1 _%pred177001%_ _%v176994%_))))))
+    (lambda (_%pred177145%_)
+      (let ((_%pred177154%_ _%pred177145%_))
+        (lambda (_%v177166%_)
+          (let* ((_%pred177168%_ _%pred177154%_)
+                 (_%v177171%_ _%v177166%_)
+                 (_%pred177178%_
+                  (let ((_%val177175%_ _%pred177168%_)) _%val177175%_)))
+            (__vector-of?__case1 _%pred177178%_ _%v177171%_))))))
   (define vector-of?__case0
-    (lambda (_%pred176944%_)
-      (let ((_%pred176956%_
-             (let ((_%val176953%_ _%pred176944%_))
-               (if (procedure? _%val176953%_)
-                   _%val176953%_
+    (lambda (_%pred177121%_)
+      (let ((_%pred177133%_
+             (let ((_%val177130%_ _%pred177121%_))
+               (if (procedure? _%val177130%_)
+                   _%val177130%_
                    (begin
                      (let ()
                        (declare (not safe))
-                       (raise-contract-violation-error
-                        '"contract violation"
-                        'context:
-                        '"\"gerbil/runtime/util.ss\"@475.6-475.10"
-                        'contract:
+                       (__raise-contract-violation
+                        '"\"gerbil/runtime/util.ss\"@485.6-485.10"
                         '(procedure? val)
-                        'value:
-                        _%val176953%_))
+                        _%val177130%_))
                      '#!void)))))
-        (__vector-of?__case0 _%pred176956%_))))
+        (__vector-of?__case0 _%pred177133%_))))
   (define __vector-of?__case1
-    (lambda (_%pred176913%_ _%v176914%_)
-      (let ((_%pred176923%_ _%pred176913%_))
-        (if (vector? _%v176914%_)
-            (let ((_%n176935%_ (##vector-length _%v176914%_)))
-              (let _%loop176937%_ ((_%i176939%_ '0))
-                (let ((_%$e176941%_ (= _%i176939%_ _%n176935%_)))
-                  (if _%$e176941%_
-                      _%$e176941%_
-                      (if (let ((__tmp183297
-                                 (vector-ref _%v176914%_ _%i176939%_)))
+    (lambda (_%pred177090%_ _%v177091%_)
+      (let ((_%pred177100%_ _%pred177090%_))
+        (if (vector? _%v177091%_)
+            (let ((_%n177112%_ (##vector-length _%v177091%_)))
+              (let _%loop177114%_ ((_%i177116%_ '0))
+                (let ((_%$e177118%_ (= _%i177116%_ _%n177112%_)))
+                  (if _%$e177118%_
+                      _%$e177118%_
+                      (if (let ((__tmp183486
+                                 (vector-ref _%v177091%_ _%i177116%_)))
                             (declare (not safe))
-                            (_%pred176923%_ __tmp183297))
-                          (let ((__tmp183298 (+ _%i176939%_ '1)))
+                            (_%pred177100%_ __tmp183486))
+                          (let ((__tmp183487 (+ _%i177116%_ '1)))
                             (declare (not safe))
-                            (_%loop176937%_ __tmp183298))
+                            (_%loop177114%_ __tmp183487))
                           '#f)))))
             '#f))))
   (define vector-of?__case1
-    (lambda (_%pred176888%_ _%v176889%_)
-      (let ((_%pred176901%_
-             (let ((_%val176898%_ _%pred176888%_))
-               (if (procedure? _%val176898%_)
-                   _%val176898%_
+    (lambda (_%pred177065%_ _%v177066%_)
+      (let ((_%pred177078%_
+             (let ((_%val177075%_ _%pred177065%_))
+               (if (procedure? _%val177075%_)
+                   _%val177075%_
                    (begin
                      (let ()
                        (declare (not safe))
-                       (raise-contract-violation-error
-                        '"contract violation"
-                        'context:
-                        '"\"gerbil/runtime/util.ss\"@477.6-477.10"
-                        'contract:
+                       (__raise-contract-violation
+                        '"\"gerbil/runtime/util.ss\"@487.6-487.10"
                         '(procedure? val)
-                        'value:
-                        _%val176898%_))
+                        _%val177075%_))
                      '#!void)))))
-        (__vector-of?__case1 _%pred176901%_ _%v176889%_))))
+        (__vector-of?__case1 _%pred177078%_ _%v177066%_))))
   (define vector-of?__0
-    (lambda (_%$%arg165506176851%_)
-      (let* ((_%pred176853%_ _%$%arg165506176851%_)
-             (_%pred176860%_
-              (let ((_%val176857%_ _%pred176853%_))
-                (if (procedure? _%val176857%_)
-                    _%val176857%_
+    (lambda (_%$%arg165683177028%_)
+      (let* ((_%pred177030%_ _%$%arg165683177028%_)
+             (_%pred177037%_
+              (let ((_%val177034%_ _%pred177030%_))
+                (if (procedure? _%val177034%_)
+                    _%val177034%_
                     (begin
                       (let ()
                         (declare (not safe))
-                        (raise-contract-violation-error
-                         '"contract violation"
-                         'context:
+                        (__raise-contract-violation
                          'gerbil/runtime/util
-                         'contract:
                          '(procedure? val)
-                         'value:
-                         _%val176857%_))
+                         _%val177034%_))
                       '#!void)))))
-        (__vector-of?__case0 _%pred176860%_))))
+        (__vector-of?__case0 _%pred177037%_))))
   (define vector-of?__1
-    (lambda (_%$%arg165507176867%_ _%$%arg165508176868%_)
-      (let* ((_%pred176870%_ _%$%arg165507176867%_)
-             (_%v176873%_ _%$%arg165508176868%_)
-             (_%pred176880%_
-              (let ((_%val176877%_ _%pred176870%_))
-                (if (procedure? _%val176877%_)
-                    _%val176877%_
+    (lambda (_%$%arg165684177044%_ _%$%arg165685177045%_)
+      (let* ((_%pred177047%_ _%$%arg165684177044%_)
+             (_%v177050%_ _%$%arg165685177045%_)
+             (_%pred177057%_
+              (let ((_%val177054%_ _%pred177047%_))
+                (if (procedure? _%val177054%_)
+                    _%val177054%_
                     (begin
                       (let ()
                         (declare (not safe))
-                        (raise-contract-violation-error
-                         '"contract violation"
-                         'context:
+                        (__raise-contract-violation
                          'gerbil/runtime/util
-                         'contract:
                          '(procedure? val)
-                         'value:
-                         _%val176877%_))
+                         _%val177054%_))
                       '#!void)))))
-        (__vector-of?__case1 _%pred176880%_ _%v176873%_))))
+        (__vector-of?__case1 _%pred177057%_ _%v177050%_))))
   (define vector-of?
-    (lambda (_g183299_ #!optional (_g183300_ '#!missing-argument))
-      (cond ((##eq? _g183300_ '#!missing-argument) (vector-of?__0 _g183299_))
-            (else (vector-of?__1 _g183299_ _g183300_)))))
+    (lambda (_g183488_ #!optional (_g183489_ '#!missing-argument))
+      (cond ((##eq? _g183489_ '#!missing-argument) (vector-of?__0 _g183488_))
+            (else (vector-of?__1 _g183488_ _g183489_)))))
   (define __plist-of?__case0
-    (lambda (_%key?176795%_ _%value?176796%_)
-      (let* ((_%key?176805%_ _%key?176795%_)
-             (_%value?176810%_ _%value?176796%_))
-        (lambda (_%xs176820%_)
-          (let* ((_%key?176822%_ _%key?176805%_)
-                 (_%value?176825%_ _%value?176810%_)
-                 (_%xs176828%_ _%xs176820%_)
-                 (_%key?176835%_
-                  (let ((_%val176832%_ _%key?176822%_)) _%val176832%_))
-                 (_%value?176847%_
-                  (let ((_%val176844%_ _%value?176825%_)) _%val176844%_)))
+    (lambda (_%key?176972%_ _%value?176973%_)
+      (let* ((_%key?176982%_ _%key?176972%_)
+             (_%value?176987%_ _%value?176973%_))
+        (lambda (_%xs176997%_)
+          (let* ((_%key?176999%_ _%key?176982%_)
+                 (_%value?177002%_ _%value?176987%_)
+                 (_%xs177005%_ _%xs176997%_)
+                 (_%key?177012%_
+                  (let ((_%val177009%_ _%key?176999%_)) _%val177009%_))
+                 (_%value?177024%_
+                  (let ((_%val177021%_ _%value?177002%_)) _%val177021%_)))
             (__plist-of?__case1
-             _%key?176835%_
-             _%value?176847%_
-             _%xs176828%_))))))
+             _%key?177012%_
+             _%value?177024%_
+             _%xs177005%_))))))
   (define plist-of?__case0
-    (lambda (_%key?176764%_ _%value?176765%_)
-      (let* ((_%key?176777%_
-              (let ((_%val176774%_ _%key?176764%_))
-                (if (procedure? _%val176774%_)
-                    _%val176774%_
+    (lambda (_%key?176941%_ _%value?176942%_)
+      (let* ((_%key?176954%_
+              (let ((_%val176951%_ _%key?176941%_))
+                (if (procedure? _%val176951%_)
+                    _%val176951%_
                     (begin
                       (let ()
                         (declare (not safe))
-                        (raise-contract-violation-error
-                         '"contract violation"
-                         'context:
-                         '"\"gerbil/runtime/util.ss\"@487.6-487.10"
-                         'contract:
+                        (__raise-contract-violation
+                         '"\"gerbil/runtime/util.ss\"@497.6-497.10"
                          '(procedure? val)
-                         'value:
-                         _%val176774%_))
+                         _%val176951%_))
                       '#!void))))
-             (_%value?176785%_
-              (let ((_%val176782%_ _%value?176765%_))
-                (if (procedure? _%val176782%_)
-                    _%val176782%_
+             (_%value?176962%_
+              (let ((_%val176959%_ _%value?176942%_))
+                (if (procedure? _%val176959%_)
+                    _%val176959%_
                     (begin
                       (let ()
                         (declare (not safe))
-                        (raise-contract-violation-error
-                         '"contract violation"
-                         'context:
-                         '"\"gerbil/runtime/util.ss\"@487.26-487.32"
-                         'contract:
+                        (__raise-contract-violation
+                         '"\"gerbil/runtime/util.ss\"@497.26-497.32"
                          '(procedure? val)
-                         'value:
-                         _%val176782%_))
+                         _%val176959%_))
                       '#!void)))))
-        (__plist-of?__case0 _%key?176777%_ _%value?176785%_))))
+        (__plist-of?__case0 _%key?176954%_ _%value?176962%_))))
   (define __plist-of?__case1
-    (lambda (_%key?176725%_ _%value?176726%_ _%xs176727%_)
-      (let* ((_%key?176736%_ _%key?176725%_)
-             (_%value?176741%_ _%value?176726%_))
-        (let _%loop176751%_ ((_%rest176753%_ _%xs176727%_)
-                             (_%slow176754%_ _%xs176727%_))
-          (if (pair? _%rest176753%_)
-              (if (let ((__tmp183301 (##car _%rest176753%_)))
+    (lambda (_%key?176902%_ _%value?176903%_ _%xs176904%_)
+      (let* ((_%key?176913%_ _%key?176902%_)
+             (_%value?176918%_ _%value?176903%_))
+        (let _%loop176928%_ ((_%rest176930%_ _%xs176904%_)
+                             (_%slow176931%_ _%xs176904%_))
+          (if (pair? _%rest176930%_)
+              (if (let ((__tmp183490 (##car _%rest176930%_)))
                     (declare (not safe))
-                    (_%key?176736%_ __tmp183301))
-                  (let ((_%entry176758%_ (##cdr _%rest176753%_)))
-                    (if (pair? _%entry176758%_)
-                        (if (let ((__tmp183302 (##car _%entry176758%_)))
+                    (_%key?176913%_ __tmp183490))
+                  (let ((_%entry176935%_ (##cdr _%rest176930%_)))
+                    (if (pair? _%entry176935%_)
+                        (if (let ((__tmp183491 (##car _%entry176935%_)))
                               (declare (not safe))
-                              (_%value?176741%_ __tmp183302))
-                            (let ((_%next176760%_ (##cdr _%entry176758%_))
-                                  (_%slow176761%_ (cdr _%slow176754%_)))
-                              (if (eq? _%next176760%_ _%slow176761%_)
+                              (_%value?176918%_ __tmp183491))
+                            (let ((_%next176937%_ (##cdr _%entry176935%_))
+                                  (_%slow176938%_ (cdr _%slow176931%_)))
+                              (if (eq? _%next176937%_ _%slow176938%_)
                                   '#f
                                   (let ()
                                     (declare (not safe))
-                                    (_%loop176751%_
-                                     _%next176760%_
-                                     _%slow176761%_))))
+                                    (_%loop176928%_
+                                     _%next176937%_
+                                     _%slow176938%_))))
                             '#f)
                         '#f))
                   '#f)
-              (null? _%rest176753%_))))))
+              (null? _%rest176930%_))))))
   (define plist-of?__case1
-    (lambda (_%key?176693%_ _%value?176694%_ _%xs176695%_)
-      (let* ((_%key?176707%_
-              (let ((_%val176704%_ _%key?176693%_))
-                (if (procedure? _%val176704%_)
-                    _%val176704%_
+    (lambda (_%key?176870%_ _%value?176871%_ _%xs176872%_)
+      (let* ((_%key?176884%_
+              (let ((_%val176881%_ _%key?176870%_))
+                (if (procedure? _%val176881%_)
+                    _%val176881%_
                     (begin
                       (let ()
                         (declare (not safe))
-                        (raise-contract-violation-error
-                         '"contract violation"
-                         'context:
-                         '"\"gerbil/runtime/util.ss\"@489.6-489.10"
-                         'contract:
+                        (__raise-contract-violation
+                         '"\"gerbil/runtime/util.ss\"@499.6-499.10"
                          '(procedure? val)
-                         'value:
-                         _%val176704%_))
+                         _%val176881%_))
                       '#!void))))
-             (_%value?176715%_
-              (let ((_%val176712%_ _%value?176694%_))
-                (if (procedure? _%val176712%_)
-                    _%val176712%_
+             (_%value?176892%_
+              (let ((_%val176889%_ _%value?176871%_))
+                (if (procedure? _%val176889%_)
+                    _%val176889%_
                     (begin
                       (let ()
                         (declare (not safe))
-                        (raise-contract-violation-error
-                         '"contract violation"
-                         'context:
-                         '"\"gerbil/runtime/util.ss\"@489.26-489.32"
-                         'contract:
+                        (__raise-contract-violation
+                         '"\"gerbil/runtime/util.ss\"@499.26-499.32"
                          '(procedure? val)
-                         'value:
-                         _%val176712%_))
+                         _%val176889%_))
                       '#!void)))))
-        (__plist-of?__case1 _%key?176707%_ _%value?176715%_ _%xs176695%_))))
+        (__plist-of?__case1 _%key?176884%_ _%value?176892%_ _%xs176872%_))))
   (define plist-of?__0
-    (lambda (_%$%arg165694176634%_ _%$%arg165695176635%_)
-      (let* ((_%key?176637%_ _%$%arg165694176634%_)
-             (_%value?176640%_ _%$%arg165695176635%_)
-             (_%key?176647%_
-              (let ((_%val176644%_ _%key?176637%_))
-                (if (procedure? _%val176644%_)
-                    _%val176644%_
+    (lambda (_%$%arg165871176811%_ _%$%arg165872176812%_)
+      (let* ((_%key?176814%_ _%$%arg165871176811%_)
+             (_%value?176817%_ _%$%arg165872176812%_)
+             (_%key?176824%_
+              (let ((_%val176821%_ _%key?176814%_))
+                (if (procedure? _%val176821%_)
+                    _%val176821%_
                     (begin
                       (let ()
                         (declare (not safe))
-                        (raise-contract-violation-error
-                         '"contract violation"
-                         'context:
+                        (__raise-contract-violation
                          'gerbil/runtime/util
-                         'contract:
                          '(procedure? val)
-                         'value:
-                         _%val176644%_))
+                         _%val176821%_))
                       '#!void))))
-             (_%value?176657%_
-              (let ((_%val176654%_ _%value?176640%_))
-                (if (procedure? _%val176654%_)
-                    _%val176654%_
+             (_%value?176834%_
+              (let ((_%val176831%_ _%value?176817%_))
+                (if (procedure? _%val176831%_)
+                    _%val176831%_
                     (begin
                       (let ()
                         (declare (not safe))
-                        (raise-contract-violation-error
-                         '"contract violation"
-                         'context:
+                        (__raise-contract-violation
                          'gerbil/runtime/util
-                         'contract:
                          '(procedure? val)
-                         'value:
-                         _%val176654%_))
+                         _%val176831%_))
                       '#!void)))))
-        (__plist-of?__case0 _%key?176647%_ _%value?176657%_))))
+        (__plist-of?__case0 _%key?176824%_ _%value?176834%_))))
   (define plist-of?__1
-    (lambda (_%$%arg165696176661%_ _%$%arg165697176662%_ _%$%arg165698176663%_)
-      (let* ((_%key?176665%_ _%$%arg165696176661%_)
-             (_%value?176668%_ _%$%arg165697176662%_)
-             (_%xs176671%_ _%$%arg165698176663%_)
-             (_%key?176678%_
-              (let ((_%val176675%_ _%key?176665%_))
-                (if (procedure? _%val176675%_)
-                    _%val176675%_
+    (lambda (_%$%arg165873176838%_ _%$%arg165874176839%_ _%$%arg165875176840%_)
+      (let* ((_%key?176842%_ _%$%arg165873176838%_)
+             (_%value?176845%_ _%$%arg165874176839%_)
+             (_%xs176848%_ _%$%arg165875176840%_)
+             (_%key?176855%_
+              (let ((_%val176852%_ _%key?176842%_))
+                (if (procedure? _%val176852%_)
+                    _%val176852%_
                     (begin
                       (let ()
                         (declare (not safe))
-                        (raise-contract-violation-error
-                         '"contract violation"
-                         'context:
+                        (__raise-contract-violation
                          'gerbil/runtime/util
-                         'contract:
                          '(procedure? val)
-                         'value:
-                         _%val176675%_))
+                         _%val176852%_))
                       '#!void))))
-             (_%value?176689%_
-              (let ((_%val176686%_ _%value?176668%_))
-                (if (procedure? _%val176686%_)
-                    _%val176686%_
+             (_%value?176866%_
+              (let ((_%val176863%_ _%value?176845%_))
+                (if (procedure? _%val176863%_)
+                    _%val176863%_
                     (begin
                       (let ()
                         (declare (not safe))
-                        (raise-contract-violation-error
-                         '"contract violation"
-                         'context:
+                        (__raise-contract-violation
                          'gerbil/runtime/util
-                         'contract:
                          '(procedure? val)
-                         'value:
-                         _%val176686%_))
+                         _%val176863%_))
                       '#!void)))))
-        (__plist-of?__case1 _%key?176678%_ _%value?176689%_ _%xs176671%_))))
+        (__plist-of?__case1 _%key?176855%_ _%value?176866%_ _%xs176848%_))))
   (define plist-of?
-    (lambda (_g183303_ _g183304_ #!optional (_g183305_ '#!missing-argument))
-      (cond ((##eq? _g183305_ '#!missing-argument)
-             (plist-of?__0 _g183303_ _g183304_))
-            (else (plist-of?__1 _g183303_ _g183304_ _g183305_)))))
+    (lambda (_g183492_ _g183493_ #!optional (_g183494_ '#!missing-argument))
+      (cond ((##eq? _g183494_ '#!missing-argument)
+             (plist-of?__0 _g183492_ _g183493_))
+            (else (plist-of?__1 _g183492_ _g183493_ _g183494_)))))
   (define __andmap1
-    (lambda (_%f176572%_ _%lst176573%_)
-      (let ((_%f176583%_ _%f176572%_))
-        (let _%lp176596%_ ((_%rest176598%_ _%lst176573%_))
-          (let* ((_%$%rest176600176608%_ _%rest176598%_)
-                 (_%$%else176602176616%_ (lambda () '#t))
-                 (_%$%K176604176622%_
-                  (lambda (_%rest176619%_ _%x176620%_)
-                    (if (let () (declare (not safe)) (_%f176583%_ _%x176620%_))
+    (lambda (_%f176749%_ _%lst176750%_)
+      (let ((_%f176760%_ _%f176749%_))
+        (let _%lp176773%_ ((_%rest176775%_ _%lst176750%_))
+          (let* ((_%$%rest176777176785%_ _%rest176775%_)
+                 (_%$%else176779176793%_ (lambda () '#t))
+                 (_%$%K176781176799%_
+                  (lambda (_%rest176796%_ _%x176797%_)
+                    (if (let () (declare (not safe)) (_%f176760%_ _%x176797%_))
                         (let ()
                           (declare (not safe))
-                          (_%lp176596%_ _%rest176619%_))
+                          (_%lp176773%_ _%rest176796%_))
                         '#f))))
-            (if (pair? _%$%rest176600176608%_)
-                (let ((_%$%hd176605176625%_ (##car _%$%rest176600176608%_))
-                      (_%$%tl176606176627%_ (##cdr _%$%rest176600176608%_)))
-                  (let* ((_%x176630%_ _%$%hd176605176625%_)
-                         (_%rest176632%_ _%$%tl176606176627%_))
+            (if (pair? _%$%rest176777176785%_)
+                (let ((_%$%hd176782176802%_ (##car _%$%rest176777176785%_))
+                      (_%$%tl176783176804%_ (##cdr _%$%rest176777176785%_)))
+                  (let* ((_%x176807%_ _%$%hd176782176802%_)
+                         (_%rest176809%_ _%$%tl176783176804%_))
                     (declare (not safe))
-                    (_%$%K176604176622%_ _%rest176632%_ _%x176630%_)))
-                (let () (declare (not safe)) (_%$%else176602176616%_))))))))
+                    (_%$%K176781176799%_ _%rest176809%_ _%x176807%_)))
+                (let () (declare (not safe)) (_%$%else176779176793%_))))))))
   (define andmap1
-    (lambda (_%f176545%_ _%lst176546%_)
-      (if (procedure? _%f176545%_)
-          (let ((_%f176557%_ _%f176545%_))
+    (lambda (_%f176722%_ _%lst176723%_)
+      (if (procedure? _%f176722%_)
+          (let ((_%f176734%_ _%f176722%_))
             (declare (not safe))
-            (__andmap1 _%f176557%_ _%lst176546%_))
+            (__andmap1 _%f176734%_ _%lst176723%_))
           (begin
             (let ()
               (declare (not safe))
-              (raise-contract-violation-error
-               '"contract violation"
-               'context:
-               '"\"gerbil/runtime/util.ss\"@502.20-502.21"
-               'contract:
+              (__raise-contract-violation
+               '"\"gerbil/runtime/util.ss\"@512.20-512.21"
                'procedure?
-               'value:
-               _%f176545%_))
+               _%f176722%_))
             '#!void))))
   (define __andmap2
-    (lambda (_%f176446%_ _%lst1176447%_ _%lst2176448%_)
-      (let ((_%f176458%_ _%f176446%_))
-        (let _%lp176471%_ ((_%rest1176473%_ _%lst1176447%_)
-                           (_%rest2176474%_ _%lst2176448%_))
-          (let* ((_%$%rest1176476176484%_ _%rest1176473%_)
-                 (_%$%else176478176492%_ (lambda () '#t))
-                 (_%$%K176480176531%_
-                  (lambda (_%rest1176495%_ _%x1176496%_)
-                    (let* ((_%$%rest2176497176505%_ _%rest2176474%_)
-                           (_%$%else176499176513%_ (lambda () '#t))
-                           (_%$%K176501176519%_
-                            (lambda (_%rest2176516%_ _%x2176517%_)
+    (lambda (_%f176623%_ _%lst1176624%_ _%lst2176625%_)
+      (let ((_%f176635%_ _%f176623%_))
+        (let _%lp176648%_ ((_%rest1176650%_ _%lst1176624%_)
+                           (_%rest2176651%_ _%lst2176625%_))
+          (let* ((_%$%rest1176653176661%_ _%rest1176650%_)
+                 (_%$%else176655176669%_ (lambda () '#t))
+                 (_%$%K176657176708%_
+                  (lambda (_%rest1176672%_ _%x1176673%_)
+                    (let* ((_%$%rest2176674176682%_ _%rest2176651%_)
+                           (_%$%else176676176690%_ (lambda () '#t))
+                           (_%$%K176678176696%_
+                            (lambda (_%rest2176693%_ _%x2176694%_)
                               (if (let ()
                                     (declare (not safe))
-                                    (_%f176458%_ _%x1176496%_ _%x2176517%_))
+                                    (_%f176635%_ _%x1176673%_ _%x2176694%_))
                                   (let ()
                                     (declare (not safe))
-                                    (_%lp176471%_
-                                     _%rest1176495%_
-                                     _%rest2176516%_))
+                                    (_%lp176648%_
+                                     _%rest1176672%_
+                                     _%rest2176693%_))
                                   '#f))))
-                      (if (pair? _%$%rest2176497176505%_)
-                          (let ((_%$%hd176502176522%_
-                                 (##car _%$%rest2176497176505%_))
-                                (_%$%tl176503176524%_
-                                 (##cdr _%$%rest2176497176505%_)))
-                            (let* ((_%x2176527%_ _%$%hd176502176522%_)
-                                   (_%rest2176529%_ _%$%tl176503176524%_))
+                      (if (pair? _%$%rest2176674176682%_)
+                          (let ((_%$%hd176679176699%_
+                                 (##car _%$%rest2176674176682%_))
+                                (_%$%tl176680176701%_
+                                 (##cdr _%$%rest2176674176682%_)))
+                            (let* ((_%x2176704%_ _%$%hd176679176699%_)
+                                   (_%rest2176706%_ _%$%tl176680176701%_))
                               (declare (not safe))
-                              (_%$%K176501176519%_
-                               _%rest2176529%_
-                               _%x2176527%_)))
+                              (_%$%K176678176696%_
+                               _%rest2176706%_
+                               _%x2176704%_)))
                           (let ()
                             (declare (not safe))
-                            (_%$%else176499176513%_)))))))
-            (if (pair? _%$%rest1176476176484%_)
-                (let ((_%$%hd176481176534%_ (##car _%$%rest1176476176484%_))
-                      (_%$%tl176482176536%_ (##cdr _%$%rest1176476176484%_)))
-                  (let* ((_%x1176539%_ _%$%hd176481176534%_)
-                         (_%rest1176541%_ _%$%tl176482176536%_))
+                            (_%$%else176676176690%_)))))))
+            (if (pair? _%$%rest1176653176661%_)
+                (let ((_%$%hd176658176711%_ (##car _%$%rest1176653176661%_))
+                      (_%$%tl176659176713%_ (##cdr _%$%rest1176653176661%_)))
+                  (let* ((_%x1176716%_ _%$%hd176658176711%_)
+                         (_%rest1176718%_ _%$%tl176659176713%_))
                     (declare (not safe))
-                    (_%$%K176480176531%_ _%rest1176541%_ _%x1176539%_)))
-                (let () (declare (not safe)) (_%$%else176478176492%_))))))))
+                    (_%$%K176657176708%_ _%rest1176718%_ _%x1176716%_)))
+                (let () (declare (not safe)) (_%$%else176655176669%_))))))))
   (define andmap2
-    (lambda (_%f176417%_ _%lst1176418%_ _%lst2176419%_)
-      (if (procedure? _%f176417%_)
-          (let ((_%f176430%_ _%f176417%_))
+    (lambda (_%f176594%_ _%lst1176595%_ _%lst2176596%_)
+      (if (procedure? _%f176594%_)
+          (let ((_%f176607%_ _%f176594%_))
             (declare (not safe))
-            (__andmap2 _%f176430%_ _%lst1176418%_ _%lst2176419%_))
+            (__andmap2 _%f176607%_ _%lst1176595%_ _%lst2176596%_))
           (begin
             (let ()
               (declare (not safe))
-              (raise-contract-violation-error
-               '"contract violation"
-               'context:
-               '"\"gerbil/runtime/util.ss\"@512.24-512.25"
-               'contract:
+              (__raise-contract-violation
+               '"\"gerbil/runtime/util.ss\"@522.24-522.25"
                'procedure?
-               'value:
-               _%f176417%_))
+               _%f176594%_))
             '#!void))))
   (define __andmap__case0
-    (lambda (_%f176390%_ _%lst176391%_)
-      (let ((_%f176401%_ _%f176390%_))
+    (lambda (_%f176567%_ _%lst176568%_)
+      (let ((_%f176578%_ _%f176567%_))
         (declare (not safe))
-        (__andmap1 _%f176401%_ _%lst176391%_))))
+        (__andmap1 _%f176578%_ _%lst176568%_))))
   (define andmap__case0
-    (lambda (_%f176360%_ _%lst176361%_)
-      (if (procedure? _%f176360%_)
-          (let ((_%f176372%_ _%f176360%_))
+    (lambda (_%f176537%_ _%lst176538%_)
+      (if (procedure? _%f176537%_)
+          (let ((_%f176549%_ _%f176537%_))
             (declare (not safe))
-            (__andmap__case0 _%f176372%_ _%lst176361%_))
+            (__andmap__case0 _%f176549%_ _%lst176538%_))
           (begin
             (let ()
               (declare (not safe))
-              (raise-contract-violation-error
-               '"contract violation"
-               'context:
-               '"\"gerbil/runtime/util.ss\"@527.6-527.7"
-               'contract:
+              (__raise-contract-violation
+               '"\"gerbil/runtime/util.ss\"@537.6-537.7"
                'procedure?
-               'value:
-               _%f176360%_))
+               _%f176537%_))
             '#!void))))
   (define __andmap__case1
-    (lambda (_%f176330%_ _%lst1176331%_ _%lst2176332%_)
-      (let ((_%f176342%_ _%f176330%_))
+    (lambda (_%f176507%_ _%lst1176508%_ _%lst2176509%_)
+      (let ((_%f176519%_ _%f176507%_))
         (declare (not safe))
-        (__andmap2 _%f176342%_ _%lst1176331%_ _%lst2176332%_))))
+        (__andmap2 _%f176519%_ _%lst1176508%_ _%lst2176509%_))))
   (define andmap__case1
-    (lambda (_%f176299%_ _%lst1176300%_ _%lst2176301%_)
-      (if (procedure? _%f176299%_)
-          (let ((_%f176312%_ _%f176299%_))
+    (lambda (_%f176476%_ _%lst1176477%_ _%lst2176478%_)
+      (if (procedure? _%f176476%_)
+          (let ((_%f176489%_ _%f176476%_))
             (declare (not safe))
-            (__andmap__case1 _%f176312%_ _%lst1176300%_ _%lst2176301%_))
+            (__andmap__case1 _%f176489%_ _%lst1176477%_ _%lst2176478%_))
           (begin
             (let ()
               (declare (not safe))
-              (raise-contract-violation-error
-               '"contract violation"
-               'context:
-               '"\"gerbil/runtime/util.ss\"@531.6-531.7"
-               'contract:
+              (__raise-contract-violation
+               '"\"gerbil/runtime/util.ss\"@541.6-541.7"
                'procedure?
-               'value:
-               _%f176299%_))
+               _%f176476%_))
             '#!void))))
   (define andmap__0
-    (lambda (_%$%arg165922176189%_ _%$%arg165923176190%_)
-      (let* ((_%f176203%_ _%$%arg165922176189%_)
-             (_%lst176206%_ _%$%arg165923176190%_))
-        (if (procedure? _%f176203%_)
+    (lambda (_%$%arg166099176366%_ _%$%arg166100176367%_)
+      (let* ((_%f176380%_ _%$%arg166099176366%_)
+             (_%lst176383%_ _%$%arg166100176367%_))
+        (if (procedure? _%f176380%_)
             (let ()
               (declare (not safe))
-              (__andmap__case0 _%f176203%_ _%lst176206%_))
+              (__andmap__case0 _%f176380%_ _%lst176383%_))
             (begin
               (let ()
                 (declare (not safe))
-                (raise-contract-violation-error
-                 '"contract violation"
-                 'context:
+                (__raise-contract-violation
                  'gerbil/runtime/util
-                 'contract:
                  'procedure?
-                 'value:
-                 _%f176203%_))
+                 _%f176380%_))
               '#!void)))))
   (define andmap__1
-    (lambda (_%$%arg165924176212%_ _%$%arg165925176213%_ _%$%arg165926176214%_)
-      (let* ((_%f176226%_ _%$%arg165924176212%_)
-             (_%lst1176229%_ _%$%arg165925176213%_)
-             (_%lst2176232%_ _%$%arg165926176214%_))
-        (if (procedure? _%f176226%_)
+    (lambda (_%$%arg166101176389%_ _%$%arg166102176390%_ _%$%arg166103176391%_)
+      (let* ((_%f176403%_ _%$%arg166101176389%_)
+             (_%lst1176406%_ _%$%arg166102176390%_)
+             (_%lst2176409%_ _%$%arg166103176391%_))
+        (if (procedure? _%f176403%_)
             (let ()
               (declare (not safe))
-              (__andmap__case1 _%f176226%_ _%lst1176229%_ _%lst2176232%_))
+              (__andmap__case1 _%f176403%_ _%lst1176406%_ _%lst2176409%_))
             (begin
               (let ()
                 (declare (not safe))
-                (raise-contract-violation-error
-                 '"contract violation"
-                 'context:
+                (__raise-contract-violation
                  'gerbil/runtime/util
-                 'contract:
                  'procedure?
-                 'value:
-                 _%f176226%_))
+                 _%f176403%_))
               '#!void)))))
   (define andmap__2
-    (lambda (_%f176238%_
-             _%lst1176239%_
-             _%lst2176240%_
-             _%lst3176241%_
+    (lambda (_%f176415%_
+             _%lst1176416%_
+             _%lst2176417%_
+             _%lst3176418%_
              .
-             _%rest176242%_)
-      (if (procedure? _%f176238%_)
-          (let ((_%f176252%_ _%f176238%_))
+             _%rest176419%_)
+      (if (procedure? _%f176415%_)
+          (let ((_%f176429%_ _%f176415%_))
             (##apply __andmap*
-                     _%f176252%_
-                     _%lst1176239%_
-                     _%lst2176240%_
-                     _%lst3176241%_
-                     _%rest176242%_))
+                     _%f176429%_
+                     _%lst1176416%_
+                     _%lst2176417%_
+                     _%lst3176418%_
+                     _%rest176419%_))
           (begin
             (let ()
               (declare (not safe))
-              (raise-contract-violation-error
-               '"contract violation"
-               'context:
-               '"\"gerbil/runtime/util.ss\"@536.6-536.7"
-               'contract:
+              (__raise-contract-violation
+               '"\"gerbil/runtime/util.ss\"@546.6-546.7"
                'procedure?
-               'value:
-               _%f176238%_))
+               _%f176415%_))
             '#!void))))
   (define andmap
-    (lambda (_g183306_
-             _g183307_
+    (lambda (_g183495_
+             _g183496_
              #!optional
-             (_g183308_ '#!missing-argument)
-             (_g183309_ '#!missing-argument)
+             (_g183497_ '#!missing-argument)
+             (_g183498_ '#!missing-argument)
              #!rest
-             _g183310_)
-      (cond ((##eq? _g183308_ '#!missing-argument)
-             (andmap__0 _g183306_ _g183307_))
-            ((##eq? _g183309_ '#!missing-argument)
-             (andmap__1 _g183306_ _g183307_ _g183308_))
+             _g183499_)
+      (cond ((##eq? _g183497_ '#!missing-argument)
+             (andmap__0 _g183495_ _g183496_))
+            ((##eq? _g183498_ '#!missing-argument)
+             (andmap__1 _g183495_ _g183496_ _g183497_))
             (else
-             ((lambda (_%f176238%_
-                       _%lst1176239%_
-                       _%lst2176240%_
-                       _%lst3176241%_
-                       _%rest176242%_)
+             ((lambda (_%f176415%_
+                       _%lst1176416%_
+                       _%lst2176417%_
+                       _%lst3176418%_
+                       _%rest176419%_)
                 (##apply andmap__2
-                         _%f176238%_
-                         _%lst1176239%_
-                         _%lst2176240%_
-                         _%lst3176241%_
-                         _%rest176242%_))
-              _g183306_
-              _g183307_
-              _g183308_
-              _g183309_
-              _g183310_)))))
+                         _%f176415%_
+                         _%lst1176416%_
+                         _%lst2176417%_
+                         _%lst3176418%_
+                         _%rest176419%_))
+              _g183495_
+              _g183496_
+              _g183497_
+              _g183498_
+              _g183499_)))))
   (define __andmap*
-    (lambda (_%f176141%_ . _%rest176142%_)
-      (let ((_%f176151%_ _%f176141%_))
-        (let _%recur176163%_ ((_%rest176165%_ _%rest176142%_))
-          (if (let* ((_%f176175%_ pair?) (_%lst176178%_ _%rest176165%_))
+    (lambda (_%f176318%_ . _%rest176319%_)
+      (let ((_%f176328%_ _%f176318%_))
+        (let _%recur176340%_ ((_%rest176342%_ _%rest176319%_))
+          (if (let* ((_%f176352%_ pair?) (_%lst176355%_ _%rest176342%_))
                 (declare (not safe))
-                (__andmap1 _%f176175%_ _%lst176178%_))
-              (if (##apply _%f176151%_ (map car _%rest176165%_))
-                  (let ((__tmp183311 (map cdr _%rest176165%_)))
+                (__andmap1 _%f176352%_ _%lst176355%_))
+              (if (##apply _%f176328%_ (map car _%rest176342%_))
+                  (let ((__tmp183500 (map cdr _%rest176342%_)))
                     (declare (not safe))
-                    (_%recur176163%_ __tmp183311))
+                    (_%recur176340%_ __tmp183500))
                   '#f)
               '#t)))))
   (define andmap*
-    (lambda (_%f176116%_ . _%rest176117%_)
-      (let ((_%f176129%_
-             (let ((_%val176126%_ _%f176116%_))
-               (if (procedure? _%val176126%_)
-                   _%val176126%_
+    (lambda (_%f176293%_ . _%rest176294%_)
+      (let ((_%f176306%_
+             (let ((_%val176303%_ _%f176293%_))
+               (if (procedure? _%val176303%_)
+                   _%val176303%_
                    (begin
                      (let ()
                        (declare (not safe))
-                       (raise-contract-violation-error
-                        '"contract violation"
-                        'context:
-                        '"\"gerbil/runtime/util.ss\"@544.16-544.17"
-                        'contract:
+                       (__raise-contract-violation
+                        '"\"gerbil/runtime/util.ss\"@554.16-554.17"
                         '(procedure? val)
-                        'value:
-                        _%val176126%_))
+                        _%val176303%_))
                      '#!void)))))
-        (##apply __andmap* _%f176129%_ _%rest176117%_))))
+        (##apply __andmap* _%f176306%_ _%rest176294%_))))
   (define __ormap1
-    (lambda (_%f176052%_ _%lst176053%_)
-      (let ((_%f176063%_ _%f176052%_))
-        (let _%lp176076%_ ((_%rest176078%_ _%lst176053%_))
-          (let* ((_%$%rest176079176087%_ _%rest176078%_)
-                 (_%$%else176081176095%_ (lambda () '#f))
-                 (_%$%K176083176104%_
-                  (lambda (_%rest176098%_ _%x176099%_)
-                    (let ((_%$e176101%_
+    (lambda (_%f176229%_ _%lst176230%_)
+      (let ((_%f176240%_ _%f176229%_))
+        (let _%lp176253%_ ((_%rest176255%_ _%lst176230%_))
+          (let* ((_%$%rest176256176264%_ _%rest176255%_)
+                 (_%$%else176258176272%_ (lambda () '#f))
+                 (_%$%K176260176281%_
+                  (lambda (_%rest176275%_ _%x176276%_)
+                    (let ((_%$e176278%_
                            (let ()
                              (declare (not safe))
-                             (_%f176063%_ _%x176099%_))))
-                      (if _%$e176101%_
-                          _%$e176101%_
+                             (_%f176240%_ _%x176276%_))))
+                      (if _%$e176278%_
+                          _%$e176278%_
                           (let ()
                             (declare (not safe))
-                            (_%lp176076%_ _%rest176098%_)))))))
-            (if (pair? _%$%rest176079176087%_)
-                (let ((_%$%hd176084176107%_ (##car _%$%rest176079176087%_))
-                      (_%$%tl176085176109%_ (##cdr _%$%rest176079176087%_)))
-                  (let* ((_%x176112%_ _%$%hd176084176107%_)
-                         (_%rest176114%_ _%$%tl176085176109%_))
+                            (_%lp176253%_ _%rest176275%_)))))))
+            (if (pair? _%$%rest176256176264%_)
+                (let ((_%$%hd176261176284%_ (##car _%$%rest176256176264%_))
+                      (_%$%tl176262176286%_ (##cdr _%$%rest176256176264%_)))
+                  (let* ((_%x176289%_ _%$%hd176261176284%_)
+                         (_%rest176291%_ _%$%tl176262176286%_))
                     (declare (not safe))
-                    (_%$%K176083176104%_ _%rest176114%_ _%x176112%_)))
-                (let () (declare (not safe)) (_%$%else176081176095%_))))))))
+                    (_%$%K176260176281%_ _%rest176291%_ _%x176289%_)))
+                (let () (declare (not safe)) (_%$%else176258176272%_))))))))
   (define ormap1
-    (lambda (_%f176024%_ _%lst176025%_)
-      (if (procedure? _%f176024%_)
-          (let ((_%f176036%_ _%f176024%_))
+    (lambda (_%f176201%_ _%lst176202%_)
+      (if (procedure? _%f176201%_)
+          (let ((_%f176213%_ _%f176201%_))
             (declare (not safe))
-            (__ormap1 _%f176036%_ _%lst176025%_))
+            (__ormap1 _%f176213%_ _%lst176202%_))
           (begin
             (let ()
               (declare (not safe))
-              (raise-contract-violation-error
-               '"contract violation"
-               'context:
-               '"\"gerbil/runtime/util.ss\"@553.21-553.22"
-               'contract:
+              (__raise-contract-violation
+               '"\"gerbil/runtime/util.ss\"@563.21-563.22"
                'procedure?
-               'value:
-               _%f176024%_))
+               _%f176201%_))
             '#!void))))
   (define __ormap2
-    (lambda (_%f175922%_ _%lst1175923%_ _%lst2175924%_)
-      (let ((_%f175934%_ _%f175922%_))
-        (let _%lp175947%_ ((_%rest1175949%_ _%lst1175923%_)
-                           (_%rest2175950%_ _%lst2175924%_))
-          (let* ((_%$%rest1175951175959%_ _%rest1175949%_)
-                 (_%$%else175953175967%_ (lambda () '#f))
-                 (_%$%K175955176009%_
-                  (lambda (_%rest1175970%_ _%x1175971%_)
-                    (let* ((_%$%rest2175972175980%_ _%rest2175950%_)
-                           (_%$%else175974175988%_ (lambda () '#f))
-                           (_%$%K175976175997%_
-                            (lambda (_%rest2175991%_ _%x2175992%_)
-                              (let ((_%$e175994%_
+    (lambda (_%f176099%_ _%lst1176100%_ _%lst2176101%_)
+      (let ((_%f176111%_ _%f176099%_))
+        (let _%lp176124%_ ((_%rest1176126%_ _%lst1176100%_)
+                           (_%rest2176127%_ _%lst2176101%_))
+          (let* ((_%$%rest1176128176136%_ _%rest1176126%_)
+                 (_%$%else176130176144%_ (lambda () '#f))
+                 (_%$%K176132176186%_
+                  (lambda (_%rest1176147%_ _%x1176148%_)
+                    (let* ((_%$%rest2176149176157%_ _%rest2176127%_)
+                           (_%$%else176151176165%_ (lambda () '#f))
+                           (_%$%K176153176174%_
+                            (lambda (_%rest2176168%_ _%x2176169%_)
+                              (let ((_%$e176171%_
                                      (let ()
                                        (declare (not safe))
-                                       (_%f175934%_
-                                        _%x1175971%_
-                                        _%x2175992%_))))
-                                (if _%$e175994%_
-                                    _%$e175994%_
+                                       (_%f176111%_
+                                        _%x1176148%_
+                                        _%x2176169%_))))
+                                (if _%$e176171%_
+                                    _%$e176171%_
                                     (let ()
                                       (declare (not safe))
-                                      (_%lp175947%_
-                                       _%rest1175970%_
-                                       _%rest2175991%_)))))))
-                      (if (pair? _%$%rest2175972175980%_)
-                          (let ((_%$%hd175977176000%_
-                                 (##car _%$%rest2175972175980%_))
-                                (_%$%tl175978176002%_
-                                 (##cdr _%$%rest2175972175980%_)))
-                            (let* ((_%x2176005%_ _%$%hd175977176000%_)
-                                   (_%rest2176007%_ _%$%tl175978176002%_))
+                                      (_%lp176124%_
+                                       _%rest1176147%_
+                                       _%rest2176168%_)))))))
+                      (if (pair? _%$%rest2176149176157%_)
+                          (let ((_%$%hd176154176177%_
+                                 (##car _%$%rest2176149176157%_))
+                                (_%$%tl176155176179%_
+                                 (##cdr _%$%rest2176149176157%_)))
+                            (let* ((_%x2176182%_ _%$%hd176154176177%_)
+                                   (_%rest2176184%_ _%$%tl176155176179%_))
                               (declare (not safe))
-                              (_%$%K175976175997%_
-                               _%rest2176007%_
-                               _%x2176005%_)))
+                              (_%$%K176153176174%_
+                               _%rest2176184%_
+                               _%x2176182%_)))
                           (let ()
                             (declare (not safe))
-                            (_%$%else175974175988%_)))))))
-            (if (pair? _%$%rest1175951175959%_)
-                (let ((_%$%hd175956176012%_ (##car _%$%rest1175951175959%_))
-                      (_%$%tl175957176014%_ (##cdr _%$%rest1175951175959%_)))
-                  (let* ((_%x1176017%_ _%$%hd175956176012%_)
-                         (_%rest1176019%_ _%$%tl175957176014%_))
+                            (_%$%else176151176165%_)))))))
+            (if (pair? _%$%rest1176128176136%_)
+                (let ((_%$%hd176133176189%_ (##car _%$%rest1176128176136%_))
+                      (_%$%tl176134176191%_ (##cdr _%$%rest1176128176136%_)))
+                  (let* ((_%x1176194%_ _%$%hd176133176189%_)
+                         (_%rest1176196%_ _%$%tl176134176191%_))
                     (declare (not safe))
-                    (_%$%K175955176009%_ _%rest1176019%_ _%x1176017%_)))
-                (let () (declare (not safe)) (_%$%else175953175967%_))))))))
+                    (_%$%K176132176186%_ _%rest1176196%_ _%x1176194%_)))
+                (let () (declare (not safe)) (_%$%else176130176144%_))))))))
   (define ormap2
-    (lambda (_%f175892%_ _%lst1175893%_ _%lst2175894%_)
-      (if (procedure? _%f175892%_)
-          (let ((_%f175905%_ _%f175892%_))
+    (lambda (_%f176069%_ _%lst1176070%_ _%lst2176071%_)
+      (if (procedure? _%f176069%_)
+          (let ((_%f176082%_ _%f176069%_))
             (declare (not safe))
-            (__ormap2 _%f175905%_ _%lst1175893%_ _%lst2175894%_))
+            (__ormap2 _%f176082%_ _%lst1176070%_ _%lst2176071%_))
           (begin
             (let ()
               (declare (not safe))
-              (raise-contract-violation-error
-               '"contract violation"
-               'context:
-               '"\"gerbil/runtime/util.ss\"@562.25-562.26"
-               'contract:
+              (__raise-contract-violation
+               '"\"gerbil/runtime/util.ss\"@572.25-572.26"
                'procedure?
-               'value:
-               _%f175892%_))
+               _%f176069%_))
             '#!void))))
   (define __ormap__case0
-    (lambda (_%f175864%_ _%lst175865%_)
-      (let ((_%f175875%_ _%f175864%_))
+    (lambda (_%f176041%_ _%lst176042%_)
+      (let ((_%f176052%_ _%f176041%_))
         (declare (not safe))
-        (__ormap1 _%f175875%_ _%lst175865%_))))
+        (__ormap1 _%f176052%_ _%lst176042%_))))
   (define ormap__case0
-    (lambda (_%f175833%_ _%lst175834%_)
-      (if (procedure? _%f175833%_)
-          (let ((_%f175845%_ _%f175833%_))
+    (lambda (_%f176010%_ _%lst176011%_)
+      (if (procedure? _%f176010%_)
+          (let ((_%f176022%_ _%f176010%_))
             (declare (not safe))
-            (__ormap__case0 _%f175845%_ _%lst175834%_))
+            (__ormap__case0 _%f176022%_ _%lst176011%_))
           (begin
             (let ()
               (declare (not safe))
-              (raise-contract-violation-error
-               '"contract violation"
-               'context:
-               '"\"gerbil/runtime/util.ss\"@576.6-576.7"
-               'contract:
+              (__raise-contract-violation
+               '"\"gerbil/runtime/util.ss\"@586.6-586.7"
                'procedure?
-               'value:
-               _%f175833%_))
+               _%f176010%_))
             '#!void))))
   (define __ormap__case1
-    (lambda (_%f175802%_ _%lst1175803%_ _%lst2175804%_)
-      (let ((_%f175814%_ _%f175802%_))
+    (lambda (_%f175979%_ _%lst1175980%_ _%lst2175981%_)
+      (let ((_%f175991%_ _%f175979%_))
         (declare (not safe))
-        (__ormap2 _%f175814%_ _%lst1175803%_ _%lst2175804%_))))
+        (__ormap2 _%f175991%_ _%lst1175980%_ _%lst2175981%_))))
   (define ormap__case1
-    (lambda (_%f175770%_ _%lst1175771%_ _%lst2175772%_)
-      (if (procedure? _%f175770%_)
-          (let ((_%f175783%_ _%f175770%_))
+    (lambda (_%f175947%_ _%lst1175948%_ _%lst2175949%_)
+      (if (procedure? _%f175947%_)
+          (let ((_%f175960%_ _%f175947%_))
             (declare (not safe))
-            (__ormap__case1 _%f175783%_ _%lst1175771%_ _%lst2175772%_))
+            (__ormap__case1 _%f175960%_ _%lst1175948%_ _%lst2175949%_))
           (begin
             (let ()
               (declare (not safe))
-              (raise-contract-violation-error
-               '"contract violation"
-               'context:
-               '"\"gerbil/runtime/util.ss\"@580.6-580.7"
-               'contract:
+              (__raise-contract-violation
+               '"\"gerbil/runtime/util.ss\"@590.6-590.7"
                'procedure?
-               'value:
-               _%f175770%_))
+               _%f175947%_))
             '#!void))))
   (define ormap__0
-    (lambda (_%$%arg166316175655%_ _%$%arg166317175656%_)
-      (let* ((_%f175671%_ _%$%arg166316175655%_)
-             (_%lst175674%_ _%$%arg166317175656%_))
-        (if (procedure? _%f175671%_)
+    (lambda (_%$%arg166493175832%_ _%$%arg166494175833%_)
+      (let* ((_%f175848%_ _%$%arg166493175832%_)
+             (_%lst175851%_ _%$%arg166494175833%_))
+        (if (procedure? _%f175848%_)
             (let ()
               (declare (not safe))
-              (__ormap__case0 _%f175671%_ _%lst175674%_))
+              (__ormap__case0 _%f175848%_ _%lst175851%_))
             (begin
               (let ()
                 (declare (not safe))
-                (raise-contract-violation-error
-                 '"contract violation"
-                 'context:
+                (__raise-contract-violation
                  'gerbil/runtime/util
-                 'contract:
                  'procedure?
-                 'value:
-                 _%f175671%_))
+                 _%f175848%_))
               '#!void)))))
   (define ormap__1
-    (lambda (_%$%arg166318175680%_ _%$%arg166319175681%_ _%$%arg166320175682%_)
-      (let* ((_%f175696%_ _%$%arg166318175680%_)
-             (_%lst1175699%_ _%$%arg166319175681%_)
-             (_%lst2175702%_ _%$%arg166320175682%_))
-        (if (procedure? _%f175696%_)
+    (lambda (_%$%arg166495175857%_ _%$%arg166496175858%_ _%$%arg166497175859%_)
+      (let* ((_%f175873%_ _%$%arg166495175857%_)
+             (_%lst1175876%_ _%$%arg166496175858%_)
+             (_%lst2175879%_ _%$%arg166497175859%_))
+        (if (procedure? _%f175873%_)
             (let ()
               (declare (not safe))
-              (__ormap__case1 _%f175696%_ _%lst1175699%_ _%lst2175702%_))
+              (__ormap__case1 _%f175873%_ _%lst1175876%_ _%lst2175879%_))
             (begin
               (let ()
                 (declare (not safe))
-                (raise-contract-violation-error
-                 '"contract violation"
-                 'context:
+                (__raise-contract-violation
                  'gerbil/runtime/util
-                 'contract:
                  'procedure?
-                 'value:
-                 _%f175696%_))
+                 _%f175873%_))
               '#!void)))))
   (define ormap__2
-    (lambda (_%f175708%_
-             _%lst1175709%_
-             _%lst2175710%_
-             _%lst3175711%_
+    (lambda (_%f175885%_
+             _%lst1175886%_
+             _%lst2175887%_
+             _%lst3175888%_
              .
-             _%rest175712%_)
-      (if (procedure? _%f175708%_)
-          (let ((_%f175722%_ _%f175708%_))
+             _%rest175889%_)
+      (if (procedure? _%f175885%_)
+          (let ((_%f175899%_ _%f175885%_))
             (##apply __ormap*
-                     _%f175722%_
-                     _%lst1175709%_
-                     _%lst2175710%_
-                     _%lst3175711%_
-                     _%rest175712%_))
+                     _%f175899%_
+                     _%lst1175886%_
+                     _%lst2175887%_
+                     _%lst3175888%_
+                     _%rest175889%_))
           (begin
             (let ()
               (declare (not safe))
-              (raise-contract-violation-error
-               '"contract violation"
-               'context:
-               '"\"gerbil/runtime/util.ss\"@585.6-585.7"
-               'contract:
+              (__raise-contract-violation
+               '"\"gerbil/runtime/util.ss\"@595.6-595.7"
                'procedure?
-               'value:
-               _%f175708%_))
+               _%f175885%_))
             '#!void))))
   (define ormap
-    (lambda (_g183312_
-             _g183313_
+    (lambda (_g183501_
+             _g183502_
              #!optional
-             (_g183314_ '#!missing-argument)
-             (_g183315_ '#!missing-argument)
+             (_g183503_ '#!missing-argument)
+             (_g183504_ '#!missing-argument)
              #!rest
-             _g183316_)
-      (cond ((##eq? _g183314_ '#!missing-argument)
-             (ormap__0 _g183312_ _g183313_))
-            ((##eq? _g183315_ '#!missing-argument)
-             (ormap__1 _g183312_ _g183313_ _g183314_))
+             _g183505_)
+      (cond ((##eq? _g183503_ '#!missing-argument)
+             (ormap__0 _g183501_ _g183502_))
+            ((##eq? _g183504_ '#!missing-argument)
+             (ormap__1 _g183501_ _g183502_ _g183503_))
             (else
-             ((lambda (_%f175708%_
-                       _%lst1175709%_
-                       _%lst2175710%_
-                       _%lst3175711%_
-                       _%rest175712%_)
+             ((lambda (_%f175885%_
+                       _%lst1175886%_
+                       _%lst2175887%_
+                       _%lst3175888%_
+                       _%rest175889%_)
                 (##apply ormap__2
-                         _%f175708%_
-                         _%lst1175709%_
-                         _%lst2175710%_
-                         _%lst3175711%_
-                         _%rest175712%_))
-              _g183312_
-              _g183313_
-              _g183314_
-              _g183315_
-              _g183316_)))))
+                         _%f175885%_
+                         _%lst1175886%_
+                         _%lst2175887%_
+                         _%lst3175888%_
+                         _%rest175889%_))
+              _g183501_
+              _g183502_
+              _g183503_
+              _g183504_
+              _g183505_)))))
   (define __ormap*
-    (lambda (_%f175605%_ . _%rest175606%_)
-      (let ((_%f175615%_ _%f175605%_))
-        (let _%recur175627%_ ((_%rest175629%_ _%rest175606%_))
-          (if (let* ((_%f175637%_ pair?) (_%lst175640%_ _%rest175629%_))
+    (lambda (_%f175782%_ . _%rest175783%_)
+      (let ((_%f175792%_ _%f175782%_))
+        (let _%recur175804%_ ((_%rest175806%_ _%rest175783%_))
+          (if (let* ((_%f175814%_ pair?) (_%lst175817%_ _%rest175806%_))
                 (declare (not safe))
-                (__andmap1 _%f175637%_ _%lst175640%_))
-              (let ((_%$e175646%_
-                     (##apply _%f175615%_ (map car _%rest175629%_))))
-                (if _%$e175646%_
-                    _%$e175646%_
-                    (let ((__tmp183317 (map cdr _%rest175629%_)))
+                (__andmap1 _%f175814%_ _%lst175817%_))
+              (let ((_%$e175823%_
+                     (##apply _%f175792%_ (map car _%rest175806%_))))
+                (if _%$e175823%_
+                    _%$e175823%_
+                    (let ((__tmp183506 (map cdr _%rest175806%_)))
                       (declare (not safe))
-                      (_%recur175627%_ __tmp183317))))
+                      (_%recur175804%_ __tmp183506))))
               '#f)))))
   (define ormap*
-    (lambda (_%f175580%_ . _%rest175581%_)
-      (let ((_%f175593%_
-             (let ((_%val175590%_ _%f175580%_))
-               (if (procedure? _%val175590%_)
-                   _%val175590%_
+    (lambda (_%f175757%_ . _%rest175758%_)
+      (let ((_%f175770%_
+             (let ((_%val175767%_ _%f175757%_))
+               (if (procedure? _%val175767%_)
+                   _%val175767%_
                    (begin
                      (let ()
                        (declare (not safe))
-                       (raise-contract-violation-error
-                        '"contract violation"
-                        'context:
-                        '"\"gerbil/runtime/util.ss\"@593.15-593.16"
-                        'contract:
+                       (__raise-contract-violation
+                        '"\"gerbil/runtime/util.ss\"@603.15-603.16"
                         '(procedure? val)
-                        'value:
-                        _%val175590%_))
+                        _%val175767%_))
                      '#!void)))))
-        (##apply __ormap* _%f175593%_ _%rest175581%_))))
+        (##apply __ormap* _%f175770%_ _%rest175758%_))))
   (define __filter-map1
-    (lambda (_%f175503%_ _%lst175504%_)
-      (let ((_%f175514%_ _%f175503%_))
-        (let _%recur175527%_ ((_%rest175529%_ _%lst175504%_))
-          (let* ((_%$%rest175530175538%_ _%rest175529%_)
-                 (_%$%else175532175546%_ (lambda () '()))
-                 (_%$%K175534175568%_
-                  (lambda (_%rest175549%_ _%x175550%_)
-                    (let ((_%$e175552%_
+    (lambda (_%f175680%_ _%lst175681%_)
+      (let ((_%f175691%_ _%f175680%_))
+        (let _%recur175704%_ ((_%rest175706%_ _%lst175681%_))
+          (let* ((_%$%rest175707175715%_ _%rest175706%_)
+                 (_%$%else175709175723%_ (lambda () '()))
+                 (_%$%K175711175745%_
+                  (lambda (_%rest175726%_ _%x175727%_)
+                    (let ((_%$e175729%_
                            (let ()
                              (declare (not safe))
-                             (_%f175514%_ _%x175550%_))))
-                      (if _%$e175552%_
-                          (let ((_%r175564%_ _%$e175552%_))
-                            (cons _%r175564%_
+                             (_%f175691%_ _%x175727%_))))
+                      (if _%$e175729%_
+                          (let ((_%r175741%_ _%$e175729%_))
+                            (cons _%r175741%_
                                   (let ()
                                     (declare (not safe))
-                                    (_%recur175527%_ _%rest175549%_))))
+                                    (_%recur175704%_ _%rest175726%_))))
                           (let ()
                             (declare (not safe))
-                            (_%recur175527%_ _%rest175549%_)))))))
-            (if (pair? _%$%rest175530175538%_)
-                (let ((_%$%hd175535175571%_ (##car _%$%rest175530175538%_))
-                      (_%$%tl175536175573%_ (##cdr _%$%rest175530175538%_)))
-                  (let* ((_%x175576%_ _%$%hd175535175571%_)
-                         (_%rest175578%_ _%$%tl175536175573%_))
+                            (_%recur175704%_ _%rest175726%_)))))))
+            (if (pair? _%$%rest175707175715%_)
+                (let ((_%$%hd175712175748%_ (##car _%$%rest175707175715%_))
+                      (_%$%tl175713175750%_ (##cdr _%$%rest175707175715%_)))
+                  (let* ((_%x175753%_ _%$%hd175712175748%_)
+                         (_%rest175755%_ _%$%tl175713175750%_))
                     (declare (not safe))
-                    (_%$%K175534175568%_ _%rest175578%_ _%x175576%_)))
-                (let () (declare (not safe)) (_%$%else175532175546%_))))))))
+                    (_%$%K175711175745%_ _%rest175755%_ _%x175753%_)))
+                (let () (declare (not safe)) (_%$%else175709175723%_))))))))
   (define filter-map1
-    (lambda (_%f175475%_ _%lst175476%_)
-      (if (procedure? _%f175475%_)
-          (let ((_%f175487%_ _%f175475%_))
+    (lambda (_%f175652%_ _%lst175653%_)
+      (if (procedure? _%f175652%_)
+          (let ((_%f175664%_ _%f175652%_))
             (declare (not safe))
-            (__filter-map1 _%f175487%_ _%lst175476%_))
+            (__filter-map1 _%f175664%_ _%lst175653%_))
           (begin
             (let ()
               (declare (not safe))
-              (raise-contract-violation-error
-               '"contract violation"
-               'context:
-               '"\"gerbil/runtime/util.ss\"@600.26-600.27"
-               'contract:
+              (__raise-contract-violation
+               '"\"gerbil/runtime/util.ss\"@610.26-610.27"
                'procedure?
-               'value:
-               _%f175475%_))
+               _%f175652%_))
             '#!void))))
   (define __filter-map2
-    (lambda (_%f175356%_ _%lst1175357%_ _%lst2175358%_)
-      (let ((_%f175368%_ _%f175356%_))
-        (let _%recur175381%_ ((_%rest1175383%_ _%lst1175357%_)
-                              (_%rest2175384%_ _%lst2175358%_))
-          (let* ((_%$%rest1175385175393%_ _%rest1175383%_)
-                 (_%$%else175387175401%_ (lambda () '()))
-                 (_%$%K175389175460%_
-                  (lambda (_%rest1175404%_ _%x1175405%_)
-                    (let* ((_%$%rest2175406175414%_ _%rest2175384%_)
-                           (_%$%else175408175422%_ (lambda () '()))
-                           (_%$%K175410175448%_
-                            (lambda (_%rest2175425%_ _%x2175426%_)
-                              (let ((_%$e175428%_
+    (lambda (_%f175533%_ _%lst1175534%_ _%lst2175535%_)
+      (let ((_%f175545%_ _%f175533%_))
+        (let _%recur175558%_ ((_%rest1175560%_ _%lst1175534%_)
+                              (_%rest2175561%_ _%lst2175535%_))
+          (let* ((_%$%rest1175562175570%_ _%rest1175560%_)
+                 (_%$%else175564175578%_ (lambda () '()))
+                 (_%$%K175566175637%_
+                  (lambda (_%rest1175581%_ _%x1175582%_)
+                    (let* ((_%$%rest2175583175591%_ _%rest2175561%_)
+                           (_%$%else175585175599%_ (lambda () '()))
+                           (_%$%K175587175625%_
+                            (lambda (_%rest2175602%_ _%x2175603%_)
+                              (let ((_%$e175605%_
                                      (let ()
                                        (declare (not safe))
-                                       (_%f175368%_
-                                        _%x1175405%_
-                                        _%x2175426%_))))
-                                (if _%$e175428%_
-                                    (let ((_%r175444%_ _%$e175428%_))
-                                      (cons _%r175444%_
+                                       (_%f175545%_
+                                        _%x1175582%_
+                                        _%x2175603%_))))
+                                (if _%$e175605%_
+                                    (let ((_%r175621%_ _%$e175605%_))
+                                      (cons _%r175621%_
                                             (let ()
                                               (declare (not safe))
-                                              (_%recur175381%_
-                                               _%rest1175404%_
-                                               _%rest2175425%_))))
+                                              (_%recur175558%_
+                                               _%rest1175581%_
+                                               _%rest2175602%_))))
                                     (let ()
                                       (declare (not safe))
-                                      (_%recur175381%_
-                                       _%rest1175404%_
-                                       _%rest2175425%_)))))))
-                      (if (pair? _%$%rest2175406175414%_)
-                          (let ((_%$%hd175411175451%_
-                                 (##car _%$%rest2175406175414%_))
-                                (_%$%tl175412175453%_
-                                 (##cdr _%$%rest2175406175414%_)))
-                            (let* ((_%x2175456%_ _%$%hd175411175451%_)
-                                   (_%rest2175458%_ _%$%tl175412175453%_))
+                                      (_%recur175558%_
+                                       _%rest1175581%_
+                                       _%rest2175602%_)))))))
+                      (if (pair? _%$%rest2175583175591%_)
+                          (let ((_%$%hd175588175628%_
+                                 (##car _%$%rest2175583175591%_))
+                                (_%$%tl175589175630%_
+                                 (##cdr _%$%rest2175583175591%_)))
+                            (let* ((_%x2175633%_ _%$%hd175588175628%_)
+                                   (_%rest2175635%_ _%$%tl175589175630%_))
                               (declare (not safe))
-                              (_%$%K175410175448%_
-                               _%rest2175458%_
-                               _%x2175456%_)))
+                              (_%$%K175587175625%_
+                               _%rest2175635%_
+                               _%x2175633%_)))
                           (let ()
                             (declare (not safe))
-                            (_%$%else175408175422%_)))))))
-            (if (pair? _%$%rest1175385175393%_)
-                (let ((_%$%hd175390175463%_ (##car _%$%rest1175385175393%_))
-                      (_%$%tl175391175465%_ (##cdr _%$%rest1175385175393%_)))
-                  (let* ((_%x1175468%_ _%$%hd175390175463%_)
-                         (_%rest1175470%_ _%$%tl175391175465%_))
+                            (_%$%else175585175599%_)))))))
+            (if (pair? _%$%rest1175562175570%_)
+                (let ((_%$%hd175567175640%_ (##car _%$%rest1175562175570%_))
+                      (_%$%tl175568175642%_ (##cdr _%$%rest1175562175570%_)))
+                  (let* ((_%x1175645%_ _%$%hd175567175640%_)
+                         (_%rest1175647%_ _%$%tl175568175642%_))
                     (declare (not safe))
-                    (_%$%K175389175460%_ _%rest1175470%_ _%x1175468%_)))
-                (let () (declare (not safe)) (_%$%else175387175401%_))))))))
+                    (_%$%K175566175637%_ _%rest1175647%_ _%x1175645%_)))
+                (let () (declare (not safe)) (_%$%else175564175578%_))))))))
   (define filter-map2
-    (lambda (_%f175326%_ _%lst1175327%_ _%lst2175328%_)
-      (if (procedure? _%f175326%_)
-          (let ((_%f175339%_ _%f175326%_))
+    (lambda (_%f175503%_ _%lst1175504%_ _%lst2175505%_)
+      (if (procedure? _%f175503%_)
+          (let ((_%f175516%_ _%f175503%_))
             (declare (not safe))
-            (__filter-map2 _%f175339%_ _%lst1175327%_ _%lst2175328%_))
+            (__filter-map2 _%f175516%_ _%lst1175504%_ _%lst2175505%_))
           (begin
             (let ()
               (declare (not safe))
-              (raise-contract-violation-error
-               '"contract violation"
-               'context:
-               '"\"gerbil/runtime/util.ss\"@611.30-611.31"
-               'contract:
+              (__raise-contract-violation
+               '"\"gerbil/runtime/util.ss\"@621.30-621.31"
                'procedure?
-               'value:
-               _%f175326%_))
+               _%f175503%_))
             '#!void))))
   (define __filter-map__case0
-    (lambda (_%f175298%_ _%lst175299%_)
-      (let ((_%f175309%_ _%f175298%_))
+    (lambda (_%f175475%_ _%lst175476%_)
+      (let ((_%f175486%_ _%f175475%_))
         (declare (not safe))
-        (__filter-map1 _%f175309%_ _%lst175299%_))))
+        (__filter-map1 _%f175486%_ _%lst175476%_))))
   (define filter-map__case0
-    (lambda (_%f175267%_ _%lst175268%_)
-      (if (procedure? _%f175267%_)
-          (let ((_%f175279%_ _%f175267%_))
+    (lambda (_%f175444%_ _%lst175445%_)
+      (if (procedure? _%f175444%_)
+          (let ((_%f175456%_ _%f175444%_))
             (declare (not safe))
-            (__filter-map__case0 _%f175279%_ _%lst175268%_))
+            (__filter-map__case0 _%f175456%_ _%lst175445%_))
           (begin
             (let ()
               (declare (not safe))
-              (raise-contract-violation-error
-               '"contract violation"
-               'context:
-               '"\"gerbil/runtime/util.ss\"@627.6-627.7"
-               'contract:
+              (__raise-contract-violation
+               '"\"gerbil/runtime/util.ss\"@637.6-637.7"
                'procedure?
-               'value:
-               _%f175267%_))
+               _%f175444%_))
             '#!void))))
   (define __filter-map__case1
-    (lambda (_%f175236%_ _%lst1175237%_ _%lst2175238%_)
-      (let ((_%f175248%_ _%f175236%_))
+    (lambda (_%f175413%_ _%lst1175414%_ _%lst2175415%_)
+      (let ((_%f175425%_ _%f175413%_))
         (declare (not safe))
-        (__filter-map2 _%f175248%_ _%lst1175237%_ _%lst2175238%_))))
+        (__filter-map2 _%f175425%_ _%lst1175414%_ _%lst2175415%_))))
   (define filter-map__case1
-    (lambda (_%f175204%_ _%lst1175205%_ _%lst2175206%_)
-      (if (procedure? _%f175204%_)
-          (let ((_%f175217%_ _%f175204%_))
+    (lambda (_%f175381%_ _%lst1175382%_ _%lst2175383%_)
+      (if (procedure? _%f175381%_)
+          (let ((_%f175394%_ _%f175381%_))
             (declare (not safe))
-            (__filter-map__case1 _%f175217%_ _%lst1175205%_ _%lst2175206%_))
+            (__filter-map__case1 _%f175394%_ _%lst1175382%_ _%lst2175383%_))
           (begin
             (let ()
               (declare (not safe))
-              (raise-contract-violation-error
-               '"contract violation"
-               'context:
-               '"\"gerbil/runtime/util.ss\"@631.6-631.7"
-               'contract:
+              (__raise-contract-violation
+               '"\"gerbil/runtime/util.ss\"@641.6-641.7"
                'procedure?
-               'value:
-               _%f175204%_))
+               _%f175381%_))
             '#!void))))
   (define filter-map__0
-    (lambda (_%$%arg166710175089%_ _%$%arg166711175090%_)
-      (let* ((_%f175105%_ _%$%arg166710175089%_)
-             (_%lst175108%_ _%$%arg166711175090%_))
-        (if (procedure? _%f175105%_)
+    (lambda (_%$%arg166887175266%_ _%$%arg166888175267%_)
+      (let* ((_%f175282%_ _%$%arg166887175266%_)
+             (_%lst175285%_ _%$%arg166888175267%_))
+        (if (procedure? _%f175282%_)
             (let ()
               (declare (not safe))
-              (__filter-map__case0 _%f175105%_ _%lst175108%_))
+              (__filter-map__case0 _%f175282%_ _%lst175285%_))
             (begin
               (let ()
                 (declare (not safe))
-                (raise-contract-violation-error
-                 '"contract violation"
-                 'context:
+                (__raise-contract-violation
                  'gerbil/runtime/util
-                 'contract:
                  'procedure?
-                 'value:
-                 _%f175105%_))
+                 _%f175282%_))
               '#!void)))))
   (define filter-map__1
-    (lambda (_%$%arg166712175114%_ _%$%arg166713175115%_ _%$%arg166714175116%_)
-      (let* ((_%f175130%_ _%$%arg166712175114%_)
-             (_%lst1175133%_ _%$%arg166713175115%_)
-             (_%lst2175136%_ _%$%arg166714175116%_))
-        (if (procedure? _%f175130%_)
+    (lambda (_%$%arg166889175291%_ _%$%arg166890175292%_ _%$%arg166891175293%_)
+      (let* ((_%f175307%_ _%$%arg166889175291%_)
+             (_%lst1175310%_ _%$%arg166890175292%_)
+             (_%lst2175313%_ _%$%arg166891175293%_))
+        (if (procedure? _%f175307%_)
             (let ()
               (declare (not safe))
-              (__filter-map__case1 _%f175130%_ _%lst1175133%_ _%lst2175136%_))
+              (__filter-map__case1 _%f175307%_ _%lst1175310%_ _%lst2175313%_))
             (begin
               (let ()
                 (declare (not safe))
-                (raise-contract-violation-error
-                 '"contract violation"
-                 'context:
+                (__raise-contract-violation
                  'gerbil/runtime/util
-                 'contract:
                  'procedure?
-                 'value:
-                 _%f175130%_))
+                 _%f175307%_))
               '#!void)))))
   (define filter-map__2
-    (lambda (_%f175142%_
-             _%lst1175143%_
-             _%lst2175144%_
-             _%lst3175145%_
+    (lambda (_%f175319%_
+             _%lst1175320%_
+             _%lst2175321%_
+             _%lst3175322%_
              .
-             _%rest175146%_)
-      (if (procedure? _%f175142%_)
-          (let ((_%f175156%_ _%f175142%_))
+             _%rest175323%_)
+      (if (procedure? _%f175319%_)
+          (let ((_%f175333%_ _%f175319%_))
             (##apply __filter-map*
-                     _%f175156%_
-                     _%lst1175143%_
-                     _%lst2175144%_
-                     _%lst3175145%_
-                     _%rest175146%_))
+                     _%f175333%_
+                     _%lst1175320%_
+                     _%lst2175321%_
+                     _%lst3175322%_
+                     _%rest175323%_))
           (begin
             (let ()
               (declare (not safe))
-              (raise-contract-violation-error
-               '"contract violation"
-               'context:
-               '"\"gerbil/runtime/util.ss\"@636.6-636.7"
-               'contract:
+              (__raise-contract-violation
+               '"\"gerbil/runtime/util.ss\"@646.6-646.7"
                'procedure?
-               'value:
-               _%f175142%_))
+               _%f175319%_))
             '#!void))))
   (define filter-map
-    (lambda (_g183318_
-             _g183319_
+    (lambda (_g183507_
+             _g183508_
              #!optional
-             (_g183320_ '#!missing-argument)
-             (_g183321_ '#!missing-argument)
+             (_g183509_ '#!missing-argument)
+             (_g183510_ '#!missing-argument)
              #!rest
-             _g183322_)
-      (cond ((##eq? _g183320_ '#!missing-argument)
-             (filter-map__0 _g183318_ _g183319_))
-            ((##eq? _g183321_ '#!missing-argument)
-             (filter-map__1 _g183318_ _g183319_ _g183320_))
+             _g183511_)
+      (cond ((##eq? _g183509_ '#!missing-argument)
+             (filter-map__0 _g183507_ _g183508_))
+            ((##eq? _g183510_ '#!missing-argument)
+             (filter-map__1 _g183507_ _g183508_ _g183509_))
             (else
-             ((lambda (_%f175142%_
-                       _%lst1175143%_
-                       _%lst2175144%_
-                       _%lst3175145%_
-                       _%rest175146%_)
+             ((lambda (_%f175319%_
+                       _%lst1175320%_
+                       _%lst2175321%_
+                       _%lst3175322%_
+                       _%rest175323%_)
                 (##apply filter-map__2
-                         _%f175142%_
-                         _%lst1175143%_
-                         _%lst2175144%_
-                         _%lst3175145%_
-                         _%rest175146%_))
-              _g183318_
-              _g183319_
-              _g183320_
-              _g183321_
-              _g183322_)))))
+                         _%f175319%_
+                         _%lst1175320%_
+                         _%lst2175321%_
+                         _%lst3175322%_
+                         _%rest175323%_))
+              _g183507_
+              _g183508_
+              _g183509_
+              _g183510_
+              _g183511_)))))
   (define __filter-map*
-    (lambda (_%f175036%_ . _%rest175037%_)
-      (let ((_%f175046%_ _%f175036%_))
-        (let _%recur175058%_ ((_%rest175060%_ _%rest175037%_))
-          (if (let* ((_%f175068%_ pair?) (_%lst175071%_ _%rest175060%_))
+    (lambda (_%f175213%_ . _%rest175214%_)
+      (let ((_%f175223%_ _%f175213%_))
+        (let _%recur175235%_ ((_%rest175237%_ _%rest175214%_))
+          (if (let* ((_%f175245%_ pair?) (_%lst175248%_ _%rest175237%_))
                 (declare (not safe))
-                (__andmap1 _%f175068%_ _%lst175071%_))
-              (let ((_%$e175077%_
-                     (##apply _%f175046%_ (map car _%rest175060%_))))
-                (if _%$e175077%_
-                    (let ((_%r175080%_ _%$e175077%_))
-                      (cons _%r175080%_
-                            (let ((__tmp183323 (map cdr _%rest175060%_)))
+                (__andmap1 _%f175245%_ _%lst175248%_))
+              (let ((_%$e175254%_
+                     (##apply _%f175223%_ (map car _%rest175237%_))))
+                (if _%$e175254%_
+                    (let ((_%r175257%_ _%$e175254%_))
+                      (cons _%r175257%_
+                            (let ((__tmp183512 (map cdr _%rest175237%_)))
                               (declare (not safe))
-                              (_%recur175058%_ __tmp183323))))
-                    (let ((__tmp183324 (map cdr _%rest175060%_)))
+                              (_%recur175235%_ __tmp183512))))
+                    (let ((__tmp183513 (map cdr _%rest175237%_)))
                       (declare (not safe))
-                      (_%recur175058%_ __tmp183324))))
+                      (_%recur175235%_ __tmp183513))))
               '())))))
   (define filter-map*
-    (lambda (_%f175011%_ . _%rest175012%_)
-      (let ((_%f175024%_
-             (let ((_%val175021%_ _%f175011%_))
-               (if (procedure? _%val175021%_)
-                   _%val175021%_
+    (lambda (_%f175188%_ . _%rest175189%_)
+      (let ((_%f175201%_
+             (let ((_%val175198%_ _%f175188%_))
+               (if (procedure? _%val175198%_)
+                   _%val175198%_
                    (begin
                      (let ()
                        (declare (not safe))
-                       (raise-contract-violation-error
-                        '"contract violation"
-                        'context:
-                        '"\"gerbil/runtime/util.ss\"@644.20-644.21"
-                        'contract:
+                       (__raise-contract-violation
+                        '"\"gerbil/runtime/util.ss\"@654.20-654.21"
                         '(procedure? val)
-                        'value:
-                        _%val175021%_))
+                        _%val175198%_))
                      '#!void)))))
-        (##apply __filter-map* _%f175024%_ _%rest175012%_))))
+        (##apply __filter-map* _%f175201%_ _%rest175189%_))))
   (define agetq__case1
-    (lambda (_%key174982%_ _%lst174983%_ _%default174984%_)
-      (let* ((_%default174995%_ _%default174984%_)
-             (_%$e175007%_
-              (if (pair? _%lst174983%_)
-                  (assq _%key174982%_ _%lst174983%_)
+    (lambda (_%key175159%_ _%lst175160%_ _%default175161%_)
+      (let* ((_%default175172%_ _%default175161%_)
+             (_%$e175184%_
+              (if (pair? _%lst175160%_)
+                  (assq _%key175159%_ _%lst175160%_)
                   '#f)))
-        (if _%$e175007%_ (##cdr _%$e175007%_) _%default174995%_))))
+        (if _%$e175184%_ (##cdr _%$e175184%_) _%default175172%_))))
   (define agetq__0
-    (lambda (_%key174950%_ _%lst174951%_)
-      (let ((_%$e174970%_
-             (if (pair? _%lst174951%_)
-                 (assq _%key174950%_ _%lst174951%_)
+    (lambda (_%key175127%_ _%lst175128%_)
+      (let ((_%$e175147%_
+             (if (pair? _%lst175128%_)
+                 (assq _%key175127%_ _%lst175128%_)
                  '#f)))
-        (if _%$e174970%_ (##cdr _%$e174970%_) '#f))))
+        (if _%$e175147%_ (##cdr _%$e175147%_) '#f))))
   (define agetq
-    (lambda (_g183325_ _g183326_ #!optional (_g183327_ '#!missing-argument))
-      (cond ((##eq? _g183327_ '#!missing-argument)
-             (agetq__0 _g183325_ _g183326_))
+    (lambda (_g183514_ _g183515_ #!optional (_g183516_ '#!missing-argument))
+      (cond ((##eq? _g183516_ '#!missing-argument)
+             (agetq__0 _g183514_ _g183515_))
             (else
-             ((lambda (_%$%arg167328174974%_
-                       _%$%arg167329174975%_
-                       _%$%arg167330174976%_)
+             ((lambda (_%$%arg167505175151%_
+                       _%$%arg167506175152%_
+                       _%$%arg167507175153%_)
                 (let ()
                   (declare (not safe))
                   (agetq__case1
-                   _%$%arg167328174974%_
-                   _%$%arg167329174975%_
-                   _%$%arg167330174976%_)))
-              _g183325_
-              _g183326_
-              _g183327_)))))
+                   _%$%arg167505175151%_
+                   _%$%arg167506175152%_
+                   _%$%arg167507175153%_)))
+              _g183514_
+              _g183515_
+              _g183516_)))))
   (define agetq/else
-    (lambda (_%key174913%_ _%lst174915%_ _%on-miss174917%_)
-      (if (procedure? _%on-miss174917%_)
-          (let* ((_%on-miss174929%_ _%on-miss174917%_)
-                 (_%$e174942%_
-                  (if (pair? _%lst174915%_)
-                      (assq _%key174913%_ _%lst174915%_)
+    (lambda (_%key175090%_ _%lst175092%_ _%on-miss175094%_)
+      (if (procedure? _%on-miss175094%_)
+          (let* ((_%on-miss175106%_ _%on-miss175094%_)
+                 (_%$e175119%_
+                  (if (pair? _%lst175092%_)
+                      (assq _%key175090%_ _%lst175092%_)
                       '#f)))
-            (if _%$e174942%_
-                (##cdr _%$e174942%_)
-                (let () (declare (not safe)) (_%on-miss174929%_))))
+            (if _%$e175119%_
+                (##cdr _%$e175119%_)
+                (let () (declare (not safe)) (_%on-miss175106%_))))
           (begin
             (let ()
               (declare (not safe))
-              (raise-contract-violation-error
-               '"contract violation"
-               'context:
+              (__raise-contract-violation
                'gerbil/runtime/util
-               'contract:
                'procedure?
-               'value:
-               _%on-miss174917%_))
+               _%on-miss175094%_))
             '#!void))))
   (define agetv__case1
-    (lambda (_%key174877%_ _%lst174878%_ _%default174879%_)
-      (let* ((_%default174890%_ _%default174879%_)
-             (_%$e174902%_
-              (if (pair? _%lst174878%_)
-                  (assv _%key174877%_ _%lst174878%_)
+    (lambda (_%key175054%_ _%lst175055%_ _%default175056%_)
+      (let* ((_%default175067%_ _%default175056%_)
+             (_%$e175079%_
+              (if (pair? _%lst175055%_)
+                  (assv _%key175054%_ _%lst175055%_)
                   '#f)))
-        (if _%$e174902%_ (##cdr _%$e174902%_) _%default174890%_))))
+        (if _%$e175079%_ (##cdr _%$e175079%_) _%default175067%_))))
   (define agetv__0
-    (lambda (_%key174845%_ _%lst174846%_)
-      (let ((_%$e174865%_
-             (if (pair? _%lst174846%_)
-                 (assv _%key174845%_ _%lst174846%_)
+    (lambda (_%key175022%_ _%lst175023%_)
+      (let ((_%$e175042%_
+             (if (pair? _%lst175023%_)
+                 (assv _%key175022%_ _%lst175023%_)
                  '#f)))
-        (if _%$e174865%_ (##cdr _%$e174865%_) '#f))))
+        (if _%$e175042%_ (##cdr _%$e175042%_) '#f))))
   (define agetv
-    (lambda (_g183328_ _g183329_ #!optional (_g183330_ '#!missing-argument))
-      (cond ((##eq? _g183330_ '#!missing-argument)
-             (agetv__0 _g183328_ _g183329_))
+    (lambda (_g183517_ _g183518_ #!optional (_g183519_ '#!missing-argument))
+      (cond ((##eq? _g183519_ '#!missing-argument)
+             (agetv__0 _g183517_ _g183518_))
             (else
-             ((lambda (_%$%arg167556174869%_
-                       _%$%arg167557174870%_
-                       _%$%arg167558174871%_)
+             ((lambda (_%$%arg167733175046%_
+                       _%$%arg167734175047%_
+                       _%$%arg167735175048%_)
                 (let ()
                   (declare (not safe))
                   (agetv__case1
-                   _%$%arg167556174869%_
-                   _%$%arg167557174870%_
-                   _%$%arg167558174871%_)))
-              _g183328_
-              _g183329_
-              _g183330_)))))
+                   _%$%arg167733175046%_
+                   _%$%arg167734175047%_
+                   _%$%arg167735175048%_)))
+              _g183517_
+              _g183518_
+              _g183519_)))))
   (define agetv/else
-    (lambda (_%key174808%_ _%lst174810%_ _%on-miss174812%_)
-      (if (procedure? _%on-miss174812%_)
-          (let* ((_%on-miss174824%_ _%on-miss174812%_)
-                 (_%$e174837%_
-                  (if (pair? _%lst174810%_)
-                      (assv _%key174808%_ _%lst174810%_)
+    (lambda (_%key174985%_ _%lst174987%_ _%on-miss174989%_)
+      (if (procedure? _%on-miss174989%_)
+          (let* ((_%on-miss175001%_ _%on-miss174989%_)
+                 (_%$e175014%_
+                  (if (pair? _%lst174987%_)
+                      (assv _%key174985%_ _%lst174987%_)
                       '#f)))
-            (if _%$e174837%_
-                (##cdr _%$e174837%_)
-                (let () (declare (not safe)) (_%on-miss174824%_))))
+            (if _%$e175014%_
+                (##cdr _%$e175014%_)
+                (let () (declare (not safe)) (_%on-miss175001%_))))
           (begin
             (let ()
               (declare (not safe))
-              (raise-contract-violation-error
-               '"contract violation"
-               'context:
+              (__raise-contract-violation
                'gerbil/runtime/util
-               'contract:
                'procedure?
-               'value:
-               _%on-miss174812%_))
+               _%on-miss174989%_))
             '#!void))))
   (define aget__case1
-    (lambda (_%key174772%_ _%lst174773%_ _%default174774%_)
-      (let* ((_%default174785%_ _%default174774%_)
-             (_%$e174797%_
-              (if (pair? _%lst174773%_)
-                  (assoc _%key174772%_ _%lst174773%_)
+    (lambda (_%key174949%_ _%lst174950%_ _%default174951%_)
+      (let* ((_%default174962%_ _%default174951%_)
+             (_%$e174974%_
+              (if (pair? _%lst174950%_)
+                  (assoc _%key174949%_ _%lst174950%_)
                   '#f)))
-        (if _%$e174797%_ (##cdr _%$e174797%_) _%default174785%_))))
+        (if _%$e174974%_ (##cdr _%$e174974%_) _%default174962%_))))
   (define aget__0
-    (lambda (_%key174740%_ _%lst174741%_)
-      (let ((_%$e174760%_
-             (if (pair? _%lst174741%_)
-                 (assoc _%key174740%_ _%lst174741%_)
+    (lambda (_%key174917%_ _%lst174918%_)
+      (let ((_%$e174937%_
+             (if (pair? _%lst174918%_)
+                 (assoc _%key174917%_ _%lst174918%_)
                  '#f)))
-        (if _%$e174760%_ (##cdr _%$e174760%_) '#f))))
+        (if _%$e174937%_ (##cdr _%$e174937%_) '#f))))
   (define aget
-    (lambda (_g183331_ _g183332_ #!optional (_g183333_ '#!missing-argument))
-      (cond ((##eq? _g183333_ '#!missing-argument)
-             (aget__0 _g183331_ _g183332_))
+    (lambda (_g183520_ _g183521_ #!optional (_g183522_ '#!missing-argument))
+      (cond ((##eq? _g183522_ '#!missing-argument)
+             (aget__0 _g183520_ _g183521_))
             (else
-             ((lambda (_%$%arg167784174764%_
-                       _%$%arg167785174765%_
-                       _%$%arg167786174766%_)
+             ((lambda (_%$%arg167961174941%_
+                       _%$%arg167962174942%_
+                       _%$%arg167963174943%_)
                 (let ()
                   (declare (not safe))
                   (aget__case1
-                   _%$%arg167784174764%_
-                   _%$%arg167785174765%_
-                   _%$%arg167786174766%_)))
-              _g183331_
-              _g183332_
-              _g183333_)))))
+                   _%$%arg167961174941%_
+                   _%$%arg167962174942%_
+                   _%$%arg167963174943%_)))
+              _g183520_
+              _g183521_
+              _g183522_)))))
   (define aget/else
-    (lambda (_%key174703%_ _%lst174705%_ _%on-miss174707%_)
-      (if (procedure? _%on-miss174707%_)
-          (let* ((_%on-miss174719%_ _%on-miss174707%_)
-                 (_%$e174732%_
-                  (if (pair? _%lst174705%_)
-                      (assoc _%key174703%_ _%lst174705%_)
+    (lambda (_%key174880%_ _%lst174882%_ _%on-miss174884%_)
+      (if (procedure? _%on-miss174884%_)
+          (let* ((_%on-miss174896%_ _%on-miss174884%_)
+                 (_%$e174909%_
+                  (if (pair? _%lst174882%_)
+                      (assoc _%key174880%_ _%lst174882%_)
                       '#f)))
-            (if _%$e174732%_
-                (##cdr _%$e174732%_)
-                (let () (declare (not safe)) (_%on-miss174719%_))))
+            (if _%$e174909%_
+                (##cdr _%$e174909%_)
+                (let () (declare (not safe)) (_%on-miss174896%_))))
           (begin
             (let ()
               (declare (not safe))
-              (raise-contract-violation-error
-               '"contract violation"
-               'context:
+              (__raise-contract-violation
                'gerbil/runtime/util
-               'contract:
                'procedure?
-               'value:
-               _%on-miss174707%_))
+               _%on-miss174884%_))
             '#!void))))
   (define assgetq agetq)
   (define assgetv agetv)
   (define assget aget)
   (define pgetq__case1
-    (lambda (_%key174620%_ _%lst174621%_ _%default174622%_)
-      (let ((_%default174633%_ _%default174622%_))
-        (let _%lp174645%_ ((_%rest174648%_ _%lst174621%_))
-          (let* ((_%$%rest174650174660%_ _%rest174648%_)
-                 (_%$%else174652174668%_ (lambda () _%default174633%_))
-                 (_%$%K174654174677%_
-                  (lambda (_%rest174671%_ _%v174672%_ _%k174674%_)
-                    (if (eq? _%k174674%_ _%key174620%_)
-                        _%v174672%_
+    (lambda (_%key174797%_ _%lst174798%_ _%default174799%_)
+      (let ((_%default174810%_ _%default174799%_))
+        (let _%lp174822%_ ((_%rest174825%_ _%lst174798%_))
+          (let* ((_%$%rest174827174837%_ _%rest174825%_)
+                 (_%$%else174829174845%_ (lambda () _%default174810%_))
+                 (_%$%K174831174854%_
+                  (lambda (_%rest174848%_ _%v174849%_ _%k174851%_)
+                    (if (eq? _%k174851%_ _%key174797%_)
+                        _%v174849%_
                         (let ()
                           (declare (not safe))
-                          (_%lp174645%_ _%rest174671%_))))))
-            (if (pair? _%$%rest174650174660%_)
-                (let ((_%$%hd174655174680%_ (##car _%$%rest174650174660%_))
-                      (_%$%tl174656174682%_ (##cdr _%$%rest174650174660%_)))
-                  (let ((_%k174685%_ _%$%hd174655174680%_))
-                    (if (pair? _%$%tl174656174682%_)
-                        (let ((_%$%hd174657174687%_
-                               (##car _%$%tl174656174682%_))
-                              (_%$%tl174658174689%_
-                               (##cdr _%$%tl174656174682%_)))
-                          (let* ((_%v174692%_ _%$%hd174657174687%_)
-                                 (_%rest174694%_ _%$%tl174658174689%_))
+                          (_%lp174822%_ _%rest174848%_))))))
+            (if (pair? _%$%rest174827174837%_)
+                (let ((_%$%hd174832174857%_ (##car _%$%rest174827174837%_))
+                      (_%$%tl174833174859%_ (##cdr _%$%rest174827174837%_)))
+                  (let ((_%k174862%_ _%$%hd174832174857%_))
+                    (if (pair? _%$%tl174833174859%_)
+                        (let ((_%$%hd174834174864%_
+                               (##car _%$%tl174833174859%_))
+                              (_%$%tl174835174866%_
+                               (##cdr _%$%tl174833174859%_)))
+                          (let* ((_%v174869%_ _%$%hd174834174864%_)
+                                 (_%rest174871%_ _%$%tl174835174866%_))
                             (declare (not safe))
-                            (_%$%K174654174677%_
-                             _%rest174694%_
-                             _%v174692%_
-                             _%k174685%_)))
+                            (_%$%K174831174854%_
+                             _%rest174871%_
+                             _%v174869%_
+                             _%k174862%_)))
                         (let ()
                           (declare (not safe))
-                          (_%$%else174652174668%_)))))
-                (let () (declare (not safe)) (_%$%else174652174668%_))))))))
+                          (_%$%else174829174845%_)))))
+                (let () (declare (not safe)) (_%$%else174829174845%_))))))))
   (define pgetq__0
-    (lambda (_%key174541%_ _%lst174542%_)
-      (let _%lp174561%_ ((_%rest174564%_ _%lst174542%_))
-        (let* ((_%$%rest174566174576%_ _%rest174564%_)
-               (_%$%else174568174584%_ (lambda () '#f))
-               (_%$%K174570174593%_
-                (lambda (_%rest174587%_ _%v174588%_ _%k174590%_)
-                  (if (eq? _%k174590%_ _%key174541%_)
-                      _%v174588%_
+    (lambda (_%key174718%_ _%lst174719%_)
+      (let _%lp174738%_ ((_%rest174741%_ _%lst174719%_))
+        (let* ((_%$%rest174743174753%_ _%rest174741%_)
+               (_%$%else174745174761%_ (lambda () '#f))
+               (_%$%K174747174770%_
+                (lambda (_%rest174764%_ _%v174765%_ _%k174767%_)
+                  (if (eq? _%k174767%_ _%key174718%_)
+                      _%v174765%_
                       (let ()
                         (declare (not safe))
-                        (_%lp174561%_ _%rest174587%_))))))
-          (if (pair? _%$%rest174566174576%_)
-              (let ((_%$%hd174571174596%_ (##car _%$%rest174566174576%_))
-                    (_%$%tl174572174598%_ (##cdr _%$%rest174566174576%_)))
-                (let ((_%k174601%_ _%$%hd174571174596%_))
-                  (if (pair? _%$%tl174572174598%_)
-                      (let ((_%$%hd174573174603%_ (##car _%$%tl174572174598%_))
-                            (_%$%tl174574174605%_
-                             (##cdr _%$%tl174572174598%_)))
-                        (let* ((_%v174608%_ _%$%hd174573174603%_)
-                               (_%rest174610%_ _%$%tl174574174605%_))
+                        (_%lp174738%_ _%rest174764%_))))))
+          (if (pair? _%$%rest174743174753%_)
+              (let ((_%$%hd174748174773%_ (##car _%$%rest174743174753%_))
+                    (_%$%tl174749174775%_ (##cdr _%$%rest174743174753%_)))
+                (let ((_%k174778%_ _%$%hd174748174773%_))
+                  (if (pair? _%$%tl174749174775%_)
+                      (let ((_%$%hd174750174780%_ (##car _%$%tl174749174775%_))
+                            (_%$%tl174751174782%_
+                             (##cdr _%$%tl174749174775%_)))
+                        (let* ((_%v174785%_ _%$%hd174750174780%_)
+                               (_%rest174787%_ _%$%tl174751174782%_))
                           (declare (not safe))
-                          (_%$%K174570174593%_
-                           _%rest174610%_
-                           _%v174608%_
-                           _%k174601%_)))
-                      (let () (declare (not safe)) (_%$%else174568174584%_)))))
-              (let () (declare (not safe)) (_%$%else174568174584%_)))))))
+                          (_%$%K174747174770%_
+                           _%rest174787%_
+                           _%v174785%_
+                           _%k174778%_)))
+                      (let () (declare (not safe)) (_%$%else174745174761%_)))))
+              (let () (declare (not safe)) (_%$%else174745174761%_)))))))
   (define pgetq
-    (lambda (_g183334_ _g183335_ #!optional (_g183336_ '#!missing-argument))
-      (cond ((##eq? _g183336_ '#!missing-argument)
-             (pgetq__0 _g183334_ _g183335_))
+    (lambda (_g183523_ _g183524_ #!optional (_g183525_ '#!missing-argument))
+      (cond ((##eq? _g183525_ '#!missing-argument)
+             (pgetq__0 _g183523_ _g183524_))
             (else
-             ((lambda (_%$%arg168234174612%_
-                       _%$%arg168235174613%_
-                       _%$%arg168236174614%_)
+             ((lambda (_%$%arg168411174789%_
+                       _%$%arg168412174790%_
+                       _%$%arg168413174791%_)
                 (let ()
                   (declare (not safe))
                   (pgetq__case1
-                   _%$%arg168234174612%_
-                   _%$%arg168235174613%_
-                   _%$%arg168236174614%_)))
-              _g183334_
-              _g183335_
-              _g183336_)))))
+                   _%$%arg168411174789%_
+                   _%$%arg168412174790%_
+                   _%$%arg168413174791%_)))
+              _g183523_
+              _g183524_
+              _g183525_)))))
   (define pgetq/else
-    (lambda (_%key174457%_ _%lst174459%_ _%on-miss174461%_)
-      (if (procedure? _%on-miss174461%_)
-          (let ((_%on-miss174473%_ _%on-miss174461%_))
-            (let _%lp174486%_ ((_%rest174489%_ _%lst174459%_))
-              (let* ((_%$%rest174491174501%_ _%rest174489%_)
-                     (_%$%else174493174509%_
+    (lambda (_%key174634%_ _%lst174636%_ _%on-miss174638%_)
+      (if (procedure? _%on-miss174638%_)
+          (let ((_%on-miss174650%_ _%on-miss174638%_))
+            (let _%lp174663%_ ((_%rest174666%_ _%lst174636%_))
+              (let* ((_%$%rest174668174678%_ _%rest174666%_)
+                     (_%$%else174670174686%_
                       (lambda ()
-                        (let () (declare (not safe)) (_%on-miss174473%_))))
-                     (_%$%K174495174518%_
-                      (lambda (_%rest174512%_ _%v174513%_ _%k174515%_)
-                        (if (eq? _%k174515%_ _%key174457%_)
-                            _%v174513%_
+                        (let () (declare (not safe)) (_%on-miss174650%_))))
+                     (_%$%K174672174695%_
+                      (lambda (_%rest174689%_ _%v174690%_ _%k174692%_)
+                        (if (eq? _%k174692%_ _%key174634%_)
+                            _%v174690%_
                             (let ()
                               (declare (not safe))
-                              (_%lp174486%_ _%rest174512%_))))))
-                (if (pair? _%$%rest174491174501%_)
-                    (let ((_%$%hd174496174521%_ (##car _%$%rest174491174501%_))
-                          (_%$%tl174497174523%_
-                           (##cdr _%$%rest174491174501%_)))
-                      (let ((_%k174526%_ _%$%hd174496174521%_))
-                        (if (pair? _%$%tl174497174523%_)
-                            (let ((_%$%hd174498174528%_
-                                   (##car _%$%tl174497174523%_))
-                                  (_%$%tl174499174530%_
-                                   (##cdr _%$%tl174497174523%_)))
-                              (let* ((_%v174533%_ _%$%hd174498174528%_)
-                                     (_%rest174535%_ _%$%tl174499174530%_))
+                              (_%lp174663%_ _%rest174689%_))))))
+                (if (pair? _%$%rest174668174678%_)
+                    (let ((_%$%hd174673174698%_ (##car _%$%rest174668174678%_))
+                          (_%$%tl174674174700%_
+                           (##cdr _%$%rest174668174678%_)))
+                      (let ((_%k174703%_ _%$%hd174673174698%_))
+                        (if (pair? _%$%tl174674174700%_)
+                            (let ((_%$%hd174675174705%_
+                                   (##car _%$%tl174674174700%_))
+                                  (_%$%tl174676174707%_
+                                   (##cdr _%$%tl174674174700%_)))
+                              (let* ((_%v174710%_ _%$%hd174675174705%_)
+                                     (_%rest174712%_ _%$%tl174676174707%_))
                                 (declare (not safe))
-                                (_%$%K174495174518%_
-                                 _%rest174535%_
-                                 _%v174533%_
-                                 _%k174526%_)))
+                                (_%$%K174672174695%_
+                                 _%rest174712%_
+                                 _%v174710%_
+                                 _%k174703%_)))
                             (let ()
                               (declare (not safe))
-                              (_%$%else174493174509%_)))))
-                    (let () (declare (not safe)) (_%$%else174493174509%_))))))
+                              (_%$%else174670174686%_)))))
+                    (let () (declare (not safe)) (_%$%else174670174686%_))))))
           (begin
             (let ()
               (declare (not safe))
-              (raise-contract-violation-error
-               '"contract violation"
-               'context:
+              (__raise-contract-violation
                'gerbil/runtime/util
-               'contract:
                'procedure?
-               'value:
-               _%on-miss174461%_))
+               _%on-miss174638%_))
             '#!void))))
   (define pgetv__case1
-    (lambda (_%key174374%_ _%lst174375%_ _%default174376%_)
-      (let ((_%default174387%_ _%default174376%_))
-        (let _%lp174399%_ ((_%rest174402%_ _%lst174375%_))
-          (let* ((_%$%rest174404174414%_ _%rest174402%_)
-                 (_%$%else174406174422%_ (lambda () _%default174387%_))
-                 (_%$%K174408174431%_
-                  (lambda (_%rest174425%_ _%v174426%_ _%k174428%_)
-                    (if (eqv? _%k174428%_ _%key174374%_)
-                        _%v174426%_
+    (lambda (_%key174551%_ _%lst174552%_ _%default174553%_)
+      (let ((_%default174564%_ _%default174553%_))
+        (let _%lp174576%_ ((_%rest174579%_ _%lst174552%_))
+          (let* ((_%$%rest174581174591%_ _%rest174579%_)
+                 (_%$%else174583174599%_ (lambda () _%default174564%_))
+                 (_%$%K174585174608%_
+                  (lambda (_%rest174602%_ _%v174603%_ _%k174605%_)
+                    (if (eqv? _%k174605%_ _%key174551%_)
+                        _%v174603%_
                         (let ()
                           (declare (not safe))
-                          (_%lp174399%_ _%rest174425%_))))))
-            (if (pair? _%$%rest174404174414%_)
-                (let ((_%$%hd174409174434%_ (##car _%$%rest174404174414%_))
-                      (_%$%tl174410174436%_ (##cdr _%$%rest174404174414%_)))
-                  (let ((_%k174439%_ _%$%hd174409174434%_))
-                    (if (pair? _%$%tl174410174436%_)
-                        (let ((_%$%hd174411174441%_
-                               (##car _%$%tl174410174436%_))
-                              (_%$%tl174412174443%_
-                               (##cdr _%$%tl174410174436%_)))
-                          (let* ((_%v174446%_ _%$%hd174411174441%_)
-                                 (_%rest174448%_ _%$%tl174412174443%_))
+                          (_%lp174576%_ _%rest174602%_))))))
+            (if (pair? _%$%rest174581174591%_)
+                (let ((_%$%hd174586174611%_ (##car _%$%rest174581174591%_))
+                      (_%$%tl174587174613%_ (##cdr _%$%rest174581174591%_)))
+                  (let ((_%k174616%_ _%$%hd174586174611%_))
+                    (if (pair? _%$%tl174587174613%_)
+                        (let ((_%$%hd174588174618%_
+                               (##car _%$%tl174587174613%_))
+                              (_%$%tl174589174620%_
+                               (##cdr _%$%tl174587174613%_)))
+                          (let* ((_%v174623%_ _%$%hd174588174618%_)
+                                 (_%rest174625%_ _%$%tl174589174620%_))
                             (declare (not safe))
-                            (_%$%K174408174431%_
-                             _%rest174448%_
-                             _%v174446%_
-                             _%k174439%_)))
+                            (_%$%K174585174608%_
+                             _%rest174625%_
+                             _%v174623%_
+                             _%k174616%_)))
                         (let ()
                           (declare (not safe))
-                          (_%$%else174406174422%_)))))
-                (let () (declare (not safe)) (_%$%else174406174422%_))))))))
+                          (_%$%else174583174599%_)))))
+                (let () (declare (not safe)) (_%$%else174583174599%_))))))))
   (define pgetv__0
-    (lambda (_%key174295%_ _%lst174296%_)
-      (let _%lp174315%_ ((_%rest174318%_ _%lst174296%_))
-        (let* ((_%$%rest174320174330%_ _%rest174318%_)
-               (_%$%else174322174338%_ (lambda () '#f))
-               (_%$%K174324174347%_
-                (lambda (_%rest174341%_ _%v174342%_ _%k174344%_)
-                  (if (eqv? _%k174344%_ _%key174295%_)
-                      _%v174342%_
+    (lambda (_%key174472%_ _%lst174473%_)
+      (let _%lp174492%_ ((_%rest174495%_ _%lst174473%_))
+        (let* ((_%$%rest174497174507%_ _%rest174495%_)
+               (_%$%else174499174515%_ (lambda () '#f))
+               (_%$%K174501174524%_
+                (lambda (_%rest174518%_ _%v174519%_ _%k174521%_)
+                  (if (eqv? _%k174521%_ _%key174472%_)
+                      _%v174519%_
                       (let ()
                         (declare (not safe))
-                        (_%lp174315%_ _%rest174341%_))))))
-          (if (pair? _%$%rest174320174330%_)
-              (let ((_%$%hd174325174350%_ (##car _%$%rest174320174330%_))
-                    (_%$%tl174326174352%_ (##cdr _%$%rest174320174330%_)))
-                (let ((_%k174355%_ _%$%hd174325174350%_))
-                  (if (pair? _%$%tl174326174352%_)
-                      (let ((_%$%hd174327174357%_ (##car _%$%tl174326174352%_))
-                            (_%$%tl174328174359%_
-                             (##cdr _%$%tl174326174352%_)))
-                        (let* ((_%v174362%_ _%$%hd174327174357%_)
-                               (_%rest174364%_ _%$%tl174328174359%_))
+                        (_%lp174492%_ _%rest174518%_))))))
+          (if (pair? _%$%rest174497174507%_)
+              (let ((_%$%hd174502174527%_ (##car _%$%rest174497174507%_))
+                    (_%$%tl174503174529%_ (##cdr _%$%rest174497174507%_)))
+                (let ((_%k174532%_ _%$%hd174502174527%_))
+                  (if (pair? _%$%tl174503174529%_)
+                      (let ((_%$%hd174504174534%_ (##car _%$%tl174503174529%_))
+                            (_%$%tl174505174536%_
+                             (##cdr _%$%tl174503174529%_)))
+                        (let* ((_%v174539%_ _%$%hd174504174534%_)
+                               (_%rest174541%_ _%$%tl174505174536%_))
                           (declare (not safe))
-                          (_%$%K174324174347%_
-                           _%rest174364%_
-                           _%v174362%_
-                           _%k174355%_)))
-                      (let () (declare (not safe)) (_%$%else174322174338%_)))))
-              (let () (declare (not safe)) (_%$%else174322174338%_)))))))
+                          (_%$%K174501174524%_
+                           _%rest174541%_
+                           _%v174539%_
+                           _%k174532%_)))
+                      (let () (declare (not safe)) (_%$%else174499174515%_)))))
+              (let () (declare (not safe)) (_%$%else174499174515%_)))))))
   (define pgetv
-    (lambda (_g183337_ _g183338_ #!optional (_g183339_ '#!missing-argument))
-      (cond ((##eq? _g183339_ '#!missing-argument)
-             (pgetv__0 _g183337_ _g183338_))
+    (lambda (_g183526_ _g183527_ #!optional (_g183528_ '#!missing-argument))
+      (cond ((##eq? _g183528_ '#!missing-argument)
+             (pgetv__0 _g183526_ _g183527_))
             (else
-             ((lambda (_%$%arg168462174366%_
-                       _%$%arg168463174367%_
-                       _%$%arg168464174368%_)
+             ((lambda (_%$%arg168639174543%_
+                       _%$%arg168640174544%_
+                       _%$%arg168641174545%_)
                 (let ()
                   (declare (not safe))
                   (pgetv__case1
-                   _%$%arg168462174366%_
-                   _%$%arg168463174367%_
-                   _%$%arg168464174368%_)))
-              _g183337_
-              _g183338_
-              _g183339_)))))
+                   _%$%arg168639174543%_
+                   _%$%arg168640174544%_
+                   _%$%arg168641174545%_)))
+              _g183526_
+              _g183527_
+              _g183528_)))))
   (define pgetv/else
-    (lambda (_%key174211%_ _%lst174213%_ _%on-miss174215%_)
-      (if (procedure? _%on-miss174215%_)
-          (let ((_%on-miss174227%_ _%on-miss174215%_))
-            (let _%lp174240%_ ((_%rest174243%_ _%lst174213%_))
-              (let* ((_%$%rest174245174255%_ _%rest174243%_)
-                     (_%$%else174247174263%_
+    (lambda (_%key174388%_ _%lst174390%_ _%on-miss174392%_)
+      (if (procedure? _%on-miss174392%_)
+          (let ((_%on-miss174404%_ _%on-miss174392%_))
+            (let _%lp174417%_ ((_%rest174420%_ _%lst174390%_))
+              (let* ((_%$%rest174422174432%_ _%rest174420%_)
+                     (_%$%else174424174440%_
                       (lambda ()
-                        (let () (declare (not safe)) (_%on-miss174227%_))))
-                     (_%$%K174249174272%_
-                      (lambda (_%rest174266%_ _%v174267%_ _%k174269%_)
-                        (if (eqv? _%k174269%_ _%key174211%_)
-                            _%v174267%_
+                        (let () (declare (not safe)) (_%on-miss174404%_))))
+                     (_%$%K174426174449%_
+                      (lambda (_%rest174443%_ _%v174444%_ _%k174446%_)
+                        (if (eqv? _%k174446%_ _%key174388%_)
+                            _%v174444%_
                             (let ()
                               (declare (not safe))
-                              (_%lp174240%_ _%rest174266%_))))))
-                (if (pair? _%$%rest174245174255%_)
-                    (let ((_%$%hd174250174275%_ (##car _%$%rest174245174255%_))
-                          (_%$%tl174251174277%_
-                           (##cdr _%$%rest174245174255%_)))
-                      (let ((_%k174280%_ _%$%hd174250174275%_))
-                        (if (pair? _%$%tl174251174277%_)
-                            (let ((_%$%hd174252174282%_
-                                   (##car _%$%tl174251174277%_))
-                                  (_%$%tl174253174284%_
-                                   (##cdr _%$%tl174251174277%_)))
-                              (let* ((_%v174287%_ _%$%hd174252174282%_)
-                                     (_%rest174289%_ _%$%tl174253174284%_))
+                              (_%lp174417%_ _%rest174443%_))))))
+                (if (pair? _%$%rest174422174432%_)
+                    (let ((_%$%hd174427174452%_ (##car _%$%rest174422174432%_))
+                          (_%$%tl174428174454%_
+                           (##cdr _%$%rest174422174432%_)))
+                      (let ((_%k174457%_ _%$%hd174427174452%_))
+                        (if (pair? _%$%tl174428174454%_)
+                            (let ((_%$%hd174429174459%_
+                                   (##car _%$%tl174428174454%_))
+                                  (_%$%tl174430174461%_
+                                   (##cdr _%$%tl174428174454%_)))
+                              (let* ((_%v174464%_ _%$%hd174429174459%_)
+                                     (_%rest174466%_ _%$%tl174430174461%_))
                                 (declare (not safe))
-                                (_%$%K174249174272%_
-                                 _%rest174289%_
-                                 _%v174287%_
-                                 _%k174280%_)))
+                                (_%$%K174426174449%_
+                                 _%rest174466%_
+                                 _%v174464%_
+                                 _%k174457%_)))
                             (let ()
                               (declare (not safe))
-                              (_%$%else174247174263%_)))))
-                    (let () (declare (not safe)) (_%$%else174247174263%_))))))
+                              (_%$%else174424174440%_)))))
+                    (let () (declare (not safe)) (_%$%else174424174440%_))))))
           (begin
             (let ()
               (declare (not safe))
-              (raise-contract-violation-error
-               '"contract violation"
-               'context:
+              (__raise-contract-violation
                'gerbil/runtime/util
-               'contract:
                'procedure?
-               'value:
-               _%on-miss174215%_))
+               _%on-miss174392%_))
             '#!void))))
   (define pget__case1
-    (lambda (_%key174128%_ _%lst174129%_ _%default174130%_)
-      (let ((_%default174141%_ _%default174130%_))
-        (let _%lp174153%_ ((_%rest174156%_ _%lst174129%_))
-          (let* ((_%$%rest174158174168%_ _%rest174156%_)
-                 (_%$%else174160174176%_ (lambda () _%default174141%_))
-                 (_%$%K174162174185%_
-                  (lambda (_%rest174179%_ _%v174180%_ _%k174182%_)
-                    (if (equal? _%k174182%_ _%key174128%_)
-                        _%v174180%_
+    (lambda (_%key174305%_ _%lst174306%_ _%default174307%_)
+      (let ((_%default174318%_ _%default174307%_))
+        (let _%lp174330%_ ((_%rest174333%_ _%lst174306%_))
+          (let* ((_%$%rest174335174345%_ _%rest174333%_)
+                 (_%$%else174337174353%_ (lambda () _%default174318%_))
+                 (_%$%K174339174362%_
+                  (lambda (_%rest174356%_ _%v174357%_ _%k174359%_)
+                    (if (equal? _%k174359%_ _%key174305%_)
+                        _%v174357%_
                         (let ()
                           (declare (not safe))
-                          (_%lp174153%_ _%rest174179%_))))))
-            (if (pair? _%$%rest174158174168%_)
-                (let ((_%$%hd174163174188%_ (##car _%$%rest174158174168%_))
-                      (_%$%tl174164174190%_ (##cdr _%$%rest174158174168%_)))
-                  (let ((_%k174193%_ _%$%hd174163174188%_))
-                    (if (pair? _%$%tl174164174190%_)
-                        (let ((_%$%hd174165174195%_
-                               (##car _%$%tl174164174190%_))
-                              (_%$%tl174166174197%_
-                               (##cdr _%$%tl174164174190%_)))
-                          (let* ((_%v174200%_ _%$%hd174165174195%_)
-                                 (_%rest174202%_ _%$%tl174166174197%_))
+                          (_%lp174330%_ _%rest174356%_))))))
+            (if (pair? _%$%rest174335174345%_)
+                (let ((_%$%hd174340174365%_ (##car _%$%rest174335174345%_))
+                      (_%$%tl174341174367%_ (##cdr _%$%rest174335174345%_)))
+                  (let ((_%k174370%_ _%$%hd174340174365%_))
+                    (if (pair? _%$%tl174341174367%_)
+                        (let ((_%$%hd174342174372%_
+                               (##car _%$%tl174341174367%_))
+                              (_%$%tl174343174374%_
+                               (##cdr _%$%tl174341174367%_)))
+                          (let* ((_%v174377%_ _%$%hd174342174372%_)
+                                 (_%rest174379%_ _%$%tl174343174374%_))
                             (declare (not safe))
-                            (_%$%K174162174185%_
-                             _%rest174202%_
-                             _%v174200%_
-                             _%k174193%_)))
+                            (_%$%K174339174362%_
+                             _%rest174379%_
+                             _%v174377%_
+                             _%k174370%_)))
                         (let ()
                           (declare (not safe))
-                          (_%$%else174160174176%_)))))
-                (let () (declare (not safe)) (_%$%else174160174176%_))))))))
+                          (_%$%else174337174353%_)))))
+                (let () (declare (not safe)) (_%$%else174337174353%_))))))))
   (define pget__0
-    (lambda (_%key174049%_ _%lst174050%_)
-      (let _%lp174069%_ ((_%rest174072%_ _%lst174050%_))
-        (let* ((_%$%rest174074174084%_ _%rest174072%_)
-               (_%$%else174076174092%_ (lambda () '#f))
-               (_%$%K174078174101%_
-                (lambda (_%rest174095%_ _%v174096%_ _%k174098%_)
-                  (if (equal? _%k174098%_ _%key174049%_)
-                      _%v174096%_
+    (lambda (_%key174226%_ _%lst174227%_)
+      (let _%lp174246%_ ((_%rest174249%_ _%lst174227%_))
+        (let* ((_%$%rest174251174261%_ _%rest174249%_)
+               (_%$%else174253174269%_ (lambda () '#f))
+               (_%$%K174255174278%_
+                (lambda (_%rest174272%_ _%v174273%_ _%k174275%_)
+                  (if (equal? _%k174275%_ _%key174226%_)
+                      _%v174273%_
                       (let ()
                         (declare (not safe))
-                        (_%lp174069%_ _%rest174095%_))))))
-          (if (pair? _%$%rest174074174084%_)
-              (let ((_%$%hd174079174104%_ (##car _%$%rest174074174084%_))
-                    (_%$%tl174080174106%_ (##cdr _%$%rest174074174084%_)))
-                (let ((_%k174109%_ _%$%hd174079174104%_))
-                  (if (pair? _%$%tl174080174106%_)
-                      (let ((_%$%hd174081174111%_ (##car _%$%tl174080174106%_))
-                            (_%$%tl174082174113%_
-                             (##cdr _%$%tl174080174106%_)))
-                        (let* ((_%v174116%_ _%$%hd174081174111%_)
-                               (_%rest174118%_ _%$%tl174082174113%_))
+                        (_%lp174246%_ _%rest174272%_))))))
+          (if (pair? _%$%rest174251174261%_)
+              (let ((_%$%hd174256174281%_ (##car _%$%rest174251174261%_))
+                    (_%$%tl174257174283%_ (##cdr _%$%rest174251174261%_)))
+                (let ((_%k174286%_ _%$%hd174256174281%_))
+                  (if (pair? _%$%tl174257174283%_)
+                      (let ((_%$%hd174258174288%_ (##car _%$%tl174257174283%_))
+                            (_%$%tl174259174290%_
+                             (##cdr _%$%tl174257174283%_)))
+                        (let* ((_%v174293%_ _%$%hd174258174288%_)
+                               (_%rest174295%_ _%$%tl174259174290%_))
                           (declare (not safe))
-                          (_%$%K174078174101%_
-                           _%rest174118%_
-                           _%v174116%_
-                           _%k174109%_)))
-                      (let () (declare (not safe)) (_%$%else174076174092%_)))))
-              (let () (declare (not safe)) (_%$%else174076174092%_)))))))
+                          (_%$%K174255174278%_
+                           _%rest174295%_
+                           _%v174293%_
+                           _%k174286%_)))
+                      (let () (declare (not safe)) (_%$%else174253174269%_)))))
+              (let () (declare (not safe)) (_%$%else174253174269%_)))))))
   (define pget
-    (lambda (_g183340_ _g183341_ #!optional (_g183342_ '#!missing-argument))
-      (cond ((##eq? _g183342_ '#!missing-argument)
-             (pget__0 _g183340_ _g183341_))
+    (lambda (_g183529_ _g183530_ #!optional (_g183531_ '#!missing-argument))
+      (cond ((##eq? _g183531_ '#!missing-argument)
+             (pget__0 _g183529_ _g183530_))
             (else
-             ((lambda (_%$%arg168690174120%_
-                       _%$%arg168691174121%_
-                       _%$%arg168692174122%_)
+             ((lambda (_%$%arg168867174297%_
+                       _%$%arg168868174298%_
+                       _%$%arg168869174299%_)
                 (let ()
                   (declare (not safe))
                   (pget__case1
-                   _%$%arg168690174120%_
-                   _%$%arg168691174121%_
-                   _%$%arg168692174122%_)))
-              _g183340_
-              _g183341_
-              _g183342_)))))
+                   _%$%arg168867174297%_
+                   _%$%arg168868174298%_
+                   _%$%arg168869174299%_)))
+              _g183529_
+              _g183530_
+              _g183531_)))))
   (define pget/else
-    (lambda (_%key173965%_ _%lst173967%_ _%on-miss173969%_)
-      (if (procedure? _%on-miss173969%_)
-          (let ((_%on-miss173981%_ _%on-miss173969%_))
-            (let _%lp173994%_ ((_%rest173997%_ _%lst173967%_))
-              (let* ((_%$%rest173999174009%_ _%rest173997%_)
-                     (_%$%else174001174017%_
+    (lambda (_%key174142%_ _%lst174144%_ _%on-miss174146%_)
+      (if (procedure? _%on-miss174146%_)
+          (let ((_%on-miss174158%_ _%on-miss174146%_))
+            (let _%lp174171%_ ((_%rest174174%_ _%lst174144%_))
+              (let* ((_%$%rest174176174186%_ _%rest174174%_)
+                     (_%$%else174178174194%_
                       (lambda ()
-                        (let () (declare (not safe)) (_%on-miss173981%_))))
-                     (_%$%K174003174026%_
-                      (lambda (_%rest174020%_ _%v174021%_ _%k174023%_)
-                        (if (equal? _%k174023%_ _%key173965%_)
-                            _%v174021%_
+                        (let () (declare (not safe)) (_%on-miss174158%_))))
+                     (_%$%K174180174203%_
+                      (lambda (_%rest174197%_ _%v174198%_ _%k174200%_)
+                        (if (equal? _%k174200%_ _%key174142%_)
+                            _%v174198%_
                             (let ()
                               (declare (not safe))
-                              (_%lp173994%_ _%rest174020%_))))))
-                (if (pair? _%$%rest173999174009%_)
-                    (let ((_%$%hd174004174029%_ (##car _%$%rest173999174009%_))
-                          (_%$%tl174005174031%_
-                           (##cdr _%$%rest173999174009%_)))
-                      (let ((_%k174034%_ _%$%hd174004174029%_))
-                        (if (pair? _%$%tl174005174031%_)
-                            (let ((_%$%hd174006174036%_
-                                   (##car _%$%tl174005174031%_))
-                                  (_%$%tl174007174038%_
-                                   (##cdr _%$%tl174005174031%_)))
-                              (let* ((_%v174041%_ _%$%hd174006174036%_)
-                                     (_%rest174043%_ _%$%tl174007174038%_))
+                              (_%lp174171%_ _%rest174197%_))))))
+                (if (pair? _%$%rest174176174186%_)
+                    (let ((_%$%hd174181174206%_ (##car _%$%rest174176174186%_))
+                          (_%$%tl174182174208%_
+                           (##cdr _%$%rest174176174186%_)))
+                      (let ((_%k174211%_ _%$%hd174181174206%_))
+                        (if (pair? _%$%tl174182174208%_)
+                            (let ((_%$%hd174183174213%_
+                                   (##car _%$%tl174182174208%_))
+                                  (_%$%tl174184174215%_
+                                   (##cdr _%$%tl174182174208%_)))
+                              (let* ((_%v174218%_ _%$%hd174183174213%_)
+                                     (_%rest174220%_ _%$%tl174184174215%_))
                                 (declare (not safe))
-                                (_%$%K174003174026%_
-                                 _%rest174043%_
-                                 _%v174041%_
-                                 _%k174034%_)))
+                                (_%$%K174180174203%_
+                                 _%rest174220%_
+                                 _%v174218%_
+                                 _%k174211%_)))
                             (let ()
                               (declare (not safe))
-                              (_%$%else174001174017%_)))))
-                    (let () (declare (not safe)) (_%$%else174001174017%_))))))
+                              (_%$%else174178174194%_)))))
+                    (let () (declare (not safe)) (_%$%else174178174194%_))))))
           (begin
             (let ()
               (declare (not safe))
-              (raise-contract-violation-error
-               '"contract violation"
-               'context:
+              (__raise-contract-violation
                'gerbil/runtime/util
-               'contract:
                'procedure?
-               'value:
-               _%on-miss173969%_))
+               _%on-miss174146%_))
             '#!void))))
   (define __find
-    (lambda (_%pred173916%_ _%lst173917%_)
-      (let* ((_%pred173927%_ _%pred173916%_)
-             (_%$e173954%_
-              (let* ((_%proc173945%_ _%pred173927%_)
-                     (_%lst173948%_ _%lst173917%_))
+    (lambda (_%pred174093%_ _%lst174094%_)
+      (let* ((_%pred174104%_ _%pred174093%_)
+             (_%$e174131%_
+              (let* ((_%proc174122%_ _%pred174104%_)
+                     (_%lst174125%_ _%lst174094%_))
                 (declare (not safe))
-                (__memf _%proc173945%_ _%lst173948%_))))
-        (if _%$e173954%_ (##car _%$e173954%_) '#f))))
+                (__memf _%proc174122%_ _%lst174125%_))))
+        (if _%$e174131%_ (##car _%$e174131%_) '#f))))
   (define find
-    (lambda (_%pred173889%_ _%lst173890%_)
-      (if (procedure? _%pred173889%_)
-          (let ((_%pred173901%_ _%pred173889%_))
+    (lambda (_%pred174066%_ _%lst174067%_)
+      (if (procedure? _%pred174066%_)
+          (let ((_%pred174078%_ _%pred174066%_))
             (declare (not safe))
-            (__find _%pred173901%_ _%lst173890%_))
+            (__find _%pred174078%_ _%lst174067%_))
           (begin
             (let ()
               (declare (not safe))
-              (raise-contract-violation-error
-               '"contract violation"
-               'context:
-               '"\"gerbil/runtime/util.ss\"@716.17-716.21"
-               'contract:
+              (__raise-contract-violation
+               '"\"gerbil/runtime/util.ss\"@726.17-726.21"
                'procedure?
-               'value:
-               _%pred173889%_))
+               _%pred174066%_))
             '#!void))))
   (define __memf
-    (lambda (_%proc173826%_ _%lst173827%_)
-      (let ((_%proc173837%_ _%proc173826%_))
-        (let _%lp173850%_ ((_%rest173852%_ _%lst173827%_))
-          (let* ((_%$%rest173853173861%_ _%rest173852%_)
-                 (_%$%else173855173869%_ (lambda () '#f))
-                 (_%$%K173857173875%_
-                  (lambda (_%tl173872%_ _%hd173873%_)
+    (lambda (_%proc174003%_ _%lst174004%_)
+      (let ((_%proc174014%_ _%proc174003%_))
+        (let _%lp174027%_ ((_%rest174029%_ _%lst174004%_))
+          (let* ((_%$%rest174030174038%_ _%rest174029%_)
+                 (_%$%else174032174046%_ (lambda () '#f))
+                 (_%$%K174034174052%_
+                  (lambda (_%tl174049%_ _%hd174050%_)
                     (if (let ()
                           (declare (not safe))
-                          (_%proc173837%_ _%hd173873%_))
-                        _%rest173852%_
+                          (_%proc174014%_ _%hd174050%_))
+                        _%rest174029%_
                         (let ()
                           (declare (not safe))
-                          (_%lp173850%_ _%tl173872%_))))))
-            (if (pair? _%$%rest173853173861%_)
-                (let ((_%$%hd173858173878%_ (##car _%$%rest173853173861%_))
-                      (_%$%tl173859173880%_ (##cdr _%$%rest173853173861%_)))
-                  (let* ((_%hd173883%_ _%$%hd173858173878%_)
-                         (_%tl173885%_ _%$%tl173859173880%_))
+                          (_%lp174027%_ _%tl174049%_))))))
+            (if (pair? _%$%rest174030174038%_)
+                (let ((_%$%hd174035174055%_ (##car _%$%rest174030174038%_))
+                      (_%$%tl174036174057%_ (##cdr _%$%rest174030174038%_)))
+                  (let* ((_%hd174060%_ _%$%hd174035174055%_)
+                         (_%tl174062%_ _%$%tl174036174057%_))
                     (declare (not safe))
-                    (_%$%K173857173875%_ _%tl173885%_ _%hd173883%_)))
-                (let () (declare (not safe)) (_%$%else173855173869%_))))))))
+                    (_%$%K174034174052%_ _%tl174062%_ _%hd174060%_)))
+                (let () (declare (not safe)) (_%$%else174032174046%_))))))))
   (define memf
-    (lambda (_%proc173799%_ _%lst173800%_)
-      (if (procedure? _%proc173799%_)
-          (let ((_%proc173811%_ _%proc173799%_))
+    (lambda (_%proc173976%_ _%lst173977%_)
+      (if (procedure? _%proc173976%_)
+          (let ((_%proc173988%_ _%proc173976%_))
             (declare (not safe))
-            (__memf _%proc173811%_ _%lst173800%_))
+            (__memf _%proc173988%_ _%lst173977%_))
           (begin
             (let ()
               (declare (not safe))
-              (raise-contract-violation-error
-               '"contract violation"
-               'context:
-               '"\"gerbil/runtime/util.ss\"@722.17-722.21"
-               'contract:
+              (__raise-contract-violation
+               '"\"gerbil/runtime/util.ss\"@732.17-732.21"
                'procedure?
-               'value:
-               _%proc173799%_))
+               _%proc173976%_))
             '#!void))))
   (define remove1
-    (lambda (_%el173707%_ _%lst173709%_)
-      (let _%lp173729%_ ((_%rest173732%_ _%lst173709%_) (_%r173734%_ '()))
-        (let* ((_%$%rest173736173744%_ _%rest173732%_)
-               (_%$%else173738173752%_ (lambda () _%lst173709%_))
-               (_%$%K173740173785%_
-                (lambda (_%rest173755%_ _%hd173756%_)
-                  (if (equal? _%el173707%_ _%hd173756%_)
-                      (let* ((_%f173773%_ cons)
-                             (_%iv173776%_ _%rest173755%_)
-                             (_%lst173779%_ _%r173734%_))
+    (lambda (_%el173884%_ _%lst173886%_)
+      (let _%lp173906%_ ((_%rest173909%_ _%lst173886%_) (_%r173911%_ '()))
+        (let* ((_%$%rest173913173921%_ _%rest173909%_)
+               (_%$%else173915173929%_ (lambda () _%lst173886%_))
+               (_%$%K173917173962%_
+                (lambda (_%rest173932%_ _%hd173933%_)
+                  (if (equal? _%el173884%_ _%hd173933%_)
+                      (let* ((_%f173950%_ cons)
+                             (_%iv173953%_ _%rest173932%_)
+                             (_%lst173956%_ _%r173911%_))
                         (declare (not safe))
-                        (__foldl1 _%f173773%_ _%iv173776%_ _%lst173779%_))
-                      (let ((__tmp183343 (cons _%hd173756%_ _%r173734%_)))
+                        (__foldl1 _%f173950%_ _%iv173953%_ _%lst173956%_))
+                      (let ((__tmp183532 (cons _%hd173933%_ _%r173911%_)))
                         (declare (not safe))
-                        (_%lp173729%_ _%rest173755%_ __tmp183343))))))
-          (if (pair? _%$%rest173736173744%_)
-              (let ((_%$%hd173741173788%_ (##car _%$%rest173736173744%_))
-                    (_%$%tl173742173790%_ (##cdr _%$%rest173736173744%_)))
-                (let* ((_%hd173793%_ _%$%hd173741173788%_)
-                       (_%rest173795%_ _%$%tl173742173790%_))
+                        (_%lp173906%_ _%rest173932%_ __tmp183532))))))
+          (if (pair? _%$%rest173913173921%_)
+              (let ((_%$%hd173918173965%_ (##car _%$%rest173913173921%_))
+                    (_%$%tl173919173967%_ (##cdr _%$%rest173913173921%_)))
+                (let* ((_%hd173970%_ _%$%hd173918173965%_)
+                       (_%rest173972%_ _%$%tl173919173967%_))
                   (declare (not safe))
-                  (_%$%K173740173785%_ _%rest173795%_ _%hd173793%_)))
-              (let () (declare (not safe)) (_%$%else173738173752%_)))))))
+                  (_%$%K173917173962%_ _%rest173972%_ _%hd173970%_)))
+              (let () (declare (not safe)) (_%$%else173915173929%_)))))))
   (define remv1
-    (lambda (_%el173614%_ _%lst173616%_)
-      (let _%lp173636%_ ((_%rest173639%_ _%lst173616%_) (_%r173641%_ '()))
-        (let* ((_%$%rest173643173651%_ _%rest173639%_)
-               (_%$%else173645173659%_ (lambda () _%lst173616%_))
-               (_%$%K173647173692%_
-                (lambda (_%rest173662%_ _%hd173663%_)
-                  (if (eqv? _%el173614%_ _%hd173663%_)
-                      (let* ((_%f173680%_ cons)
-                             (_%iv173683%_ _%rest173662%_)
-                             (_%lst173686%_ _%r173641%_))
+    (lambda (_%el173791%_ _%lst173793%_)
+      (let _%lp173813%_ ((_%rest173816%_ _%lst173793%_) (_%r173818%_ '()))
+        (let* ((_%$%rest173820173828%_ _%rest173816%_)
+               (_%$%else173822173836%_ (lambda () _%lst173793%_))
+               (_%$%K173824173869%_
+                (lambda (_%rest173839%_ _%hd173840%_)
+                  (if (eqv? _%el173791%_ _%hd173840%_)
+                      (let* ((_%f173857%_ cons)
+                             (_%iv173860%_ _%rest173839%_)
+                             (_%lst173863%_ _%r173818%_))
                         (declare (not safe))
-                        (__foldl1 _%f173680%_ _%iv173683%_ _%lst173686%_))
-                      (let ((__tmp183344 (cons _%hd173663%_ _%r173641%_)))
+                        (__foldl1 _%f173857%_ _%iv173860%_ _%lst173863%_))
+                      (let ((__tmp183533 (cons _%hd173840%_ _%r173818%_)))
                         (declare (not safe))
-                        (_%lp173636%_ _%rest173662%_ __tmp183344))))))
-          (if (pair? _%$%rest173643173651%_)
-              (let ((_%$%hd173648173695%_ (##car _%$%rest173643173651%_))
-                    (_%$%tl173649173697%_ (##cdr _%$%rest173643173651%_)))
-                (let* ((_%hd173700%_ _%$%hd173648173695%_)
-                       (_%rest173702%_ _%$%tl173649173697%_))
+                        (_%lp173813%_ _%rest173839%_ __tmp183533))))))
+          (if (pair? _%$%rest173820173828%_)
+              (let ((_%$%hd173825173872%_ (##car _%$%rest173820173828%_))
+                    (_%$%tl173826173874%_ (##cdr _%$%rest173820173828%_)))
+                (let* ((_%hd173877%_ _%$%hd173825173872%_)
+                       (_%rest173879%_ _%$%tl173826173874%_))
                   (declare (not safe))
-                  (_%$%K173647173692%_ _%rest173702%_ _%hd173700%_)))
-              (let () (declare (not safe)) (_%$%else173645173659%_)))))))
+                  (_%$%K173824173869%_ _%rest173879%_ _%hd173877%_)))
+              (let () (declare (not safe)) (_%$%else173822173836%_)))))))
   (define remq1
-    (lambda (_%el173521%_ _%lst173523%_)
-      (let _%lp173543%_ ((_%rest173546%_ _%lst173523%_) (_%r173548%_ '()))
-        (let* ((_%$%rest173550173558%_ _%rest173546%_)
-               (_%$%else173552173566%_ (lambda () _%lst173523%_))
-               (_%$%K173554173599%_
-                (lambda (_%rest173569%_ _%hd173570%_)
-                  (if (eq? _%el173521%_ _%hd173570%_)
-                      (let* ((_%f173587%_ cons)
-                             (_%iv173590%_ _%rest173569%_)
-                             (_%lst173593%_ _%r173548%_))
+    (lambda (_%el173698%_ _%lst173700%_)
+      (let _%lp173720%_ ((_%rest173723%_ _%lst173700%_) (_%r173725%_ '()))
+        (let* ((_%$%rest173727173735%_ _%rest173723%_)
+               (_%$%else173729173743%_ (lambda () _%lst173700%_))
+               (_%$%K173731173776%_
+                (lambda (_%rest173746%_ _%hd173747%_)
+                  (if (eq? _%el173698%_ _%hd173747%_)
+                      (let* ((_%f173764%_ cons)
+                             (_%iv173767%_ _%rest173746%_)
+                             (_%lst173770%_ _%r173725%_))
                         (declare (not safe))
-                        (__foldl1 _%f173587%_ _%iv173590%_ _%lst173593%_))
-                      (let ((__tmp183345 (cons _%hd173570%_ _%r173548%_)))
+                        (__foldl1 _%f173764%_ _%iv173767%_ _%lst173770%_))
+                      (let ((__tmp183534 (cons _%hd173747%_ _%r173725%_)))
                         (declare (not safe))
-                        (_%lp173543%_ _%rest173569%_ __tmp183345))))))
-          (if (pair? _%$%rest173550173558%_)
-              (let ((_%$%hd173555173602%_ (##car _%$%rest173550173558%_))
-                    (_%$%tl173556173604%_ (##cdr _%$%rest173550173558%_)))
-                (let* ((_%hd173607%_ _%$%hd173555173602%_)
-                       (_%rest173609%_ _%$%tl173556173604%_))
+                        (_%lp173720%_ _%rest173746%_ __tmp183534))))))
+          (if (pair? _%$%rest173727173735%_)
+              (let ((_%$%hd173732173779%_ (##car _%$%rest173727173735%_))
+                    (_%$%tl173733173781%_ (##cdr _%$%rest173727173735%_)))
+                (let* ((_%hd173784%_ _%$%hd173732173779%_)
+                       (_%rest173786%_ _%$%tl173733173781%_))
                   (declare (not safe))
-                  (_%$%K173554173599%_ _%rest173609%_ _%hd173607%_)))
-              (let () (declare (not safe)) (_%$%else173552173566%_)))))))
+                  (_%$%K173731173776%_ _%rest173786%_ _%hd173784%_)))
+              (let () (declare (not safe)) (_%$%else173729173743%_)))))))
   (define remf
-    (lambda (_%proc173429%_ _%lst173430%_)
-      (if (procedure? _%proc173429%_)
-          (let ((_%proc173441%_ _%proc173429%_))
-            (let _%lp173454%_ ((_%rest173456%_ _%lst173430%_)
-                               (_%r173457%_ '()))
-              (let* ((_%$%rest173458173466%_ _%rest173456%_)
-                     (_%$%else173460173474%_ (lambda () _%lst173430%_))
-                     (_%$%K173462173506%_
-                      (lambda (_%rest173477%_ _%hd173478%_)
+    (lambda (_%proc173606%_ _%lst173607%_)
+      (if (procedure? _%proc173606%_)
+          (let ((_%proc173618%_ _%proc173606%_))
+            (let _%lp173631%_ ((_%rest173633%_ _%lst173607%_)
+                               (_%r173634%_ '()))
+              (let* ((_%$%rest173635173643%_ _%rest173633%_)
+                     (_%$%else173637173651%_ (lambda () _%lst173607%_))
+                     (_%$%K173639173683%_
+                      (lambda (_%rest173654%_ _%hd173655%_)
                         (if (let ()
                               (declare (not safe))
-                              (_%proc173441%_ _%hd173478%_))
-                            (let* ((_%f173494%_ cons)
-                                   (_%iv173497%_ _%rest173477%_)
-                                   (_%lst173500%_ _%r173457%_))
+                              (_%proc173618%_ _%hd173655%_))
+                            (let* ((_%f173671%_ cons)
+                                   (_%iv173674%_ _%rest173654%_)
+                                   (_%lst173677%_ _%r173634%_))
                               (declare (not safe))
                               (__foldl1
-                               _%f173494%_
-                               _%iv173497%_
-                               _%lst173500%_))
-                            (let ((__tmp183346
-                                   (cons _%hd173478%_ _%r173457%_)))
+                               _%f173671%_
+                               _%iv173674%_
+                               _%lst173677%_))
+                            (let ((__tmp183535
+                                   (cons _%hd173655%_ _%r173634%_)))
                               (declare (not safe))
-                              (_%lp173454%_ _%rest173477%_ __tmp183346))))))
-                (if (pair? _%$%rest173458173466%_)
-                    (let ((_%$%hd173463173509%_ (##car _%$%rest173458173466%_))
-                          (_%$%tl173464173511%_
-                           (##cdr _%$%rest173458173466%_)))
-                      (let* ((_%hd173514%_ _%$%hd173463173509%_)
-                             (_%rest173516%_ _%$%tl173464173511%_))
+                              (_%lp173631%_ _%rest173654%_ __tmp183535))))))
+                (if (pair? _%$%rest173635173643%_)
+                    (let ((_%$%hd173640173686%_ (##car _%$%rest173635173643%_))
+                          (_%$%tl173641173688%_
+                           (##cdr _%$%rest173635173643%_)))
+                      (let* ((_%hd173691%_ _%$%hd173640173686%_)
+                             (_%rest173693%_ _%$%tl173641173688%_))
                         (declare (not safe))
-                        (_%$%K173462173506%_ _%rest173516%_ _%hd173514%_)))
-                    (let () (declare (not safe)) (_%$%else173460173474%_))))))
+                        (_%$%K173639173683%_ _%rest173693%_ _%hd173691%_)))
+                    (let () (declare (not safe)) (_%$%else173637173651%_))))))
           (begin
             (let ()
               (declare (not safe))
-              (raise-contract-violation-error
-               '"contract violation"
-               'context:
-               '"\"gerbil/runtime/util.ss\"@748.17-748.21"
-               'contract:
+              (__raise-contract-violation
+               '"\"gerbil/runtime/util.ss\"@758.17-758.21"
                'procedure?
-               'value:
-               _%proc173429%_))
+               _%proc173606%_))
             '#!void))))
   (define __1+
-    (lambda (_%x173406%_)
-      (let ((_%x173415%_ _%x173406%_)) (+ _%x173415%_ '1))))
+    (lambda (_%x173583%_)
+      (let ((_%x173592%_ _%x173583%_)) (+ _%x173592%_ '1))))
   (define 1+
-    (lambda (_%x173382%_)
-      (let ((_%x173394%_
-             (let ((_%val173391%_ _%x173382%_))
-               (if (number? _%val173391%_)
-                   _%val173391%_
+    (lambda (_%x173559%_)
+      (let ((_%x173571%_
+             (let ((_%val173568%_ _%x173559%_))
+               (if (number? _%val173568%_)
+                   _%val173568%_
                    (begin
                      (let ()
                        (declare (not safe))
-                       (raise-contract-violation-error
-                        '"contract violation"
-                        'context:
-                        '"\"gerbil/runtime/util.ss\"@760.11-760.12"
-                        'contract:
+                       (__raise-contract-violation
+                        '"\"gerbil/runtime/util.ss\"@770.11-770.12"
                         '(number? val)
-                        'value:
-                        _%val173391%_))
+                        _%val173568%_))
                      '#!void)))))
-        (__1+ _%x173394%_))))
+        (__1+ _%x173571%_))))
   (define __1-
-    (lambda (_%x173361%_)
-      (let ((_%x173370%_ _%x173361%_)) (- _%x173370%_ '1))))
+    (lambda (_%x173538%_)
+      (let ((_%x173547%_ _%x173538%_)) (- _%x173547%_ '1))))
   (define 1-
-    (lambda (_%x173337%_)
-      (let ((_%x173349%_
-             (let ((_%val173346%_ _%x173337%_))
-               (if (number? _%val173346%_)
-                   _%val173346%_
+    (lambda (_%x173514%_)
+      (let ((_%x173526%_
+             (let ((_%val173523%_ _%x173514%_))
+               (if (number? _%val173523%_)
+                   _%val173523%_
                    (begin
                      (let ()
                        (declare (not safe))
-                       (raise-contract-violation-error
-                        '"contract violation"
-                        'context:
-                        '"\"gerbil/runtime/util.ss\"@768.11-768.12"
-                        'contract:
+                       (__raise-contract-violation
+                        '"\"gerbil/runtime/util.ss\"@778.11-778.12"
                         '(number? val)
-                        'value:
-                        _%val173346%_))
+                        _%val173523%_))
                      '#!void)))))
-        (__1- _%x173349%_))))
+        (__1- _%x173526%_))))
   (define __fx1+
-    (lambda (_%x173316%_)
-      (let ((_%x173325%_ _%x173316%_))
-        (let ((_g179990_ _%x173325%_) (_g179991_ '1))
-          (let ((_g179992_ (##fx+? _g179990_ _g179991_)))
-            (if _g179992_ _g179992_ (fx+ _g179990_ _g179991_)))))))
+    (lambda (_%x173493%_)
+      (let ((_%x173502%_ _%x173493%_))
+        (let ((_g180179_ _%x173502%_) (_g180180_ '1))
+          (let ((_g180181_ (##fx+? _g180179_ _g180180_)))
+            (if _g180181_ _g180181_ (fx+ _g180179_ _g180180_)))))))
   (define fx1+
-    (lambda (_%x173292%_)
-      (let ((_%x173304%_
-             (let ((_%val173301%_ _%x173292%_))
-               (if (fixnum? _%val173301%_)
-                   _%val173301%_
+    (lambda (_%x173469%_)
+      (let ((_%x173481%_
+             (let ((_%val173478%_ _%x173469%_))
+               (if (fixnum? _%val173478%_)
+                   _%val173478%_
                    (begin
                      (let ()
                        (declare (not safe))
-                       (raise-contract-violation-error
-                        '"contract violation"
-                        'context:
-                        '"\"gerbil/runtime/util.ss\"@776.13-776.14"
-                        'contract:
+                       (__raise-contract-violation
+                        '"\"gerbil/runtime/util.ss\"@786.13-786.14"
                         '(fixnum? val)
-                        'value:
-                        _%val173301%_))
+                        _%val173478%_))
                      '#!void)))))
-        (__fx1+ _%x173304%_))))
+        (__fx1+ _%x173481%_))))
   (define __fx1-
-    (lambda (_%x173271%_)
-      (let ((_%x173280%_ _%x173271%_))
-        (let ((_g179993_ _%x173280%_) (_g179994_ '1))
-          (let ((_g179995_ (##fx-? _g179993_ _g179994_)))
-            (if _g179995_ _g179995_ (fx- _g179993_ _g179994_)))))))
+    (lambda (_%x173448%_)
+      (let ((_%x173457%_ _%x173448%_))
+        (let ((_g180182_ _%x173457%_) (_g180183_ '1))
+          (let ((_g180184_ (##fx-? _g180182_ _g180183_)))
+            (if _g180184_ _g180184_ (fx- _g180182_ _g180183_)))))))
   (define fx1-
-    (lambda (_%x173247%_)
-      (let ((_%x173259%_
-             (let ((_%val173256%_ _%x173247%_))
-               (if (fixnum? _%val173256%_)
-                   _%val173256%_
+    (lambda (_%x173424%_)
+      (let ((_%x173436%_
+             (let ((_%val173433%_ _%x173424%_))
+               (if (fixnum? _%val173433%_)
+                   _%val173433%_
                    (begin
                      (let ()
                        (declare (not safe))
-                       (raise-contract-violation-error
-                        '"contract violation"
-                        'context:
-                        '"\"gerbil/runtime/util.ss\"@784.13-784.14"
-                        'contract:
+                       (__raise-contract-violation
+                        '"\"gerbil/runtime/util.ss\"@794.13-794.14"
                         '(fixnum? val)
-                        'value:
-                        _%val173256%_))
+                        _%val173433%_))
                      '#!void)))))
-        (__fx1- _%x173259%_))))
+        (__fx1- _%x173436%_))))
   (define fxshift fxarithmetic-shift)
   (define fx/ fxquotient)
   (define fx% fxremainder)
   (define fx>=0?
-    (lambda (_%x173244%_)
-      (if (fixnum? _%x173244%_) (##fx>= _%x173244%_ '0) '#f)))
+    (lambda (_%x173421%_)
+      (if (fixnum? _%x173421%_) (##fx>= _%x173421%_ '0) '#f)))
   (define nonnegative-fixnum? fx>=0?)
   (define fx>0?
-    (lambda (_%x173241%_)
-      (if (fixnum? _%x173241%_) (##fx> _%x173241%_ '0) '#f)))
-  (define fx=0? (lambda (_%x173238%_) (##fx= _%x173238%_ '0)))
+    (lambda (_%x173418%_)
+      (if (fixnum? _%x173418%_) (##fx> _%x173418%_ '0) '#f)))
+  (define fx=0? (lambda (_%x173415%_) (##fx= _%x173415%_ '0)))
   (define fx<0?
-    (lambda (_%x173235%_)
-      (if (fixnum? _%x173235%_) (##fx< _%x173235%_ '0) '#f)))
+    (lambda (_%x173412%_)
+      (if (fixnum? _%x173412%_) (##fx< _%x173412%_ '0) '#f)))
   (define fx<=0?
-    (lambda (_%x173232%_)
-      (if (fixnum? _%x173232%_) (##fx<= _%x173232%_ '0) '#f)))
+    (lambda (_%x173409%_)
+      (if (fixnum? _%x173409%_) (##fx<= _%x173409%_ '0) '#f)))
   (define interned-symbol?
-    (lambda (_%x173229%_)
-      (if (symbol? _%x173229%_) (not (uninterned-symbol? _%x173229%_)) '#f)))
+    (lambda (_%x173406%_)
+      (if (symbol? _%x173406%_) (not (uninterned-symbol? _%x173406%_)) '#f)))
   (define @contract-display-as-string-port-1
-    (lambda (_%x173226%_ _%port173227%_) (output-port? _%port173227%_)))
+    (lambda (_%x173403%_ _%port173404%_) (output-port? _%port173404%_)))
   (define __display-as-string
-    (lambda (_%x173091%_ _%port173092%_)
-      (let ((_%port173101%_ _%port173092%_))
-        (if (or (string? _%x173091%_)
-                (symbol? _%x173091%_)
-                (keyword? _%x173091%_)
-                (number? _%x173091%_)
-                (char? _%x173091%_))
-            (display _%x173091%_ _%port173101%_)
-            (if (pair? _%x173091%_)
+    (lambda (_%x173268%_ _%port173269%_)
+      (let ((_%port173278%_ _%port173269%_))
+        (if (or (string? _%x173268%_)
+                (symbol? _%x173268%_)
+                (keyword? _%x173268%_)
+                (number? _%x173268%_)
+                (char? _%x173268%_))
+            (display _%x173268%_ _%port173278%_)
+            (if (pair? _%x173268%_)
                 (let ()
-                  (let* ((_%x173157%_ (##car _%x173091%_))
-                         (_%port173160%_ _%port173101%_))
-                    (if (output-port? _%port173160%_)
-                        (let ((_%port173165%_ _%port173160%_))
-                          (__display-as-string _%x173157%_ _%port173165%_))
+                  (let* ((_%x173334%_ (##car _%x173268%_))
+                         (_%port173337%_ _%port173278%_))
+                    (if (output-port? _%port173337%_)
+                        (let ((_%port173342%_ _%port173337%_))
+                          (__display-as-string _%x173334%_ _%port173342%_))
                         (begin
                           (let ()
                             (declare (not safe))
-                            (raise-contract-violation-error
-                             '"contract violation"
-                             'context:
+                            (__raise-contract-violation
                              'gerbil/runtime/util
-                             'contract:
                              'output-port?
-                             'value:
-                             _%port173160%_))
+                             _%port173337%_))
                           '#!void)))
-                  (let* ((_%x173176%_ (##cdr _%x173091%_))
-                         (_%port173179%_ _%port173101%_))
-                    (if (output-port? _%port173179%_)
-                        (let ((_%port173184%_ _%port173179%_))
-                          (__display-as-string _%x173176%_ _%port173184%_))
+                  (let* ((_%x173353%_ (##cdr _%x173268%_))
+                         (_%port173356%_ _%port173278%_))
+                    (if (output-port? _%port173356%_)
+                        (let ((_%port173361%_ _%port173356%_))
+                          (__display-as-string _%x173353%_ _%port173361%_))
                         (begin
                           (let ()
                             (declare (not safe))
-                            (raise-contract-violation-error
-                             '"contract violation"
-                             'context:
+                            (__raise-contract-violation
                              'gerbil/runtime/util
-                             'contract:
                              'output-port?
-                             'value:
-                             _%port173179%_))
+                             _%port173356%_))
                           '#!void))))
-                (if (vector? _%x173091%_)
+                (if (vector? _%x173268%_)
                     (vector-for-each
-                     (lambda (_%$%g173192173194%_)
-                       (let* ((_%x173197%_ _%$%g173192173194%_)
-                              (_%port173200%_ _%port173101%_))
-                         (if (output-port? _%port173200%_)
-                             (let ((_%port173205%_ _%port173200%_))
+                     (lambda (_%$%g173369173371%_)
+                       (let* ((_%x173374%_ _%$%g173369173371%_)
+                              (_%port173377%_ _%port173278%_))
+                         (if (output-port? _%port173377%_)
+                             (let ((_%port173382%_ _%port173377%_))
                                (__display-as-string
-                                _%x173197%_
-                                _%port173205%_))
+                                _%x173374%_
+                                _%port173382%_))
                              (begin
                                (let ()
                                  (declare (not safe))
-                                 (raise-contract-violation-error
-                                  '"contract violation"
-                                  'context:
+                                 (__raise-contract-violation
                                   'gerbil/runtime/util
-                                  'contract:
                                   'output-port?
-                                  'value:
-                                  _%port173200%_))
+                                  _%port173377%_))
                                '#!void))))
-                     _%x173091%_)
-                    (if (or (null? _%x173091%_)
-                            (eq? _%x173091%_ '#!void)
-                            (eof-object? _%x173091%_)
-                            (boolean? _%x173091%_))
+                     _%x173268%_)
+                    (if (or (null? _%x173268%_)
+                            (eq? _%x173268%_ '#!void)
+                            (eof-object? _%x173268%_)
+                            (boolean? _%x173268%_))
                         '#!void
                         (let ()
                           (let ()
@@ -3708,1593 +3342,1449 @@
                             (raise-contract-violation-error
                              '"cannot convert as string"
                              'value:
-                             _%x173091%_))
+                             _%x173268%_))
                           '#!void))))))))
   (define display-as-string
-    (lambda (_%x173038%_ _%port173039%_)
-      (if (output-port? _%port173039%_)
-          (let ((_%port173049%_ _%port173039%_))
-            (__display-as-string _%x173038%_ _%port173049%_))
+    (lambda (_%x173215%_ _%port173216%_)
+      (if (output-port? _%port173216%_)
+          (let ((_%port173226%_ _%port173216%_))
+            (__display-as-string _%x173215%_ _%port173226%_))
           (begin
             (let ()
               (declare (not safe))
-              (raise-contract-violation-error
-               '"contract violation"
-               'context:
-               '"\"gerbil/runtime/util.ss\"@815.28-815.32"
-               'contract:
+              (__raise-contract-violation
+               '"\"gerbil/runtime/util.ss\"@825.28-825.32"
                'output-port?
-               'value:
-               _%port173039%_))
+               _%port173216%_))
             '#!void))))
   (define as-string__0
-    (lambda (_%x172980%_)
-      (if (string? _%x172980%_)
-          _%x172980%_
-          (if (symbol? _%x172980%_)
-              (##symbol->string _%x172980%_)
-              (if (keyword? _%x172980%_)
-                  (##keyword->string _%x172980%_)
-                  (if (number? _%x172980%_)
-                      (##number->string _%x172980%_)
+    (lambda (_%x173157%_)
+      (if (string? _%x173157%_)
+          _%x173157%_
+          (if (symbol? _%x173157%_)
+              (##symbol->string _%x173157%_)
+              (if (keyword? _%x173157%_)
+                  (##keyword->string _%x173157%_)
+                  (if (number? _%x173157%_)
+                      (##number->string _%x173157%_)
                       (call-with-output-string
                        '()
-                       (lambda (_%$%g172987172989%_)
-                         (let* ((_%x172992%_ _%x172980%_)
-                                (_%port172995%_ _%$%g172987172989%_))
-                           (if (output-port? _%port172995%_)
-                               (let ((_%port173000%_ _%port172995%_))
+                       (lambda (_%$%g173164173166%_)
+                         (let* ((_%x173169%_ _%x173157%_)
+                                (_%port173172%_ _%$%g173164173166%_))
+                           (if (output-port? _%port173172%_)
+                               (let ((_%port173177%_ _%port173172%_))
                                  (__display-as-string
-                                  _%x172992%_
-                                  _%port173000%_))
+                                  _%x173169%_
+                                  _%port173177%_))
                                (begin
                                  (let ()
                                    (declare (not safe))
-                                   (raise-contract-violation-error
-                                    '"contract violation"
-                                    'context:
+                                   (__raise-contract-violation
                                     'gerbil/runtime/util
-                                    'contract:
                                     'output-port?
-                                    'value:
-                                    _%port172995%_))
+                                    _%port173172%_))
                                  '#!void)))))))))))
   (define as-string__1
-    (lambda _%args173012%_
+    (lambda _%args173189%_
       (call-with-output-string
        '()
-       (lambda (_%$%g173014173016%_)
-         (let* ((_%x173019%_ _%args173012%_)
-                (_%port173022%_ _%$%g173014173016%_))
-           (if (output-port? _%port173022%_)
-               (let ((_%port173027%_ _%port173022%_))
-                 (__display-as-string _%x173019%_ _%port173027%_))
+       (lambda (_%$%g173191173193%_)
+         (let* ((_%x173196%_ _%args173189%_)
+                (_%port173199%_ _%$%g173191173193%_))
+           (if (output-port? _%port173199%_)
+               (let ((_%port173204%_ _%port173199%_))
+                 (__display-as-string _%x173196%_ _%port173204%_))
                (begin
                  (let ()
                    (declare (not safe))
-                   (raise-contract-violation-error
-                    '"contract violation"
-                    'context:
+                   (__raise-contract-violation
                     'gerbil/runtime/util
-                    'contract:
                     'output-port?
-                    'value:
-                    _%port173022%_))
+                    _%port173199%_))
                  '#!void)))))))
   (define as-string
-    (lambda _g183347_
-      (let ((_g183348_ (##length _g183347_)))
-        (cond ((##fx= _g183348_ 1) (apply as-string__0 _g183347_))
+    (lambda _g183536_
+      (let ((_g183537_ (##length _g183536_)))
+        (cond ((##fx= _g183537_ 1) (apply as-string__0 _g183536_))
               (#t
-               (apply (lambda _%args173012%_
-                        (##apply as-string__1 _%args173012%_))
-                      _g183347_))
+               (apply (lambda _%args173189%_
+                        (##apply as-string__1 _%args173189%_))
+                      _g183536_))
               (else
                (##raise-wrong-number-of-arguments-exception
                 as-string
-                _g183347_))))))
+                _g183536_))))))
   (define string-template
-    (lambda _%parts172966%_
-      (let _%loop172969%_ ((_%rest172971%_ _%parts172966%_)
-                           (_%strings172972%_ '()))
-        (if (pair? _%rest172971%_)
-            (let ((_%x172974%_ (##car _%rest172971%_)))
-              (let ((__tmp183350 (##cdr _%rest172971%_))
-                    (__tmp183349
-                     (cons (if (string? _%x172974%_)
-                               _%x172974%_
+    (lambda _%parts173143%_
+      (let _%loop173146%_ ((_%rest173148%_ _%parts173143%_)
+                           (_%strings173149%_ '()))
+        (if (pair? _%rest173148%_)
+            (let ((_%x173151%_ (##car _%rest173148%_)))
+              (let ((__tmp183539 (##cdr _%rest173148%_))
+                    (__tmp183538
+                     (cons (if (string? _%x173151%_)
+                               _%x173151%_
                                (call-with-output-string
                                 '()
-                                (lambda (_%$%g172975172977%_)
-                                  (display _%x172974%_ _%$%g172975172977%_))))
-                           _%strings172972%_)))
+                                (lambda (_%$%g173152173154%_)
+                                  (display _%x173151%_ _%$%g173152173154%_))))
+                           _%strings173149%_)))
                 (declare (not safe))
-                (_%loop172969%_ __tmp183350 __tmp183349)))
-            (##apply string-append (reverse! _%strings172972%_))))))
+                (_%loop173146%_ __tmp183539 __tmp183538)))
+            (##apply string-append (reverse! _%strings173149%_))))))
   (define make-symbol__0
-    (lambda (_%x172957%_)
-      (if (symbol? _%x172957%_)
-          (if (uninterned-symbol? _%x172957%_)
-              (##string->symbol (##symbol->string _%x172957%_))
-              _%x172957%_)
-          (##string->symbol (as-string__0 _%x172957%_)))))
+    (lambda (_%x173134%_)
+      (if (symbol? _%x173134%_)
+          (if (uninterned-symbol? _%x173134%_)
+              (##string->symbol (##symbol->string _%x173134%_))
+              _%x173134%_)
+          (##string->symbol (as-string__0 _%x173134%_)))))
   (define make-symbol__1
-    (lambda _%args172963%_
-      (##string->symbol (##apply as-string _%args172963%_))))
+    (lambda _%args173140%_
+      (##string->symbol (##apply as-string _%args173140%_))))
   (define make-symbol
-    (lambda _g183351_
-      (let ((_g183352_ (##length _g183351_)))
-        (cond ((##fx= _g183352_ 1) (apply make-symbol__0 _g183351_))
+    (lambda _g183540_
+      (let ((_g183541_ (##length _g183540_)))
+        (cond ((##fx= _g183541_ 1) (apply make-symbol__0 _g183540_))
               (#t
-               (apply (lambda _%args172963%_
-                        (##apply make-symbol__1 _%args172963%_))
-                      _g183351_))
+               (apply (lambda _%args173140%_
+                        (##apply make-symbol__1 _%args173140%_))
+                      _g183540_))
               (else
                (##raise-wrong-number-of-arguments-exception
                 make-symbol
-                _g183351_))))))
+                _g183540_))))))
   (define make-keyword__0
-    (lambda (_%x172948%_)
-      (if (keyword? _%x172948%_)
-          (if (uninterned-keyword? _%x172948%_)
-              (##string->keyword (##keyword->string _%x172948%_))
-              _%x172948%_)
-          (##string->keyword (as-string__0 _%x172948%_)))))
+    (lambda (_%x173125%_)
+      (if (keyword? _%x173125%_)
+          (if (uninterned-keyword? _%x173125%_)
+              (##string->keyword (##keyword->string _%x173125%_))
+              _%x173125%_)
+          (##string->keyword (as-string__0 _%x173125%_)))))
   (define make-keyword__1
-    (lambda _%args172954%_
-      (##string->keyword (##apply as-string _%args172954%_))))
+    (lambda _%args173131%_
+      (##string->keyword (##apply as-string _%args173131%_))))
   (define make-keyword
-    (lambda _g183353_
-      (let ((_g183354_ (##length _g183353_)))
-        (cond ((##fx= _g183354_ 1) (apply make-keyword__0 _g183353_))
+    (lambda _g183542_
+      (let ((_g183543_ (##length _g183542_)))
+        (cond ((##fx= _g183543_ 1) (apply make-keyword__0 _g183542_))
               (#t
-               (apply (lambda _%args172954%_
-                        (##apply make-keyword__1 _%args172954%_))
-                      _g183353_))
+               (apply (lambda _%args173131%_
+                        (##apply make-keyword__1 _%args173131%_))
+                      _g183542_))
               (else
                (##raise-wrong-number-of-arguments-exception
                 make-keyword
-                _g183353_))))))
+                _g183542_))))))
   (define interned-keyword?
-    (lambda (_%x172945%_)
-      (if (keyword? _%x172945%_) (not (uninterned-keyword? _%x172945%_)) '#f)))
+    (lambda (_%x173122%_)
+      (if (keyword? _%x173122%_) (not (uninterned-keyword? _%x173122%_)) '#f)))
   (define __symbol->keyword
-    (lambda (_%sym172924%_)
-      (let ((_%sym172933%_ _%sym172924%_))
-        (if (uninterned-symbol? _%sym172933%_)
-            (##string->uninterned-keyword (##symbol->string _%sym172933%_))
-            (##string->keyword (##symbol->string _%sym172933%_))))))
+    (lambda (_%sym173101%_)
+      (let ((_%sym173110%_ _%sym173101%_))
+        (if (uninterned-symbol? _%sym173110%_)
+            (##string->uninterned-keyword (##symbol->string _%sym173110%_))
+            (##string->keyword (##symbol->string _%sym173110%_))))))
   (define symbol->keyword
-    (lambda (_%sym172900%_)
-      (let ((_%sym172912%_
-             (let ((_%val172909%_ _%sym172900%_))
-               (if (symbol? _%val172909%_)
-                   _%val172909%_
+    (lambda (_%sym173077%_)
+      (let ((_%sym173089%_
+             (let ((_%val173086%_ _%sym173077%_))
+               (if (symbol? _%val173086%_)
+                   _%val173086%_
                    (begin
                      (let ()
                        (declare (not safe))
-                       (raise-contract-violation-error
-                        '"contract violation"
-                        'context:
-                        '"\"gerbil/runtime/util.ss\"@881.24-881.27"
-                        'contract:
+                       (__raise-contract-violation
+                        '"\"gerbil/runtime/util.ss\"@891.24-891.27"
                         '(symbol? val)
-                        'value:
-                        _%val172909%_))
+                        _%val173086%_))
                      '#!void)))))
-        (__symbol->keyword _%sym172912%_))))
+        (__symbol->keyword _%sym173089%_))))
   (define __keyword->symbol
-    (lambda (_%sym172879%_)
-      (let ((_%sym172888%_ _%sym172879%_))
-        (if (uninterned-keyword? _%sym172888%_)
-            (##string->uninterned-symbol (##keyword->string _%sym172888%_))
-            (##string->symbol (##keyword->string _%sym172888%_))))))
+    (lambda (_%sym173056%_)
+      (let ((_%sym173065%_ _%sym173056%_))
+        (if (uninterned-keyword? _%sym173065%_)
+            (##string->uninterned-symbol (##keyword->string _%sym173065%_))
+            (##string->symbol (##keyword->string _%sym173065%_))))))
   (define keyword->symbol
-    (lambda (_%sym172855%_)
-      (let ((_%sym172867%_
-             (let ((_%val172864%_ _%sym172855%_))
-               (if (keyword? _%val172864%_)
-                   _%val172864%_
+    (lambda (_%sym173032%_)
+      (let ((_%sym173044%_
+             (let ((_%val173041%_ _%sym173032%_))
+               (if (keyword? _%val173041%_)
+                   _%val173041%_
                    (begin
                      (let ()
                        (declare (not safe))
-                       (raise-contract-violation-error
-                        '"contract violation"
-                        'context:
-                        '"\"gerbil/runtime/util.ss\"@887.24-887.27"
-                        'contract:
+                       (__raise-contract-violation
+                        '"\"gerbil/runtime/util.ss\"@897.24-897.27"
                         '(keyword? val)
-                        'value:
-                        _%val172864%_))
+                        _%val173041%_))
                      '#!void)))))
-        (__keyword->symbol _%sym172867%_))))
+        (__keyword->symbol _%sym173044%_))))
   (define __bytes->string__%
-    (lambda (_%bstr172811%_ _%enc172812%_)
-      (let* ((_%bstr172821%_ _%bstr172811%_) (_%enc172826%_ _%enc172812%_))
-        (if (eq? _%enc172826%_ 'UTF-8)
-            (##utf8->string _%bstr172821%_)
-            (let* ((_%in172836%_
+    (lambda (_%bstr172988%_ _%enc172989%_)
+      (let* ((_%bstr172998%_ _%bstr172988%_) (_%enc173003%_ _%enc172989%_))
+        (if (eq? _%enc173003%_ 'UTF-8)
+            (##utf8->string _%bstr172998%_)
+            (let* ((_%in173013%_
                     (open-input-u8vector
                      (list 'char-encoding:
-                           _%enc172826%_
+                           _%enc173003%_
                            'init:
-                           _%bstr172821%_)))
-                   (_%len172838%_ (##u8vector-length _%bstr172821%_))
-                   (_%out172840%_ (##make-string _%len172838%_))
-                   (_%n172842%_
+                           _%bstr172998%_)))
+                   (_%len173015%_ (##u8vector-length _%bstr172998%_))
+                   (_%out173017%_ (##make-string _%len173015%_))
+                   (_%n173019%_
                     (read-substring
-                     _%out172840%_
+                     _%out173017%_
                      '0
-                     _%len172838%_
-                     _%in172836%_)))
-              (string-shrink! _%out172840%_ _%n172842%_)
-              _%out172840%_)))))
+                     _%len173015%_
+                     _%in173013%_)))
+              (string-shrink! _%out173017%_ _%n173019%_)
+              _%out173017%_)))))
   (define __bytes->string__0
-    (lambda (_%bstr172848%_)
-      (let ((_%enc172850%_ 'UTF-8))
-        (__bytes->string__% _%bstr172848%_ _%enc172850%_))))
+    (lambda (_%bstr173025%_)
+      (let ((_%enc173027%_ 'UTF-8))
+        (__bytes->string__% _%bstr173025%_ _%enc173027%_))))
   (define __bytes->string
-    (lambda (_g183355_ #!optional (_g183356_ '#!missing-argument))
-      (cond ((##eq? _g183356_ '#!missing-argument)
-             (__bytes->string__0 _g183355_))
-            (else (__bytes->string__% _g183355_ _g183356_)))))
+    (lambda (_g183544_ #!optional (_g183545_ '#!missing-argument))
+      (cond ((##eq? _g183545_ '#!missing-argument)
+             (__bytes->string__0 _g183544_))
+            (else (__bytes->string__% _g183544_ _g183545_)))))
   (define bytes->string__%
-    (lambda (_%bstr172769%_ _%enc172770%_)
-      (let* ((_%bstr172782%_
-              (let ((_%val172779%_ _%bstr172769%_))
-                (if (u8vector? _%val172779%_)
-                    _%val172779%_
+    (lambda (_%bstr172946%_ _%enc172947%_)
+      (let* ((_%bstr172959%_
+              (let ((_%val172956%_ _%bstr172946%_))
+                (if (u8vector? _%val172956%_)
+                    _%val172956%_
                     (begin
                       (let ()
                         (declare (not safe))
-                        (raise-contract-violation-error
-                         '"contract violation"
-                         'context:
-                         '"\"gerbil/runtime/util.ss\"@893.22-893.26"
-                         'contract:
+                        (__raise-contract-violation
+                         '"\"gerbil/runtime/util.ss\"@903.22-903.26"
                          '(u8vector? val)
-                         'value:
-                         _%val172779%_))
+                         _%val172956%_))
                       '#!void))))
-             (_%enc172790%_
-              (let ((_%val172787%_ _%enc172770%_))
-                (if (symbol? _%val172787%_)
-                    _%val172787%_
+             (_%enc172967%_
+              (let ((_%val172964%_ _%enc172947%_))
+                (if (symbol? _%val172964%_)
+                    _%val172964%_
                     (begin
                       (let ()
                         (declare (not safe))
-                        (raise-contract-violation-error
-                         '"contract violation"
-                         'context:
-                         '"\"gerbil/runtime/util.ss\"@894.25-894.28"
-                         'contract:
+                        (__raise-contract-violation
+                         '"\"gerbil/runtime/util.ss\"@904.25-904.28"
                          '(symbol? val)
-                         'value:
-                         _%val172787%_))
+                         _%val172964%_))
                       '#!void)))))
-        (__bytes->string__% _%bstr172782%_ _%enc172790%_))))
+        (__bytes->string__% _%bstr172959%_ _%enc172967%_))))
   (define bytes->string__0
-    (lambda (_%bstr172803%_)
-      (let ((_%enc172805%_ 'UTF-8))
-        (bytes->string__% _%bstr172803%_ _%enc172805%_))))
+    (lambda (_%bstr172980%_)
+      (let ((_%enc172982%_ 'UTF-8))
+        (bytes->string__% _%bstr172980%_ _%enc172982%_))))
   (define bytes->string
-    (lambda (_g183357_ #!optional (_g183358_ '#!missing-argument))
-      (cond ((##eq? _g183358_ '#!missing-argument)
-             (bytes->string__0 _g183357_))
-            (else (bytes->string__% _g183357_ _g183358_)))))
+    (lambda (_g183546_ #!optional (_g183547_ '#!missing-argument))
+      (cond ((##eq? _g183547_ '#!missing-argument)
+             (bytes->string__0 _g183546_))
+            (else (bytes->string__% _g183546_ _g183547_)))))
   (define __string->bytes__%
-    (lambda (_%str172697%_ _%enc172698%_)
-      (let* ((_%str172707%_ _%str172697%_) (_%enc172712%_ _%enc172698%_))
-        (if (eq? _%enc172712%_ 'UTF-8)
-            (##string->utf8 _%str172707%_)
-            (let* ((_%str172722%_ _%str172707%_)
-                   (_%start172725%_ '0)
-                   (_%end172728%_ (##string-length _%str172707%_))
-                   (_%enc172731%_ _%enc172712%_)
-                   (_%str172738%_
-                    (let ((_%val172735%_ _%str172722%_)) _%val172735%_)))
-              (if (fx>=0? _%start172725%_)
-                  (let ((_%start172748%_ _%start172725%_))
-                    (if (fx>=0? _%end172728%_)
-                        (let ((_%end172753%_ _%end172728%_))
+    (lambda (_%str172874%_ _%enc172875%_)
+      (let* ((_%str172884%_ _%str172874%_) (_%enc172889%_ _%enc172875%_))
+        (if (eq? _%enc172889%_ 'UTF-8)
+            (##string->utf8 _%str172884%_)
+            (let* ((_%str172899%_ _%str172884%_)
+                   (_%start172902%_ '0)
+                   (_%end172905%_ (##string-length _%str172884%_))
+                   (_%enc172908%_ _%enc172889%_)
+                   (_%str172915%_
+                    (let ((_%val172912%_ _%str172899%_)) _%val172912%_)))
+              (if (fx>=0? _%start172902%_)
+                  (let ((_%start172925%_ _%start172902%_))
+                    (if (fx>=0? _%end172905%_)
+                        (let ((_%end172930%_ _%end172905%_))
                           (__substring->bytes__%
-                           _%str172738%_
-                           _%start172748%_
-                           _%end172753%_
-                           _%enc172731%_))
+                           _%str172915%_
+                           _%start172925%_
+                           _%end172930%_
+                           _%enc172908%_))
                         (begin
                           (let ()
                             (declare (not safe))
-                            (raise-contract-violation-error
-                             '"contract violation"
-                             'context:
+                            (__raise-contract-violation
                              'gerbil/runtime/util
-                             'contract:
                              'fx>=0?
-                             'value:
-                             _%end172728%_))
+                             _%end172905%_))
                           '#!void)))
                   (begin
                     (let ()
                       (declare (not safe))
-                      (raise-contract-violation-error
-                       '"contract violation"
-                       'context:
+                      (__raise-contract-violation
                        'gerbil/runtime/util
-                       'contract:
                        'fx>=0?
-                       'value:
-                       _%start172725%_))
+                       _%start172902%_))
                     '#!void)))))))
   (define __string->bytes__0
-    (lambda (_%str172761%_)
-      (let ((_%enc172763%_ 'UTF-8))
-        (__string->bytes__% _%str172761%_ _%enc172763%_))))
+    (lambda (_%str172938%_)
+      (let ((_%enc172940%_ 'UTF-8))
+        (__string->bytes__% _%str172938%_ _%enc172940%_))))
   (define __string->bytes
-    (lambda (_g183359_ #!optional (_g183360_ '#!missing-argument))
-      (cond ((##eq? _g183360_ '#!missing-argument)
-             (__string->bytes__0 _g183359_))
-            (else (__string->bytes__% _g183359_ _g183360_)))))
+    (lambda (_g183548_ #!optional (_g183549_ '#!missing-argument))
+      (cond ((##eq? _g183549_ '#!missing-argument)
+             (__string->bytes__0 _g183548_))
+            (else (__string->bytes__% _g183548_ _g183549_)))))
   (define string->bytes__%
-    (lambda (_%str172655%_ _%enc172656%_)
-      (let* ((_%str172668%_
-              (let ((_%val172665%_ _%str172655%_))
-                (if (string? _%val172665%_)
-                    _%val172665%_
+    (lambda (_%str172832%_ _%enc172833%_)
+      (let* ((_%str172845%_
+              (let ((_%val172842%_ _%str172832%_))
+                (if (string? _%val172842%_)
+                    _%val172842%_
                     (begin
                       (let ()
                         (declare (not safe))
-                        (raise-contract-violation-error
-                         '"contract violation"
-                         'context:
-                         '"\"gerbil/runtime/util.ss\"@905.22-905.25"
-                         'contract:
+                        (__raise-contract-violation
+                         '"\"gerbil/runtime/util.ss\"@915.22-915.25"
                          '(string? val)
-                         'value:
-                         _%val172665%_))
+                         _%val172842%_))
                       '#!void))))
-             (_%enc172676%_
-              (let ((_%val172673%_ _%enc172656%_))
-                (if (symbol? _%val172673%_)
-                    _%val172673%_
+             (_%enc172853%_
+              (let ((_%val172850%_ _%enc172833%_))
+                (if (symbol? _%val172850%_)
+                    _%val172850%_
                     (begin
                       (let ()
                         (declare (not safe))
-                        (raise-contract-violation-error
-                         '"contract violation"
-                         'context:
-                         '"\"gerbil/runtime/util.ss\"@906.25-906.28"
-                         'contract:
+                        (__raise-contract-violation
+                         '"\"gerbil/runtime/util.ss\"@916.25-916.28"
                          '(symbol? val)
-                         'value:
-                         _%val172673%_))
+                         _%val172850%_))
                       '#!void)))))
-        (__string->bytes__% _%str172668%_ _%enc172676%_))))
+        (__string->bytes__% _%str172845%_ _%enc172853%_))))
   (define string->bytes__0
-    (lambda (_%str172689%_)
-      (let ((_%enc172691%_ 'UTF-8))
-        (string->bytes__% _%str172689%_ _%enc172691%_))))
+    (lambda (_%str172866%_)
+      (let ((_%enc172868%_ 'UTF-8))
+        (string->bytes__% _%str172866%_ _%enc172868%_))))
   (define string->bytes
-    (lambda (_g183361_ #!optional (_g183362_ '#!missing-argument))
-      (cond ((##eq? _g183362_ '#!missing-argument)
-             (string->bytes__0 _g183361_))
-            (else (string->bytes__% _g183361_ _g183362_)))))
+    (lambda (_g183550_ #!optional (_g183551_ '#!missing-argument))
+      (cond ((##eq? _g183551_ '#!missing-argument)
+             (string->bytes__0 _g183550_))
+            (else (string->bytes__% _g183550_ _g183551_)))))
   (define @contract-substring->bytes-start-1
-    (lambda (_%str172646%_ _%start172647%_)
-      (let ((_%str172649%_ _%str172646%_)) (fx>=0? _%start172647%_))))
+    (lambda (_%str172823%_ _%start172824%_)
+      (let ((_%str172826%_ _%str172823%_)) (fx>=0? _%start172824%_))))
   (define @contract-substring->bytes-end-2
-    (lambda (_%str172634%_ _%start172635%_ _%end172636%_)
-      (let* ((_%str172638%_ _%str172634%_) (_%start172642%_ _%start172635%_))
-        (fx>=0? _%end172636%_))))
+    (lambda (_%str172811%_ _%start172812%_ _%end172813%_)
+      (let* ((_%str172815%_ _%str172811%_) (_%start172819%_ _%start172812%_))
+        (fx>=0? _%end172813%_))))
   (define __substring->bytes__%
-    (lambda (_%str172529%_ _%start172530%_ _%end172531%_ _%enc172532%_)
-      (let* ((_%str172541%_ _%str172529%_)
-             (_%start172546%_ _%start172530%_)
-             (_%end172549%_ _%end172531%_))
-        (if (eq? _%enc172532%_ 'UTF-8)
-            (string->utf8 _%str172541%_ _%start172546%_ _%end172549%_)
-            (let ((_%out172618%_
+    (lambda (_%str172706%_ _%start172707%_ _%end172708%_ _%enc172709%_)
+      (let* ((_%str172718%_ _%str172706%_)
+             (_%start172723%_ _%start172707%_)
+             (_%end172726%_ _%end172708%_))
+        (if (eq? _%enc172709%_ 'UTF-8)
+            (string->utf8 _%str172718%_ _%start172723%_ _%end172726%_)
+            (let ((_%out172795%_
                    (open-output-u8vector
-                    (list 'char-encoding: _%enc172532%_))))
+                    (list 'char-encoding: _%enc172709%_))))
               (write-substring
-               _%str172541%_
-               _%start172546%_
-               _%end172549%_
-               _%out172618%_)
-              (get-output-u8vector _%out172618%_))))))
+               _%str172718%_
+               _%start172723%_
+               _%end172726%_
+               _%out172795%_)
+              (get-output-u8vector _%out172795%_))))))
   (define __substring->bytes__0
-    (lambda (_%str172623%_ _%start172624%_ _%end172625%_)
-      (let ((_%enc172627%_ 'UTF-8))
+    (lambda (_%str172800%_ _%start172801%_ _%end172802%_)
+      (let ((_%enc172804%_ 'UTF-8))
         (__substring->bytes__%
-         _%str172623%_
-         _%start172624%_
-         _%end172625%_
-         _%enc172627%_))))
+         _%str172800%_
+         _%start172801%_
+         _%end172802%_
+         _%enc172804%_))))
   (define __substring->bytes
-    (lambda (_g183363_
-             _g183364_
-             _g183365_
+    (lambda (_g183552_
+             _g183553_
+             _g183554_
              #!optional
-             (_g183366_ '#!missing-argument))
-      (cond ((##eq? _g183366_ '#!missing-argument)
-             (__substring->bytes__0 _g183363_ _g183364_ _g183365_))
+             (_g183555_ '#!missing-argument))
+      (cond ((##eq? _g183555_ '#!missing-argument)
+             (__substring->bytes__0 _g183552_ _g183553_ _g183554_))
             (else
              (__substring->bytes__%
-              _g183363_
-              _g183364_
-              _g183365_
-              _g183366_)))))
+              _g183552_
+              _g183553_
+              _g183554_
+              _g183555_)))))
   (define substring->bytes__%
-    (lambda (_%str172419%_ _%start172420%_ _%end172421%_ _%enc172422%_)
-      (let ((_%str172434%_
-             (let ((_%val172431%_ _%str172419%_))
-               (if (string? _%val172431%_)
-                   _%val172431%_
+    (lambda (_%str172596%_ _%start172597%_ _%end172598%_ _%enc172599%_)
+      (let ((_%str172611%_
+             (let ((_%val172608%_ _%str172596%_))
+               (if (string? _%val172608%_)
+                   _%val172608%_
                    (begin
                      (let ()
                        (declare (not safe))
-                       (raise-contract-violation-error
-                        '"contract violation"
-                        'context:
-                        '"\"gerbil/runtime/util.ss\"@912.25-912.28"
-                        'contract:
+                       (__raise-contract-violation
+                        '"\"gerbil/runtime/util.ss\"@922.25-922.28"
                         '(string? val)
-                        'value:
-                        _%val172431%_))
+                        _%val172608%_))
                      '#!void)))))
-        (if (fx>=0? _%start172420%_)
-            (let ((_%start172440%_ _%start172420%_))
-              (if (fx>=0? _%end172421%_)
-                  (let ((_%end172445%_ _%end172421%_))
+        (if (fx>=0? _%start172597%_)
+            (let ((_%start172617%_ _%start172597%_))
+              (if (fx>=0? _%end172598%_)
+                  (let ((_%end172622%_ _%end172598%_))
                     (__substring->bytes__%
-                     _%str172434%_
-                     _%start172440%_
-                     _%end172445%_
-                     _%enc172422%_))
+                     _%str172611%_
+                     _%start172617%_
+                     _%end172622%_
+                     _%enc172599%_))
                   (begin
                     (let ()
                       (declare (not safe))
-                      (raise-contract-violation-error
-                       '"contract violation"
-                       'context:
-                       '"\"gerbil/runtime/util.ss\"@914.25-914.28"
-                       'contract:
+                      (__raise-contract-violation
+                       '"\"gerbil/runtime/util.ss\"@924.25-924.28"
                        'fx>=0?
-                       'value:
-                       _%end172421%_))
+                       _%end172598%_))
                     '#!void)))
             (begin
               (let ()
                 (declare (not safe))
-                (raise-contract-violation-error
-                 '"contract violation"
-                 'context:
-                 '"\"gerbil/runtime/util.ss\"@913.25-913.30"
-                 'contract:
+                (__raise-contract-violation
+                 '"\"gerbil/runtime/util.ss\"@923.25-923.30"
                  'fx>=0?
-                 'value:
-                 _%start172420%_))
+                 _%start172597%_))
               '#!void)))))
   (define substring->bytes__0
-    (lambda (_%str172517%_ _%start172518%_ _%end172519%_)
-      (let ((_%enc172521%_ 'UTF-8))
+    (lambda (_%str172694%_ _%start172695%_ _%end172696%_)
+      (let ((_%enc172698%_ 'UTF-8))
         (substring->bytes__%
-         _%str172517%_
-         _%start172518%_
-         _%end172519%_
-         _%enc172521%_))))
+         _%str172694%_
+         _%start172695%_
+         _%end172696%_
+         _%enc172698%_))))
   (define substring->bytes
-    (lambda (_g183367_
-             _g183368_
-             _g183369_
+    (lambda (_g183556_
+             _g183557_
+             _g183558_
              #!optional
-             (_g183370_ '#!missing-argument))
-      (cond ((##eq? _g183370_ '#!missing-argument)
-             (substring->bytes__0 _g183367_ _g183368_ _g183369_))
+             (_g183559_ '#!missing-argument))
+      (cond ((##eq? _g183559_ '#!missing-argument)
+             (substring->bytes__0 _g183556_ _g183557_ _g183558_))
             (else
-             (substring->bytes__% _g183367_ _g183368_ _g183369_ _g183370_)))))
+             (substring->bytes__% _g183556_ _g183557_ _g183558_ _g183559_)))))
   (define __string-empty?
-    (lambda (_%str172397%_)
-      (let ((_%str172406%_ _%str172397%_))
-        (##fxzero? (##string-length _%str172406%_)))))
+    (lambda (_%str172574%_)
+      (let ((_%str172583%_ _%str172574%_))
+        (##fxzero? (##string-length _%str172583%_)))))
   (define string-empty?
-    (lambda (_%str172373%_)
-      (let ((_%str172385%_
-             (let ((_%val172382%_ _%str172373%_))
-               (if (string? _%val172382%_)
-                   _%val172382%_
+    (lambda (_%str172550%_)
+      (let ((_%str172562%_
+             (let ((_%val172559%_ _%str172550%_))
+               (if (string? _%val172559%_)
+                   _%val172559%_
                    (begin
                      (let ()
                        (declare (not safe))
-                       (raise-contract-violation-error
-                        '"contract violation"
-                        'context:
-                        '"\"gerbil/runtime/util.ss\"@923.22-923.25"
-                        'contract:
+                       (__raise-contract-violation
+                        '"\"gerbil/runtime/util.ss\"@933.22-933.25"
                         '(string? val)
-                        'value:
-                        _%val172382%_))
+                        _%val172559%_))
                      '#!void)))))
-        (__string-empty? _%str172385%_))))
+        (__string-empty? _%str172562%_))))
   (define @contract-string-index-criterion-1
-    (lambda (_%str172359%_ _%criterion172360%_)
-      (let* ((_%str172362%_ _%str172359%_)
-             (_%$e172370%_ (char? _%criterion172360%_)))
-        (if _%$e172370%_ _%$e172370%_ (procedure? _%criterion172360%_)))))
+    (lambda (_%str172536%_ _%criterion172537%_)
+      (let* ((_%str172539%_ _%str172536%_)
+             (_%$e172547%_ (char? _%criterion172537%_)))
+        (if _%$e172547%_ _%$e172547%_ (procedure? _%criterion172537%_)))))
   (define @contract-string-index-start-2
-    (lambda (_%str172347%_ _%criterion172348%_ _%start172349%_)
-      (let* ((_%str172351%_ _%str172347%_)
-             (_%criterion172355%_ _%criterion172348%_))
-        (fx>=0? _%start172349%_))))
+    (lambda (_%str172524%_ _%criterion172525%_ _%start172526%_)
+      (let* ((_%str172528%_ _%str172524%_)
+             (_%criterion172532%_ _%criterion172525%_))
+        (fx>=0? _%start172526%_))))
   (define @contract-string-index-end-3
-    (lambda (_%str172322%_ _%criterion172323%_ _%start172324%_ _%end172325%_)
-      (let* ((_%str172327%_ _%str172322%_)
-             (_%criterion172331%_ _%criterion172323%_)
-             (_%start172334%_ _%start172324%_)
-             (_%$e172341%_ (not _%end172325%_)))
-        (if _%$e172341%_
-            _%$e172341%_
-            (if (fixnum? _%end172325%_)
-                (##fx<= _%end172325%_ (##string-length _%str172327%_))
+    (lambda (_%str172499%_ _%criterion172500%_ _%start172501%_ _%end172502%_)
+      (let* ((_%str172504%_ _%str172499%_)
+             (_%criterion172508%_ _%criterion172500%_)
+             (_%start172511%_ _%start172501%_)
+             (_%$e172518%_ (not _%end172502%_)))
+        (if _%$e172518%_
+            _%$e172518%_
+            (if (fixnum? _%end172502%_)
+                (##fx<= _%end172502%_ (##string-length _%str172504%_))
                 '#f)))))
   (define __string-index__%
-    (lambda (_%str172110%_ _%criterion172111%_ _%start172112%_ _%end172113%_)
-      (let* ((_%str172122%_ _%str172110%_)
-             (_%criterion172127%_ _%criterion172111%_)
-             (_%start172130%_ _%start172112%_)
-             (_%end172133%_ _%end172113%_)
-             (_%end172234%_
-              (let ((_%$e172231%_ _%end172133%_))
-                (if _%$e172231%_
-                    _%$e172231%_
-                    (##string-length _%str172122%_)))))
-        (if (char? _%criterion172127%_)
-            (let* ((_%str172236%_ _%str172122%_)
-                   (_%char172239%_ _%criterion172127%_)
-                   (_%start172242%_ _%start172130%_)
-                   (_%end172245%_ _%end172234%_)
-                   (_%str172249%_ _%str172236%_)
-                   (_%char172260%_ _%char172239%_)
-                   (_%start172263%_ _%start172242%_)
-                   (_%end172266%_ _%end172245%_))
+    (lambda (_%str172287%_ _%criterion172288%_ _%start172289%_ _%end172290%_)
+      (let* ((_%str172299%_ _%str172287%_)
+             (_%criterion172304%_ _%criterion172288%_)
+             (_%start172307%_ _%start172289%_)
+             (_%end172310%_ _%end172290%_)
+             (_%end172411%_
+              (let ((_%$e172408%_ _%end172310%_))
+                (if _%$e172408%_
+                    _%$e172408%_
+                    (##string-length _%str172299%_)))))
+        (if (char? _%criterion172304%_)
+            (let* ((_%str172413%_ _%str172299%_)
+                   (_%char172416%_ _%criterion172304%_)
+                   (_%start172419%_ _%start172307%_)
+                   (_%end172422%_ _%end172411%_)
+                   (_%str172426%_ _%str172413%_)
+                   (_%char172437%_ _%char172416%_)
+                   (_%start172440%_ _%start172419%_)
+                   (_%end172443%_ _%end172422%_))
               (____string-index/char
-               _%str172249%_
-               _%char172260%_
-               _%start172263%_
-               _%end172266%_))
-            (let* ((_%str172270%_ _%str172122%_)
-                   (_%pred?172273%_ _%criterion172127%_)
-                   (_%start172276%_ _%start172130%_)
-                   (_%end172279%_ _%end172234%_)
-                   (_%str172283%_ _%str172270%_)
-                   (_%pred?172291%_ _%pred?172273%_)
-                   (_%start172294%_ _%start172276%_)
-                   (_%end172297%_ _%end172279%_))
+               _%str172426%_
+               _%char172437%_
+               _%start172440%_
+               _%end172443%_))
+            (let* ((_%str172447%_ _%str172299%_)
+                   (_%pred?172450%_ _%criterion172304%_)
+                   (_%start172453%_ _%start172307%_)
+                   (_%end172456%_ _%end172411%_)
+                   (_%str172460%_ _%str172447%_)
+                   (_%pred?172468%_ _%pred?172450%_)
+                   (_%start172471%_ _%start172453%_)
+                   (_%end172474%_ _%end172456%_))
               (____string-index/pred
-               _%str172283%_
-               _%pred?172291%_
-               _%start172294%_
-               _%end172297%_))))))
+               _%str172460%_
+               _%pred?172468%_
+               _%start172471%_
+               _%end172474%_))))))
   (define __string-index__0
-    (lambda (_%str172304%_ _%criterion172305%_)
-      (let* ((_%start172307%_ '0) (_%end172309%_ '#f))
+    (lambda (_%str172481%_ _%criterion172482%_)
+      (let* ((_%start172484%_ '0) (_%end172486%_ '#f))
         (__string-index__%
-         _%str172304%_
-         _%criterion172305%_
-         _%start172307%_
-         _%end172309%_))))
+         _%str172481%_
+         _%criterion172482%_
+         _%start172484%_
+         _%end172486%_))))
   (define __string-index__1
-    (lambda (_%str172311%_ _%criterion172312%_ _%start172313%_)
-      (let ((_%end172315%_ '#f))
+    (lambda (_%str172488%_ _%criterion172489%_ _%start172490%_)
+      (let ((_%end172492%_ '#f))
         (__string-index__%
-         _%str172311%_
-         _%criterion172312%_
-         _%start172313%_
-         _%end172315%_))))
+         _%str172488%_
+         _%criterion172489%_
+         _%start172490%_
+         _%end172492%_))))
   (define __string-index
-    (lambda (_g183371_
-             _g183372_
+    (lambda (_g183560_
+             _g183561_
              #!optional
-             (_g183373_ '#!missing-argument)
-             (_g183374_ '#!missing-argument))
-      (cond ((##eq? _g183373_ '#!missing-argument)
-             (__string-index__0 _g183371_ _g183372_))
-            ((##eq? _g183374_ '#!missing-argument)
-             (__string-index__1 _g183371_ _g183372_ _g183373_))
+             (_g183562_ '#!missing-argument)
+             (_g183563_ '#!missing-argument))
+      (cond ((##eq? _g183562_ '#!missing-argument)
+             (__string-index__0 _g183560_ _g183561_))
+            ((##eq? _g183563_ '#!missing-argument)
+             (__string-index__1 _g183560_ _g183561_ _g183562_))
             (else
-             (__string-index__% _g183371_ _g183372_ _g183373_ _g183374_)))))
+             (__string-index__% _g183560_ _g183561_ _g183562_ _g183563_)))))
   (define string-index__%
-    (lambda (_%str171944%_ _%criterion171945%_ _%start171946%_ _%end171947%_)
-      (let ((_%str171959%_
-             (let ((_%val171956%_ _%str171944%_))
-               (if (string? _%val171956%_)
-                   _%val171956%_
+    (lambda (_%str172121%_ _%criterion172122%_ _%start172123%_ _%end172124%_)
+      (let ((_%str172136%_
+             (let ((_%val172133%_ _%str172121%_))
+               (if (string? _%val172133%_)
+                   _%val172133%_
                    (begin
                      (let ()
                        (declare (not safe))
-                       (raise-contract-violation-error
-                        '"contract violation"
-                        'context:
-                        '"\"gerbil/runtime/util.ss\"@928.21-928.24"
-                        'contract:
+                       (__raise-contract-violation
+                        '"\"gerbil/runtime/util.ss\"@938.21-938.24"
                         '(string? val)
-                        'value:
-                        _%val171956%_))
+                        _%val172133%_))
                      '#!void)))))
-        (if (or (char? _%criterion171945%_) (procedure? _%criterion171945%_))
-            (let ((_%criterion171971%_ _%criterion171945%_))
-              (if (fx>=0? _%start171946%_)
-                  (let ((_%start171976%_ _%start171946%_))
-                    (if (or (not _%end171947%_)
-                            (and (fixnum? _%end171947%_)
-                                 (##fx<= _%end171947%_
-                                         (##string-length _%str171959%_))))
-                        (let ((_%end171990%_ _%end171947%_))
+        (if (or (char? _%criterion172122%_) (procedure? _%criterion172122%_))
+            (let ((_%criterion172148%_ _%criterion172122%_))
+              (if (fx>=0? _%start172123%_)
+                  (let ((_%start172153%_ _%start172123%_))
+                    (if (or (not _%end172124%_)
+                            (and (fixnum? _%end172124%_)
+                                 (##fx<= _%end172124%_
+                                         (##string-length _%str172136%_))))
+                        (let ((_%end172167%_ _%end172124%_))
                           (__string-index__%
-                           _%str171959%_
-                           _%criterion171971%_
-                           _%start171976%_
-                           _%end171990%_))
+                           _%str172136%_
+                           _%criterion172148%_
+                           _%start172153%_
+                           _%end172167%_))
                         (begin
                           (let ()
                             (declare (not safe))
-                            (raise-contract-violation-error
-                             '"contract violation"
-                             'context:
-                             '"\"gerbil/runtime/util.ss\"@931.21-931.24"
-                             'contract:
+                            (__raise-contract-violation
+                             '"\"gerbil/runtime/util.ss\"@941.21-941.24"
                              '(maybe (in-range-inclusive?
                                       #f
                                       (string-length str)))
-                             'value:
-                             _%end171947%_))
+                             _%end172124%_))
                           '#!void)))
                   (begin
                     (let ()
                       (declare (not safe))
-                      (raise-contract-violation-error
-                       '"contract violation"
-                       'context:
-                       '"\"gerbil/runtime/util.ss\"@930.21-930.26"
-                       'contract:
+                      (__raise-contract-violation
+                       '"\"gerbil/runtime/util.ss\"@940.21-940.26"
                        'fx>=0?
-                       'value:
-                       _%start171946%_))
+                       _%start172123%_))
                     '#!void)))
             (begin
               (let ()
                 (declare (not safe))
-                (raise-contract-violation-error
-                 '"contract violation"
-                 'context:
-                 '"\"gerbil/runtime/util.ss\"@929.21-929.30"
-                 'contract:
+                (__raise-contract-violation
+                 '"\"gerbil/runtime/util.ss\"@939.21-939.30"
                  '(? (or char? procedure?))
-                 'value:
-                 _%criterion171945%_))
+                 _%criterion172122%_))
               '#!void)))))
   (define string-index__0
-    (lambda (_%str172091%_ _%criterion172092%_)
-      (let* ((_%start172094%_ '0) (_%end172096%_ '#f))
+    (lambda (_%str172268%_ _%criterion172269%_)
+      (let* ((_%start172271%_ '0) (_%end172273%_ '#f))
         (string-index__%
-         _%str172091%_
-         _%criterion172092%_
-         _%start172094%_
-         _%end172096%_))))
+         _%str172268%_
+         _%criterion172269%_
+         _%start172271%_
+         _%end172273%_))))
   (define string-index__1
-    (lambda (_%str172098%_ _%criterion172099%_ _%start172100%_)
-      (let ((_%end172102%_ '#f))
+    (lambda (_%str172275%_ _%criterion172276%_ _%start172277%_)
+      (let ((_%end172279%_ '#f))
         (string-index__%
-         _%str172098%_
-         _%criterion172099%_
-         _%start172100%_
-         _%end172102%_))))
+         _%str172275%_
+         _%criterion172276%_
+         _%start172277%_
+         _%end172279%_))))
   (define string-index
-    (lambda (_g183375_
-             _g183376_
+    (lambda (_g183564_
+             _g183565_
              #!optional
-             (_g183377_ '#!missing-argument)
-             (_g183378_ '#!missing-argument))
-      (cond ((##eq? _g183377_ '#!missing-argument)
-             (string-index__0 _g183375_ _g183376_))
-            ((##eq? _g183378_ '#!missing-argument)
-             (string-index__1 _g183375_ _g183376_ _g183377_))
-            (else (string-index__% _g183375_ _g183376_ _g183377_ _g183378_)))))
+             (_g183566_ '#!missing-argument)
+             (_g183567_ '#!missing-argument))
+      (cond ((##eq? _g183566_ '#!missing-argument)
+             (string-index__0 _g183564_ _g183565_))
+            ((##eq? _g183567_ '#!missing-argument)
+             (string-index__1 _g183564_ _g183565_ _g183566_))
+            (else (string-index__% _g183564_ _g183565_ _g183566_ _g183567_)))))
   (define ____string-index/char
-    (lambda (_%str171906%_ _%char171907%_ _%start171908%_ _%end171909%_)
-      (let* ((_%str171918%_ _%str171906%_)
-             (_%char171923%_ _%char171907%_)
-             (_%start171926%_ _%start171908%_)
-             (_%end171929%_ _%end171909%_))
-        (let _%lp171939%_ ((_%k171941%_ _%start171926%_))
-          (if (##fx< _%k171941%_ _%end171929%_)
-              (if (eq? _%char171923%_ (##string-ref _%str171918%_ _%k171941%_))
-                  _%k171941%_
-                  (let ((__tmp183379 (##fx+ _%k171941%_ '1)))
+    (lambda (_%str172083%_ _%char172084%_ _%start172085%_ _%end172086%_)
+      (let* ((_%str172095%_ _%str172083%_)
+             (_%char172100%_ _%char172084%_)
+             (_%start172103%_ _%start172085%_)
+             (_%end172106%_ _%end172086%_))
+        (let _%lp172116%_ ((_%k172118%_ _%start172103%_))
+          (if (##fx< _%k172118%_ _%end172106%_)
+              (if (eq? _%char172100%_ (##string-ref _%str172095%_ _%k172118%_))
+                  _%k172118%_
+                  (let ((__tmp183568 (##fx+ _%k172118%_ '1)))
                     (declare (not safe))
-                    (_%lp171939%_ __tmp183379)))
+                    (_%lp172116%_ __tmp183568)))
               '#f)))))
   (define __string-index/char
-    (lambda (_%str171873%_ _%char171874%_ _%start171875%_ _%end171876%_)
-      (let* ((_%str171885%_ _%str171873%_)
-             (_%char171890%_ _%char171874%_)
-             (_%start171893%_ _%start171875%_)
-             (_%end171896%_ _%end171876%_))
+    (lambda (_%str172050%_ _%char172051%_ _%start172052%_ _%end172053%_)
+      (let* ((_%str172062%_ _%str172050%_)
+             (_%char172067%_ _%char172051%_)
+             (_%start172070%_ _%start172052%_)
+             (_%end172073%_ _%end172053%_))
         (____string-index/char
-         _%str171885%_
-         _%char171890%_
-         _%start171893%_
-         _%end171896%_))))
+         _%str172062%_
+         _%char172067%_
+         _%start172070%_
+         _%end172073%_))))
   (define ____string-index/pred
-    (lambda (_%str171836%_ _%pred?171837%_ _%start171838%_ _%end171839%_)
-      (let* ((_%str171848%_ _%str171836%_)
-             (_%pred?171853%_ _%pred?171837%_)
-             (_%start171856%_ _%start171838%_)
-             (_%end171859%_ _%end171839%_))
-        (let _%lp171869%_ ((_%k171871%_ _%start171856%_))
-          (if (##fx< _%k171871%_ _%end171859%_)
-              (if (let ((__tmp183380 (##string-ref _%str171848%_ _%k171871%_)))
+    (lambda (_%str172013%_ _%pred?172014%_ _%start172015%_ _%end172016%_)
+      (let* ((_%str172025%_ _%str172013%_)
+             (_%pred?172030%_ _%pred?172014%_)
+             (_%start172033%_ _%start172015%_)
+             (_%end172036%_ _%end172016%_))
+        (let _%lp172046%_ ((_%k172048%_ _%start172033%_))
+          (if (##fx< _%k172048%_ _%end172036%_)
+              (if (let ((__tmp183569 (##string-ref _%str172025%_ _%k172048%_)))
                     (declare (not safe))
-                    (_%pred?171853%_ __tmp183380))
-                  _%k171871%_
-                  (let ((__tmp183381 (##fx+ _%k171871%_ '1)))
+                    (_%pred?172030%_ __tmp183569))
+                  _%k172048%_
+                  (let ((__tmp183570 (##fx+ _%k172048%_ '1)))
                     (declare (not safe))
-                    (_%lp171869%_ __tmp183381)))
+                    (_%lp172046%_ __tmp183570)))
               '#f)))))
   (define __string-index/pred
-    (lambda (_%str171803%_ _%pred?171804%_ _%start171805%_ _%end171806%_)
-      (let* ((_%str171815%_ _%str171803%_)
-             (_%pred?171820%_ _%pred?171804%_)
-             (_%start171823%_ _%start171805%_)
-             (_%end171826%_ _%end171806%_))
+    (lambda (_%str171980%_ _%pred?171981%_ _%start171982%_ _%end171983%_)
+      (let* ((_%str171992%_ _%str171980%_)
+             (_%pred?171997%_ _%pred?171981%_)
+             (_%start172000%_ _%start171982%_)
+             (_%end172003%_ _%end171983%_))
         (____string-index/pred
-         _%str171815%_
-         _%pred?171820%_
-         _%start171823%_
-         _%end171826%_))))
+         _%str171992%_
+         _%pred?171997%_
+         _%start172000%_
+         _%end172003%_))))
   (define @contract-string-rindex-criterion-1
-    (lambda (_%str171789%_ _%criterion171790%_)
-      (let* ((_%str171792%_ _%str171789%_)
-             (_%$e171800%_ (char? _%criterion171790%_)))
-        (if _%$e171800%_ _%$e171800%_ (procedure? _%criterion171790%_)))))
+    (lambda (_%str171966%_ _%criterion171967%_)
+      (let* ((_%str171969%_ _%str171966%_)
+             (_%$e171977%_ (char? _%criterion171967%_)))
+        (if _%$e171977%_ _%$e171977%_ (procedure? _%criterion171967%_)))))
   (define @contract-string-rindex-start-2
-    (lambda (_%str171774%_ _%criterion171775%_ _%start171776%_)
-      (let* ((_%str171778%_ _%str171774%_)
-             (_%criterion171782%_ _%criterion171775%_))
-        (if (fixnum? _%start171776%_)
-            (##fx< _%start171776%_ (##string-length _%str171778%_))
+    (lambda (_%str171951%_ _%criterion171952%_ _%start171953%_)
+      (let* ((_%str171955%_ _%str171951%_)
+             (_%criterion171959%_ _%criterion171952%_))
+        (if (fixnum? _%start171953%_)
+            (##fx< _%start171953%_ (##string-length _%str171955%_))
             '#f))))
   (define @contract-string-rindex-end-3
-    (lambda (_%str171758%_ _%criterion171759%_ _%start171760%_ _%end171761%_)
-      (let* ((_%str171763%_ _%str171758%_)
-             (_%criterion171767%_ _%criterion171759%_)
-             (_%start171770%_ _%start171760%_))
-        (fx>=0? _%end171761%_))))
+    (lambda (_%str171935%_ _%criterion171936%_ _%start171937%_ _%end171938%_)
+      (let* ((_%str171940%_ _%str171935%_)
+             (_%criterion171944%_ _%criterion171936%_)
+             (_%start171947%_ _%start171937%_))
+        (fx>=0? _%end171938%_))))
   (define __string-rindex__%
-    (lambda (_%str171552%_ _%criterion171553%_ _%start171554%_ _%end171555%_)
-      (let* ((_%str171564%_ _%str171552%_)
-             (_%criterion171569%_ _%criterion171553%_)
-             (_%start171572%_ _%start171554%_)
-             (_%end171575%_ _%end171555%_))
-        (if (char? _%criterion171569%_)
-            (let* ((_%str171673%_ _%str171564%_)
-                   (_%char171676%_ _%criterion171569%_)
-                   (_%start171679%_ _%start171572%_)
-                   (_%end171682%_ _%end171575%_)
-                   (_%str171686%_ _%str171673%_)
-                   (_%char171696%_ _%char171676%_)
-                   (_%start171699%_ _%start171679%_)
-                   (_%end171702%_ _%end171682%_))
+    (lambda (_%str171729%_ _%criterion171730%_ _%start171731%_ _%end171732%_)
+      (let* ((_%str171741%_ _%str171729%_)
+             (_%criterion171746%_ _%criterion171730%_)
+             (_%start171749%_ _%start171731%_)
+             (_%end171752%_ _%end171732%_))
+        (if (char? _%criterion171746%_)
+            (let* ((_%str171850%_ _%str171741%_)
+                   (_%char171853%_ _%criterion171746%_)
+                   (_%start171856%_ _%start171749%_)
+                   (_%end171859%_ _%end171752%_)
+                   (_%str171863%_ _%str171850%_)
+                   (_%char171873%_ _%char171853%_)
+                   (_%start171876%_ _%start171856%_)
+                   (_%end171879%_ _%end171859%_))
               (____string-rindex/char
-               _%str171686%_
-               _%char171696%_
-               _%start171699%_
-               _%end171702%_))
-            (let* ((_%str171706%_ _%str171564%_)
-                   (_%pred?171709%_ _%criterion171569%_)
-                   (_%start171712%_ _%start171572%_)
-                   (_%end171715%_ _%end171575%_)
-                   (_%str171719%_ _%str171706%_)
-                   (_%pred?171727%_ _%pred?171709%_)
-                   (_%start171730%_ _%start171712%_)
-                   (_%end171733%_ _%end171715%_))
+               _%str171863%_
+               _%char171873%_
+               _%start171876%_
+               _%end171879%_))
+            (let* ((_%str171883%_ _%str171741%_)
+                   (_%pred?171886%_ _%criterion171746%_)
+                   (_%start171889%_ _%start171749%_)
+                   (_%end171892%_ _%end171752%_)
+                   (_%str171896%_ _%str171883%_)
+                   (_%pred?171904%_ _%pred?171886%_)
+                   (_%start171907%_ _%start171889%_)
+                   (_%end171910%_ _%end171892%_))
               (____string-rindex/pred
-               _%str171719%_
-               _%pred?171727%_
-               _%start171730%_
-               _%end171733%_))))))
+               _%str171896%_
+               _%pred?171904%_
+               _%start171907%_
+               _%end171910%_))))))
   (define __string-rindex__0
-    (lambda (_%str171740%_ _%criterion171741%_)
-      (let* ((_%start171743%_ (##fx- (string-length _%str171740%_) '1))
-             (_%end171745%_ '0))
+    (lambda (_%str171917%_ _%criterion171918%_)
+      (let* ((_%start171920%_ (##fx- (string-length _%str171917%_) '1))
+             (_%end171922%_ '0))
         (__string-rindex__%
-         _%str171740%_
-         _%criterion171741%_
-         _%start171743%_
-         _%end171745%_))))
+         _%str171917%_
+         _%criterion171918%_
+         _%start171920%_
+         _%end171922%_))))
   (define __string-rindex__1
-    (lambda (_%str171747%_ _%criterion171748%_ _%start171749%_)
-      (let ((_%end171751%_ '0))
+    (lambda (_%str171924%_ _%criterion171925%_ _%start171926%_)
+      (let ((_%end171928%_ '0))
         (__string-rindex__%
-         _%str171747%_
-         _%criterion171748%_
-         _%start171749%_
-         _%end171751%_))))
+         _%str171924%_
+         _%criterion171925%_
+         _%start171926%_
+         _%end171928%_))))
   (define __string-rindex
-    (lambda (_g183382_
-             _g183383_
+    (lambda (_g183571_
+             _g183572_
              #!optional
-             (_g183384_ '#!missing-argument)
-             (_g183385_ '#!missing-argument))
-      (cond ((##eq? _g183384_ '#!missing-argument)
-             (__string-rindex__0 _g183382_ _g183383_))
-            ((##eq? _g183385_ '#!missing-argument)
-             (__string-rindex__1 _g183382_ _g183383_ _g183384_))
+             (_g183573_ '#!missing-argument)
+             (_g183574_ '#!missing-argument))
+      (cond ((##eq? _g183573_ '#!missing-argument)
+             (__string-rindex__0 _g183571_ _g183572_))
+            ((##eq? _g183574_ '#!missing-argument)
+             (__string-rindex__1 _g183571_ _g183572_ _g183573_))
             (else
-             (__string-rindex__% _g183382_ _g183383_ _g183384_ _g183385_)))))
+             (__string-rindex__% _g183571_ _g183572_ _g183573_ _g183574_)))))
   (define string-rindex__%
-    (lambda (_%str171392%_ _%criterion171393%_ _%start171394%_ _%end171395%_)
-      (let ((_%str171407%_
-             (let ((_%val171404%_ _%str171392%_))
-               (if (string? _%val171404%_)
-                   _%val171404%_
+    (lambda (_%str171569%_ _%criterion171570%_ _%start171571%_ _%end171572%_)
+      (let ((_%str171584%_
+             (let ((_%val171581%_ _%str171569%_))
+               (if (string? _%val171581%_)
+                   _%val171581%_
                    (begin
                      (let ()
                        (declare (not safe))
-                       (raise-contract-violation-error
-                        '"contract violation"
-                        'context:
-                        '"\"gerbil/runtime/util.ss\"@960.22-960.25"
-                        'contract:
+                       (__raise-contract-violation
+                        '"\"gerbil/runtime/util.ss\"@970.22-970.25"
                         '(string? val)
-                        'value:
-                        _%val171404%_))
+                        _%val171581%_))
                      '#!void)))))
-        (if (or (char? _%criterion171393%_) (procedure? _%criterion171393%_))
-            (let ((_%criterion171419%_ _%criterion171393%_))
-              (if (and (fixnum? _%start171394%_)
-                       (##fx< _%start171394%_ (##string-length _%str171407%_)))
-                  (let ((_%start171427%_ _%start171394%_))
-                    (if (fx>=0? _%end171395%_)
-                        (let ((_%end171432%_ _%end171395%_))
+        (if (or (char? _%criterion171570%_) (procedure? _%criterion171570%_))
+            (let ((_%criterion171596%_ _%criterion171570%_))
+              (if (and (fixnum? _%start171571%_)
+                       (##fx< _%start171571%_ (##string-length _%str171584%_)))
+                  (let ((_%start171604%_ _%start171571%_))
+                    (if (fx>=0? _%end171572%_)
+                        (let ((_%end171609%_ _%end171572%_))
                           (__string-rindex__%
-                           _%str171407%_
-                           _%criterion171419%_
-                           _%start171427%_
-                           _%end171432%_))
+                           _%str171584%_
+                           _%criterion171596%_
+                           _%start171604%_
+                           _%end171609%_))
                         (begin
                           (let ()
                             (declare (not safe))
-                            (raise-contract-violation-error
-                             '"contract violation"
-                             'context:
-                             '"\"gerbil/runtime/util.ss\"@964.22-964.25"
-                             'contract:
+                            (__raise-contract-violation
+                             '"\"gerbil/runtime/util.ss\"@974.22-974.25"
                              'fx>=0?
-                             'value:
-                             _%end171395%_))
+                             _%end171572%_))
                           '#!void)))
                   (begin
                     (let ()
                       (declare (not safe))
-                      (raise-contract-violation-error
-                       '"contract violation"
-                       'context:
-                       '"\"gerbil/runtime/util.ss\"@962.22-962.27"
-                       'contract:
+                      (__raise-contract-violation
+                       '"\"gerbil/runtime/util.ss\"@972.22-972.27"
                        '(in-range? #f (string-length str))
-                       'value:
-                       _%start171394%_))
+                       _%start171571%_))
                     '#!void)))
             (begin
               (let ()
                 (declare (not safe))
-                (raise-contract-violation-error
-                 '"contract violation"
-                 'context:
-                 '"\"gerbil/runtime/util.ss\"@961.22-961.31"
-                 'contract:
+                (__raise-contract-violation
+                 '"\"gerbil/runtime/util.ss\"@971.22-971.31"
                  '(? (or char? procedure?))
-                 'value:
-                 _%criterion171393%_))
+                 _%criterion171570%_))
               '#!void)))))
   (define string-rindex__0
-    (lambda (_%str171533%_ _%criterion171534%_)
-      (let* ((_%start171536%_ (##fx- (string-length _%str171533%_) '1))
-             (_%end171538%_ '0))
+    (lambda (_%str171710%_ _%criterion171711%_)
+      (let* ((_%start171713%_ (##fx- (string-length _%str171710%_) '1))
+             (_%end171715%_ '0))
         (string-rindex__%
-         _%str171533%_
-         _%criterion171534%_
-         _%start171536%_
-         _%end171538%_))))
+         _%str171710%_
+         _%criterion171711%_
+         _%start171713%_
+         _%end171715%_))))
   (define string-rindex__1
-    (lambda (_%str171540%_ _%criterion171541%_ _%start171542%_)
-      (let ((_%end171544%_ '0))
+    (lambda (_%str171717%_ _%criterion171718%_ _%start171719%_)
+      (let ((_%end171721%_ '0))
         (string-rindex__%
-         _%str171540%_
-         _%criterion171541%_
-         _%start171542%_
-         _%end171544%_))))
+         _%str171717%_
+         _%criterion171718%_
+         _%start171719%_
+         _%end171721%_))))
   (define string-rindex
-    (lambda (_g183386_
-             _g183387_
+    (lambda (_g183575_
+             _g183576_
              #!optional
-             (_g183388_ '#!missing-argument)
-             (_g183389_ '#!missing-argument))
-      (cond ((##eq? _g183388_ '#!missing-argument)
-             (string-rindex__0 _g183386_ _g183387_))
-            ((##eq? _g183389_ '#!missing-argument)
-             (string-rindex__1 _g183386_ _g183387_ _g183388_))
+             (_g183577_ '#!missing-argument)
+             (_g183578_ '#!missing-argument))
+      (cond ((##eq? _g183577_ '#!missing-argument)
+             (string-rindex__0 _g183575_ _g183576_))
+            ((##eq? _g183578_ '#!missing-argument)
+             (string-rindex__1 _g183575_ _g183576_ _g183577_))
             (else
-             (string-rindex__% _g183386_ _g183387_ _g183388_ _g183389_)))))
+             (string-rindex__% _g183575_ _g183576_ _g183577_ _g183578_)))))
   (define ____string-rindex/char
-    (lambda (_%str171333%_ _%char171334%_ _%start171335%_ _%end171336%_)
-      (let* ((_%str171345%_ _%str171333%_)
-             (_%char171350%_ _%char171334%_)
-             (_%start171353%_ _%start171335%_)
-             (_%end171356%_ _%end171336%_))
-        (let _%lp171366%_ ((_%k171368%_ _%start171353%_))
-          (let ((_%k171379%_ _%k171368%_))
-            (if (##fx>= _%k171379%_ _%end171356%_)
-                (if (eq? _%char171350%_
-                         (##string-ref _%str171345%_ _%k171379%_))
-                    _%k171379%_
-                    (let ((__tmp183390 (##fx- _%k171379%_ '1)))
+    (lambda (_%str171510%_ _%char171511%_ _%start171512%_ _%end171513%_)
+      (let* ((_%str171522%_ _%str171510%_)
+             (_%char171527%_ _%char171511%_)
+             (_%start171530%_ _%start171512%_)
+             (_%end171533%_ _%end171513%_))
+        (let _%lp171543%_ ((_%k171545%_ _%start171530%_))
+          (let ((_%k171556%_ _%k171545%_))
+            (if (##fx>= _%k171556%_ _%end171533%_)
+                (if (eq? _%char171527%_
+                         (##string-ref _%str171522%_ _%k171556%_))
+                    _%k171556%_
+                    (let ((__tmp183579 (##fx- _%k171556%_ '1)))
                       (declare (not safe))
-                      (_%lp171366%_ __tmp183390)))
+                      (_%lp171543%_ __tmp183579)))
                 '#f))))))
   (define __string-rindex/char
-    (lambda (_%str171300%_ _%char171301%_ _%start171302%_ _%end171303%_)
-      (let* ((_%str171312%_ _%str171300%_)
-             (_%char171317%_ _%char171301%_)
-             (_%start171320%_ _%start171302%_)
-             (_%end171323%_ _%end171303%_))
+    (lambda (_%str171477%_ _%char171478%_ _%start171479%_ _%end171480%_)
+      (let* ((_%str171489%_ _%str171477%_)
+             (_%char171494%_ _%char171478%_)
+             (_%start171497%_ _%start171479%_)
+             (_%end171500%_ _%end171480%_))
         (____string-rindex/char
-         _%str171312%_
-         _%char171317%_
-         _%start171320%_
-         _%end171323%_))))
+         _%str171489%_
+         _%char171494%_
+         _%start171497%_
+         _%end171500%_))))
   (define ____string-rindex/pred
-    (lambda (_%str171242%_ _%pred?171243%_ _%start171244%_ _%end171245%_)
-      (let* ((_%str171254%_ _%str171242%_)
-             (_%pred?171259%_ _%pred?171243%_)
-             (_%start171262%_ _%start171244%_)
-             (_%end171265%_ _%end171245%_))
-        (let _%lp171275%_ ((_%k171277%_ _%start171262%_))
-          (let ((_%k171288%_ _%k171277%_))
-            (if (##fx>= _%k171288%_ _%end171265%_)
-                (if (let ((__tmp183391
-                           (##string-ref _%str171254%_ _%k171288%_)))
+    (lambda (_%str171419%_ _%pred?171420%_ _%start171421%_ _%end171422%_)
+      (let* ((_%str171431%_ _%str171419%_)
+             (_%pred?171436%_ _%pred?171420%_)
+             (_%start171439%_ _%start171421%_)
+             (_%end171442%_ _%end171422%_))
+        (let _%lp171452%_ ((_%k171454%_ _%start171439%_))
+          (let ((_%k171465%_ _%k171454%_))
+            (if (##fx>= _%k171465%_ _%end171442%_)
+                (if (let ((__tmp183580
+                           (##string-ref _%str171431%_ _%k171465%_)))
                       (declare (not safe))
-                      (_%pred?171259%_ __tmp183391))
-                    _%k171288%_
-                    (let ((__tmp183392 (##fx- _%k171288%_ '1)))
+                      (_%pred?171436%_ __tmp183580))
+                    _%k171465%_
+                    (let ((__tmp183581 (##fx- _%k171465%_ '1)))
                       (declare (not safe))
-                      (_%lp171275%_ __tmp183392)))
+                      (_%lp171452%_ __tmp183581)))
                 '#f))))))
   (define __string-rindex/pred
-    (lambda (_%str171209%_ _%pred?171210%_ _%start171211%_ _%end171212%_)
-      (let* ((_%str171221%_ _%str171209%_)
-             (_%pred?171226%_ _%pred?171210%_)
-             (_%start171229%_ _%start171211%_)
-             (_%end171232%_ _%end171212%_))
+    (lambda (_%str171386%_ _%pred?171387%_ _%start171388%_ _%end171389%_)
+      (let* ((_%str171398%_ _%str171386%_)
+             (_%pred?171403%_ _%pred?171387%_)
+             (_%start171406%_ _%start171388%_)
+             (_%end171409%_ _%end171389%_))
         (____string-rindex/pred
-         _%str171221%_
-         _%pred?171226%_
-         _%start171229%_
-         _%end171232%_))))
+         _%str171398%_
+         _%pred?171403%_
+         _%start171406%_
+         _%end171409%_))))
   (define __string-split
-    (lambda (_%str171046%_ _%char171047%_)
-      (let* ((_%str171056%_ _%str171046%_)
-             (_%char171061%_ _%char171047%_)
-             (_%len171071%_ (##string-length _%str171056%_)))
-        (let _%lp171073%_ ((_%start171075%_ '0) (_%r171076%_ '()))
-          (let* ((_%start171088%_ _%start171075%_)
-                 (_%$e171156%_
-                  (let* ((_%str171100%_ _%str171056%_)
-                         (_%criterion171103%_ _%char171061%_)
-                         (_%start171106%_ _%start171088%_)
-                         (_%end171109%_ '#f)
-                         (_%str171116%_
-                          (let ((_%val171113%_ _%str171100%_)) _%val171113%_)))
-                    (if (let ((_%$e171128%_ '#t))
-                          (and _%$e171128%_ _%$e171128%_))
-                        (let ((_%criterion171132%_ _%criterion171103%_))
-                          (if (fx>=0? _%start171106%_)
-                              (let ((_%start171137%_ _%start171106%_))
-                                (if (let ((_%$e171144%_ '#t))
-                                      (and _%$e171144%_ _%$e171144%_))
-                                    (let ((_%end171151%_ _%end171109%_))
+    (lambda (_%str171223%_ _%char171224%_)
+      (let* ((_%str171233%_ _%str171223%_)
+             (_%char171238%_ _%char171224%_)
+             (_%len171248%_ (##string-length _%str171233%_)))
+        (let _%lp171250%_ ((_%start171252%_ '0) (_%r171253%_ '()))
+          (let* ((_%start171265%_ _%start171252%_)
+                 (_%$e171333%_
+                  (let* ((_%str171277%_ _%str171233%_)
+                         (_%criterion171280%_ _%char171238%_)
+                         (_%start171283%_ _%start171265%_)
+                         (_%end171286%_ '#f)
+                         (_%str171293%_
+                          (let ((_%val171290%_ _%str171277%_)) _%val171290%_)))
+                    (if (let ((_%$e171305%_ '#t))
+                          (and _%$e171305%_ _%$e171305%_))
+                        (let ((_%criterion171309%_ _%criterion171280%_))
+                          (if (fx>=0? _%start171283%_)
+                              (let ((_%start171314%_ _%start171283%_))
+                                (if (let ((_%$e171321%_ '#t))
+                                      (and _%$e171321%_ _%$e171321%_))
+                                    (let ((_%end171328%_ _%end171286%_))
                                       (__string-index__%
-                                       _%str171116%_
-                                       _%criterion171132%_
-                                       _%start171137%_
-                                       _%end171151%_))
+                                       _%str171293%_
+                                       _%criterion171309%_
+                                       _%start171314%_
+                                       _%end171328%_))
                                     (begin
                                       (let ()
                                         (declare (not safe))
-                                        (raise-contract-violation-error
-                                         '"contract violation"
-                                         'context:
+                                        (__raise-contract-violation
                                          'gerbil/runtime/util
-                                         'contract:
                                          '(maybe (in-range-inclusive?
                                                   #f
                                                   (string-length str)))
-                                         'value:
-                                         _%end171109%_))
+                                         _%end171286%_))
                                       '#!void)))
                               (begin
                                 (let ()
                                   (declare (not safe))
-                                  (raise-contract-violation-error
-                                   '"contract violation"
-                                   'context:
+                                  (__raise-contract-violation
                                    'gerbil/runtime/util
-                                   'contract:
                                    'fx>=0?
-                                   'value:
-                                   _%start171106%_))
+                                   _%start171283%_))
                                 '#!void)))
                         (begin
                           (let ()
                             (declare (not safe))
-                            (raise-contract-violation-error
-                             '"contract violation"
-                             'context:
+                            (__raise-contract-violation
                              'gerbil/runtime/util
-                             'contract:
                              '(? (or char? procedure?))
-                             'value:
-                             _%criterion171103%_))
+                             _%criterion171280%_))
                           '#!void)))))
-            (if _%$e171156%_
-                (let ((_%end171169%_ _%$e171156%_))
-                  (let ((__tmp183394 (##fx+ _%end171169%_ '1))
-                        (__tmp183393
+            (if _%$e171333%_
+                (let ((_%end171346%_ _%$e171333%_))
+                  (let ((__tmp183583 (##fx+ _%end171346%_ '1))
+                        (__tmp183582
                          (cons (##substring
-                                _%str171056%_
-                                _%start171088%_
-                                _%end171169%_)
-                               _%r171076%_)))
+                                _%str171233%_
+                                _%start171265%_
+                                _%end171346%_)
+                               _%r171253%_)))
                     (declare (not safe))
-                    (_%lp171073%_ __tmp183394 __tmp183393)))
-                (if (##fx< _%start171088%_ _%len171071%_)
-                    (let* ((_%f171196%_ cons)
-                           (_%iv171199%_
+                    (_%lp171250%_ __tmp183583 __tmp183582)))
+                (if (##fx< _%start171265%_ _%len171248%_)
+                    (let* ((_%f171373%_ cons)
+                           (_%iv171376%_
                             (list (##substring
-                                   _%str171056%_
-                                   _%start171088%_
-                                   _%len171071%_)))
-                           (_%lst171202%_ _%r171076%_))
+                                   _%str171233%_
+                                   _%start171265%_
+                                   _%len171248%_)))
+                           (_%lst171379%_ _%r171253%_))
                       (declare (not safe))
-                      (__foldl__case0 _%f171196%_ _%iv171199%_ _%lst171202%_))
-                    (reverse! _%r171076%_))))))))
+                      (__foldl__case0 _%f171373%_ _%iv171376%_ _%lst171379%_))
+                    (reverse! _%r171253%_))))))))
   (define string-split
-    (lambda (_%str171015%_ _%char171016%_)
-      (let* ((_%str171028%_
-              (let ((_%val171025%_ _%str171015%_))
-                (if (string? _%val171025%_)
-                    _%val171025%_
+    (lambda (_%str171192%_ _%char171193%_)
+      (let* ((_%str171205%_
+              (let ((_%val171202%_ _%str171192%_))
+                (if (string? _%val171202%_)
+                    _%val171202%_
                     (begin
                       (let ()
                         (declare (not safe))
-                        (raise-contract-violation-error
-                         '"contract violation"
-                         'context:
-                         '"\"gerbil/runtime/util.ss\"@990.21-990.24"
-                         'contract:
+                        (__raise-contract-violation
+                         '"\"gerbil/runtime/util.ss\"@1000.21-1000.24"
                          '(string? val)
-                         'value:
-                         _%val171025%_))
+                         _%val171202%_))
                       '#!void))))
-             (_%char171036%_
-              (let ((_%val171033%_ _%char171016%_))
-                (if (char? _%val171033%_)
-                    _%val171033%_
+             (_%char171213%_
+              (let ((_%val171210%_ _%char171193%_))
+                (if (char? _%val171210%_)
+                    _%val171210%_
                     (begin
                       (let ()
                         (declare (not safe))
-                        (raise-contract-violation-error
-                         '"contract violation"
-                         'context:
-                         '"\"gerbil/runtime/util.ss\"@990.37-990.41"
-                         'contract:
+                        (__raise-contract-violation
+                         '"\"gerbil/runtime/util.ss\"@1000.37-1000.41"
                          '(char? val)
-                         'value:
-                         _%val171033%_))
+                         _%val171210%_))
                       '#!void)))))
-        (__string-split _%str171028%_ _%char171036%_))))
+        (__string-split _%str171205%_ _%char171213%_))))
   (define __string-join
-    (lambda (_%strs170842%_ _%join170843%_)
-      (let ((_%join170852%_ _%join170843%_))
-        (letrec ((_%join-length170864%_
-                  (lambda (_%strs170951%_ _%jlen170952%_)
-                    (let _%lp170955%_ ((_%len170957%_ '0)
-                                       (_%rest170958%_ _%strs170951%_))
-                      (let* ((_%len170970%_ _%len170957%_)
-                             (_%$%rest170981170989%_ _%rest170958%_)
-                             (_%$%else170983170997%_ (lambda () '0))
-                             (_%$%K170985171003%_
-                              (lambda (_%rest171000%_ _%hd171001%_)
-                                (if (string? _%hd171001%_)
-                                    (if (pair? _%rest171000%_)
-                                        (let ((__tmp183395
+    (lambda (_%strs171019%_ _%join171020%_)
+      (let ((_%join171029%_ _%join171020%_))
+        (letrec ((_%join-length171041%_
+                  (lambda (_%strs171128%_ _%jlen171129%_)
+                    (let _%lp171132%_ ((_%len171134%_ '0)
+                                       (_%rest171135%_ _%strs171128%_))
+                      (let* ((_%len171147%_ _%len171134%_)
+                             (_%$%rest171158171166%_ _%rest171135%_)
+                             (_%$%else171160171174%_ (lambda () '0))
+                             (_%$%K171162171180%_
+                              (lambda (_%rest171177%_ _%hd171178%_)
+                                (if (string? _%hd171178%_)
+                                    (if (pair? _%rest171177%_)
+                                        (let ((__tmp183584
                                                (fx+ (##string-length
-                                                     _%hd171001%_)
-                                                    _%jlen170952%_
-                                                    _%len170970%_)))
+                                                     _%hd171178%_)
+                                                    _%jlen171129%_
+                                                    _%len171147%_)))
                                           (declare (not safe))
-                                          (_%lp170955%_
-                                           __tmp183395
-                                           _%rest171000%_))
-                                        (let ((_g179999_
-                                               (##string-length _%hd171001%_))
-                                              (_g180000_ _%len170970%_))
-                                          (let ((_g180001_
-                                                 (##fx+? _g179999_ _g180000_)))
-                                            (if _g180001_
-                                                _g180001_
-                                                (fx+ _g179999_ _g180000_)))))
+                                          (_%lp171132%_
+                                           __tmp183584
+                                           _%rest171177%_))
+                                        (let ((_g180188_
+                                               (##string-length _%hd171178%_))
+                                              (_g180189_ _%len171147%_))
+                                          (let ((_g180190_
+                                                 (##fx+? _g180188_ _g180189_)))
+                                            (if _g180190_
+                                                _g180190_
+                                                (fx+ _g180188_ _g180189_)))))
                                     (begin
                                       (let ()
                                         (declare (not safe))
                                         (raise-contract-violation-error
                                          '"expected string"
                                          'value:
-                                         _%hd171001%_))
+                                         _%hd171178%_))
                                       '#!void)))))
-                        (if (pair? _%$%rest170981170989%_)
-                            (let ((_%$%hd170986171006%_
-                                   (##car _%$%rest170981170989%_))
-                                  (_%$%tl170987171008%_
-                                   (##cdr _%$%rest170981170989%_)))
-                              (let* ((_%hd171011%_ _%$%hd170986171006%_)
-                                     (_%rest171013%_ _%$%tl170987171008%_))
+                        (if (pair? _%$%rest171158171166%_)
+                            (let ((_%$%hd171163171183%_
+                                   (##car _%$%rest171158171166%_))
+                                  (_%$%tl171164171185%_
+                                   (##cdr _%$%rest171158171166%_)))
+                              (let* ((_%hd171188%_ _%$%hd171163171183%_)
+                                     (_%rest171190%_ _%$%tl171164171185%_))
                                 (declare (not safe))
-                                (_%$%K170985171003%_
-                                 _%rest171013%_
-                                 _%hd171011%_)))
+                                (_%$%K171162171180%_
+                                 _%rest171190%_
+                                 _%hd171188%_)))
                             (let ()
                               (declare (not safe))
-                              (_%$%else170983170997%_))))))))
-          (let* ((_%join170868%_
-                  (if (char? _%join170852%_)
-                      (##string _%join170852%_)
-                      _%join170852%_))
-                 (_%jlen170870%_ (##string-length _%join170868%_))
-                 (_%olen170872%_
+                              (_%$%else171160171174%_))))))))
+          (let* ((_%join171045%_
+                  (if (char? _%join171029%_)
+                      (##string _%join171029%_)
+                      _%join171029%_))
+                 (_%jlen171047%_ (##string-length _%join171045%_))
+                 (_%olen171049%_
                   (let ()
                     (declare (not safe))
-                    (_%join-length170864%_ _%strs170842%_ _%jlen170870%_)))
-                 (_%ostr170877%_ (##make-string _%olen170872%_)))
-            (let _%lp170880%_ ((_%rest170882%_ _%strs170842%_)
-                               (_%k170883%_ '0))
-              (let* ((_%k170895%_ _%k170883%_)
-                     (_%$%rest170906170914%_ _%rest170882%_)
-                     (_%$%else170908170922%_ (lambda () '""))
-                     (_%$%K170910170939%_
-                      (lambda (_%rest170925%_ _%hd170926%_)
-                        (let ((_%hdlen170928%_ (##string-length _%hd170926%_)))
-                          (if (pair? _%rest170925%_)
-                              (let ((_%end170930%_
-                                     (##fx+ _%k170895%_ _%hdlen170928%_)))
+                    (_%join-length171041%_ _%strs171019%_ _%jlen171047%_)))
+                 (_%ostr171054%_ (##make-string _%olen171049%_)))
+            (let _%lp171057%_ ((_%rest171059%_ _%strs171019%_)
+                               (_%k171060%_ '0))
+              (let* ((_%k171072%_ _%k171060%_)
+                     (_%$%rest171083171091%_ _%rest171059%_)
+                     (_%$%else171085171099%_ (lambda () '""))
+                     (_%$%K171087171116%_
+                      (lambda (_%rest171102%_ _%hd171103%_)
+                        (let ((_%hdlen171105%_ (##string-length _%hd171103%_)))
+                          (if (pair? _%rest171102%_)
+                              (let ((_%end171107%_
+                                     (##fx+ _%k171072%_ _%hdlen171105%_)))
                                 (##substring-move!
-                                 _%hd170926%_
+                                 _%hd171103%_
                                  '0
-                                 _%hdlen170928%_
-                                 _%ostr170877%_
-                                 _%k170895%_)
+                                 _%hdlen171105%_
+                                 _%ostr171054%_
+                                 _%k171072%_)
                                 (##substring-move!
-                                 _%join170868%_
+                                 _%join171045%_
                                  '0
-                                 _%jlen170870%_
-                                 _%ostr170877%_
-                                 _%end170930%_)
-                                (let ((__tmp183396
-                                       (##fx+ _%end170930%_ _%jlen170870%_)))
+                                 _%jlen171047%_
+                                 _%ostr171054%_
+                                 _%end171107%_)
+                                (let ((__tmp183585
+                                       (##fx+ _%end171107%_ _%jlen171047%_)))
                                   (declare (not safe))
-                                  (_%lp170880%_ _%rest170925%_ __tmp183396)))
+                                  (_%lp171057%_ _%rest171102%_ __tmp183585)))
                               (begin
                                 (##substring-move!
-                                 _%hd170926%_
+                                 _%hd171103%_
                                  '0
-                                 _%hdlen170928%_
-                                 _%ostr170877%_
-                                 _%k170895%_)
-                                _%ostr170877%_))))))
-                (if (pair? _%$%rest170906170914%_)
-                    (let ((_%$%hd170911170942%_ (##car _%$%rest170906170914%_))
-                          (_%$%tl170912170944%_
-                           (##cdr _%$%rest170906170914%_)))
-                      (let* ((_%hd170947%_ _%$%hd170911170942%_)
-                             (_%rest170949%_ _%$%tl170912170944%_))
+                                 _%hdlen171105%_
+                                 _%ostr171054%_
+                                 _%k171072%_)
+                                _%ostr171054%_))))))
+                (if (pair? _%$%rest171083171091%_)
+                    (let ((_%$%hd171088171119%_ (##car _%$%rest171083171091%_))
+                          (_%$%tl171089171121%_
+                           (##cdr _%$%rest171083171091%_)))
+                      (let* ((_%hd171124%_ _%$%hd171088171119%_)
+                             (_%rest171126%_ _%$%tl171089171121%_))
                         (declare (not safe))
-                        (_%$%K170910170939%_ _%rest170949%_ _%hd170947%_)))
+                        (_%$%K171087171116%_ _%rest171126%_ _%hd171124%_)))
                     (let ()
                       (declare (not safe))
-                      (_%$%else170908170922%_))))))))))
+                      (_%$%else171085171099%_))))))))))
   (define string-join
-    (lambda (_%strs170812%_ _%join170813%_)
-      (let ((_%join170830%_
-             (let ((_%val170822%_ _%join170813%_))
-               (if (or (char? _%val170822%_) (string? _%val170822%_))
-                   _%val170822%_
+    (lambda (_%strs170989%_ _%join170990%_)
+      (let ((_%join171007%_
+             (let ((_%val170999%_ _%join170990%_))
+               (if (or (char? _%val170999%_) (string? _%val170999%_))
+                   _%val170999%_
                    (begin
                      (let ()
                        (declare (not safe))
-                       (raise-contract-violation-error
-                        '"contract violation"
-                        'context:
-                        '"\"gerbil/runtime/util.ss\"@1004.20-1004.24"
-                        'contract:
+                       (__raise-contract-violation
+                        '"\"gerbil/runtime/util.ss\"@1014.20-1014.24"
                         '((lambda (val) (or (char? val) (string? val))) val)
-                        'value:
-                        _%val170822%_))
+                        _%val170999%_))
                      '#!void)))))
-        (__string-join _%strs170812%_ _%join170830%_))))
+        (__string-join _%strs170989%_ _%join171007%_))))
   (define __byte-input-port?
-    (lambda (_%obj170810%_)
-      (if (input-port? _%obj170810%_) (binary-port? _%obj170810%_) '#f)))
+    (lambda (_%obj170987%_)
+      (if (input-port? _%obj170987%_) (binary-port? _%obj170987%_) '#f)))
   (define __byte-output-port?
-    (lambda (_%obj170808%_)
-      (if (output-port? _%obj170808%_) (binary-port? _%obj170808%_) '#f)))
+    (lambda (_%obj170985%_)
+      (if (output-port? _%obj170985%_) (binary-port? _%obj170985%_) '#f)))
   (define @contract-read-u8vector-port-1
-    (lambda (_%bytes170800%_ _%port170801%_)
-      (let ((_%bytes170803%_ _%bytes170800%_))
-        (__byte-input-port? _%port170801%_))))
+    (lambda (_%bytes170977%_ _%port170978%_)
+      (let ((_%bytes170980%_ _%bytes170977%_))
+        (__byte-input-port? _%port170978%_))))
   (define @contract-read-u8vector-start-2
-    (lambda (_%bytes170785%_ _%port170786%_ _%start170787%_)
-      (let* ((_%bytes170789%_ _%bytes170785%_) (_%port170793%_ _%port170786%_))
-        (if (fixnum? _%start170787%_)
-            (if (##fx>= _%start170787%_ '0)
-                (##fx< _%start170787%_ (##u8vector-length _%bytes170789%_))
+    (lambda (_%bytes170962%_ _%port170963%_ _%start170964%_)
+      (let* ((_%bytes170966%_ _%bytes170962%_) (_%port170970%_ _%port170963%_))
+        (if (fixnum? _%start170964%_)
+            (if (##fx>= _%start170964%_ '0)
+                (##fx< _%start170964%_ (##u8vector-length _%bytes170966%_))
                 '#f)
             '#f))))
   (define @contract-read-u8vector-end-3
-    (lambda (_%bytes170766%_ _%port170767%_ _%start170768%_ _%end170769%_)
-      (let* ((_%bytes170771%_ _%bytes170766%_)
-             (_%port170775%_ _%port170767%_)
-             (_%start170778%_ _%start170768%_))
-        (if (fixnum? _%end170769%_)
-            (##fx<= _%start170778%_
-                    _%end170769%_
-                    (##u8vector-length _%bytes170771%_))
+    (lambda (_%bytes170943%_ _%port170944%_ _%start170945%_ _%end170946%_)
+      (let* ((_%bytes170948%_ _%bytes170943%_)
+             (_%port170952%_ _%port170944%_)
+             (_%start170955%_ _%start170945%_))
+        (if (fixnum? _%end170946%_)
+            (##fx<= _%start170955%_
+                    _%end170946%_
+                    (##u8vector-length _%bytes170948%_))
             '#f))))
   (define __read-u8vector__%
-    (lambda (_%bytes170624%_ _%port170625%_ _%start170626%_ _%end170627%_)
-      (let* ((_%bytes170636%_ _%bytes170624%_)
-             (_%port170641%_ _%port170625%_)
-             (_%start170644%_ _%start170626%_)
-             (_%end170647%_ _%end170627%_))
+    (lambda (_%bytes170801%_ _%port170802%_ _%start170803%_ _%end170804%_)
+      (let* ((_%bytes170813%_ _%bytes170801%_)
+             (_%port170818%_ _%port170802%_)
+             (_%start170821%_ _%start170803%_)
+             (_%end170824%_ _%end170804%_))
         (##read-subu8vector
-         _%bytes170636%_
-         _%start170644%_
-         _%end170647%_
-         _%port170641%_))))
+         _%bytes170813%_
+         _%start170821%_
+         _%end170824%_
+         _%port170818%_))))
   (define __read-u8vector__0
-    (lambda (_%bytes170748%_ _%port170749%_)
-      (let* ((_%start170751%_ '0)
-             (_%end170753%_ (u8vector-length _%bytes170748%_)))
+    (lambda (_%bytes170925%_ _%port170926%_)
+      (let* ((_%start170928%_ '0)
+             (_%end170930%_ (u8vector-length _%bytes170925%_)))
         (__read-u8vector__%
-         _%bytes170748%_
-         _%port170749%_
-         _%start170751%_
-         _%end170753%_))))
+         _%bytes170925%_
+         _%port170926%_
+         _%start170928%_
+         _%end170930%_))))
   (define __read-u8vector__1
-    (lambda (_%bytes170755%_ _%port170756%_ _%start170757%_)
-      (let ((_%end170759%_ (u8vector-length _%bytes170755%_)))
+    (lambda (_%bytes170932%_ _%port170933%_ _%start170934%_)
+      (let ((_%end170936%_ (u8vector-length _%bytes170932%_)))
         (__read-u8vector__%
-         _%bytes170755%_
-         _%port170756%_
-         _%start170757%_
-         _%end170759%_))))
+         _%bytes170932%_
+         _%port170933%_
+         _%start170934%_
+         _%end170936%_))))
   (define __read-u8vector
-    (lambda (_g183397_
-             _g183398_
+    (lambda (_g183586_
+             _g183587_
              #!optional
-             (_g183399_ '#!missing-argument)
-             (_g183400_ '#!missing-argument))
-      (cond ((##eq? _g183399_ '#!missing-argument)
-             (__read-u8vector__0 _g183397_ _g183398_))
-            ((##eq? _g183400_ '#!missing-argument)
-             (__read-u8vector__1 _g183397_ _g183398_ _g183399_))
+             (_g183588_ '#!missing-argument)
+             (_g183589_ '#!missing-argument))
+      (cond ((##eq? _g183588_ '#!missing-argument)
+             (__read-u8vector__0 _g183586_ _g183587_))
+            ((##eq? _g183589_ '#!missing-argument)
+             (__read-u8vector__1 _g183586_ _g183587_ _g183588_))
             (else
-             (__read-u8vector__% _g183397_ _g183398_ _g183399_ _g183400_)))))
+             (__read-u8vector__% _g183586_ _g183587_ _g183588_ _g183589_)))))
   (define read-u8vector__%
-    (lambda (_%bytes170467%_ _%port170468%_ _%start170469%_ _%end170470%_)
-      (let ((_%bytes170482%_
-             (let ((_%val170479%_ _%bytes170467%_))
-               (if (u8vector? _%val170479%_)
-                   _%val170479%_
+    (lambda (_%bytes170644%_ _%port170645%_ _%start170646%_ _%end170647%_)
+      (let ((_%bytes170659%_
+             (let ((_%val170656%_ _%bytes170644%_))
+               (if (u8vector? _%val170656%_)
+                   _%val170656%_
                    (begin
                      (let ()
                        (declare (not safe))
-                       (raise-contract-violation-error
-                        '"contract violation"
-                        'context:
-                        '"\"gerbil/runtime/util.ss\"@1047.22-1047.27"
-                        'contract:
+                       (__raise-contract-violation
+                        '"\"gerbil/runtime/util.ss\"@1057.22-1057.27"
                         '(u8vector? val)
-                        'value:
-                        _%val170479%_))
+                        _%val170656%_))
                      '#!void)))))
-        (if (__byte-input-port? _%port170468%_)
-            (let ((_%port170488%_ _%port170468%_))
-              (if (and (fixnum? _%start170469%_)
-                       (##fx>= _%start170469%_ '0)
-                       (##fx< _%start170469%_
-                              (##u8vector-length _%bytes170482%_)))
-                  (let ((_%start170496%_ _%start170469%_))
-                    (if (and (fixnum? _%end170470%_)
-                             (##fx<= _%start170496%_
-                                     _%end170470%_
-                                     (##u8vector-length _%bytes170482%_)))
-                        (let ((_%end170504%_ _%end170470%_))
+        (if (__byte-input-port? _%port170645%_)
+            (let ((_%port170665%_ _%port170645%_))
+              (if (and (fixnum? _%start170646%_)
+                       (##fx>= _%start170646%_ '0)
+                       (##fx< _%start170646%_
+                              (##u8vector-length _%bytes170659%_)))
+                  (let ((_%start170673%_ _%start170646%_))
+                    (if (and (fixnum? _%end170647%_)
+                             (##fx<= _%start170673%_
+                                     _%end170647%_
+                                     (##u8vector-length _%bytes170659%_)))
+                        (let ((_%end170681%_ _%end170647%_))
                           (__read-u8vector__%
-                           _%bytes170482%_
-                           _%port170488%_
-                           _%start170496%_
-                           _%end170504%_))
+                           _%bytes170659%_
+                           _%port170665%_
+                           _%start170673%_
+                           _%end170681%_))
                         (begin
                           (let ()
                             (declare (not safe))
-                            (raise-contract-violation-error
-                             '"contract violation"
-                             'context:
-                             '"\"gerbil/runtime/util.ss\"@1051.22-1051.25"
-                             'contract:
+                            (__raise-contract-violation
+                             '"\"gerbil/runtime/util.ss\"@1061.22-1061.25"
                              '(in-range-inclusive?
                                start
                                (u8vector-length bytes))
-                             'value:
-                             _%end170470%_))
+                             _%end170647%_))
                           '#!void)))
                   (begin
                     (let ()
                       (declare (not safe))
-                      (raise-contract-violation-error
-                       '"contract violation"
-                       'context:
-                       '"\"gerbil/runtime/util.ss\"@1049.22-1049.27"
-                       'contract:
+                      (__raise-contract-violation
+                       '"\"gerbil/runtime/util.ss\"@1059.22-1059.27"
                        '(in-range? 0 (u8vector-length bytes))
-                       'value:
-                       _%start170469%_))
+                       _%start170646%_))
                     '#!void)))
             (begin
               (let ()
                 (declare (not safe))
-                (raise-contract-violation-error
-                 '"contract violation"
-                 'context:
-                 '"\"gerbil/runtime/util.ss\"@1048.22-1048.26"
-                 'contract:
+                (__raise-contract-violation
+                 '"\"gerbil/runtime/util.ss\"@1058.22-1058.26"
                  '__byte-input-port?
-                 'value:
-                 _%port170468%_))
+                 _%port170645%_))
               '#!void)))))
   (define read-u8vector__0
-    (lambda (_%bytes170605%_ _%port170606%_)
-      (let* ((_%start170608%_ '0)
-             (_%end170610%_ (u8vector-length _%bytes170605%_)))
+    (lambda (_%bytes170782%_ _%port170783%_)
+      (let* ((_%start170785%_ '0)
+             (_%end170787%_ (u8vector-length _%bytes170782%_)))
         (read-u8vector__%
-         _%bytes170605%_
-         _%port170606%_
-         _%start170608%_
-         _%end170610%_))))
+         _%bytes170782%_
+         _%port170783%_
+         _%start170785%_
+         _%end170787%_))))
   (define read-u8vector__1
-    (lambda (_%bytes170612%_ _%port170613%_ _%start170614%_)
-      (let ((_%end170616%_ (u8vector-length _%bytes170612%_)))
+    (lambda (_%bytes170789%_ _%port170790%_ _%start170791%_)
+      (let ((_%end170793%_ (u8vector-length _%bytes170789%_)))
         (read-u8vector__%
-         _%bytes170612%_
-         _%port170613%_
-         _%start170614%_
-         _%end170616%_))))
+         _%bytes170789%_
+         _%port170790%_
+         _%start170791%_
+         _%end170793%_))))
   (define read-u8vector
-    (lambda (_g183401_
-             _g183402_
+    (lambda (_g183590_
+             _g183591_
              #!optional
-             (_g183403_ '#!missing-argument)
-             (_g183404_ '#!missing-argument))
-      (cond ((##eq? _g183403_ '#!missing-argument)
-             (read-u8vector__0 _g183401_ _g183402_))
-            ((##eq? _g183404_ '#!missing-argument)
-             (read-u8vector__1 _g183401_ _g183402_ _g183403_))
+             (_g183592_ '#!missing-argument)
+             (_g183593_ '#!missing-argument))
+      (cond ((##eq? _g183592_ '#!missing-argument)
+             (read-u8vector__0 _g183590_ _g183591_))
+            ((##eq? _g183593_ '#!missing-argument)
+             (read-u8vector__1 _g183590_ _g183591_ _g183592_))
             (else
-             (read-u8vector__% _g183401_ _g183402_ _g183403_ _g183404_)))))
+             (read-u8vector__% _g183590_ _g183591_ _g183592_ _g183593_)))))
   (define @contract-write-u8vector-port-1
-    (lambda (_%bytes170458%_ _%port170459%_)
-      (let ((_%bytes170461%_ _%bytes170458%_))
-        (__byte-output-port? _%port170459%_))))
+    (lambda (_%bytes170635%_ _%port170636%_)
+      (let ((_%bytes170638%_ _%bytes170635%_))
+        (__byte-output-port? _%port170636%_))))
   (define @contract-write-u8vector-end-2
-    (lambda (_%bytes170439%_ _%port170440%_ _%start170441%_ _%end170442%_)
-      (let* ((_%bytes170444%_ _%bytes170439%_)
-             (_%port170448%_ _%port170440%_)
-             (_%start170451%_ _%start170441%_))
-        (if (fixnum? _%end170442%_)
-            (##fx<= _%start170451%_
-                    _%end170442%_
-                    (##u8vector-length _%bytes170444%_))
+    (lambda (_%bytes170616%_ _%port170617%_ _%start170618%_ _%end170619%_)
+      (let* ((_%bytes170621%_ _%bytes170616%_)
+             (_%port170625%_ _%port170617%_)
+             (_%start170628%_ _%start170618%_))
+        (if (fixnum? _%end170619%_)
+            (##fx<= _%start170628%_
+                    _%end170619%_
+                    (##u8vector-length _%bytes170621%_))
             '#f))))
   (define __write-u8vector__%
-    (lambda (_%bytes170326%_ _%port170327%_ _%start170328%_ _%end170329%_)
-      (let* ((_%bytes170338%_ _%bytes170326%_)
-             (_%port170343%_ _%port170327%_)
-             (_%start170346%_ _%start170328%_)
-             (_%end170349%_ _%end170329%_))
+    (lambda (_%bytes170503%_ _%port170504%_ _%start170505%_ _%end170506%_)
+      (let* ((_%bytes170515%_ _%bytes170503%_)
+             (_%port170520%_ _%port170504%_)
+             (_%start170523%_ _%start170505%_)
+             (_%end170526%_ _%end170506%_))
         (##write-subu8vector
-         _%bytes170338%_
-         _%start170346%_
-         _%end170349%_
-         _%port170343%_))))
+         _%bytes170515%_
+         _%start170523%_
+         _%end170526%_
+         _%port170520%_))))
   (define __write-u8vector__0
-    (lambda (_%bytes170421%_ _%port170422%_)
-      (let* ((_%start170424%_ '0)
-             (_%end170426%_ (u8vector-length _%bytes170421%_)))
+    (lambda (_%bytes170598%_ _%port170599%_)
+      (let* ((_%start170601%_ '0)
+             (_%end170603%_ (u8vector-length _%bytes170598%_)))
         (__write-u8vector__%
-         _%bytes170421%_
-         _%port170422%_
-         _%start170424%_
-         _%end170426%_))))
+         _%bytes170598%_
+         _%port170599%_
+         _%start170601%_
+         _%end170603%_))))
   (define __write-u8vector__1
-    (lambda (_%bytes170428%_ _%port170429%_ _%start170430%_)
-      (let ((_%end170432%_ (u8vector-length _%bytes170428%_)))
+    (lambda (_%bytes170605%_ _%port170606%_ _%start170607%_)
+      (let ((_%end170609%_ (u8vector-length _%bytes170605%_)))
         (__write-u8vector__%
-         _%bytes170428%_
-         _%port170429%_
-         _%start170430%_
-         _%end170432%_))))
+         _%bytes170605%_
+         _%port170606%_
+         _%start170607%_
+         _%end170609%_))))
   (define __write-u8vector
-    (lambda (_g183405_
-             _g183406_
+    (lambda (_g183594_
+             _g183595_
              #!optional
-             (_g183407_ '#!missing-argument)
-             (_g183408_ '#!missing-argument))
-      (cond ((##eq? _g183407_ '#!missing-argument)
-             (__write-u8vector__0 _g183405_ _g183406_))
-            ((##eq? _g183408_ '#!missing-argument)
-             (__write-u8vector__1 _g183405_ _g183406_ _g183407_))
+             (_g183596_ '#!missing-argument)
+             (_g183597_ '#!missing-argument))
+      (cond ((##eq? _g183596_ '#!missing-argument)
+             (__write-u8vector__0 _g183594_ _g183595_))
+            ((##eq? _g183597_ '#!missing-argument)
+             (__write-u8vector__1 _g183594_ _g183595_ _g183596_))
             (else
-             (__write-u8vector__% _g183405_ _g183406_ _g183407_ _g183408_)))))
+             (__write-u8vector__% _g183594_ _g183595_ _g183596_ _g183597_)))))
   (define write-u8vector__%
-    (lambda (_%bytes170203%_ _%port170204%_ _%start170205%_ _%end170206%_)
-      (let ((_%bytes170218%_
-             (let ((_%val170215%_ _%bytes170203%_))
-               (if (u8vector? _%val170215%_)
-                   _%val170215%_
+    (lambda (_%bytes170380%_ _%port170381%_ _%start170382%_ _%end170383%_)
+      (let ((_%bytes170395%_
+             (let ((_%val170392%_ _%bytes170380%_))
+               (if (u8vector? _%val170392%_)
+                   _%val170392%_
                    (begin
                      (let ()
                        (declare (not safe))
-                       (raise-contract-violation-error
-                        '"contract violation"
-                        'context:
-                        '"\"gerbil/runtime/util.ss\"@1056.23-1056.28"
-                        'contract:
+                       (__raise-contract-violation
+                        '"\"gerbil/runtime/util.ss\"@1066.23-1066.28"
                         '(u8vector? val)
-                        'value:
-                        _%val170215%_))
+                        _%val170392%_))
                      '#!void)))))
-        (if (__byte-output-port? _%port170204%_)
-            (let* ((_%port170224%_ _%port170204%_)
-                   (_%start170228%_ _%start170205%_))
-              (if (and (fixnum? _%end170206%_)
-                       (##fx<= _%start170228%_
-                               _%end170206%_
-                               (##u8vector-length _%bytes170218%_)))
-                  (let ((_%end170235%_ _%end170206%_))
+        (if (__byte-output-port? _%port170381%_)
+            (let* ((_%port170401%_ _%port170381%_)
+                   (_%start170405%_ _%start170382%_))
+              (if (and (fixnum? _%end170383%_)
+                       (##fx<= _%start170405%_
+                               _%end170383%_
+                               (##u8vector-length _%bytes170395%_)))
+                  (let ((_%end170412%_ _%end170383%_))
                     (__write-u8vector__%
-                     _%bytes170218%_
-                     _%port170224%_
-                     _%start170228%_
-                     _%end170235%_))
+                     _%bytes170395%_
+                     _%port170401%_
+                     _%start170405%_
+                     _%end170412%_))
                   (begin
                     (let ()
                       (declare (not safe))
-                      (raise-contract-violation-error
-                       '"contract violation"
-                       'context:
-                       '"\"gerbil/runtime/util.ss\"@1059.23-1059.26"
-                       'contract:
+                      (__raise-contract-violation
+                       '"\"gerbil/runtime/util.ss\"@1069.23-1069.26"
                        '(in-range-inclusive? start (u8vector-length bytes))
-                       'value:
-                       _%end170206%_))
+                       _%end170383%_))
                     '#!void)))
             (begin
               (let ()
                 (declare (not safe))
-                (raise-contract-violation-error
-                 '"contract violation"
-                 'context:
-                 '"\"gerbil/runtime/util.ss\"@1057.23-1057.27"
-                 'contract:
+                (__raise-contract-violation
+                 '"\"gerbil/runtime/util.ss\"@1067.23-1067.27"
                  '__byte-output-port?
-                 'value:
-                 _%port170204%_))
+                 _%port170381%_))
               '#!void)))))
   (define write-u8vector__0
-    (lambda (_%bytes170307%_ _%port170308%_)
-      (let* ((_%start170310%_ '0)
-             (_%end170312%_ (u8vector-length _%bytes170307%_)))
+    (lambda (_%bytes170484%_ _%port170485%_)
+      (let* ((_%start170487%_ '0)
+             (_%end170489%_ (u8vector-length _%bytes170484%_)))
         (write-u8vector__%
-         _%bytes170307%_
-         _%port170308%_
-         _%start170310%_
-         _%end170312%_))))
+         _%bytes170484%_
+         _%port170485%_
+         _%start170487%_
+         _%end170489%_))))
   (define write-u8vector__1
-    (lambda (_%bytes170314%_ _%port170315%_ _%start170316%_)
-      (let ((_%end170318%_ (u8vector-length _%bytes170314%_)))
+    (lambda (_%bytes170491%_ _%port170492%_ _%start170493%_)
+      (let ((_%end170495%_ (u8vector-length _%bytes170491%_)))
         (write-u8vector__%
-         _%bytes170314%_
-         _%port170315%_
-         _%start170316%_
-         _%end170318%_))))
+         _%bytes170491%_
+         _%port170492%_
+         _%start170493%_
+         _%end170495%_))))
   (define write-u8vector
-    (lambda (_g183409_
-             _g183410_
+    (lambda (_g183598_
+             _g183599_
              #!optional
-             (_g183411_ '#!missing-argument)
-             (_g183412_ '#!missing-argument))
-      (cond ((##eq? _g183411_ '#!missing-argument)
-             (write-u8vector__0 _g183409_ _g183410_))
-            ((##eq? _g183412_ '#!missing-argument)
-             (write-u8vector__1 _g183409_ _g183410_ _g183411_))
+             (_g183600_ '#!missing-argument)
+             (_g183601_ '#!missing-argument))
+      (cond ((##eq? _g183600_ '#!missing-argument)
+             (write-u8vector__0 _g183598_ _g183599_))
+            ((##eq? _g183601_ '#!missing-argument)
+             (write-u8vector__1 _g183598_ _g183599_ _g183600_))
             (else
-             (write-u8vector__% _g183409_ _g183410_ _g183411_ _g183412_)))))
+             (write-u8vector__% _g183598_ _g183599_ _g183600_ _g183601_)))))
   (define DBG-printer (make-parameter write))
   (define DBG-helper
-    (lambda (_%tag170171%_
-             _%dbg-exprs170172%_
-             _%dbg-thunks170173%_
-             _%expr170174%_
-             _%thunk170175%_)
-      (letrec ((_%o170177%_ (current-output-port))
-               (_%e170178%_ (current-error-port))
-               (_%p170179%_ (let () (declare (not safe)) (DBG-printer)))
-               (_%f170180%_
+    (lambda (_%tag170348%_
+             _%dbg-exprs170349%_
+             _%dbg-thunks170350%_
+             _%expr170351%_
+             _%thunk170352%_)
+      (letrec ((_%o170354%_ (current-output-port))
+               (_%e170355%_ (current-error-port))
+               (_%p170356%_ (let () (declare (not safe)) (DBG-printer)))
+               (_%f170357%_
                 (lambda ()
-                  (force-output _%o170177%_)
-                  (force-output _%e170178%_)))
-               (_%d170181%_
-                (lambda (_%x170188%_) (display _%x170188%_ _%e170178%_)))
-               (_%w170182%_
-                (lambda (_%x170190%_) (_%p170179%_ _%x170190%_ _%e170178%_)))
-               (_%n170183%_ (lambda () (newline _%e170178%_)))
-               (_%v170184%_
-                (lambda (_%l170193%_)
+                  (force-output _%o170354%_)
+                  (force-output _%e170355%_)))
+               (_%d170358%_
+                (lambda (_%x170365%_) (display _%x170365%_ _%e170355%_)))
+               (_%w170359%_
+                (lambda (_%x170367%_) (_%p170356%_ _%x170367%_ _%e170355%_)))
+               (_%n170360%_ (lambda () (newline _%e170355%_)))
+               (_%v170361%_
+                (lambda (_%l170370%_)
                   (for-each
-                   (lambda (_%x170195%_)
-                     (let () (declare (not safe)) (_%d170181%_ '" "))
-                     (let () (declare (not safe)) (_%w170182%_ _%x170195%_)))
-                   _%l170193%_)
-                  (let () (declare (not safe)) (_%n170183%_))))
-               (_%x170185%_
-                (lambda (_%expr170197%_ _%thunk170198%_)
+                   (lambda (_%x170372%_)
+                     (let () (declare (not safe)) (_%d170358%_ '" "))
+                     (let () (declare (not safe)) (_%w170359%_ _%x170372%_)))
+                   _%l170370%_)
+                  (let () (declare (not safe)) (_%n170360%_))))
+               (_%x170362%_
+                (lambda (_%expr170374%_ _%thunk170375%_)
                   (call-with-values
-                   _%thunk170198%_
-                   (lambda _%x170200%_
-                     (let () (declare (not safe)) (_%f170180%_))
-                     (let () (declare (not safe)) (_%d170181%_ '"  "))
-                     (let () (declare (not safe)) (_%w170182%_ _%expr170197%_))
-                     (let () (declare (not safe)) (_%d170181%_ '" =>"))
-                     (let () (declare (not safe)) (_%v170184%_ _%x170200%_))
-                     (let () (declare (not safe)) (_%f170180%_))
-                     (let ((_g183252_ values) (_g183253_ _%x170200%_))
-                       (if (list? _g183253_)
-                           (##apply _g183252_ _g183253_)
-                           (apply _g183252_ _g183253_))))))))
-        (if _%tag170171%_
+                   _%thunk170375%_
+                   (lambda _%x170377%_
+                     (let () (declare (not safe)) (_%f170357%_))
+                     (let () (declare (not safe)) (_%d170358%_ '"  "))
+                     (let () (declare (not safe)) (_%w170359%_ _%expr170374%_))
+                     (let () (declare (not safe)) (_%d170358%_ '" =>"))
+                     (let () (declare (not safe)) (_%v170361%_ _%x170377%_))
+                     (let () (declare (not safe)) (_%f170357%_))
+                     (let ((_g183441_ values) (_g183442_ _%x170377%_))
+                       (if (list? _g183442_)
+                           (##apply _g183441_ _g183442_)
+                           (apply _g183441_ _g183442_))))))))
+        (if _%tag170348%_
             (begin
-              (if (eq? _%tag170171%_ '#!void)
+              (if (eq? _%tag170348%_ '#!void)
                   '#!void
                   (begin
-                    (let () (declare (not safe)) (_%f170180%_))
-                    (let () (declare (not safe)) (_%d170181%_ _%tag170171%_))
-                    (let () (declare (not safe)) (_%n170183%_))))
-              (for-each _%x170185%_ _%dbg-exprs170172%_ _%dbg-thunks170173%_)
-              (if _%thunk170175%_
+                    (let () (declare (not safe)) (_%f170357%_))
+                    (let () (declare (not safe)) (_%d170358%_ _%tag170348%_))
+                    (let () (declare (not safe)) (_%n170360%_))))
+              (for-each _%x170362%_ _%dbg-exprs170349%_ _%dbg-thunks170350%_)
+              (if _%thunk170352%_
                   (let ()
                     (declare (not safe))
-                    (_%x170185%_ _%expr170174%_ _%thunk170175%_))
+                    (_%x170362%_ _%expr170351%_ _%thunk170352%_))
                   '#!void))
-            (if _%thunk170175%_ (_%thunk170175%_) '#!void))))))
+            (if _%thunk170352%_ (_%thunk170352%_) '#!void))))))

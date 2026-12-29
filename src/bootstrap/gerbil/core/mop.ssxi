@@ -1,5 +1,6 @@
 (gerbil-ssxi 1 gerbil/core/mop)
 (declare-type |gerbil/core/mop~MOP-1[1]#module-type-id| (@lambda 1 #f signature: (return: t::t effect: #f arguments: #f unchecked: #f origin: gerbil/core/mop~MOP-1)))
+(declare-type |gerbil/core/mop~MOP-1[1]#module-type-name| (@lambda 2 #f signature: (return: t::t effect: #f arguments: #f unchecked: #f origin: gerbil/core/mop~MOP-1)))
 (declare-type |gerbil/core/mop~MOP-1[1]#make-class-type-id| (@lambda 1 #f signature: (return: t::t effect: #f arguments: #f unchecked: #f origin: gerbil/core/mop~MOP-1)))
 (declare-type |gerbil/core/mop~MOP-1[1]#generate-typedef| (@lambda 2 #f signature: (return: t::t effect: #f arguments: #f unchecked: #f origin: gerbil/core/mop~MOP-1)))
 (declare-class gerbil/core/mop~MOP-2#runtime-type-info::t (@class gerbil/core#runtime-type-info::t () (object::t t::t) (id name type-descriptor type-identifier) (id name type-descriptor type-identifier) #f #f #f #f #f #f))

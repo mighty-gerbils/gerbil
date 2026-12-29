@@ -80,6 +80,9 @@ namespace: gxc
           current-compile-identifiers
           gxc#current-compile-identifiers)
          (%#define-runtime
+          current-compile-mutable-globals
+          gxc#current-compile-mutable-globals)
+         (%#define-runtime
           current-compile-boolean-context
           gxc#current-compile-boolean-context)
          (%#define-runtime
@@ -532,6 +535,9 @@ namespace: gxc
          (%#define-runtime
           generate-runtime-binding-id
           gxc#generate-runtime-binding-id)
+         (%#define-runtime
+          hidden-module-binding-id
+          gxc#hidden-module-binding-id)
          (%#define-runtime
           generate-runtime-binding-id*
           gxc#generate-runtime-binding-id*)

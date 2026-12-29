@@ -12,3 +12,4 @@
 (declare-type __modstate-mx (@type mutex::t))
 (declare-type __modstate-cv (@type condvar::t))
 (declare-type __eval-import (@lambda 1 #f signature: (return: t::t effect: #f arguments: #f unchecked: #f origin: gerbil/expander/init)) 1)
+(declare-inference-rule __eval-import (procedure-effect __eval-import write-vector))

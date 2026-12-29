@@ -319,6 +319,9 @@ namespace: #f
                    type:
                    (%#ref gerbil/runtime/error~0~types#__raise-contract-violation-error)))
          (%#define-runtime
+          __raise-contract-violation-impl
+          __raise-contract-violation-impl)
+         (%#define-runtime
           contract-violation-error?
           contract-violation-error?
           inferred-type:
@@ -368,7 +371,7 @@ namespace: #f
           (%#call (%#ref gerbil/core/contract~TypeInfo#restore-quantified-type)
                   (%#call (%#ref list)
                           (%#let-values
-                           (((_g205583_)
+                           (((_g205781_)
                              (%#call (%#ref ##structure)
                                      (%#ref gx#syntax-quote::t)
                                      (%#quote H)
@@ -376,9 +379,9 @@ namespace: #f
                                      (%#call (%#ref gx#current-expander-context))
                                      (%#quote ())
                                      (%#quote #f))))
-                           (%#ref _g205583_))
+                           (%#ref _g205781_))
                           (%#let-values
-                           (((_g205584_)
+                           (((_g205782_)
                              (%#call (%#ref ##structure)
                                      (%#ref gx#syntax-quote::t)
                                      (%#quote R)
@@ -386,7 +389,7 @@ namespace: #f
                                      (%#call (%#ref gx#current-expander-context))
                                      (%#quote ())
                                      (%#quote #f))))
-                           (%#ref _g205584_)))
+                           (%#ref _g205782_)))
                   (%#call (%#ref gerbil/core/contract~TypeInfo#restore-signature)
                           (%#quote ((((handler required #f (: (Fn (:t) H)))
                                       (thunk required #f (: (Fn () R))))

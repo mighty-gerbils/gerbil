@@ -1,6 +1,6 @@
 (declare (block) (standard-bindings) (extended-bindings))
 (begin
-  (define |[1]#_g231651_|
+  (define |[1]#_g231879_|
     (##structure
      gx#syntax-quote::t
      'List
@@ -8,7 +8,7 @@
      (gx#import-module '(:gerbil/core/contract TypeReference))
      '()
      #f))
-  (define |[1]#_g231652_|
+  (define |[1]#_g231880_|
     (##structure
      gx#syntax-quote::t
      ':t
@@ -16,7 +16,7 @@
      (gx#import-module '(:gerbil/core/mop MOP-system-classes))
      '()
      #f))
-  (define |[1]#_g231653_|
+  (define |[1]#_g231881_|
     (##structure
      gx#syntax-quote::t
      ':string
@@ -28,9 +28,9 @@
     (define gerbil/runtime/loader~0~types#__load-path
       (gerbil/core/contract~TypeInfo#make-type-application-info
        '|gerbil/core/contract~TypeReference[:0:]#List|
-       (gerbil/core/mop~MOP-2#declaration-type-value |[1]#_g231651_|)
-       (gerbil/core/mop~MOP-2#declaration-type-value |[1]#_g231652_|)
-       (list (gerbil/core/mop~MOP-2#declaration-type-value |[1]#_g231653_|))))
+       (gerbil/core/mop~MOP-2#declaration-type-value |[1]#_g231879_|)
+       (gerbil/core/mop~MOP-2#declaration-type-value |[1]#_g231880_|)
+       (list (gerbil/core/mop~MOP-2#declaration-type-value |[1]#_g231881_|))))
     (define gerbil/runtime/loader~0~types#load-path
       (gerbil/core/contract~TypeInfo#restore-signature
        '((() (List :string)))

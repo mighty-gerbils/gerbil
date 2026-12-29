@@ -36,6 +36,7 @@ namespace: gerbil/core/expander
                     (syntax->list gx#syntax->list)
                     (genident gx#genident)
                     (gentemps gx#gentemps)
+                    (generated-name? gx#generated-name?)
                     (stx-identifier gx#stx-identifier)
                     (stx-boolean? gx#stx-boolean?)
                     (stx-keyword? gx#stx-keyword?)

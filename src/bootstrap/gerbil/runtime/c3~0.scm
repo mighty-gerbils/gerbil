@@ -1,240 +1,236 @@
 (declare (block) (standard-bindings) (extended-bindings))
 (begin
   (define c4-linearize__%
-    (lambda (_%@@keywords191269%_
-             _%$%get-precedence-list191263191270%_
-             _%$%struct?191264191271%_
-             _%$%eq191265191272%_
-             _%$%get-name191266191273%_
-             _%rhead191274%_
-             _%supers191275%_)
-      (let* ((_%get-precedence-list191277%_
-              (if (eq? _%$%get-precedence-list191263191270%_ absent-value)
+    (lambda (_%@@keywords191459%_
+             _%$%get-precedence-list191453191460%_
+             _%$%struct?191454191461%_
+             _%$%eq191455191462%_
+             _%$%get-name191456191463%_
+             _%rhead191464%_
+             _%supers191465%_)
+      (let* ((_%get-precedence-list191467%_
+              (if (eq? _%$%get-precedence-list191453191460%_ absent-value)
                   (error '"Missing required keyword argument"
                          'get-precedence-list:)
-                  _%$%get-precedence-list191263191270%_))
-             (_%struct?191281%_
-              (if (eq? _%$%struct?191264191271%_ absent-value)
-                  (lambda (_%_191279%_) '#f)
-                  _%$%struct?191264191271%_))
-             (_%eq191283%_
-              (if (eq? _%$%eq191265191272%_ absent-value)
+                  _%$%get-precedence-list191453191460%_))
+             (_%struct?191471%_
+              (if (eq? _%$%struct?191454191461%_ absent-value)
+                  (lambda (_%_191469%_) '#f)
+                  _%$%struct?191454191461%_))
+             (_%eq191473%_
+              (if (eq? _%$%eq191455191462%_ absent-value)
                   eq?
-                  _%$%eq191265191272%_))
-             (_%get-name191285%_
-              (if (eq? _%$%get-name191266191273%_ absent-value)
+                  _%$%eq191455191462%_))
+             (_%get-name191475%_
+              (if (eq? _%$%get-name191456191463%_ absent-value)
                   identity
-                  _%$%get-name191266191273%_)))
+                  _%$%get-name191456191463%_)))
         (c4-linearize*__%
          '#f
-         _%get-precedence-list191277%_
-         _%struct?191281%_
+         _%get-precedence-list191467%_
+         _%struct?191471%_
          absent-value
-         _%eq191283%_
-         _%get-name191285%_
-         (reverse _%rhead191274%_)
-         (list _%supers191275%_)))))
+         _%eq191473%_
+         _%get-name191475%_
+         (reverse _%rhead191464%_)
+         (list _%supers191465%_)))))
   (define c4-linearize__@
-    (letrec ((_g191404_
-              (lambda (_g191405_
+    (letrec ((_g191594_
+              (lambda (_g191595_
                        #!optional
-                       (_g191407_ '#!missing-argument)
+                       (_g191597_ '#!missing-argument)
                        #!rest
-                       _g191406_)
-                (if (##vector? _g191405_)
-                    (let _g191408_ ((_g191410_ _g191407_) (_g191411_ #f))
-                      (cond ((##not (##pair? _g191410_))
+                       _g191596_)
+                (if (##vector? _g191595_)
+                    (let _g191598_ ((_g191600_ _g191597_) (_g191601_ #f))
+                      (cond ((##not (##pair? _g191600_))
                              (##apply c4-linearize__%
                                       #f
                                       absent-value
                                       absent-value
                                       absent-value
                                       absent-value
-                                      _g191407_))
-                            ((##keyword? (##car _g191410_))
-                             (let _g191409_ ((_g191410_ _g191410_)
-                                             (_g191400_ absent-value)
-                                             (_g191401_ absent-value)
-                                             (_g191402_ absent-value)
-                                             (_g191403_ absent-value))
-                               (if (##pair? _g191410_)
-                                   (let ((_g191412_ (##car _g191410_))
-                                         (_g191413_ (##cdr _g191410_)))
-                                     (cond ((##not (##pair? _g191413_))
+                                      _g191597_))
+                            ((##keyword? (##car _g191600_))
+                             (let _g191599_ ((_g191600_ _g191600_)
+                                             (_g191590_ absent-value)
+                                             (_g191591_ absent-value)
+                                             (_g191592_ absent-value)
+                                             (_g191593_ absent-value))
+                               (if (##pair? _g191600_)
+                                   (let ((_g191602_ (##car _g191600_))
+                                         (_g191603_ (##cdr _g191600_)))
+                                     (cond ((##not (##pair? _g191603_))
                                             (##apply keyword-dispatch
-                                                     _g191405_
-                                                     _g191404_
-                                                     _g191407_))
-                                           ((and (##eq? _g191412_
+                                                     _g191595_
+                                                     _g191594_
+                                                     _g191597_))
+                                           ((and (##eq? _g191602_
                                                         'get-precedence-list:)
-                                                 (##eq? _g191400_
+                                                 (##eq? _g191590_
                                                         absent-value))
-                                            (_g191409_
-                                             (##cdr _g191413_)
-                                             (##car _g191413_)
-                                             _g191401_
-                                             _g191402_
-                                             _g191403_))
-                                           ((and (##eq? _g191412_ 'struct:)
-                                                 (##eq? _g191401_
+                                            (_g191599_
+                                             (##cdr _g191603_)
+                                             (##car _g191603_)
+                                             _g191591_
+                                             _g191592_
+                                             _g191593_))
+                                           ((and (##eq? _g191602_ 'struct:)
+                                                 (##eq? _g191591_
                                                         absent-value))
-                                            (_g191409_
-                                             (##cdr _g191413_)
-                                             _g191400_
-                                             (##car _g191413_)
-                                             _g191402_
-                                             _g191403_))
-                                           ((and (##eq? _g191412_ 'eq:)
-                                                 (##eq? _g191402_
+                                            (_g191599_
+                                             (##cdr _g191603_)
+                                             _g191590_
+                                             (##car _g191603_)
+                                             _g191592_
+                                             _g191593_))
+                                           ((and (##eq? _g191602_ 'eq:)
+                                                 (##eq? _g191592_
                                                         absent-value))
-                                            (_g191409_
-                                             (##cdr _g191413_)
-                                             _g191400_
-                                             _g191401_
-                                             (##car _g191413_)
-                                             _g191403_))
-                                           ((and (##eq? _g191412_ 'get-name:)
-                                                 (##eq? _g191403_
+                                            (_g191599_
+                                             (##cdr _g191603_)
+                                             _g191590_
+                                             _g191591_
+                                             (##car _g191603_)
+                                             _g191593_))
+                                           ((and (##eq? _g191602_ 'get-name:)
+                                                 (##eq? _g191593_
                                                         absent-value))
-                                            (_g191409_
-                                             (##cdr _g191413_)
-                                             _g191400_
-                                             _g191401_
-                                             _g191402_
-                                             (##car _g191413_)))
+                                            (_g191599_
+                                             (##cdr _g191603_)
+                                             _g191590_
+                                             _g191591_
+                                             _g191592_
+                                             (##car _g191603_)))
                                            (else
                                             (##apply keyword-dispatch
-                                                     _g191405_
-                                                     _g191404_
-                                                     _g191407_))))
-                                   (if _g191411_
+                                                     _g191595_
+                                                     _g191594_
+                                                     _g191597_))))
+                                   (if _g191601_
                                        (begin
-                                         (##set-cdr! _g191411_ '())
+                                         (##set-cdr! _g191601_ '())
                                          (##apply c4-linearize__%
                                                   #f
-                                                  _g191400_
-                                                  _g191401_
-                                                  _g191402_
-                                                  _g191403_
-                                                  _g191407_))
+                                                  _g191590_
+                                                  _g191591_
+                                                  _g191592_
+                                                  _g191593_
+                                                  _g191597_))
                                        (c4-linearize__%
                                         #f
-                                        _g191400_
-                                        _g191401_
-                                        _g191402_
-                                        _g191403_)))))
-                            ((or (##eq? (##car _g191410_) '#!key)
-                                 (##eq? (##car _g191410_) '#!rest))
+                                        _g191590_
+                                        _g191591_
+                                        _g191592_
+                                        _g191593_)))))
+                            ((or (##eq? (##car _g191600_) '#!key)
+                                 (##eq? (##car _g191600_) '#!rest))
                              (##apply keyword-dispatch
-                                      _g191405_
-                                      _g191404_
-                                      _g191407_))
-                            (else (_g191408_ (##cdr _g191410_) _g191410_))))
+                                      _g191595_
+                                      _g191594_
+                                      _g191597_))
+                            (else (_g191598_ (##cdr _g191600_) _g191600_))))
                     (##apply c4-linearize__%
-                             _g191405_
+                             _g191595_
                              (symbolic-table-ref
-                              _g191405_
+                              _g191595_
                               'get-precedence-list:
                               absent-value)
                              (symbolic-table-ref
-                              _g191405_
+                              _g191595_
                               'struct:
                               absent-value)
-                             (symbolic-table-ref _g191405_ 'eq: absent-value)
+                             (symbolic-table-ref _g191595_ 'eq: absent-value)
                              (symbolic-table-ref
-                              _g191405_
+                              _g191595_
                               'get-name:
                               absent-value)
-                             (if (##eq? _g191407_ '#!missing-argument)
-                                 _g191406_
-                                 (##cons _g191407_ _g191406_)))))))
-      _g191404_))
+                             (if (##eq? _g191597_ '#!missing-argument)
+                                 _g191596_
+                                 (##cons _g191597_ _g191596_)))))))
+      _g191594_))
   (define c4-linearize
-    (lambda _%$%args191267191298%_
+    (lambda _%$%args191457191488%_
       (c4-linearize__@
        '#(#f get-name: struct: get-precedence-list: #f eq:)
-       _%$%args191267191298%_)))
+       _%$%args191457191488%_)))
   (define c4-linearize*__%
-    (lambda (_%@@keywords190488%_
-             _%$%get-precedence-list190481190489%_
-             _%$%suffix?190482190490%_
-             _%$%super-suffix190483190491%_
-             _%$%eq190484190492%_
-             _%$%get-name190485190493%_
-             _%head190494%_
-             _%parents190495%_)
-      (let* ((_%get-precedence-list190497%_
-              (if (eq? _%$%get-precedence-list190481190489%_ absent-value)
+    (lambda (_%@@keywords190678%_
+             _%$%get-precedence-list190671190679%_
+             _%$%suffix?190672190680%_
+             _%$%super-suffix190673190681%_
+             _%$%eq190674190682%_
+             _%$%get-name190675190683%_
+             _%head190684%_
+             _%parents190685%_)
+      (let* ((_%get-precedence-list190687%_
+              (if (eq? _%$%get-precedence-list190671190679%_ absent-value)
                   (error '"Missing required keyword argument"
                          'get-precedence-list:)
-                  _%$%get-precedence-list190481190489%_))
-             (_%suffix?190499%_
-              (if (eq? _%$%suffix?190482190490%_ absent-value)
+                  _%$%get-precedence-list190671190679%_))
+             (_%suffix?190689%_
+              (if (eq? _%$%suffix?190672190680%_ absent-value)
                   (error '"Missing required keyword argument" 'suffix:)
-                  _%$%suffix?190482190490%_))
-             (_%super-suffix190519%_
-              (if (eq? _%$%super-suffix190483190491%_ absent-value)
-                  (lambda (_%x190501%_)
-                    (let* ((_%pred190510%_ _%suffix?190499%_)
-                           (_%lst190513%_
-                            (cdr (_%get-precedence-list190497%_ _%x190501%_))))
-                      (if (procedure? _%pred190510%_)
+                  _%$%suffix?190672190680%_))
+             (_%super-suffix190709%_
+              (if (eq? _%$%super-suffix190673190681%_ absent-value)
+                  (lambda (_%x190691%_)
+                    (let* ((_%pred190700%_ _%suffix?190689%_)
+                           (_%lst190703%_
+                            (cdr (_%get-precedence-list190687%_ _%x190691%_))))
+                      (if (procedure? _%pred190700%_)
                           (let ()
-                            (##fast-call __find _%pred190510%_ _%lst190513%_))
+                            (##fast-call __find _%pred190700%_ _%lst190703%_))
                           (begin
                             (let ()
                               (declare (not safe))
-                              (raise-contract-violation-error
-                               '"contract violation"
-                               'context:
+                              (__raise-contract-violation
                                'gerbil/runtime/c3
-                               'contract:
                                'procedure?
-                               'value:
-                               _%pred190510%_))
+                               _%pred190700%_))
                             '#!void))))
-                  _%$%super-suffix190483190491%_))
-             (_%eq190521%_
-              (if (eq? _%$%eq190484190492%_ absent-value)
+                  _%$%super-suffix190673190681%_))
+             (_%eq190711%_
+              (if (eq? _%$%eq190674190682%_ absent-value)
                   eq?
-                  _%$%eq190484190492%_))
-             (_%get-name190523%_
-              (if (eq? _%$%get-name190485190493%_ absent-value)
+                  _%$%eq190674190682%_))
+             (_%get-name190713%_
+              (if (eq? _%$%get-name190675190683%_ absent-value)
                   identity
-                  _%$%get-name190485190493%_)))
-        (set! _%parents190495%_
-              (let () (##fast-call remove-nulls! _%parents190495%_)))
-        (if (null? _%parents190495%_)
-            (values _%head190494%_ '#f)
-            (if (and (null? (cdr _%parents190495%_))
-                     (null? (cdar _%parents190495%_)))
-                (let* ((_%parent190528%_ (caar _%parents190495%_))
-                       (_%pl190530%_
-                        (_%get-precedence-list190497%_ _%parent190528%_)))
-                  (values (append _%head190494%_ _%pl190530%_)
-                          (if (_%suffix?190499%_ _%parent190528%_)
-                              _%parent190528%_
-                              (_%super-suffix190519%_ _%parent190528%_))))
-                (let ((_%rcandidates190534%_ '())
-                      (_%suffix190535%_ '#f)
-                      (_%suffix-tail190542%_ '()))
-                  (letrec* ((_g191414_
-                             (let ((_g191415_
-                                    (if (eq? _%eq190521%_ eq?)
+                  _%$%get-name190675190683%_)))
+        (set! _%parents190685%_
+              (let () (##fast-call remove-nulls! _%parents190685%_)))
+        (if (null? _%parents190685%_)
+            (values _%head190684%_ '#f)
+            (if (and (null? (cdr _%parents190685%_))
+                     (null? (cdar _%parents190685%_)))
+                (let* ((_%parent190718%_ (caar _%parents190685%_))
+                       (_%pl190720%_
+                        (_%get-precedence-list190687%_ _%parent190718%_)))
+                  (values (append _%head190684%_ _%pl190720%_)
+                          (if (_%suffix?190689%_ _%parent190718%_)
+                              _%parent190718%_
+                              (_%super-suffix190709%_ _%parent190718%_))))
+                (let ((_%rcandidates190724%_ '())
+                      (_%suffix190725%_ '#f)
+                      (_%suffix-tail190732%_ '()))
+                  (letrec* ((_g191604_
+                             (let ((_g191605_
+                                    (if (eq? _%eq190711%_ eq?)
                                         (values (lambda ()
                                                   (make-table 'test: eq?))
                                                 table-ref
                                                 table-set!
                                                 table-set!
                                                 table->list)
-                                        (if (eq? _%eq190521%_ eqv?)
+                                        (if (eq? _%eq190711%_ eqv?)
                                             (values (lambda ()
                                                       (make-table 'test: eqv?))
                                                     table-ref
                                                     table-set!
                                                     table-set!
                                                     table->list)
-                                            (if (eq? _%eq190521%_ equal?)
+                                            (if (eq? _%eq190711%_ equal?)
                                                 (values (lambda ()
                                                           (make-table
                                                            'test:
@@ -244,779 +240,767 @@
                                                         table-set!
                                                         table->list)
                                                 (values (lambda ()
-                                                          (letrec* ((_%this191178%_
+                                                          (letrec* ((_%this191368%_
 ;;<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<
                              (cons '#f '())))
-                    (##set-car! _%this191178%_ _%this191178%_)
-                    _%this191178%_))
-                (lambda (_%tab191183%_ _%key191184%_ _%default191185%_)
-                  (let ((_%$e191187%_
-                         (assoc _%key191184%_
-                                (cdr _%tab191183%_)
-                                _%eq190521%_)))
-                    (if _%$e191187%_ (##cdr _%$e191187%_) _%default191185%_)))
-                (lambda (_%tab191191%_ _%key191192%_ _%value191193%_)
-                  (let ((_%$e191195%_
-                         (assoc _%key191192%_
-                                (cdr _%tab191191%_)
-                                _%eq190521%_)))
-                    (if _%$e191195%_
-                        (let ((_%entry191198%_ _%$e191195%_))
-                          (##set-cdr! _%entry191198%_ _%value191193%_))
-                        (let ((_%tail191201%_
-                               (cons (cons _%key191192%_ _%value191193%_)
+                    (##set-car! _%this191368%_ _%this191368%_)
+                    _%this191368%_))
+                (lambda (_%tab191373%_ _%key191374%_ _%default191375%_)
+                  (let ((_%$e191377%_
+                         (assoc _%key191374%_
+                                (cdr _%tab191373%_)
+                                _%eq190711%_)))
+                    (if _%$e191377%_ (##cdr _%$e191377%_) _%default191375%_)))
+                (lambda (_%tab191381%_ _%key191382%_ _%value191383%_)
+                  (let ((_%$e191385%_
+                         (assoc _%key191382%_
+                                (cdr _%tab191381%_)
+                                _%eq190711%_)))
+                    (if _%$e191385%_
+                        (let ((_%entry191388%_ _%$e191385%_))
+                          (##set-cdr! _%entry191388%_ _%value191383%_))
+                        (let ((_%tail191391%_
+                               (cons (cons _%key191382%_ _%value191383%_)
                                      '())))
-                          (set-cdr! (car _%tab191191%_) _%tail191201%_)
-                          (set-car! _%tab191191%_ _%tail191201%_)))))
-                (lambda (_%tab191203%_ _%key191204%_)
-                  (let _%lp191206%_ ((_%prev191208%_ _%tab191203%_)
-                                     (_%rest191209%_ (cdr _%tab191203%_)))
-                    (let* ((_%$%rest191210191219%_ _%rest191209%_)
-                           (_%$%E191213191223%_
+                          (set-cdr! (car _%tab191381%_) _%tail191391%_)
+                          (set-car! _%tab191381%_ _%tail191391%_)))))
+                (lambda (_%tab191393%_ _%key191394%_)
+                  (let _%lp191396%_ ((_%prev191398%_ _%tab191393%_)
+                                     (_%rest191399%_ (cdr _%tab191393%_)))
+                    (let* ((_%$%rest191400191409%_ _%rest191399%_)
+                           (_%$%E191403191413%_
                             (lambda ()
                               (error '"No clause matching"
-                                     _%$%rest191210191219%_
+                                     _%$%rest191400191409%_
                                      '([])
                                      '([entry . tail]))
                               '#!void)))
-                      (let ((_%$%K191217191246%_ (lambda () '#!void))
-                            (_%$%K191214191230%_
-                             (lambda (_%tail191227%_ _%entry191228%_)
-                               (if (_%eq190521%_
-                                    _%key191204%_
-                                    (car _%entry191228%_))
+                      (let ((_%$%K191407191436%_ (lambda () '#!void))
+                            (_%$%K191404191420%_
+                             (lambda (_%tail191417%_ _%entry191418%_)
+                               (if (_%eq190711%_
+                                    _%key191394%_
+                                    (car _%entry191418%_))
                                    (begin
-                                     (set-cdr! _%prev191208%_ _%tail191227%_)
-                                     (if (null? _%tail191227%_)
+                                     (set-cdr! _%prev191398%_ _%tail191417%_)
+                                     (if (null? _%tail191417%_)
                                          (set-car!
-                                          _%tab191203%_
-                                          _%prev191208%_)
+                                          _%tab191393%_
+                                          _%prev191398%_)
                                          '#!void))
                                    (let ()
                                      (declare (not safe))
-                                     (_%lp191206%_
-                                      _%rest191209%_
-                                      _%tail191227%_))))))
-                        (let ((_%$%try-match191212191242%_
+                                     (_%lp191396%_
+                                      _%rest191399%_
+                                      _%tail191417%_))))))
+                        (let ((_%$%try-match191402191432%_
                                (lambda ()
-                                 (if (pair? _%$%rest191210191219%_)
-                                     (let ((_%$%tl191216191235%_
-                                            (##cdr _%$%rest191210191219%_))
-                                           (_%$%hd191215191233%_
-                                            (##car _%$%rest191210191219%_)))
-                                       (let ((_%entry191238%_
-                                              _%$%hd191215191233%_)
-                                             (_%tail191240%_
-                                              _%$%tl191216191235%_))
+                                 (if (pair? _%$%rest191400191409%_)
+                                     (let ((_%$%tl191406191425%_
+                                            (##cdr _%$%rest191400191409%_))
+                                           (_%$%hd191405191423%_
+                                            (##car _%$%rest191400191409%_)))
+                                       (let ((_%entry191428%_
+                                              _%$%hd191405191423%_)
+                                             (_%tail191430%_
+                                              _%$%tl191406191425%_))
                                          (let ()
                                            (declare (not safe))
-                                           (_%$%K191214191230%_
-                                            _%tail191240%_
-                                            _%entry191238%_))))
+                                           (_%$%K191404191420%_
+                                            _%tail191430%_
+                                            _%entry191428%_))))
                                      (let ()
                                        (declare (not safe))
-                                       (_%$%E191213191223%_))))))
-                          (if (null? _%$%rest191210191219%_)
+                                       (_%$%E191403191413%_))))))
+                          (if (null? _%$%rest191400191409%_)
                               '#!void
                               (let ()
                                 (declare (not safe))
-                                (_%$%try-match191212191242%_))))))))
+                                (_%$%try-match191402191432%_))))))))
                 cdr))))))
 ;;>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
                                #!void
-                               _g191415_))
-                            (_%make-tab190544%_ (##values-ref _g191414_ 0))
-                            (_%tab-ref190545%_ (##values-ref _g191414_ 1))
-                            (_%tab-set!190546%_ (##values-ref _g191414_ 2))
-                            (_%tab-remove!190547%_ (##values-ref _g191414_ 3))
-                            (_%tab->list190548%_ (##values-ref _g191414_ 4))
-                            (_%get-names190549%_
-                             (lambda (_%lst191168%_)
-                               (map _%get-name190523%_ _%lst191168%_)))
-                            (_%err190550%_
-                             (lambda _%a191140%_
+                               _g191605_))
+                            (_%make-tab190734%_ (##values-ref _g191604_ 0))
+                            (_%tab-ref190735%_ (##values-ref _g191604_ 1))
+                            (_%tab-set!190736%_ (##values-ref _g191604_ 2))
+                            (_%tab-remove!190737%_ (##values-ref _g191604_ 3))
+                            (_%tab->list190738%_ (##values-ref _g191604_ 4))
+                            (_%get-names190739%_
+                             (lambda (_%lst191358%_)
+                               (map _%get-name190713%_ _%lst191358%_)))
+                            (_%err190740%_
+                             (lambda _%a191330%_
                                (apply error
                                       '"Inconsistent precedence graph"
                                       'head:
                                       (let ()
                                         (declare (not safe))
-                                        (_%get-names190549%_ _%head190494%_))
+                                        (_%get-names190739%_ _%head190684%_))
                                       'parents:
-                                      (map _%get-names190549%_
-                                           _%parents190495%_)
+                                      (map _%get-names190739%_
+                                           _%parents190685%_)
                                       'precedence-lists:
-                                      (map _%get-names190549%_
-                                           (map _%get-precedence-list190497%_
-                                                (let* ((_%f191156%_ append)
-                                                       (_%iv191159%_ '())
-                                                       (_%lst191162%_
-                                                        _%parents190495%_))
+                                      (map _%get-names190739%_
+                                           (map _%get-precedence-list190687%_
+                                                (let* ((_%f191346%_ append)
+                                                       (_%iv191349%_ '())
+                                                       (_%lst191352%_
+                                                        _%parents190685%_))
                                                   (##fast-call
                                                    __foldl__case0
-                                                   _%f191156%_
-                                                   _%iv191159%_
-                                                   _%lst191162%_))))
+                                                   _%f191346%_
+                                                   _%iv191349%_
+                                                   _%lst191352%_))))
                                       'common-suffix-tail:
                                       (let ()
                                         (declare (not safe))
-                                        (_%get-names190549%_
-                                         _%suffix-tail190542%_))
+                                        (_%get-names190739%_
+                                         _%suffix-tail190732%_))
                                       'rcandidates:
-                                      (map _%get-names190549%_
-                                           _%rcandidates190534%_)
-                                      _%a191140%_)))
-                            (_%super-suffix?190552%_
-                             (lambda (_%s1191127%_ _%s2191128%_)
-                               (let ((_%$e191130%_ (not _%s2191128%_)))
-                                 (if _%$e191130%_
-                                     _%$e191130%_
-                                     (let _%loop191133%_ ((_%s191135%_
-                                                           _%s1191127%_))
-                                       (if _%s191135%_
-                                           (let ((_%$e191137%_
-                                                  (_%eq190521%_
-                                                   _%s191135%_
-                                                   _%s2191128%_)))
-                                             (if _%$e191137%_
-                                                 _%$e191137%_
-                                                 (let ((__tmp191416
-                                                        (_%super-suffix190519%_
-                                                         _%s191135%_)))
+                                      (map _%get-names190739%_
+                                           _%rcandidates190724%_)
+                                      _%a191330%_)))
+                            (_%super-suffix?190742%_
+                             (lambda (_%s1191317%_ _%s2191318%_)
+                               (let ((_%$e191320%_ (not _%s2191318%_)))
+                                 (if _%$e191320%_
+                                     _%$e191320%_
+                                     (let _%loop191323%_ ((_%s191325%_
+                                                           _%s1191317%_))
+                                       (if _%s191325%_
+                                           (let ((_%$e191327%_
+                                                  (_%eq190711%_
+                                                   _%s191325%_
+                                                   _%s2191318%_)))
+                                             (if _%$e191327%_
+                                                 _%$e191327%_
+                                                 (let ((__tmp191606
+                                                        (_%super-suffix190709%_
+                                                         _%s191325%_)))
                                                    (declare (not safe))
-                                                   (_%loop191133%_
-                                                    __tmp191416))))
+                                                   (_%loop191323%_
+                                                    __tmp191606))))
                                            '#f))))))
-                            (_%merge-suffix190553%_
-                             (lambda (_%s1191111%_ _%s2191112%_)
-                               (if _%s2191112%_
-                                   (if _%s1191111%_
-                                       (let _%loop191117%_ ((_%t1191119%_
-                                                             _%s1191111%_)
-                                                            (_%t2191120%_
-                                                             _%s2191112%_))
-                                         (if _%t1191119%_
-                                             (if _%t2191120%_
-                                                 (if (_%eq190521%_
-                                                      _%t1191119%_
-                                                      _%s2191112%_)
-                                                     _%s1191111%_
-                                                     (if (_%eq190521%_
-                                                          _%t2191120%_
-                                                          _%s1191111%_)
-                                                         _%s2191112%_
-                                                         (let ((__tmp191418
-                                                                (_%super-suffix190519%_
+                            (_%merge-suffix190743%_
+                             (lambda (_%s1191301%_ _%s2191302%_)
+                               (if _%s2191302%_
+                                   (if _%s1191301%_
+                                       (let _%loop191307%_ ((_%t1191309%_
+                                                             _%s1191301%_)
+                                                            (_%t2191310%_
+                                                             _%s2191302%_))
+                                         (if _%t1191309%_
+                                             (if _%t2191310%_
+                                                 (if (_%eq190711%_
+                                                      _%t1191309%_
+                                                      _%s2191302%_)
+                                                     _%s1191301%_
+                                                     (if (_%eq190711%_
+                                                          _%t2191310%_
+                                                          _%s1191301%_)
+                                                         _%s2191302%_
+                                                         (let ((__tmp191608
+                                                                (_%super-suffix190709%_
 ;;<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<
-                         _%t1191119%_))
-                       (__tmp191417 (_%super-suffix190519%_ _%t2191120%_)))
+                         _%t1191309%_))
+                       (__tmp191607 (_%super-suffix190709%_ _%t2191310%_)))
                    (declare (not safe))
-                   (_%loop191117%_ __tmp191418 __tmp191417))))
+                   (_%loop191307%_ __tmp191608 __tmp191607))))
 ;;>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
                                                  (if (let ()
                                                        (declare (not safe))
-                                                       (_%super-suffix?190552%_
-                                                        _%t1191119%_
-                                                        _%s2191112%_))
-                                                     _%s1191111%_
-                                                     (let ((__tmp191419
-                                                            (cons (_%get-name190523%_
+                                                       (_%super-suffix?190742%_
+                                                        _%t1191309%_
+                                                        _%s2191302%_))
+                                                     _%s1191301%_
+                                                     (let ((__tmp191609
+                                                            (cons (_%get-name190713%_
 ;;<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<
-                           _%s1191111%_)
-                          (cons (_%get-name190523%_ _%s2191112%_) '()))))
+                           _%s1191301%_)
+                          (cons (_%get-name190713%_ _%s2191302%_) '()))))
                (declare (not safe))
-               (_%err190550%_ 'suffix-incompatibility: __tmp191419))))
+               (_%err190740%_ 'suffix-incompatibility: __tmp191609))))
 ;;>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
                                              (if (let ()
                                                    (declare (not safe))
-                                                   (_%super-suffix?190552%_
-                                                    _%t2191120%_
-                                                    _%s1191111%_))
-                                                 _%s2191112%_
-                                                 (let ((__tmp191420
-                                                        (cons (_%get-name190523%_
-                                                               _%s1191111%_)
-                                                              (cons (_%get-name190523%_
+                                                   (_%super-suffix?190742%_
+                                                    _%t2191310%_
+                                                    _%s1191301%_))
+                                                 _%s2191302%_
+                                                 (let ((__tmp191610
+                                                        (cons (_%get-name190713%_
+                                                               _%s1191301%_)
+                                                              (cons (_%get-name190713%_
 ;;<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<
-                             _%s2191112%_)
+                             _%s2191302%_)
                             '()))))
 ;;>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
                                                    (declare (not safe))
-                                                   (_%err190550%_
+                                                   (_%err190740%_
                                                     'suffix-incompatibility:
-                                                    __tmp191420)))))
-                                       _%s2191112%_)
-                                   _%s1191111%_)))
-                            (_%ancestor-counts190554%_
+                                                    __tmp191610)))))
+                                       _%s2191302%_)
+                                   _%s1191301%_)))
+                            (_%ancestor-counts190744%_
                              (let ()
                                (declare (not safe))
-                               (_%make-tab190544%_)))
-                            (_%get-ancestor-count190555%_
-                             (lambda (_%c191109%_)
+                               (_%make-tab190734%_)))
+                            (_%get-ancestor-count190745%_
+                             (lambda (_%c191299%_)
                                (let ()
                                  (declare (not safe))
-                                 (_%tab-ref190545%_
-                                  _%ancestor-counts190554%_
-                                  _%c191109%_
+                                 (_%tab-ref190735%_
+                                  _%ancestor-counts190744%_
+                                  _%c191299%_
                                   '0))))
-                            (_%increment-ancestor-count190556%_
-                             (lambda (_%c191093%_)
-                               (let ((__tmp191421
-                                      (let* ((_%x191095%_
+                            (_%increment-ancestor-count190746%_
+                             (lambda (_%c191283%_)
+                               (let ((__tmp191611
+                                      (let* ((_%x191285%_
                                               (let ()
                                                 (declare (not safe))
-                                                (_%get-ancestor-count190555%_
-                                                 _%c191093%_)))
-                                             (_%x191102%_
-                                              (let ((_%val191099%_
-                                                     _%x191095%_))
-                                                (if (number? _%val191099%_)
-                                                    _%val191099%_
+                                                (_%get-ancestor-count190745%_
+                                                 _%c191283%_)))
+                                             (_%x191292%_
+                                              (let ((_%val191289%_
+                                                     _%x191285%_))
+                                                (if (number? _%val191289%_)
+                                                    _%val191289%_
                                                     (begin
                                                       (let ()
                                                         (declare (not safe))
-                                                        (raise-contract-violation-error
-                                                         '"contract violation"
-                                                         'context:
+                                                        (__raise-contract-violation
                                                          'gerbil/runtime/c3
-                                                         'contract:
                                                          '(number? val)
-                                                         'value:
-                                                         _%val191099%_))
+                                                         _%val191289%_))
                                                       '#!void)))))
-                                        (##fast-call __1+ _%x191102%_))))
+                                        (##fast-call __1+ _%x191292%_))))
                                  (declare (not safe))
-                                 (_%tab-set!190546%_
-                                  _%ancestor-counts190554%_
-                                  _%c191093%_
-                                  __tmp191421))))
-                            (_%decrement-ancestor-count190557%_
-                             (lambda (_%c191074%_)
-                               (let ((_%count191090%_
-                                      (let* ((_%x191076%_
+                                 (_%tab-set!190736%_
+                                  _%ancestor-counts190744%_
+                                  _%c191283%_
+                                  __tmp191611))))
+                            (_%decrement-ancestor-count190747%_
+                             (lambda (_%c191264%_)
+                               (let ((_%count191280%_
+                                      (let* ((_%x191266%_
                                               (let ()
                                                 (declare (not safe))
-                                                (_%get-ancestor-count190555%_
-                                                 _%c191074%_)))
-                                             (_%x191083%_
-                                              (let ((_%val191080%_
-                                                     _%x191076%_))
-                                                (if (number? _%val191080%_)
-                                                    _%val191080%_
+                                                (_%get-ancestor-count190745%_
+                                                 _%c191264%_)))
+                                             (_%x191273%_
+                                              (let ((_%val191270%_
+                                                     _%x191266%_))
+                                                (if (number? _%val191270%_)
+                                                    _%val191270%_
                                                     (begin
                                                       (let ()
                                                         (declare (not safe))
-                                                        (raise-contract-violation-error
-                                                         '"contract violation"
-                                                         'context:
+                                                        (__raise-contract-violation
                                                          'gerbil/runtime/c3
-                                                         'contract:
                                                          '(number? val)
-                                                         'value:
-                                                         _%val191080%_))
+                                                         _%val191270%_))
                                                       '#!void)))))
-                                        (##fast-call __1- _%x191083%_))))
-                                 (if (= '0 _%count191090%_)
+                                        (##fast-call __1- _%x191273%_))))
+                                 (if (= '0 _%count191280%_)
                                      (let ()
                                        (declare (not safe))
-                                       (_%tab-remove!190547%_
-                                        _%ancestor-counts190554%_
-                                        _%c191074%_))
+                                       (_%tab-remove!190737%_
+                                        _%ancestor-counts190744%_
+                                        _%c191264%_))
                                      (let ()
                                        (declare (not safe))
-                                       (_%tab-set!190546%_
-                                        _%ancestor-counts190554%_
-                                        _%c191074%_
-                                        _%count191090%_))))))
-                            (_g191422_
-                             (let ((_g191423_
+                                       (_%tab-set!190736%_
+                                        _%ancestor-counts190744%_
+                                        _%c191264%_
+                                        _%count191280%_))))))
+                            (_g191612_
+                             (let ((_g191613_
                                     (for-each
-                                     (lambda (_%parent-list190559%_)
+                                     (lambda (_%parent-list190749%_)
                                        (for-each
-                                        (lambda (_%parent190561%_)
+                                        (lambda (_%parent190751%_)
                                           (if (zero? (let ()
                                                        (declare (not safe))
-                                                       (_%get-ancestor-count190555%_
-                                                        _%parent190561%_)))
-                                              (let _%loop190563%_ ((_%al190565%_
+                                                       (_%get-ancestor-count190745%_
+                                                        _%parent190751%_)))
+                                              (let _%loop190753%_ ((_%al190755%_
 ;;<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<
-                            (_%get-precedence-list190497%_ _%parent190561%_))
-                           (_%r190566%_ '()))
+                            (_%get-precedence-list190687%_ _%parent190751%_))
+                           (_%r190756%_ '()))
 ;;>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
-                                                (letrec ((_%done190568%_
+                                                (letrec ((_%done190758%_
                                                           (lambda ()
-                                                            (if (null? _%r190566%_)
+                                                            (if (null? _%r190756%_)
                                                                 '#!void
-                                                                (set! _%rcandidates190534%_
+                                                                (set! _%rcandidates190724%_
 ;;<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<
-                              (cons _%r190566%_ _%rcandidates190534%_))))))
+                              (cons _%r190756%_ _%rcandidates190724%_))))))
 ;;>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
-                                                  (let* ((_%$%al190569190578%_
-                                                          _%al190565%_)
-                                                         (_%$%E190572190582%_
+                                                  (let* ((_%$%al190759190768%_
+                                                          _%al190755%_)
+                                                         (_%$%E190762190772%_
                                                           (lambda ()
                                                             (error '"No clause matching"
 ;;<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<
-                           _%$%al190569190578%_
+                           _%$%al190759190768%_
                            '([])
                            '([a . ar]))
                     '#!void)))
 ;;>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
-                                                    (let ((_%$%K190576190649%_
+                                                    (let ((_%$%K190766190839%_
                                                            (lambda ()
                                                              (let ()
                                                                (declare
 ;;<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<
                          (not safe))
-                       (_%done190568%_))))
-                  (_%$%K190573190633%_
-                   (lambda (_%ar190586%_ _%a190587%_)
-                     (if (_%suffix?190499%_ _%a190587%_)
-                         (let ((_%ms190589%_
+                       (_%done190758%_))))
+                  (_%$%K190763190823%_
+                   (lambda (_%ar190776%_ _%a190777%_)
+                     (if (_%suffix?190689%_ _%a190777%_)
+                         (let ((_%ms190779%_
                                 (let ()
                                   (declare (not safe))
-                                  (_%merge-suffix190553%_
-                                   _%a190587%_
-                                   _%suffix190535%_))))
-                           (if (and _%suffix190535%_
-                                    (_%eq190521%_
-                                     _%ms190589%_
-                                     _%suffix190535%_))
+                                  (_%merge-suffix190743%_
+                                   _%a190777%_
+                                   _%suffix190725%_))))
+                           (if (and _%suffix190725%_
+                                    (_%eq190711%_
+                                     _%ms190779%_
+                                     _%suffix190725%_))
                                '#!void
                                (begin
-                                 (let _%loop2190591%_ ((_%tl190593%_
-                                                        _%al190565%_))
-                                   (let* ((_%$%tl190594190603%_ _%tl190593%_)
-                                          (_%$%E190597190607%_
+                                 (let _%loop2190781%_ ((_%tl190783%_
+                                                        _%al190755%_))
+                                   (let* ((_%$%tl190784190793%_ _%tl190783%_)
+                                          (_%$%E190787190797%_
                                            (lambda ()
                                              (error '"No clause matching"
-                                                    _%$%tl190594190603%_
+                                                    _%$%tl190784190793%_
                                                     '([])
                                                     '([t . tr]))
                                              '#!void)))
-                                     (let ((_%$%K190601190630%_
+                                     (let ((_%$%K190791190820%_
                                             (lambda () '#!void))
-                                           (_%$%K190598190614%_
-                                            (lambda (_%tr190611%_ _%t190612%_)
-                                              (if (and _%suffix190535%_
-                                                       (_%eq190521%_
-                                                        _%t190612%_
-                                                        _%suffix190535%_))
+                                           (_%$%K190788190804%_
+                                            (lambda (_%tr190801%_ _%t190802%_)
+                                              (if (and _%suffix190725%_
+                                                       (_%eq190711%_
+                                                        _%t190802%_
+                                                        _%suffix190725%_))
                                                   '#!void
                                                   (begin
                                                     (let ()
                                                       (declare (not safe))
-                                                      (_%increment-ancestor-count190556%_
-                                                       _%t190612%_))
+                                                      (_%increment-ancestor-count190746%_
+                                                       _%t190802%_))
                                                     (let ()
                                                       (declare (not safe))
-                                                      (_%loop2190591%_
-                                                       _%tr190611%_)))))))
-                                       (let ((_%$%try-match190596190626%_
+                                                      (_%loop2190781%_
+                                                       _%tr190801%_)))))))
+                                       (let ((_%$%try-match190786190816%_
                                               (lambda ()
-                                                (if (pair? _%$%tl190594190603%_)
-                                                    (let ((_%$%tl190600190619%_
-                                                           (##cdr _%$%tl190594190603%_))
-                                                          (_%$%hd190599190617%_
-                                                           (##car _%$%tl190594190603%_)))
-                                                      (let ((_%t190622%_
-                                                             _%$%hd190599190617%_)
-                                                            (_%tr190624%_
-                                                             _%$%tl190600190619%_))
+                                                (if (pair? _%$%tl190784190793%_)
+                                                    (let ((_%$%tl190790190809%_
+                                                           (##cdr _%$%tl190784190793%_))
+                                                          (_%$%hd190789190807%_
+                                                           (##car _%$%tl190784190793%_)))
+                                                      (let ((_%t190812%_
+                                                             _%$%hd190789190807%_)
+                                                            (_%tr190814%_
+                                                             _%$%tl190790190809%_))
                                                         (let ()
                                                           (declare (not safe))
-                                                          (_%$%K190598190614%_
-                                                           _%tr190624%_
-                                                           _%t190622%_))))
+                                                          (_%$%K190788190804%_
+                                                           _%tr190814%_
+                                                           _%t190812%_))))
                                                     (let ()
                                                       (declare (not safe))
-                                                      (_%$%E190597190607%_))))))
-                                         (if (null? _%$%tl190594190603%_)
+                                                      (_%$%E190787190797%_))))))
+                                         (if (null? _%$%tl190784190793%_)
                                              '#!void
                                              (let ()
                                                (declare (not safe))
-                                               (_%$%try-match190596190626%_)))))))
-                                 (set! _%suffix190535%_ _%a190587%_)
-                                 (set! _%suffix-tail190542%_ _%al190565%_)))
-                           (let () (declare (not safe)) (_%done190568%_)))
+                                               (_%$%try-match190786190816%_)))))))
+                                 (set! _%suffix190725%_ _%a190777%_)
+                                 (set! _%suffix-tail190732%_ _%al190755%_)))
+                           (let () (declare (not safe)) (_%done190758%_)))
                          (begin
                            (let ()
                              (declare (not safe))
-                             (_%increment-ancestor-count190556%_ _%a190587%_))
-                           (let ((__tmp191425 (cons _%a190587%_ _%r190566%_)))
+                             (_%increment-ancestor-count190746%_ _%a190777%_))
+                           (let ((__tmp191615 (cons _%a190777%_ _%r190756%_)))
                              (declare (not safe))
-                             (_%loop190563%_ _%ar190586%_ __tmp191425)))))))
-              (let ((_%$%try-match190571190645%_
+                             (_%loop190753%_ _%ar190776%_ __tmp191615)))))))
+              (let ((_%$%try-match190761190835%_
                      (lambda ()
-                       (if (pair? _%$%al190569190578%_)
-                           (let ((_%$%tl190575190638%_
-                                  (##cdr _%$%al190569190578%_))
-                                 (_%$%hd190574190636%_
-                                  (##car _%$%al190569190578%_)))
-                             (let ((_%a190641%_ _%$%hd190574190636%_)
-                                   (_%ar190643%_ _%$%tl190575190638%_))
+                       (if (pair? _%$%al190759190768%_)
+                           (let ((_%$%tl190765190828%_
+                                  (##cdr _%$%al190759190768%_))
+                                 (_%$%hd190764190826%_
+                                  (##car _%$%al190759190768%_)))
+                             (let ((_%a190831%_ _%$%hd190764190826%_)
+                                   (_%ar190833%_ _%$%tl190765190828%_))
                                (let ()
                                  (declare (not safe))
-                                 (_%$%K190573190633%_
-                                  _%ar190643%_
-                                  _%a190641%_))))
+                                 (_%$%K190763190823%_
+                                  _%ar190833%_
+                                  _%a190831%_))))
                            (let ()
                              (declare (not safe))
-                             (_%$%E190572190582%_))))))
-                (if (null? _%$%al190569190578%_)
-                    (let () (declare (not safe)) (_%done190568%_))
+                             (_%$%E190762190772%_))))))
+                (if (null? _%$%al190759190768%_)
+                    (let () (declare (not safe)) (_%done190758%_))
                     (let ()
                       (declare (not safe))
-                      (_%$%try-match190571190645%_))))))))
+                      (_%$%try-match190761190835%_))))))))
 ;;>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
                                               '#!void))
-                                        _%parent-list190559%_))
-                                     _%parents190495%_)))
+                                        _%parent-list190749%_))
+                                     _%parents190685%_)))
                                #!void
-                               _g191423_))
-                            (_%suffix-tail-index190652%_
+                               _g191613_))
+                            (_%suffix-tail-index190842%_
                              (let ()
                                (declare (not safe))
-                               (_%make-tab190544%_)))
-                            (_g191426_
-                             (let ((_g191427_
-                                    (let _%loop190654%_ ((_%i190656%_
-                                                          (length _%suffix-tail190542%_))
-                                                         (_%t190657%_
-                                                          _%suffix-tail190542%_))
-                                      (let* ((_%$%t190658190667%_ _%t190657%_)
-                                             (_%$%E190661190671%_
+                               (_%make-tab190734%_)))
+                            (_g191616_
+                             (let ((_g191617_
+                                    (let _%loop190844%_ ((_%i190846%_
+                                                          (length _%suffix-tail190732%_))
+                                                         (_%t190847%_
+                                                          _%suffix-tail190732%_))
+                                      (let* ((_%$%t190848190857%_ _%t190847%_)
+                                             (_%$%E190851190861%_
                                               (lambda ()
                                                 (error '"No clause matching"
-                                                       _%$%t190658190667%_
+                                                       _%$%t190848190857%_
                                                        '([])
                                                        '([a . r]))
                                                 '#!void)))
-                                        (let ((_%$%K190665190713%_
+                                        (let ((_%$%K190855190903%_
                                                (lambda () '#!void))
-                                              (_%$%K190662190697%_
-                                               (lambda (_%r190675%_
-                                                        _%a190676%_)
+                                              (_%$%K190852190887%_
+                                               (lambda (_%r190865%_
+                                                        _%a190866%_)
                                                  (let ()
                                                    (declare (not safe))
-                                                   (_%tab-set!190546%_
-                                                    _%suffix-tail-index190652%_
-                                                    _%a190676%_
-                                                    _%i190656%_))
-                                                 (let ((__tmp191429
-                                                        (let* ((_%x190678%_
-                                                                _%i190656%_)
-                                                               (_%x190685%_
-                                                                (let ((_%val190682%_
+                                                   (_%tab-set!190736%_
+                                                    _%suffix-tail-index190842%_
+                                                    _%a190866%_
+                                                    _%i190846%_))
+                                                 (let ((__tmp191619
+                                                        (let* ((_%x190868%_
+                                                                _%i190846%_)
+                                                               (_%x190875%_
+                                                                (let ((_%val190872%_
 ;;<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<
-                               _%x190678%_))
-                          (if (number? _%val190682%_)
-                              _%val190682%_
+                               _%x190868%_))
+                          (if (number? _%val190872%_)
+                              _%val190872%_
                               (begin
                                 (let ()
                                   (declare (not safe))
-                                  (raise-contract-violation-error
-                                   '"contract violation"
-                                   'context:
+                                  (__raise-contract-violation
                                    'gerbil/runtime/c3
-                                   'contract:
                                    '(number? val)
-                                   'value:
-                                   _%val190682%_))
+                                   _%val190872%_))
                                 '#!void)))))
-                  (##fast-call __1- _%x190685%_))))
+                  (##fast-call __1- _%x190875%_))))
 ;;>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
                                                    (declare (not safe))
-                                                   (_%loop190654%_
-                                                    __tmp191429
-                                                    _%r190675%_)))))
-                                          (let ((_%$%try-match190660190709%_
+                                                   (_%loop190844%_
+                                                    __tmp191619
+                                                    _%r190865%_)))))
+                                          (let ((_%$%try-match190850190899%_
                                                  (lambda ()
-                                                   (if (pair? _%$%t190658190667%_)
-                                                       (let ((_%$%tl190664190702%_
-                                                              (##cdr _%$%t190658190667%_))
-                                                             (_%$%hd190663190700%_
-                                                              (##car _%$%t190658190667%_)))
-                                                         (let ((_%a190705%_
-                                                                _%$%hd190663190700%_)
-                                                               (_%r190707%_
-                                                                _%$%tl190664190702%_))
+                                                   (if (pair? _%$%t190848190857%_)
+                                                       (let ((_%$%tl190854190892%_
+                                                              (##cdr _%$%t190848190857%_))
+                                                             (_%$%hd190853190890%_
+                                                              (##car _%$%t190848190857%_)))
+                                                         (let ((_%a190895%_
+                                                                _%$%hd190853190890%_)
+                                                               (_%r190897%_
+                                                                _%$%tl190854190892%_))
                                                            (let ()
                                                              (declare
                                                                (not safe))
-                                                             (_%$%K190662190697%_
-                                                              _%r190707%_
-                                                              _%a190705%_))))
+                                                             (_%$%K190852190887%_
+                                                              _%r190897%_
+                                                              _%a190895%_))))
                                                        (let ()
                                                          (declare (not safe))
-                                                         (_%$%E190661190671%_))))))
-                                            (if (null? _%$%t190658190667%_)
+                                                         (_%$%E190851190861%_))))))
+                                            (if (null? _%$%t190848190857%_)
                                                 '#!void
                                                 (let ()
                                                   (declare (not safe))
-                                                  (_%$%try-match190660190709%_)))))))))
+                                                  (_%$%try-match190850190899%_)))))))))
                                #!void
-                               _g191427_))
-                            (_%r-local-order190715%_
-                             (let* ((_%f191065%_
-                                     (lambda (_%parent-list191063%_)
-                                       (if (null? (cdr _%parent-list191063%_))
+                               _g191617_))
+                            (_%r-local-order190905%_
+                             (let* ((_%f191255%_
+                                     (lambda (_%parent-list191253%_)
+                                       (if (null? (cdr _%parent-list191253%_))
                                            '#f
-                                           (reverse _%parent-list191063%_))))
-                                    (_%lst191068%_ _%parents190495%_))
+                                           (reverse _%parent-list191253%_))))
+                                    (_%lst191258%_ _%parents190685%_))
                                (##fast-call
                                 __filter-map__case0
-                                _%f191065%_
-                                _%lst191068%_)))
-                            (_g191430_
-                             (let ((_g191431_
+                                _%f191255%_
+                                _%lst191258%_)))
+                            (_g191620_
+                             (let ((_g191621_
                                     (for-each
-                                     (lambda (_%cl190717%_)
+                                     (lambda (_%cl190907%_)
                                        (for-each
-                                        _%increment-ancestor-count190556%_
-                                        _%cl190717%_))
-                                     _%r-local-order190715%_)))
+                                        _%increment-ancestor-count190746%_
+                                        _%cl190907%_))
+                                     _%r-local-order190905%_)))
                                #!void
-                               _g191431_))
-                            (_g191433_
-                             (let ((_g191434_
-                                    (set! _%rcandidates190534%_
-                                          (append _%r-local-order190715%_
-                                                  _%rcandidates190534%_))))
+                               _g191621_))
+                            (_g191623_
+                             (let ((_g191624_
+                                    (set! _%rcandidates190724%_
+                                          (append _%r-local-order190905%_
+                                                  _%rcandidates190724%_))))
                                #!void
-                               _g191434_))
-                            (_%remove-suffix-tail-and-reverse190718%_
-                             (lambda (_%rcl190928%_)
-                               (let _%u190930%_ ((_%cl-rhead190932%_
-                                                  _%rcl190928%_)
-                                                 (_%suffix-pos190933%_ '-1))
-                                 (let* ((_%$%cl-rhead190934190943%_
-                                         _%cl-rhead190932%_)
-                                        (_%$%E190937190947%_
+                               _g191624_))
+                            (_%remove-suffix-tail-and-reverse190908%_
+                             (lambda (_%rcl191118%_)
+                               (let _%u191120%_ ((_%cl-rhead191122%_
+                                                  _%rcl191118%_)
+                                                 (_%suffix-pos191123%_ '-1))
+                                 (let* ((_%$%cl-rhead191124191133%_
+                                         _%cl-rhead191122%_)
+                                        (_%$%E191127191137%_
                                          (lambda ()
                                            (error '"No clause matching"
-                                                  _%$%cl-rhead190934190943%_
+                                                  _%$%cl-rhead191124191133%_
                                                   '([])
                                                   '([c . clrh]))
                                            '#!void)))
-                                   (let ((_%$%K190941191049%_ (lambda () '()))
-                                         (_%$%K190938191033%_
-                                          (lambda (_%clrh190951%_ _%c190952%_)
-                                            (let ((_%p190954%_
+                                   (let ((_%$%K191131191239%_ (lambda () '()))
+                                         (_%$%K191128191223%_
+                                          (lambda (_%clrh191141%_ _%c191142%_)
+                                            (let ((_%p191144%_
                                                    (let ()
                                                      (declare (not safe))
-                                                     (_%tab-ref190545%_
-                                                      _%suffix-tail-index190652%_
-                                                      _%c190952%_
+                                                     (_%tab-ref190735%_
+                                                      _%suffix-tail-index190842%_
+                                                      _%c191142%_
                                                       '#f))))
-                                              (letrec ((_%err2190956%_
-                                                        (lambda _%a190999%_
-                                                          (##apply _%err190550%_
+                                              (letrec ((_%err2191146%_
+                                                        (lambda _%a191189%_
+                                                          (##apply _%err190740%_
 ;;<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<
                            'reverse-candidate-list:
                            (let ()
                              (declare (not safe))
-                             (_%get-names190549%_ _%rcl190928%_))
+                             (_%get-names190739%_ _%rcl191118%_))
                            'suffix-tail-index:
-                           (map (lambda (_%$%e191000191002%_)
-                                  (let* ((_%$%$%e191000191004191011%_
-                                          _%$%e191000191002%_)
-                                         (_%$%E191006191015%_
+                           (map (lambda (_%$%e191190191192%_)
+                                  (let* ((_%$%$%e191190191194191201%_
+                                          _%$%e191190191192%_)
+                                         (_%$%E191196191205%_
                                           (lambda ()
                                             (error '"No clause matching"
-                                                   _%$%$%e191000191004191011%_
+                                                   _%$%$%e191190191194191201%_
                                                    '([a . i]))
                                             '#!void))
-                                         (_%$%K191007191021%_
-                                          (lambda (_%i191018%_ _%a191019%_)
-                                            (cons (_%get-name190523%_
-                                                   _%a191019%_)
-                                                  _%i191018%_))))
-                                    (if (pair? _%$%$%e191000191004191011%_)
-                                        (let ((_%$%hd191008191024%_
-                                               (##car _%$%$%e191000191004191011%_))
-                                              (_%$%tl191009191026%_
-                                               (##cdr _%$%$%e191000191004191011%_)))
-                                          (let* ((_%a191029%_
-                                                  _%$%hd191008191024%_)
-                                                 (_%i191031%_
-                                                  _%$%tl191009191026%_))
+                                         (_%$%K191197191211%_
+                                          (lambda (_%i191208%_ _%a191209%_)
+                                            (cons (_%get-name190713%_
+                                                   _%a191209%_)
+                                                  _%i191208%_))))
+                                    (if (pair? _%$%$%e191190191194191201%_)
+                                        (let ((_%$%hd191198191214%_
+                                               (##car _%$%$%e191190191194191201%_))
+                                              (_%$%tl191199191216%_
+                                               (##cdr _%$%$%e191190191194191201%_)))
+                                          (let* ((_%a191219%_
+                                                  _%$%hd191198191214%_)
+                                                 (_%i191221%_
+                                                  _%$%tl191199191216%_))
                                             (declare (not safe))
-                                            (_%$%K191007191021%_
-                                             _%i191031%_
-                                             _%a191029%_)))
+                                            (_%$%K191197191211%_
+                                             _%i191221%_
+                                             _%a191219%_)))
                                         (let ()
                                           (declare (not safe))
-                                          (_%$%E191006191015%_)))))
+                                          (_%$%E191196191205%_)))))
                                 (let ()
                                   (declare (not safe))
-                                  (_%tab->list190548%_
-                                   _%suffix-tail-index190652%_)))
+                                  (_%tab->list190738%_
+                                   _%suffix-tail-index190842%_)))
                            'c:
-                           (_%get-name190523%_ _%c190952%_)
+                           (_%get-name190713%_ _%c191142%_)
                            'p:
-                           _%p190954%_
+                           _%p191144%_
                            'suffix-pos:
-                           _%suffix-pos190933%_
-                           _%a190999%_))))
+                           _%suffix-pos191123%_
+                           _%a191189%_))))
 ;;>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
-                                                (if _%p190954%_
-                                                    (if (> _%p190954%_
-                                                           _%suffix-pos190933%_)
+                                                (if _%p191144%_
+                                                    (if (> _%p191144%_
+                                                           _%suffix-pos191123%_)
                                                         (let ()
                                                           (declare (not safe))
-                                                          (_%u190930%_
-                                                           _%clrh190951%_
-                                                           _%p190954%_))
-                                                        (let ((__tmp191436
-                                                               (_%get-name190523%_
-                                                                _%c190952%_)))
+                                                          (_%u191120%_
+                                                           _%clrh191141%_
+                                                           _%p191144%_))
+                                                        (let ((__tmp191626
+                                                               (_%get-name190713%_
+                                                                _%c191142%_)))
                                                           (declare (not safe))
-                                                          (_%err2190956%_
+                                                          (_%err2191146%_
                                                            'ancestor-out-of-order-vs-suffix-tail:
-                                                           __tmp191436)))
-                                                    (let ((_g191437_
-                                                           (let* ((_%pred190972%_
+                                                           __tmp191626)))
+                                                    (let ((_g191627_
+                                                           (let* ((_%pred191162%_
 ;;<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<
-                           (lambda (_%$%g190967190969%_)
+                           (lambda (_%$%g191157191159%_)
                              (let ()
                                (declare (not safe))
-                               (_%tab-ref190545%_
-                                _%suffix-tail-index190652%_
-                                _%$%g190967190969%_
+                               (_%tab-ref190735%_
+                                _%suffix-tail-index190842%_
+                                _%$%g191157191159%_
                                 '#f))))
-                          (_%rhead190975%_ _%clrh190951%_)
-                          (_%tail190978%_ (cons _%c190952%_ '()))
-                          (_%pred190985%_
-                           (let ((_%val190982%_ _%pred190972%_))
-                             _%val190982%_)))
+                          (_%rhead191165%_ _%clrh191141%_)
+                          (_%tail191168%_ (cons _%c191142%_ '()))
+                          (_%pred191175%_
+                           (let ((_%val191172%_ _%pred191162%_))
+                             _%val191172%_)))
                      (##fast-call
                       __append-reverse-until
-                      _%pred190985%_
-                      _%rhead190975%_
-                      _%tail190978%_))))
+                      _%pred191175%_
+                      _%rhead191165%_
+                      _%tail191168%_))))
               (begin
                 #!void
-                (let ((_%clrh2190994%_ (##values-ref _g191437_ 0))
-                      (_%h190995%_ (##values-ref _g191437_ 1)))
-                  (if (null? _%clrh2190994%_)
-                      _%h190995%_
-                      (let ((__tmp191441
+                (let ((_%clrh2191184%_ (##values-ref _g191627_ 0))
+                      (_%h191185%_ (##values-ref _g191627_ 1)))
+                  (if (null? _%clrh2191184%_)
+                      _%h191185%_
+                      (let ((__tmp191631
                              (let ()
                                (declare (not safe))
-                               (_%get-names190549%_ _%h190995%_)))
-                            (__tmp191440
-                             (_%get-name190523%_ (car _%clrh2190994%_)))
-                            (__tmp191438
-                             (let ((__tmp191439 (reverse _%clrh2190994%_)))
+                               (_%get-names190739%_ _%h191185%_)))
+                            (__tmp191630
+                             (_%get-name190713%_ (car _%clrh2191184%_)))
+                            (__tmp191628
+                             (let ((__tmp191629 (reverse _%clrh2191184%_)))
                                (declare (not safe))
-                               (_%get-names190549%_ __tmp191439))))
+                               (_%get-names190739%_ __tmp191629))))
                         (declare (not safe))
-                        (_%err2190956%_
+                        (_%err2191146%_
                          'precedence-list-tail:
-                         __tmp191441
+                         __tmp191631
                          'ancestor-out-of-order-vs-suffix-tail:
-                         __tmp191440
+                         __tmp191630
                          'precedence-list-head:
-                         __tmp191438))))))))))))
+                         __tmp191628))))))))))))
 ;;>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
-                                     (let ((_%$%try-match190936191045%_
+                                     (let ((_%$%try-match191126191235%_
                                             (lambda ()
-                                              (if (pair? _%$%cl-rhead190934190943%_)
-                                                  (let ((_%$%tl190940191038%_
-                                                         (##cdr _%$%cl-rhead190934190943%_))
-                                                        (_%$%hd190939191036%_
-                                                         (##car _%$%cl-rhead190934190943%_)))
-                                                    (let ((_%c191041%_
-                                                           _%$%hd190939191036%_)
-                                                          (_%clrh191043%_
-                                                           _%$%tl190940191038%_))
+                                              (if (pair? _%$%cl-rhead191124191133%_)
+                                                  (let ((_%$%tl191130191228%_
+                                                         (##cdr _%$%cl-rhead191124191133%_))
+                                                        (_%$%hd191129191226%_
+                                                         (##car _%$%cl-rhead191124191133%_)))
+                                                    (let ((_%c191231%_
+                                                           _%$%hd191129191226%_)
+                                                          (_%clrh191233%_
+                                                           _%$%tl191130191228%_))
                                                       (let ()
                                                         (declare (not safe))
-                                                        (_%$%K190938191033%_
-                                                         _%clrh191043%_
-                                                         _%c191041%_))))
+                                                        (_%$%K191128191223%_
+                                                         _%clrh191233%_
+                                                         _%c191231%_))))
                                                   (let ()
                                                     (declare (not safe))
-                                                    (_%$%E190937190947%_))))))
-                                       (if (null? _%$%cl-rhead190934190943%_)
+                                                    (_%$%E191127191137%_))))))
+                                       (if (null? _%$%cl-rhead191124191133%_)
                                            (let ()
                                              (declare (not safe))
-                                             (_%$%K190941191049%_))
+                                             (_%$%K191131191239%_))
                                            (let ()
                                              (declare (not safe))
-                                             (_%$%try-match190936191045%_)))))))))
-                            (_%candidates190719%_
-                             (reverse (let ((__tmp191442
-                                             (map _%remove-suffix-tail-and-reverse190718%_
-                                                  _%rcandidates190534%_)))
+                                             (_%$%try-match191126191235%_)))))))))
+                            (_%candidates190909%_
+                             (reverse (let ((__tmp191632
+                                             (map _%remove-suffix-tail-and-reverse190908%_
+                                                  _%rcandidates190724%_)))
                                         (##fast-call
                                          remove-nulls!
-                                         __tmp191442))))
-                            (_g191443_
-                             (let ((_g191444_
+                                         __tmp191632))))
+                            (_g191633_
+                             (let ((_g191634_
                                     (for-each
-                                     (lambda (_%cl190721%_)
-                                       (let ((__tmp191446 (car _%cl190721%_)))
+                                     (lambda (_%cl190911%_)
+                                       (let ((__tmp191636 (car _%cl190911%_)))
                                          (declare (not safe))
-                                         (_%decrement-ancestor-count190557%_
-                                          __tmp191446)))
-                                     _%candidates190719%_)))
+                                         (_%decrement-ancestor-count190747%_
+                                          __tmp191636)))
+                                     _%candidates190909%_)))
                                #!void
-                               _g191444_))
-                            (_%c3-select-next190722%_
-                             (lambda (_%tails190884%_)
-                               (let _%loop190886%_ ((_%ts190888%_
-                                                     _%tails190884%_))
-                                 (let* ((_%$%ts190889190899%_ _%ts190888%_)
-                                        (_%$%else190891190907%_
+                               _g191634_))
+                            (_%c3-select-next190912%_
+                             (lambda (_%tails191074%_)
+                               (let _%loop191076%_ ((_%ts191078%_
+                                                     _%tails191074%_))
+                                 (let* ((_%$%ts191079191089%_ _%ts191078%_)
+                                        (_%$%else191081191097%_
                                          (lambda ()
                                            (let ()
                                              (declare (not safe))
-                                             (_%err190550%_
+                                             (_%err190740%_
                                               'c3-select-next:
                                               'fail))))
-                                        (_%$%K190893190913%_
-                                         (lambda (_%rts190910%_ _%c190911%_)
+                                        (_%$%K191083191103%_
+                                         (lambda (_%rts191100%_ _%c191101%_)
                                            (if (zero? (let ()
                                                         (declare (not safe))
-                                                        (_%get-ancestor-count190555%_
-                                                         _%c190911%_)))
-                                               _%c190911%_
+                                                        (_%get-ancestor-count190745%_
+                                                         _%c191101%_)))
+                                               _%c191101%_
                                                (let ()
                                                  (declare (not safe))
-                                                 (_%loop190886%_
-                                                  _%rts190910%_))))))
-                                   (if (pair? _%$%ts190889190899%_)
-                                       (let ((_%$%hd190894190916%_
-                                              (##car _%$%ts190889190899%_))
-                                             (_%$%tl190895190918%_
-                                              (##cdr _%$%ts190889190899%_)))
-                                         (if (pair? _%$%hd190894190916%_)
-                                             (let* ((_%$%hd190896190921%_
-                                                     (##car _%$%hd190894190916%_))
-                                                    (_%c190924%_
-                                                     _%$%hd190896190921%_)
-                                                    (_%rts190926%_
-                                                     _%$%tl190895190918%_))
+                                                 (_%loop191076%_
+                                                  _%rts191100%_))))))
+                                   (if (pair? _%$%ts191079191089%_)
+                                       (let ((_%$%hd191084191106%_
+                                              (##car _%$%ts191079191089%_))
+                                             (_%$%tl191085191108%_
+                                              (##cdr _%$%ts191079191089%_)))
+                                         (if (pair? _%$%hd191084191106%_)
+                                             (let* ((_%$%hd191086191111%_
+                                                     (##car _%$%hd191084191106%_))
+                                                    (_%c191114%_
+                                                     _%$%hd191086191111%_)
+                                                    (_%rts191116%_
+                                                     _%$%tl191085191108%_))
                                                (declare (not safe))
-                                               (_%$%K190893190913%_
-                                                _%rts190926%_
-                                                _%c190924%_))
+                                               (_%$%K191083191103%_
+                                                _%rts191116%_
+                                                _%c191114%_))
                                              (let ()
                                                (declare (not safe))
-                                               (_%$%else190891190907%_))))
+                                               (_%$%else191081191097%_))))
                                        (let ()
                                          (declare (not safe))
-                                         (_%$%else190891190907%_)))))))
-                            (_%remove-next!190723%_
-                             (lambda (_%next190774%_ _%tails190775%_)
-                               (let _%loop190777%_ ((_%t190779%_
-                                                     _%tails190775%_))
-                                 (let* ((_%$%t190780190795%_ _%t190779%_)
-                                        (_%$%E190784190799%_
+                                         (_%$%else191081191097%_)))))))
+                            (_%remove-next!190913%_
+                             (lambda (_%next190964%_ _%tails190965%_)
+                               (let _%loop190967%_ ((_%t190969%_
+                                                     _%tails190965%_))
+                                 (let* ((_%$%t190970190985%_ _%t190969%_)
+                                        (_%$%E190974190989%_
                                          (lambda ()
                                            (error '"No clause matching"
-                                                  _%$%t190780190795%_
+                                                  _%$%t190970190985%_
                                                   '([(and hd
                                                           [(? (cut eq next <>))
                                                            .
@@ -1026,163 +1010,163 @@
                                                   '([_ . rr])
                                                   '(_))
                                            '#!void)))
-                                   (let ((_%$%K190789190861%_
-                                          (lambda (_%rr190824%_
-                                                   _%tl190825%_
-                                                   _%hd190826%_)
-                                            (let* ((_%$%tl190827190836%_
-                                                    _%tl190825%_)
-                                                   (_%$%E190830190840%_
+                                   (let ((_%$%K190979191051%_
+                                          (lambda (_%rr191014%_
+                                                   _%tl191015%_
+                                                   _%hd191016%_)
+                                            (let* ((_%$%tl191017191026%_
+                                                    _%tl191015%_)
+                                                   (_%$%E191020191030%_
                                                     (lambda ()
                                                       (error '"No clause matching"
-                                                             _%$%tl190827190836%_
+                                                             _%$%tl191017191026%_
                                                              '([c . _])
                                                              '(_))
                                                       '#!void)))
-                                              (let ((_%$%K190832190853%_
-                                                     (lambda (_%c190851%_)
+                                              (let ((_%$%K191022191043%_
+                                                     (lambda (_%c191041%_)
                                                        (let ()
                                                          (declare (not safe))
-                                                         (_%decrement-ancestor-count190557%_
-                                                          _%c190851%_))))
-                                                    (_%$%K190831190845%_
+                                                         (_%decrement-ancestor-count190747%_
+                                                          _%c191041%_))))
+                                                    (_%$%K191021191035%_
                                                      (lambda () '#!void)))
-                                                (if (pair? _%$%tl190827190836%_)
-                                                    (let* ((_%$%hd190833190856%_
-                                                            (##car _%$%tl190827190836%_))
-                                                           (_%c190859%_
-                                                            _%$%hd190833190856%_))
+                                                (if (pair? _%$%tl191017191026%_)
+                                                    (let* ((_%$%hd191023191046%_
+                                                            (##car _%$%tl191017191026%_))
+                                                           (_%c191049%_
+                                                            _%$%hd191023191046%_))
                                                       (declare (not safe))
-                                                      (_%decrement-ancestor-count190557%_
-                                                       _%c190859%_))
+                                                      (_%decrement-ancestor-count190747%_
+                                                       _%c191049%_))
                                                     '#!void)))
-                                            (set-car! _%t190779%_ _%tl190825%_)
+                                            (set-car! _%t190969%_ _%tl191015%_)
                                             (let ()
                                               (declare (not safe))
-                                              (_%loop190777%_ _%rr190824%_))))
-                                         (_%$%K190786190813%_
-                                          (lambda (_%rr190811%_)
+                                              (_%loop190967%_ _%rr191014%_))))
+                                         (_%$%K190976191003%_
+                                          (lambda (_%rr191001%_)
                                             (let ()
                                               (declare (not safe))
-                                              (_%loop190777%_ _%rr190811%_))))
-                                         (_%$%K190785190804%_
-                                          (lambda () _%tails190775%_)))
-                                     (if (pair? _%$%t190780190795%_)
-                                         (let ((_%$%tl190791190866%_
-                                                (##cdr _%$%t190780190795%_))
-                                               (_%$%hd190790190864%_
-                                                (##car _%$%t190780190795%_)))
-                                           (if (pair? _%$%hd190790190864%_)
-                                               (let ((_%$%tl190793190873%_
-                                                      (##cdr _%$%hd190790190864%_))
-                                                     (_%$%hd190792190871%_
-                                                      (##car _%$%hd190790190864%_)))
-                                                 (if (_%eq190521%_
-                                                      _%next190774%_
-                                                      _%$%hd190792190871%_)
-                                                     (let ((_%hd190869%_
-                                                            _%$%hd190790190864%_)
-                                                           (_%tl190880%_
-                                                            _%$%tl190793190873%_)
-                                                           (_%rr190882%_
-                                                            _%$%tl190791190866%_))
+                                              (_%loop190967%_ _%rr191001%_))))
+                                         (_%$%K190975190994%_
+                                          (lambda () _%tails190965%_)))
+                                     (if (pair? _%$%t190970190985%_)
+                                         (let ((_%$%tl190981191056%_
+                                                (##cdr _%$%t190970190985%_))
+                                               (_%$%hd190980191054%_
+                                                (##car _%$%t190970190985%_)))
+                                           (if (pair? _%$%hd190980191054%_)
+                                               (let ((_%$%tl190983191063%_
+                                                      (##cdr _%$%hd190980191054%_))
+                                                     (_%$%hd190982191061%_
+                                                      (##car _%$%hd190980191054%_)))
+                                                 (if (_%eq190711%_
+                                                      _%next190964%_
+                                                      _%$%hd190982191061%_)
+                                                     (let ((_%hd191059%_
+                                                            _%$%hd190980191054%_)
+                                                           (_%tl191070%_
+                                                            _%$%tl190983191063%_)
+                                                           (_%rr191072%_
+                                                            _%$%tl190981191056%_))
                                                        (let ()
                                                          (declare (not safe))
-                                                         (_%$%K190789190861%_
-                                                          _%rr190882%_
-                                                          _%tl190880%_
-                                                          _%hd190869%_)))
-                                                     (let ((_%rr190819%_
-                                                            _%$%tl190791190866%_))
+                                                         (_%$%K190979191051%_
+                                                          _%rr191072%_
+                                                          _%tl191070%_
+                                                          _%hd191059%_)))
+                                                     (let ((_%rr191009%_
+                                                            _%$%tl190981191056%_))
                                                        (declare (not safe))
-                                                       (_%loop190777%_
-                                                        _%rr190819%_))))
-                                               (let ((_%rr190819%_
-                                                      _%$%tl190791190866%_))
+                                                       (_%loop190967%_
+                                                        _%rr191009%_))))
+                                               (let ((_%rr191009%_
+                                                      _%$%tl190981191056%_))
                                                  (declare (not safe))
-                                                 (_%loop190777%_
-                                                  _%rr190819%_))))
+                                                 (_%loop190967%_
+                                                  _%rr191009%_))))
                                          (let ()
                                            (declare (not safe))
-                                           (_%$%K190785190804%_))))))))
-                            (_%precedence-list190724%_
-                             (let _%c3loop190726%_ ((_%rhead190728%_
-                                                     (reverse _%head190494%_))
-                                                    (_%tails190729%_
-                                                     _%candidates190719%_))
-                               (let* ((_%$%tails190730190740%_ _%tails190729%_)
-                                      (_%$%else190733190751%_
+                                           (_%$%K190975190994%_))))))))
+                            (_%precedence-list190914%_
+                             (let _%c3loop190916%_ ((_%rhead190918%_
+                                                     (reverse _%head190684%_))
+                                                    (_%tails190919%_
+                                                     _%candidates190909%_))
+                               (let* ((_%$%tails190920190930%_ _%tails190919%_)
+                                      (_%$%else190923190941%_
                                        (lambda ()
-                                         (let ((_%next190748%_
+                                         (let ((_%next190938%_
                                                 (let ()
                                                   (declare (not safe))
-                                                  (_%c3-select-next190722%_
-                                                   _%tails190729%_))))
-                                           (let ((__tmp191449
-                                                  (cons _%next190748%_
-                                                        _%rhead190728%_))
-                                                 (__tmp191447
-                                                  (let ((__tmp191448
+                                                  (_%c3-select-next190912%_
+                                                   _%tails190919%_))))
+                                           (let ((__tmp191639
+                                                  (cons _%next190938%_
+                                                        _%rhead190918%_))
+                                                 (__tmp191637
+                                                  (let ((__tmp191638
                                                          (let ()
                                                            (declare (not safe))
-                                                           (_%remove-next!190723%_
-                                                            _%next190748%_
-                                                            _%tails190729%_))))
+                                                           (_%remove-next!190913%_
+                                                            _%next190938%_
+                                                            _%tails190919%_))))
                                                     (##fast-call
                                                      remove-nulls!
-                                                     __tmp191448))))
+                                                     __tmp191638))))
                                              (declare (not safe))
-                                             (_%c3loop190726%_
-                                              __tmp191449
-                                              __tmp191447))))))
-                                 (let ((_%$%K190738190771%_
+                                             (_%c3loop190916%_
+                                              __tmp191639
+                                              __tmp191637))))))
+                                 (let ((_%$%K190928190961%_
                                         (lambda ()
                                           (append-reverse
-                                           _%rhead190728%_
-                                           _%suffix-tail190542%_)))
-                                       (_%$%K190735190757%_
-                                        (lambda (_%tail190755%_)
+                                           _%rhead190918%_
+                                           _%suffix-tail190732%_)))
+                                       (_%$%K190925190947%_
+                                        (lambda (_%tail190945%_)
                                           (append-reverse
-                                           _%rhead190728%_
-                                           (append _%tail190755%_
-                                                   _%suffix-tail190542%_)))))
-                                   (let ((_%$%try-match190732190767%_
+                                           _%rhead190918%_
+                                           (append _%tail190945%_
+                                                   _%suffix-tail190732%_)))))
+                                   (let ((_%$%try-match190922190957%_
                                           (lambda ()
-                                            (if (pair? _%$%tails190730190740%_)
-                                                (let ((_%$%tl190737190762%_
-                                                       (##cdr _%$%tails190730190740%_))
-                                                      (_%$%hd190736190760%_
-                                                       (##car _%$%tails190730190740%_)))
-                                                  (if (null? _%$%tl190737190762%_)
-                                                      (let ((_%tail190765%_
-                                                             _%$%hd190736190760%_))
+                                            (if (pair? _%$%tails190920190930%_)
+                                                (let ((_%$%tl190927190952%_
+                                                       (##cdr _%$%tails190920190930%_))
+                                                      (_%$%hd190926190950%_
+                                                       (##car _%$%tails190920190930%_)))
+                                                  (if (null? _%$%tl190927190952%_)
+                                                      (let ((_%tail190955%_
+                                                             _%$%hd190926190950%_))
                                                         (declare (not safe))
-                                                        (_%$%K190735190757%_
-                                                         _%tail190765%_))
+                                                        (_%$%K190925190947%_
+                                                         _%tail190955%_))
                                                       (let ()
                                                         (declare (not safe))
-                                                        (_%$%else190733190751%_))))
+                                                        (_%$%else190923190941%_))))
                                                 (let ()
                                                   (declare (not safe))
-                                                  (_%$%else190733190751%_))))))
-                                     (if (null? _%$%tails190730190740%_)
+                                                  (_%$%else190923190941%_))))))
+                                     (if (null? _%$%tails190920190930%_)
                                          (let ()
                                            (declare (not safe))
-                                           (_%$%K190738190771%_))
+                                           (_%$%K190928190961%_))
                                          (let ()
                                            (declare (not safe))
-                                           (_%$%try-match190732190767%_)))))))))
-                    (values _%precedence-list190724%_ _%suffix190535%_))))))))
+                                           (_%$%try-match190922190957%_)))))))))
+                    (values _%precedence-list190914%_ _%suffix190725%_))))))))
   (define c4-linearize*__@
-    (letrec ((_g191455_
-              (lambda (_g191456_
+    (letrec ((_g191645_
+              (lambda (_g191646_
                        #!optional
-                       (_g191458_ '#!missing-argument)
+                       (_g191648_ '#!missing-argument)
                        #!rest
-                       _g191457_)
-                (if (##vector? _g191456_)
-                    (let _g191459_ ((_g191461_ _g191458_) (_g191462_ #f))
-                      (cond ((##not (##pair? _g191461_))
+                       _g191647_)
+                (if (##vector? _g191646_)
+                    (let _g191649_ ((_g191651_ _g191648_) (_g191652_ #f))
+                      (cond ((##not (##pair? _g191651_))
                              (##apply c4-linearize*__%
                                       #f
                                       absent-value
@@ -1190,129 +1174,129 @@
                                       absent-value
                                       absent-value
                                       absent-value
-                                      _g191458_))
-                            ((##keyword? (##car _g191461_))
-                             (let _g191460_ ((_g191461_ _g191461_)
-                                             (_g191450_ absent-value)
-                                             (_g191451_ absent-value)
-                                             (_g191452_ absent-value)
-                                             (_g191453_ absent-value)
-                                             (_g191454_ absent-value))
-                               (if (##pair? _g191461_)
-                                   (let ((_g191463_ (##car _g191461_))
-                                         (_g191464_ (##cdr _g191461_)))
-                                     (cond ((##not (##pair? _g191464_))
+                                      _g191648_))
+                            ((##keyword? (##car _g191651_))
+                             (let _g191650_ ((_g191651_ _g191651_)
+                                             (_g191640_ absent-value)
+                                             (_g191641_ absent-value)
+                                             (_g191642_ absent-value)
+                                             (_g191643_ absent-value)
+                                             (_g191644_ absent-value))
+                               (if (##pair? _g191651_)
+                                   (let ((_g191653_ (##car _g191651_))
+                                         (_g191654_ (##cdr _g191651_)))
+                                     (cond ((##not (##pair? _g191654_))
                                             (##apply keyword-dispatch
-                                                     _g191456_
-                                                     _g191455_
-                                                     _g191458_))
-                                           ((and (##eq? _g191463_
+                                                     _g191646_
+                                                     _g191645_
+                                                     _g191648_))
+                                           ((and (##eq? _g191653_
                                                         'get-precedence-list:)
-                                                 (##eq? _g191450_
+                                                 (##eq? _g191640_
                                                         absent-value))
-                                            (_g191460_
-                                             (##cdr _g191464_)
-                                             (##car _g191464_)
-                                             _g191451_
-                                             _g191452_
-                                             _g191453_
-                                             _g191454_))
-                                           ((and (##eq? _g191463_ 'suffix:)
-                                                 (##eq? _g191451_
+                                            (_g191650_
+                                             (##cdr _g191654_)
+                                             (##car _g191654_)
+                                             _g191641_
+                                             _g191642_
+                                             _g191643_
+                                             _g191644_))
+                                           ((and (##eq? _g191653_ 'suffix:)
+                                                 (##eq? _g191641_
                                                         absent-value))
-                                            (_g191460_
-                                             (##cdr _g191464_)
-                                             _g191450_
-                                             (##car _g191464_)
-                                             _g191452_
-                                             _g191453_
-                                             _g191454_))
-                                           ((and (##eq? _g191463_
+                                            (_g191650_
+                                             (##cdr _g191654_)
+                                             _g191640_
+                                             (##car _g191654_)
+                                             _g191642_
+                                             _g191643_
+                                             _g191644_))
+                                           ((and (##eq? _g191653_
                                                         'super-suffix:)
-                                                 (##eq? _g191452_
+                                                 (##eq? _g191642_
                                                         absent-value))
-                                            (_g191460_
-                                             (##cdr _g191464_)
-                                             _g191450_
-                                             _g191451_
-                                             (##car _g191464_)
-                                             _g191453_
-                                             _g191454_))
-                                           ((and (##eq? _g191463_ 'eq:)
-                                                 (##eq? _g191453_
+                                            (_g191650_
+                                             (##cdr _g191654_)
+                                             _g191640_
+                                             _g191641_
+                                             (##car _g191654_)
+                                             _g191643_
+                                             _g191644_))
+                                           ((and (##eq? _g191653_ 'eq:)
+                                                 (##eq? _g191643_
                                                         absent-value))
-                                            (_g191460_
-                                             (##cdr _g191464_)
-                                             _g191450_
-                                             _g191451_
-                                             _g191452_
-                                             (##car _g191464_)
-                                             _g191454_))
-                                           ((and (##eq? _g191463_ 'get-name:)
-                                                 (##eq? _g191454_
+                                            (_g191650_
+                                             (##cdr _g191654_)
+                                             _g191640_
+                                             _g191641_
+                                             _g191642_
+                                             (##car _g191654_)
+                                             _g191644_))
+                                           ((and (##eq? _g191653_ 'get-name:)
+                                                 (##eq? _g191644_
                                                         absent-value))
-                                            (_g191460_
-                                             (##cdr _g191464_)
-                                             _g191450_
-                                             _g191451_
-                                             _g191452_
-                                             _g191453_
-                                             (##car _g191464_)))
+                                            (_g191650_
+                                             (##cdr _g191654_)
+                                             _g191640_
+                                             _g191641_
+                                             _g191642_
+                                             _g191643_
+                                             (##car _g191654_)))
                                            (else
                                             (##apply keyword-dispatch
-                                                     _g191456_
-                                                     _g191455_
-                                                     _g191458_))))
-                                   (if _g191462_
+                                                     _g191646_
+                                                     _g191645_
+                                                     _g191648_))))
+                                   (if _g191652_
                                        (begin
-                                         (##set-cdr! _g191462_ '())
+                                         (##set-cdr! _g191652_ '())
                                          (##apply c4-linearize*__%
                                                   #f
-                                                  _g191450_
-                                                  _g191451_
-                                                  _g191452_
-                                                  _g191453_
-                                                  _g191454_
-                                                  _g191458_))
+                                                  _g191640_
+                                                  _g191641_
+                                                  _g191642_
+                                                  _g191643_
+                                                  _g191644_
+                                                  _g191648_))
                                        (c4-linearize*__%
                                         #f
-                                        _g191450_
-                                        _g191451_
-                                        _g191452_
-                                        _g191453_
-                                        _g191454_)))))
-                            ((or (##eq? (##car _g191461_) '#!key)
-                                 (##eq? (##car _g191461_) '#!rest))
+                                        _g191640_
+                                        _g191641_
+                                        _g191642_
+                                        _g191643_
+                                        _g191644_)))))
+                            ((or (##eq? (##car _g191651_) '#!key)
+                                 (##eq? (##car _g191651_) '#!rest))
                              (##apply keyword-dispatch
-                                      _g191456_
-                                      _g191455_
-                                      _g191458_))
-                            (else (_g191459_ (##cdr _g191461_) _g191461_))))
+                                      _g191646_
+                                      _g191645_
+                                      _g191648_))
+                            (else (_g191649_ (##cdr _g191651_) _g191651_))))
                     (##apply c4-linearize*__%
-                             _g191456_
+                             _g191646_
                              (symbolic-table-ref
-                              _g191456_
+                              _g191646_
                               'get-precedence-list:
                               absent-value)
                              (symbolic-table-ref
-                              _g191456_
+                              _g191646_
                               'suffix:
                               absent-value)
                              (symbolic-table-ref
-                              _g191456_
+                              _g191646_
                               'super-suffix:
                               absent-value)
-                             (symbolic-table-ref _g191456_ 'eq: absent-value)
+                             (symbolic-table-ref _g191646_ 'eq: absent-value)
                              (symbolic-table-ref
-                              _g191456_
+                              _g191646_
                               'get-name:
                               absent-value)
-                             (if (##eq? _g191458_ '#!missing-argument)
-                                 _g191457_
-                                 (##cons _g191458_ _g191457_)))))))
-      _g191455_))
+                             (if (##eq? _g191648_ '#!missing-argument)
+                                 _g191647_
+                                 (##cons _g191648_ _g191647_)))))))
+      _g191645_))
   (define c4-linearize*
-    (lambda _%$%args190486191259%_
+    (lambda _%$%args190676191449%_
       (c4-linearize*__@
        '#(#f
           #f
@@ -1324,76 +1308,72 @@
           get-precedence-list:
           #f
           get-name:)
-       _%$%args190486191259%_)))
+       _%$%args190676191449%_)))
   (define c4-compute-class-slots
-    (lambda (_%precedence-list190438%_
-             _%direct-slot-list190439%_
-             _%mixin-slot-names190440%_
-             _%result190441%_)
-      (let* ((_%next-slot190443%_ '1)
-             (_%slot-table190445%_
+    (lambda (_%precedence-list190628%_
+             _%direct-slot-list190629%_
+             _%mixin-slot-names190630%_
+             _%result190631%_)
+      (let* ((_%next-slot190633%_ '1)
+             (_%slot-table190635%_
               (let () (##fast-call make-symbolic-table__% '#f '0)))
-             (_%r-slots190447%_ (cons 'class '()))
-             (_%process-slot190469%_
-              (lambda (_%slot190449%_)
-                (if (symbol? _%slot190449%_)
+             (_%r-slots190637%_ (cons 'class '()))
+             (_%process-slot190659%_
+              (lambda (_%slot190639%_)
+                (if (symbol? _%slot190639%_)
                     '#!void
-                    (error '"invalid slot name" _%slot190449%_))
+                    (error '"invalid slot name" _%slot190639%_))
                 (if (eq? (let ()
                            (##fast-call
                             symbolic-table-ref
-                            _%slot-table190445%_
-                            _%slot190449%_
+                            _%slot-table190635%_
+                            _%slot190639%_
                             absent-value))
                          absent-value)
                     (begin
                       (let ()
                         (##fast-call
                          symbolic-table-set!
-                         _%slot-table190445%_
-                         _%slot190449%_
-                         _%next-slot190443%_))
-                      (let ((__tmp191465
-                             (let* ((_%sym190451%_ _%slot190449%_)
-                                    (_%sym190458%_
-                                     (let ((_%val190455%_ _%sym190451%_))
-                                       (if (symbol? _%val190455%_)
-                                           _%val190455%_
+                         _%slot-table190635%_
+                         _%slot190639%_
+                         _%next-slot190633%_))
+                      (let ((__tmp191655
+                             (let* ((_%sym190641%_ _%slot190639%_)
+                                    (_%sym190648%_
+                                     (let ((_%val190645%_ _%sym190641%_))
+                                       (if (symbol? _%val190645%_)
+                                           _%val190645%_
                                            (begin
                                              (let ()
                                                (declare (not safe))
-                                               (raise-contract-violation-error
-                                                '"contract violation"
-                                                'context:
+                                               (__raise-contract-violation
                                                 'gerbil/runtime/c3
-                                                'contract:
                                                 '(symbol? val)
-                                                'value:
-                                                _%val190455%_))
+                                                _%val190645%_))
                                              '#!void)))))
-                               (##fast-call __symbol->keyword _%sym190458%_))))
+                               (##fast-call __symbol->keyword _%sym190648%_))))
                         (##fast-call
                          symbolic-table-set!
-                         _%slot-table190445%_
-                         __tmp191465
-                         _%next-slot190443%_))
-                      (set! _%r-slots190447%_
-                            (cons _%slot190449%_ _%r-slots190447%_))
-                      (set! _%next-slot190443%_
-                            (##fx+ _%next-slot190443%_ '1)))
+                         _%slot-table190635%_
+                         __tmp191655
+                         _%next-slot190633%_))
+                      (set! _%r-slots190637%_
+                            (cons _%slot190639%_ _%r-slots190637%_))
+                      (set! _%next-slot190633%_
+                            (##fx+ _%next-slot190633%_ '1)))
                     '#!void)))
-             (_%process-slots190475%_
-              (lambda (_%$%g190470190472%_)
-                (for-each _%process-slot190469%_ _%$%g190470190472%_))))
+             (_%process-slots190665%_
+              (lambda (_%$%g190660190662%_)
+                (for-each _%process-slot190659%_ _%$%g190660190662%_))))
         (for-each
-         (lambda (_%mixin190478%_)
-           (let ((__tmp191466 (_%mixin-slot-names190440%_ _%mixin190478%_)))
+         (lambda (_%mixin190668%_)
+           (let ((__tmp191656 (_%mixin-slot-names190630%_ _%mixin190668%_)))
              (declare (not safe))
-             (_%process-slots190475%_ __tmp191466)))
-         (reverse _%precedence-list190438%_))
+             (_%process-slots190665%_ __tmp191656)))
+         (reverse _%precedence-list190628%_))
         (let ()
           (declare (not safe))
-          (_%process-slots190475%_ _%direct-slot-list190439%_))
-        (_%result190441%_
-         (reverse! _%r-slots190447%_)
-         _%slot-table190445%_)))))
+          (_%process-slots190665%_ _%direct-slot-list190629%_))
+        (_%result190631%_
+         (reverse! _%r-slots190637%_)
+         _%slot-table190635%_)))))

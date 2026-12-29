@@ -1,16 +1,16 @@
 (declare (block) (standard-bindings) (extended-bindings))
 (begin
   (define gxc#flow-graph::t
-    (let ((__tmp308901 (list))
-          (__tmp308900
+    (let ((__tmp311150 (list))
+          (__tmp311149
            (cons (cons 'struct: '#t) (cons (cons 'final: '#t) '()))))
       (##fast-call
        make-class-type
        'gxc#flow-graph::t
        'flow-graph
-       __tmp308901
+       __tmp311150
        '(entry blocks)
-       __tmp308900
+       __tmp311149
        '#f)))
   (define gxc#flow-graph?
     (let () (##fast-call __make-class-predicate gxc#flow-graph::t)))
@@ -48,151 +48,127 @@
        gxc#flow-graph::t
        'blocks)))
   (define gxc#__make-flow-graph
-    (lambda (_%entry308700%_ _%blocks308701%_)
-      (let* ((_%entry308710%_ _%entry308700%_)
-             (_%blocks308715%_ _%blocks308701%_))
-        (##structure gxc#flow-graph::t _%entry308710%_ _%blocks308715%_))))
+    (lambda (_%entry310949%_ _%blocks310950%_)
+      (let* ((_%entry310959%_ _%entry310949%_)
+             (_%blocks310964%_ _%blocks310950%_))
+        (##structure gxc#flow-graph::t _%entry310959%_ _%blocks310964%_))))
   (define gxc#make-flow-graph
-    (lambda (_%entry308667%_ _%blocks308668%_)
-      (let* ((_%entry308680%_
-              (let ((_%val308677%_ _%entry308667%_))
-                (if (fixnum? _%val308677%_)
-                    _%val308677%_
+    (lambda (_%entry310916%_ _%blocks310917%_)
+      (let* ((_%entry310929%_
+              (let ((_%val310926%_ _%entry310916%_))
+                (if (fixnum? _%val310926%_)
+                    _%val310926%_
                     (begin
                       (let ()
                         (declare (not safe))
-                        (raise-contract-violation-error
-                         '"contract violation"
-                         'context:
+                        (__raise-contract-violation
                          'gerbil/compiler/optimize-flow
-                         'contract:
                          '(fixnum? val)
-                         'value:
-                         _%val308677%_))
+                         _%val310926%_))
                       '#!void))))
-             (_%blocks308690%_
-              (let ((_%val308685%_ _%blocks308668%_))
-                (if (let () (##fast-call list-of?__1 true _%val308685%_))
-                    _%val308685%_
+             (_%blocks310939%_
+              (let ((_%val310934%_ _%blocks310917%_))
+                (if (let () (##fast-call list-of?__1 true _%val310934%_))
+                    _%val310934%_
                     (begin
                       (let ()
                         (declare (not safe))
-                        (raise-contract-violation-error
-                         '"contract violation"
-                         'context:
+                        (__raise-contract-violation
                          'gerbil/compiler/optimize-flow
-                         'contract:
                          '((lambda (val) (and (true val) (list-of? true val)))
                            val)
-                         'value:
-                         _%val308685%_))
+                         _%val310934%_))
                       '#!void)))))
-        (gxc#__make-flow-graph _%entry308680%_ _%blocks308690%_))))
+        (gxc#__make-flow-graph _%entry310929%_ _%blocks310939%_))))
   (define gxc#__flow-graph-entry-set!
-    (lambda (_%$obj308642%_ _%entry308643%_)
-      (let* ((_%$obj308652%_ _%$obj308642%_) (_%entry308657%_ _%entry308643%_))
+    (lambda (_%$obj310891%_ _%entry310892%_)
+      (let* ((_%$obj310901%_ _%$obj310891%_) (_%entry310906%_ _%entry310892%_))
         (##unchecked-structure-set!
-         _%$obj308652%_
-         _%entry308657%_
+         _%$obj310901%_
+         _%entry310906%_
          '1
          '#f
          '#f))))
   (define gxc#flow-graph-entry-set!
-    (lambda (_%$obj308610%_ _%entry308611%_)
-      (let* ((_%$obj308624%_
-              (let ((_%val308621%_ _%$obj308610%_))
+    (lambda (_%$obj310859%_ _%entry310860%_)
+      (let* ((_%$obj310873%_
+              (let ((_%val310870%_ _%$obj310859%_))
                 (if (##structure-direct-instance-of?
-                     _%val308621%_
+                     _%val310870%_
                      'gxc#flow-graph::t)
-                    _%val308621%_
+                    _%val310870%_
                     (begin
                       (let ()
                         (declare (not safe))
-                        (raise-contract-violation-error
-                         '"contract violation"
-                         'context:
+                        (__raise-contract-violation
                          'gerbil/compiler/optimize-flow
-                         'contract:
                          '(flow-graph? val)
-                         'value:
-                         _%val308621%_))
+                         _%val310870%_))
                       '#!void))))
-             (_%entry308632%_
-              (let ((_%val308629%_ _%entry308611%_))
-                (if (fixnum? _%val308629%_)
-                    _%val308629%_
+             (_%entry310881%_
+              (let ((_%val310878%_ _%entry310860%_))
+                (if (fixnum? _%val310878%_)
+                    _%val310878%_
                     (begin
                       (let ()
                         (declare (not safe))
-                        (raise-contract-violation-error
-                         '"contract violation"
-                         'context:
+                        (__raise-contract-violation
                          'gerbil/compiler/optimize-flow
-                         'contract:
                          '(fixnum? val)
-                         'value:
-                         _%val308629%_))
+                         _%val310878%_))
                       '#!void)))))
-        (gxc#__flow-graph-entry-set! _%$obj308624%_ _%entry308632%_))))
+        (gxc#__flow-graph-entry-set! _%$obj310873%_ _%entry310881%_))))
   (define gxc#__flow-graph-blocks-set!
-    (lambda (_%$obj308585%_ _%blocks308586%_)
-      (let* ((_%$obj308595%_ _%$obj308585%_)
-             (_%blocks308600%_ _%blocks308586%_))
+    (lambda (_%$obj310834%_ _%blocks310835%_)
+      (let* ((_%$obj310844%_ _%$obj310834%_)
+             (_%blocks310849%_ _%blocks310835%_))
         (##unchecked-structure-set!
-         _%$obj308595%_
-         _%blocks308600%_
+         _%$obj310844%_
+         _%blocks310849%_
          '2
          '#f
          '#f))))
   (define gxc#flow-graph-blocks-set!
-    (lambda (_%$obj308550%_ _%blocks308552%_)
-      (let* ((_%$obj308565%_
-              (let ((_%val308562%_ _%$obj308550%_))
+    (lambda (_%$obj310799%_ _%blocks310801%_)
+      (let* ((_%$obj310814%_
+              (let ((_%val310811%_ _%$obj310799%_))
                 (if (##structure-direct-instance-of?
-                     _%val308562%_
+                     _%val310811%_
                      'gxc#flow-graph::t)
-                    _%val308562%_
+                    _%val310811%_
                     (begin
                       (let ()
                         (declare (not safe))
-                        (raise-contract-violation-error
-                         '"contract violation"
-                         'context:
+                        (__raise-contract-violation
                          'gerbil/compiler/optimize-flow
-                         'contract:
                          '(flow-graph? val)
-                         'value:
-                         _%val308562%_))
+                         _%val310811%_))
                       '#!void))))
-             (_%blocks308575%_
-              (let ((_%val308570%_ _%blocks308552%_))
-                (if (let () (##fast-call list-of?__1 true _%val308570%_))
-                    _%val308570%_
+             (_%blocks310824%_
+              (let ((_%val310819%_ _%blocks310801%_))
+                (if (let () (##fast-call list-of?__1 true _%val310819%_))
+                    _%val310819%_
                     (begin
                       (let ()
                         (declare (not safe))
-                        (raise-contract-violation-error
-                         '"contract violation"
-                         'context:
+                        (__raise-contract-violation
                          'gerbil/compiler/optimize-flow
-                         'contract:
                          '((lambda (val) (and (true val) (list-of? true val)))
                            val)
-                         'value:
-                         _%val308570%_))
+                         _%val310819%_))
                       '#!void)))))
-        (gxc#__flow-graph-blocks-set! _%$obj308565%_ _%blocks308575%_))))
+        (gxc#__flow-graph-blocks-set! _%$obj310814%_ _%blocks310824%_))))
   (define gxc#flow-block::t
-    (let ((__tmp308903 (list))
-          (__tmp308902
+    (let ((__tmp311152 (list))
+          (__tmp311151
            (cons (cons 'struct: '#t) (cons (cons 'final: '#t) '()))))
       (##fast-call
        make-class-type
        'gxc#flow-block::t
        'flow-block
-       __tmp308903
+       __tmp311152
        '(id expression exit source)
-       __tmp308902
+       __tmp311151
        '#f)))
   (define gxc#flow-block?
     (let () (##fast-call __make-class-predicate gxc#flow-block::t)))
@@ -261,106 +237,94 @@
        gxc#flow-block::t
        'source)))
   (define gxc#__make-flow-block
-    (lambda (_%id308526%_ _%expression308527%_ _%exit308528%_ _%source308529%_)
-      (let ((_%id308538%_ _%id308526%_))
+    (lambda (_%id310775%_ _%expression310776%_ _%exit310777%_ _%source310778%_)
+      (let ((_%id310787%_ _%id310775%_))
         (##structure
          gxc#flow-block::t
-         _%id308538%_
-         _%expression308527%_
-         _%exit308528%_
-         _%source308529%_))))
+         _%id310787%_
+         _%expression310776%_
+         _%exit310777%_
+         _%source310778%_))))
   (define gxc#make-flow-block
-    (lambda (_%id308496%_ _%expression308497%_ _%exit308499%_ _%source308501%_)
-      (let ((_%id308514%_
-             (let ((_%val308511%_ _%id308496%_))
-               (if (fixnum? _%val308511%_)
-                   _%val308511%_
+    (lambda (_%id310745%_ _%expression310746%_ _%exit310748%_ _%source310750%_)
+      (let ((_%id310763%_
+             (let ((_%val310760%_ _%id310745%_))
+               (if (fixnum? _%val310760%_)
+                   _%val310760%_
                    (begin
                      (let ()
                        (declare (not safe))
-                       (raise-contract-violation-error
-                        '"contract violation"
-                        'context:
+                       (__raise-contract-violation
                         'gerbil/compiler/optimize-flow
-                        'contract:
                         '(fixnum? val)
-                        'value:
-                        _%val308511%_))
+                        _%val310760%_))
                      '#!void)))))
         (gxc#__make-flow-block
-         _%id308514%_
-         _%expression308497%_
-         _%exit308499%_
-         _%source308501%_))))
+         _%id310763%_
+         _%expression310746%_
+         _%exit310748%_
+         _%source310750%_))))
   (define gxc#__flow-block-id-set!
-    (lambda (_%$obj308471%_ _%id308472%_)
-      (let* ((_%$obj308481%_ _%$obj308471%_) (_%id308486%_ _%id308472%_))
-        (##unchecked-structure-set! _%$obj308481%_ _%id308486%_ '1 '#f '#f))))
+    (lambda (_%$obj310720%_ _%id310721%_)
+      (let* ((_%$obj310730%_ _%$obj310720%_) (_%id310735%_ _%id310721%_))
+        (##unchecked-structure-set! _%$obj310730%_ _%id310735%_ '1 '#f '#f))))
   (define gxc#flow-block-id-set!
-    (lambda (_%$obj308438%_ _%id308440%_)
-      (let* ((_%$obj308453%_
-              (let ((_%val308450%_ _%$obj308438%_))
+    (lambda (_%$obj310687%_ _%id310689%_)
+      (let* ((_%$obj310702%_
+              (let ((_%val310699%_ _%$obj310687%_))
                 (if (##structure-direct-instance-of?
-                     _%val308450%_
+                     _%val310699%_
                      'gxc#flow-block::t)
-                    _%val308450%_
+                    _%val310699%_
                     (begin
                       (let ()
                         (declare (not safe))
-                        (raise-contract-violation-error
-                         '"contract violation"
-                         'context:
+                        (__raise-contract-violation
                          'gerbil/compiler/optimize-flow
-                         'contract:
                          '(flow-block? val)
-                         'value:
-                         _%val308450%_))
+                         _%val310699%_))
                       '#!void))))
-             (_%id308461%_
-              (let ((_%val308458%_ _%id308440%_))
-                (if (fixnum? _%val308458%_)
-                    _%val308458%_
+             (_%id310710%_
+              (let ((_%val310707%_ _%id310689%_))
+                (if (fixnum? _%val310707%_)
+                    _%val310707%_
                     (begin
                       (let ()
                         (declare (not safe))
-                        (raise-contract-violation-error
-                         '"contract violation"
-                         'context:
+                        (__raise-contract-violation
                          'gerbil/compiler/optimize-flow
-                         'contract:
                          '(fixnum? val)
-                         'value:
-                         _%val308458%_))
+                         _%val310707%_))
                       '#!void)))))
-        (gxc#__flow-block-id-set! _%$obj308453%_ _%id308461%_))))
+        (gxc#__flow-block-id-set! _%$obj310702%_ _%id310710%_))))
   (define gxc#flow-return::t
-    (let ((__tmp308905 (list))
-          (__tmp308904
+    (let ((__tmp311154 (list))
+          (__tmp311153
            (cons (cons 'struct: '#t) (cons (cons 'final: '#t) '()))))
       (##fast-call
        make-class-type
        'gxc#flow-return::t
        'flow-return
-       __tmp308905
+       __tmp311154
        '()
-       __tmp308904
+       __tmp311153
        '#f)))
   (define gxc#flow-return?
     (let () (##fast-call __make-class-predicate gxc#flow-return::t)))
   (define gxc#make-flow-return
-    (lambda _%$args308435%_
-      (##apply make-instance gxc#flow-return::t _%$args308435%_)))
+    (lambda _%$args310684%_
+      (##apply make-instance gxc#flow-return::t _%$args310684%_)))
   (define gxc#flow-next::t
-    (let ((__tmp308907 (list))
-          (__tmp308906
+    (let ((__tmp311156 (list))
+          (__tmp311155
            (cons (cons 'struct: '#t) (cons (cons 'final: '#t) '()))))
       (##fast-call
        make-class-type
        'gxc#flow-next::t
        'flow-next
-       __tmp308907
+       __tmp311156
        '(target)
-       __tmp308906
+       __tmp311155
        '#f)))
   (define gxc#flow-next?
     (let () (##fast-call __make-class-predicate gxc#flow-next::t)))
@@ -381,86 +345,74 @@
        gxc#flow-next::t
        'target)))
   (define gxc#__make-flow-next
-    (lambda (_%target308414%_)
-      (let ((_%target308423%_ _%target308414%_))
-        (##structure gxc#flow-next::t _%target308423%_))))
+    (lambda (_%target310663%_)
+      (let ((_%target310672%_ _%target310663%_))
+        (##structure gxc#flow-next::t _%target310672%_))))
   (define gxc#make-flow-next
-    (lambda (_%target308390%_)
-      (let ((_%target308402%_
-             (let ((_%val308399%_ _%target308390%_))
-               (if (fixnum? _%val308399%_)
-                   _%val308399%_
+    (lambda (_%target310639%_)
+      (let ((_%target310651%_
+             (let ((_%val310648%_ _%target310639%_))
+               (if (fixnum? _%val310648%_)
+                   _%val310648%_
                    (begin
                      (let ()
                        (declare (not safe))
-                       (raise-contract-violation-error
-                        '"contract violation"
-                        'context:
+                       (__raise-contract-violation
                         'gerbil/compiler/optimize-flow
-                        'contract:
                         '(fixnum? val)
-                        'value:
-                        _%val308399%_))
+                        _%val310648%_))
                      '#!void)))))
-        (gxc#__make-flow-next _%target308402%_))))
+        (gxc#__make-flow-next _%target310651%_))))
   (define gxc#__flow-next-target-set!
-    (lambda (_%$obj308365%_ _%target308366%_)
-      (let* ((_%$obj308375%_ _%$obj308365%_)
-             (_%target308380%_ _%target308366%_))
+    (lambda (_%$obj310614%_ _%target310615%_)
+      (let* ((_%$obj310624%_ _%$obj310614%_)
+             (_%target310629%_ _%target310615%_))
         (##unchecked-structure-set!
-         _%$obj308375%_
-         _%target308380%_
+         _%$obj310624%_
+         _%target310629%_
          '1
          '#f
          '#f))))
   (define gxc#flow-next-target-set!
-    (lambda (_%$obj308332%_ _%target308334%_)
-      (let* ((_%$obj308347%_
-              (let ((_%val308344%_ _%$obj308332%_))
+    (lambda (_%$obj310581%_ _%target310583%_)
+      (let* ((_%$obj310596%_
+              (let ((_%val310593%_ _%$obj310581%_))
                 (if (##structure-direct-instance-of?
-                     _%val308344%_
+                     _%val310593%_
                      'gxc#flow-next::t)
-                    _%val308344%_
+                    _%val310593%_
                     (begin
                       (let ()
                         (declare (not safe))
-                        (raise-contract-violation-error
-                         '"contract violation"
-                         'context:
+                        (__raise-contract-violation
                          'gerbil/compiler/optimize-flow
-                         'contract:
                          '(flow-next? val)
-                         'value:
-                         _%val308344%_))
+                         _%val310593%_))
                       '#!void))))
-             (_%target308355%_
-              (let ((_%val308352%_ _%target308334%_))
-                (if (fixnum? _%val308352%_)
-                    _%val308352%_
+             (_%target310604%_
+              (let ((_%val310601%_ _%target310583%_))
+                (if (fixnum? _%val310601%_)
+                    _%val310601%_
                     (begin
                       (let ()
                         (declare (not safe))
-                        (raise-contract-violation-error
-                         '"contract violation"
-                         'context:
+                        (__raise-contract-violation
                          'gerbil/compiler/optimize-flow
-                         'contract:
                          '(fixnum? val)
-                         'value:
-                         _%val308352%_))
+                         _%val310601%_))
                       '#!void)))))
-        (gxc#__flow-next-target-set! _%$obj308347%_ _%target308355%_))))
+        (gxc#__flow-next-target-set! _%$obj310596%_ _%target310604%_))))
   (define gxc#flow-branch::t
-    (let ((__tmp308909 (list))
-          (__tmp308908
+    (let ((__tmp311158 (list))
+          (__tmp311157
            (cons (cons 'struct: '#t) (cons (cons 'final: '#t) '()))))
       (##fast-call
        make-class-type
        'gxc#flow-branch::t
        'flow-branch
-       __tmp308909
+       __tmp311158
        '(test consequent alternate join)
-       __tmp308908
+       __tmp311157
        '#f)))
   (define gxc#flow-branch?
     (let () (##fast-call __make-class-predicate gxc#flow-branch::t)))
@@ -533,232 +485,196 @@
        gxc#flow-branch::t
        'join)))
   (define gxc#__make-flow-branch
-    (lambda (_%test308302%_
-             _%consequent308303%_
-             _%alternate308304%_
-             _%join308305%_)
-      (let* ((_%consequent308314%_ _%consequent308303%_)
-             (_%alternate308319%_ _%alternate308304%_)
-             (_%join308322%_ _%join308305%_))
+    (lambda (_%test310551%_
+             _%consequent310552%_
+             _%alternate310553%_
+             _%join310554%_)
+      (let* ((_%consequent310563%_ _%consequent310552%_)
+             (_%alternate310568%_ _%alternate310553%_)
+             (_%join310571%_ _%join310554%_))
         (##structure
          gxc#flow-branch::t
-         _%test308302%_
-         _%consequent308314%_
-         _%alternate308319%_
-         _%join308322%_))))
+         _%test310551%_
+         _%consequent310563%_
+         _%alternate310568%_
+         _%join310571%_))))
   (define gxc#make-flow-branch
-    (lambda (_%test308257%_
-             _%consequent308259%_
-             _%alternate308260%_
-             _%join308261%_)
-      (let* ((_%consequent308273%_
-              (let ((_%val308270%_ _%consequent308259%_))
-                (if (fixnum? _%val308270%_)
-                    _%val308270%_
+    (lambda (_%test310506%_
+             _%consequent310508%_
+             _%alternate310509%_
+             _%join310510%_)
+      (let* ((_%consequent310522%_
+              (let ((_%val310519%_ _%consequent310508%_))
+                (if (fixnum? _%val310519%_)
+                    _%val310519%_
                     (begin
                       (let ()
                         (declare (not safe))
-                        (raise-contract-violation-error
-                         '"contract violation"
-                         'context:
+                        (__raise-contract-violation
                          'gerbil/compiler/optimize-flow
-                         'contract:
                          '(fixnum? val)
-                         'value:
-                         _%val308270%_))
+                         _%val310519%_))
                       '#!void))))
-             (_%alternate308281%_
-              (let ((_%val308278%_ _%alternate308260%_))
-                (if (fixnum? _%val308278%_)
-                    _%val308278%_
+             (_%alternate310530%_
+              (let ((_%val310527%_ _%alternate310509%_))
+                (if (fixnum? _%val310527%_)
+                    _%val310527%_
                     (begin
                       (let ()
                         (declare (not safe))
-                        (raise-contract-violation-error
-                         '"contract violation"
-                         'context:
+                        (__raise-contract-violation
                          'gerbil/compiler/optimize-flow
-                         'contract:
                          '(fixnum? val)
-                         'value:
-                         _%val308278%_))
+                         _%val310527%_))
                       '#!void))))
-             (_%join308292%_
-              (let ((_%val308284%_ _%join308261%_))
-                (if (or (not _%val308284%_) (fixnum? _%val308284%_))
-                    _%val308284%_
+             (_%join310541%_
+              (let ((_%val310533%_ _%join310510%_))
+                (if (or (not _%val310533%_) (fixnum? _%val310533%_))
+                    _%val310533%_
                     (begin
                       (let ()
                         (declare (not safe))
-                        (raise-contract-violation-error
-                         '"contract violation"
-                         'context:
+                        (__raise-contract-violation
                          'gerbil/compiler/optimize-flow
-                         'contract:
                          '((lambda (val) (or (not val) (fixnum? val))) val)
-                         'value:
-                         _%val308284%_))
+                         _%val310533%_))
                       '#!void)))))
         (gxc#__make-flow-branch
-         _%test308257%_
-         _%consequent308273%_
-         _%alternate308281%_
-         _%join308292%_))))
+         _%test310506%_
+         _%consequent310522%_
+         _%alternate310530%_
+         _%join310541%_))))
   (define gxc#__flow-branch-consequent-set!
-    (lambda (_%$obj308232%_ _%consequent308233%_)
-      (let* ((_%$obj308242%_ _%$obj308232%_)
-             (_%consequent308247%_ _%consequent308233%_))
+    (lambda (_%$obj310481%_ _%consequent310482%_)
+      (let* ((_%$obj310491%_ _%$obj310481%_)
+             (_%consequent310496%_ _%consequent310482%_))
         (##unchecked-structure-set!
-         _%$obj308242%_
-         _%consequent308247%_
+         _%$obj310491%_
+         _%consequent310496%_
          '2
          '#f
          '#f))))
   (define gxc#flow-branch-consequent-set!
-    (lambda (_%$obj308200%_ _%consequent308201%_)
-      (let* ((_%$obj308214%_
-              (let ((_%val308211%_ _%$obj308200%_))
+    (lambda (_%$obj310449%_ _%consequent310450%_)
+      (let* ((_%$obj310463%_
+              (let ((_%val310460%_ _%$obj310449%_))
                 (if (##structure-direct-instance-of?
-                     _%val308211%_
+                     _%val310460%_
                      'gxc#flow-branch::t)
-                    _%val308211%_
+                    _%val310460%_
                     (begin
                       (let ()
                         (declare (not safe))
-                        (raise-contract-violation-error
-                         '"contract violation"
-                         'context:
+                        (__raise-contract-violation
                          'gerbil/compiler/optimize-flow
-                         'contract:
                          '(flow-branch? val)
-                         'value:
-                         _%val308211%_))
+                         _%val310460%_))
                       '#!void))))
-             (_%consequent308222%_
-              (let ((_%val308219%_ _%consequent308201%_))
-                (if (fixnum? _%val308219%_)
-                    _%val308219%_
+             (_%consequent310471%_
+              (let ((_%val310468%_ _%consequent310450%_))
+                (if (fixnum? _%val310468%_)
+                    _%val310468%_
                     (begin
                       (let ()
                         (declare (not safe))
-                        (raise-contract-violation-error
-                         '"contract violation"
-                         'context:
+                        (__raise-contract-violation
                          'gerbil/compiler/optimize-flow
-                         'contract:
                          '(fixnum? val)
-                         'value:
-                         _%val308219%_))
+                         _%val310468%_))
                       '#!void)))))
         (gxc#__flow-branch-consequent-set!
-         _%$obj308214%_
-         _%consequent308222%_))))
+         _%$obj310463%_
+         _%consequent310471%_))))
   (define gxc#__flow-branch-alternate-set!
-    (lambda (_%$obj308175%_ _%alternate308176%_)
-      (let* ((_%$obj308185%_ _%$obj308175%_)
-             (_%alternate308190%_ _%alternate308176%_))
+    (lambda (_%$obj310424%_ _%alternate310425%_)
+      (let* ((_%$obj310434%_ _%$obj310424%_)
+             (_%alternate310439%_ _%alternate310425%_))
         (##unchecked-structure-set!
-         _%$obj308185%_
-         _%alternate308190%_
+         _%$obj310434%_
+         _%alternate310439%_
          '3
          '#f
          '#f))))
   (define gxc#flow-branch-alternate-set!
-    (lambda (_%$obj308143%_ _%alternate308144%_)
-      (let* ((_%$obj308157%_
-              (let ((_%val308154%_ _%$obj308143%_))
+    (lambda (_%$obj310392%_ _%alternate310393%_)
+      (let* ((_%$obj310406%_
+              (let ((_%val310403%_ _%$obj310392%_))
                 (if (##structure-direct-instance-of?
-                     _%val308154%_
+                     _%val310403%_
                      'gxc#flow-branch::t)
-                    _%val308154%_
+                    _%val310403%_
                     (begin
                       (let ()
                         (declare (not safe))
-                        (raise-contract-violation-error
-                         '"contract violation"
-                         'context:
+                        (__raise-contract-violation
                          'gerbil/compiler/optimize-flow
-                         'contract:
                          '(flow-branch? val)
-                         'value:
-                         _%val308154%_))
+                         _%val310403%_))
                       '#!void))))
-             (_%alternate308165%_
-              (let ((_%val308162%_ _%alternate308144%_))
-                (if (fixnum? _%val308162%_)
-                    _%val308162%_
+             (_%alternate310414%_
+              (let ((_%val310411%_ _%alternate310393%_))
+                (if (fixnum? _%val310411%_)
+                    _%val310411%_
                     (begin
                       (let ()
                         (declare (not safe))
-                        (raise-contract-violation-error
-                         '"contract violation"
-                         'context:
+                        (__raise-contract-violation
                          'gerbil/compiler/optimize-flow
-                         'contract:
                          '(fixnum? val)
-                         'value:
-                         _%val308162%_))
+                         _%val310411%_))
                       '#!void)))))
         (gxc#__flow-branch-alternate-set!
-         _%$obj308157%_
-         _%alternate308165%_))))
+         _%$obj310406%_
+         _%alternate310414%_))))
   (define gxc#__flow-branch-join-set!
-    (lambda (_%$obj308118%_ _%join308119%_)
-      (let* ((_%$obj308128%_ _%$obj308118%_) (_%join308133%_ _%join308119%_))
+    (lambda (_%$obj310367%_ _%join310368%_)
+      (let* ((_%$obj310377%_ _%$obj310367%_) (_%join310382%_ _%join310368%_))
         (##unchecked-structure-set!
-         _%$obj308128%_
-         _%join308133%_
+         _%$obj310377%_
+         _%join310382%_
          '4
          '#f
          '#f))))
   (define gxc#flow-branch-join-set!
-    (lambda (_%$obj308080%_ _%join308082%_)
-      (let* ((_%$obj308095%_
-              (let ((_%val308092%_ _%$obj308080%_))
+    (lambda (_%$obj310329%_ _%join310331%_)
+      (let* ((_%$obj310344%_
+              (let ((_%val310341%_ _%$obj310329%_))
                 (if (##structure-direct-instance-of?
-                     _%val308092%_
+                     _%val310341%_
                      'gxc#flow-branch::t)
-                    _%val308092%_
+                    _%val310341%_
                     (begin
                       (let ()
                         (declare (not safe))
-                        (raise-contract-violation-error
-                         '"contract violation"
-                         'context:
+                        (__raise-contract-violation
                          'gerbil/compiler/optimize-flow
-                         'contract:
                          '(flow-branch? val)
-                         'value:
-                         _%val308092%_))
+                         _%val310341%_))
                       '#!void))))
-             (_%join308108%_
-              (let ((_%val308100%_ _%join308082%_))
-                (if (or (not _%val308100%_) (fixnum? _%val308100%_))
-                    _%val308100%_
+             (_%join310357%_
+              (let ((_%val310349%_ _%join310331%_))
+                (if (or (not _%val310349%_) (fixnum? _%val310349%_))
+                    _%val310349%_
                     (begin
                       (let ()
                         (declare (not safe))
-                        (raise-contract-violation-error
-                         '"contract violation"
-                         'context:
+                        (__raise-contract-violation
                          'gerbil/compiler/optimize-flow
-                         'contract:
                          '((lambda (val) (or (not val) (fixnum? val))) val)
-                         'value:
-                         _%val308100%_))
+                         _%val310349%_))
                       '#!void)))))
-        (gxc#__flow-branch-join-set! _%$obj308095%_ _%join308108%_))))
+        (gxc#__flow-branch-join-set! _%$obj310344%_ _%join310357%_))))
   (define gxc#flow-abort::t
-    (let ((__tmp308911 (list))
-          (__tmp308910
+    (let ((__tmp311160 (list))
+          (__tmp311159
            (cons (cons 'struct: '#t) (cons (cons 'final: '#t) '()))))
       (##fast-call
        make-class-type
        'gxc#flow-abort::t
        'flow-abort
-       __tmp308911
+       __tmp311160
        '(resume)
-       __tmp308910
+       __tmp311159
        '#f)))
   (define gxc#flow-abort?
     (let () (##fast-call __make-class-predicate gxc#flow-abort::t)))
@@ -780,1143 +696,1079 @@
        gxc#flow-abort::t
        'resume)))
   (define gxc#__make-flow-abort
-    (lambda (_%resume308059%_)
-      (let ((_%resume308068%_ _%resume308059%_))
-        (##structure gxc#flow-abort::t _%resume308068%_))))
+    (lambda (_%resume310308%_)
+      (let ((_%resume310317%_ _%resume310308%_))
+        (##structure gxc#flow-abort::t _%resume310317%_))))
   (define gxc#make-flow-abort
-    (lambda (_%resume308030%_)
-      (let ((_%resume308047%_
-             (let ((_%val308039%_ _%resume308030%_))
-               (if (or (not _%val308039%_) (fixnum? _%val308039%_))
-                   _%val308039%_
+    (lambda (_%resume310279%_)
+      (let ((_%resume310296%_
+             (let ((_%val310288%_ _%resume310279%_))
+               (if (or (not _%val310288%_) (fixnum? _%val310288%_))
+                   _%val310288%_
                    (begin
                      (let ()
                        (declare (not safe))
-                       (raise-contract-violation-error
-                        '"contract violation"
-                        'context:
+                       (__raise-contract-violation
                         'gerbil/compiler/optimize-flow
-                        'contract:
                         '((lambda (val) (or (not val) (fixnum? val))) val)
-                        'value:
-                        _%val308039%_))
+                        _%val310288%_))
                      '#!void)))))
-        (gxc#__make-flow-abort _%resume308047%_))))
+        (gxc#__make-flow-abort _%resume310296%_))))
   (define gxc#__flow-abort-resume-set!
-    (lambda (_%$obj308005%_ _%resume308006%_)
-      (let* ((_%$obj308015%_ _%$obj308005%_)
-             (_%resume308020%_ _%resume308006%_))
+    (lambda (_%$obj310254%_ _%resume310255%_)
+      (let* ((_%$obj310264%_ _%$obj310254%_)
+             (_%resume310269%_ _%resume310255%_))
         (##unchecked-structure-set!
-         _%$obj308015%_
-         _%resume308020%_
+         _%$obj310264%_
+         _%resume310269%_
          '1
          '#f
          '#f))))
   (define gxc#flow-abort-resume-set!
-    (lambda (_%$obj307967%_ _%resume307969%_)
-      (let* ((_%$obj307982%_
-              (let ((_%val307979%_ _%$obj307967%_))
+    (lambda (_%$obj310216%_ _%resume310218%_)
+      (let* ((_%$obj310231%_
+              (let ((_%val310228%_ _%$obj310216%_))
                 (if (##structure-direct-instance-of?
-                     _%val307979%_
+                     _%val310228%_
                      'gxc#flow-abort::t)
-                    _%val307979%_
+                    _%val310228%_
                     (begin
                       (let ()
                         (declare (not safe))
-                        (raise-contract-violation-error
-                         '"contract violation"
-                         'context:
+                        (__raise-contract-violation
                          'gerbil/compiler/optimize-flow
-                         'contract:
                          '(flow-abort? val)
-                         'value:
-                         _%val307979%_))
+                         _%val310228%_))
                       '#!void))))
-             (_%resume307995%_
-              (let ((_%val307987%_ _%resume307969%_))
-                (if (or (not _%val307987%_) (fixnum? _%val307987%_))
-                    _%val307987%_
+             (_%resume310244%_
+              (let ((_%val310236%_ _%resume310218%_))
+                (if (or (not _%val310236%_) (fixnum? _%val310236%_))
+                    _%val310236%_
                     (begin
                       (let ()
                         (declare (not safe))
-                        (raise-contract-violation-error
-                         '"contract violation"
-                         'context:
+                        (__raise-contract-violation
                          'gerbil/compiler/optimize-flow
-                         'contract:
                          '((lambda (val) (or (not val) (fixnum? val))) val)
-                         'value:
-                         _%val307987%_))
+                         _%val310236%_))
                       '#!void)))))
-        (gxc#__flow-abort-resume-set! _%$obj307982%_ _%resume307995%_))))
+        (gxc#__flow-abort-resume-set! _%$obj310231%_ _%resume310244%_))))
   (define gxc#lower-flow-graph
-    (lambda (_%stx307418%_)
-      (letrec* ((_%blocks307421%_ '())
-                (_%serial307425%_ '0)
-                (_%block307426%_
-                 (lambda (_%expression307934%_ _%exit307935%_ _%source307936%_)
-                   (let ((_%id307938%_ _%serial307425%_))
-                     (set! _%serial307425%_ (+ _%serial307425%_ '1))
-                     (set! _%blocks307421%_
-                           (cons (let* ((_%id307940%_ _%id307938%_)
-                                        (_%expression307943%_
-                                         _%expression307934%_)
-                                        (_%exit307946%_ _%exit307935%_)
-                                        (_%source307949%_ _%source307936%_)
-                                        (_%id307956%_
-                                         (let ((_%val307953%_ _%id307940%_))
-                                           (if (fixnum? _%val307953%_)
-                                               _%val307953%_
+    (lambda (_%stx309667%_)
+      (letrec* ((_%blocks309670%_ '())
+                (_%serial309674%_ '0)
+                (_%block309675%_
+                 (lambda (_%expression310183%_ _%exit310184%_ _%source310185%_)
+                   (let ((_%id310187%_ _%serial309674%_))
+                     (set! _%serial309674%_ (+ _%serial309674%_ '1))
+                     (set! _%blocks309670%_
+                           (cons (let* ((_%id310189%_ _%id310187%_)
+                                        (_%expression310192%_
+                                         _%expression310183%_)
+                                        (_%exit310195%_ _%exit310184%_)
+                                        (_%source310198%_ _%source310185%_)
+                                        (_%id310205%_
+                                         (let ((_%val310202%_ _%id310189%_))
+                                           (if (fixnum? _%val310202%_)
+                                               _%val310202%_
                                                (begin
                                                  (let ()
                                                    (declare (not safe))
-                                                   (raise-contract-violation-error
-                                                    '"contract violation"
-                                                    'context:
+                                                   (__raise-contract-violation
                                                     'gerbil/compiler/optimize-flow
-                                                    'contract:
                                                     '(fixnum? val)
-                                                    'value:
-                                                    _%val307953%_))
+                                                    _%val310202%_))
                                                  '#!void)))))
                                    (gxc#__make-flow-block
-                                    _%id307956%_
-                                    _%expression307943%_
-                                    _%exit307946%_
-                                    _%source307949%_))
-                                 _%blocks307421%_))
-                     _%id307938%_)))
-                (_%__lower307428%_
-                 (lambda (_%expr307511%_ _%next307512%_)
-                   (let* ((_%next307521%_ _%next307512%_)
-                          (_%__stx308731308732%_ _%expr307511%_)
-                          (_%$%g307536307587%_
+                                    _%id310205%_
+                                    _%expression310192%_
+                                    _%exit310195%_
+                                    _%source310198%_))
+                                 _%blocks309670%_))
+                     _%id310187%_)))
+                (_%__lower309677%_
+                 (lambda (_%expr309760%_ _%next309761%_)
+                   (let* ((_%next309770%_ _%next309761%_)
+                          (_%__stx310980310981%_ _%expr309760%_)
+                          (_%$%g309785309836%_
                            (lambda ()
                              (let ()
                                (declare (not safe))
                                (gx#raise-syntax-error
                                 '#f
                                 '"Bad syntax; invalid match target"
-                                _%__stx308731308732%_)))))
-                     (let ((_%__kont308733308734%_
-                            (lambda (_%$%g307538307877%_ _%$%g307539307878%_)
-                              (let _%loop307894%_ ((_%rest307896%_
-                                                    (reverse (cons _%$%g307539307878%_
+                                _%__stx310980310981%_)))))
+                     (let ((_%__kont310982310983%_
+                            (lambda (_%$%g309787310126%_ _%$%g309788310127%_)
+                              (let _%loop310143%_ ((_%rest310145%_
+                                                    (reverse (cons _%$%g309788310127%_
 ;;<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<
-                           (let ((__tmp308914
-                                  (lambda (_%$%g307923307926%_
-                                           _%$%g307924307928%_)
-                                    (cons _%$%g307923307926%_
-                                          _%$%g307924307928%_))))
+                           (let ((__tmp311163
+                                  (lambda (_%$%g310172310175%_
+                                           _%$%g310173310177%_)
+                                    (cons _%$%g310172310175%_
+                                          _%$%g310173310177%_))))
                              (##fast-call
                               foldr__0
-                              __tmp308914
+                              __tmp311163
                               '()
-                              _%$%g307538307877%_)))))
+                              _%$%g309787310126%_)))))
 ;;>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
-                                                   (_%next307897%_
-                                                    _%next307521%_))
-                                (if (null? _%rest307896%_)
-                                    _%next307897%_
-                                    (let ((__tmp308913 (cdr _%rest307896%_))
-                                          (__tmp308912
-                                           (let* ((_%expr307899%_
-                                                   (car _%rest307896%_))
-                                                  (_%next307902%_
-                                                   _%next307897%_)
-                                                  (_%next307914%_
-                                                   (let ((_%val307906%_
-                                                          _%next307902%_))
-                                                     (if (or (not _%val307906%_)
-                                                             (fixnum? _%val307906%_))
-                                                         _%val307906%_
+                                                   (_%next310146%_
+                                                    _%next309770%_))
+                                (if (null? _%rest310145%_)
+                                    _%next310146%_
+                                    (let ((__tmp311162 (cdr _%rest310145%_))
+                                          (__tmp311161
+                                           (let* ((_%expr310148%_
+                                                   (car _%rest310145%_))
+                                                  (_%next310151%_
+                                                   _%next310146%_)
+                                                  (_%next310163%_
+                                                   (let ((_%val310155%_
+                                                          _%next310151%_))
+                                                     (if (or (not _%val310155%_)
+                                                             (fixnum? _%val310155%_))
+                                                         _%val310155%_
                                                          (begin
                                                            (let ()
                                                              (declare
                                                                (not safe))
-                                                             (raise-contract-violation-error
-                                                              '"contract violation"
-                                                              'context:
+                                                             (__raise-contract-violation
                                                               'gerbil/compiler/optimize-flow
-                                                              'contract:
                                                               '((lambda (val)
 ;;<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<
                           (or (not val) (fixnum? val)))
                         val)
-                      'value:
-                      _%val307906%_))
+                      _%val310155%_))
                    '#!void)))))
 ;;>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
                                              (declare (not safe))
-                                             (_%__lower307428%_
-                                              _%expr307899%_
-                                              _%next307914%_))))
+                                             (_%__lower309677%_
+                                              _%expr310148%_
+                                              _%next310163%_))))
                                       (declare (not safe))
-                                      (_%loop307894%_
-                                       __tmp308913
-                                       __tmp308912))))))
-                           (_%__kont308737308738%_
-                            (lambda (_%$%g307555307720%_
-                                     _%$%g307556307721%_
-                                     _%$%g307557307722%_)
-                              (let* ((_%K307762%_
-                                      (let* ((_%expr307739%_
-                                              _%$%g307556307721%_)
-                                             (_%next307742%_ _%next307521%_)
-                                             (_%next307754%_ _%next307742%_))
+                                      (_%loop310143%_
+                                       __tmp311162
+                                       __tmp311161))))))
+                           (_%__kont310986310987%_
+                            (lambda (_%$%g309804309969%_
+                                     _%$%g309805309970%_
+                                     _%$%g309806309971%_)
+                              (let* ((_%K310011%_
+                                      (let* ((_%expr309988%_
+                                              _%$%g309805309970%_)
+                                             (_%next309991%_ _%next309770%_)
+                                             (_%next310003%_ _%next309991%_))
                                         (declare (not safe))
-                                        (_%__lower307428%_
-                                         _%expr307739%_
-                                         _%next307754%_)))
-                                     (_%E307787%_
-                                      (let* ((_%expr307764%_
-                                              _%$%g307555307720%_)
-                                             (_%next307767%_ _%next307521%_)
-                                             (_%next307779%_ _%next307767%_))
+                                        (_%__lower309677%_
+                                         _%expr309988%_
+                                         _%next310003%_)))
+                                     (_%E310036%_
+                                      (let* ((_%expr310013%_
+                                              _%$%g309804309969%_)
+                                             (_%next310016%_ _%next309770%_)
+                                             (_%next310028%_ _%next310016%_))
                                         (declare (not safe))
-                                        (_%__lower307428%_
-                                         _%expr307764%_
-                                         _%next307779%_)))
-                                     (__tmp308915
-                                      (let* ((_%test307790%_
-                                              _%$%g307557307722%_)
-                                             (_%consequent307793%_ _%K307762%_)
-                                             (_%alternate307796%_ _%E307787%_)
-                                             (_%join307799%_ _%next307521%_)
-                                             (_%consequent307806%_
-                                              (let ((_%val307803%_
-                                                     _%consequent307793%_))
-                                                (if (fixnum? _%val307803%_)
-                                                    _%val307803%_
+                                        (_%__lower309677%_
+                                         _%expr310013%_
+                                         _%next310028%_)))
+                                     (__tmp311164
+                                      (let* ((_%test310039%_
+                                              _%$%g309806309971%_)
+                                             (_%consequent310042%_ _%K310011%_)
+                                             (_%alternate310045%_ _%E310036%_)
+                                             (_%join310048%_ _%next309770%_)
+                                             (_%consequent310055%_
+                                              (let ((_%val310052%_
+                                                     _%consequent310042%_))
+                                                (if (fixnum? _%val310052%_)
+                                                    _%val310052%_
                                                     (begin
                                                       (let ()
                                                         (declare (not safe))
-                                                        (raise-contract-violation-error
-                                                         '"contract violation"
-                                                         'context:
+                                                        (__raise-contract-violation
                                                          'gerbil/compiler/optimize-flow
-                                                         'contract:
                                                          '(fixnum? val)
-                                                         'value:
-                                                         _%val307803%_))
+                                                         _%val310052%_))
                                                       '#!void))))
-                                             (_%alternate307819%_
-                                              (let ((_%val307816%_
-                                                     _%alternate307796%_))
-                                                (if (fixnum? _%val307816%_)
-                                                    _%val307816%_
+                                             (_%alternate310068%_
+                                              (let ((_%val310065%_
+                                                     _%alternate310045%_))
+                                                (if (fixnum? _%val310065%_)
+                                                    _%val310065%_
                                                     (begin
                                                       (let ()
                                                         (declare (not safe))
-                                                        (raise-contract-violation-error
-                                                         '"contract violation"
-                                                         'context:
+                                                        (__raise-contract-violation
                                                          'gerbil/compiler/optimize-flow
-                                                         'contract:
                                                          '(fixnum? val)
-                                                         'value:
-                                                         _%val307816%_))
+                                                         _%val310065%_))
                                                       '#!void))))
-                                             (_%join307830%_ _%join307799%_))
+                                             (_%join310079%_ _%join310048%_))
                                         (gxc#__make-flow-branch
-                                         _%test307790%_
-                                         _%consequent307806%_
-                                         _%alternate307819%_
-                                         _%join307830%_))))
+                                         _%test310039%_
+                                         _%consequent310055%_
+                                         _%alternate310068%_
+                                         _%join310079%_))))
                                 (declare (not safe))
-                                (_%block307426%_
+                                (_%block309675%_
                                  '#f
-                                 __tmp308915
-                                 _%expr307511%_))))
-                           (_%__kont308739308740%_
-                            (lambda (_%$%g307570307649%_)
-                              (let ((__tmp308916
-                                     (let* ((_%resume307664%_ _%next307521%_)
-                                            (_%resume307676%_
-                                             _%resume307664%_))
+                                 __tmp311164
+                                 _%expr309760%_))))
+                           (_%__kont310988310989%_
+                            (lambda (_%$%g309819309898%_)
+                              (let ((__tmp311165
+                                     (let* ((_%resume309913%_ _%next309770%_)
+                                            (_%resume309925%_
+                                             _%resume309913%_))
                                        (gxc#__make-flow-abort
-                                        _%resume307676%_))))
+                                        _%resume309925%_))))
                                 (declare (not safe))
-                                (_%block307426%_
-                                 _%expr307511%_
-                                 __tmp308916
-                                 _%expr307511%_))))
-                           (_%__kont308741308742%_
+                                (_%block309675%_
+                                 _%expr309760%_
+                                 __tmp311165
+                                 _%expr309760%_))))
+                           (_%__kont310990310991%_
                             (lambda ()
-                              (let ((__tmp308917
-                                     (if _%next307521%_
-                                         (let* ((_%target307594%_
-                                                 _%next307521%_)
-                                                (_%target307601%_
-                                                 (let ((_%val307598%_
-                                                        _%target307594%_))
-                                                   _%val307598%_)))
+                              (let ((__tmp311166
+                                     (if _%next309770%_
+                                         (let* ((_%target309843%_
+                                                 _%next309770%_)
+                                                (_%target309850%_
+                                                 (let ((_%val309847%_
+                                                        _%target309843%_))
+                                                   _%val309847%_)))
                                            (gxc#__make-flow-next
-                                            _%target307601%_))
+                                            _%target309850%_))
                                          (##structure gxc#flow-return::t))))
                                 (declare (not safe))
-                                (_%block307426%_
-                                 _%expr307511%_
-                                 __tmp308917
-                                 _%expr307511%_)))))
-                       (let* ((_%__match308804308805%_
-                               (lambda (_%$%e307571307617%_
-                                        _%$%hd307572307620%_
-                                        _%$%tl307573307622%_)
+                                (_%block309675%_
+                                 _%expr309760%_
+                                 __tmp311166
+                                 _%expr309760%_)))))
+                       (let* ((_%__match311053311054%_
+                               (lambda (_%$%e309820309866%_
+                                        _%$%hd309821309869%_
+                                        _%$%tl309822309871%_)
                                  (if (let ()
                                        (##fast-call
                                         gx#stx-eq?
                                         '%#begin-annotation
-                                        _%$%hd307572307620%_))
+                                        _%$%hd309821309869%_))
                                      (if (let ()
                                            (##fast-call
                                             gx#stx-pair?
-                                            _%$%tl307573307622%_))
-                                         (let ((_%$%e307574307625%_
+                                            _%$%tl309822309871%_))
+                                         (let ((_%$%e309823309874%_
                                                 (let ()
                                                   (##fast-call
                                                    gx#stx-e
-                                                   _%$%tl307573307622%_))))
-                                           (let ((_%$%tl307576307630%_
-                                                  (##cdr _%$%e307574307625%_))
-                                                 (_%$%hd307575307628%_
-                                                  (##car _%$%e307574307625%_)))
+                                                   _%$%tl309822309871%_))))
+                                           (let ((_%$%tl309825309879%_
+                                                  (##cdr _%$%e309823309874%_))
+                                                 (_%$%hd309824309877%_
+                                                  (##car _%$%e309823309874%_)))
                                              (if (let ()
                                                    (##fast-call
                                                     gx#stx-pair?
-                                                    _%$%hd307575307628%_))
-                                                 (let ((_%$%e307577307633%_
+                                                    _%$%hd309824309877%_))
+                                                 (let ((_%$%e309826309882%_
                                                         (let ()
                                                           (##fast-call
                                                            gx#stx-e
-                                                           _%$%hd307575307628%_))))
-                                                   (let ((_%$%tl307579307638%_
-                                                          (##cdr _%$%e307577307633%_))
-                                                         (_%$%hd307578307636%_
-                                                          (##car _%$%e307577307633%_)))
+                                                           _%$%hd309824309877%_))))
+                                                   (let ((_%$%tl309828309887%_
+                                                          (##cdr _%$%e309826309882%_))
+                                                         (_%$%hd309827309885%_
+                                                          (##car _%$%e309826309882%_)))
                                                      (if (let ()
                                                            (##fast-call
                                                             gx#identifier?
-                                                            _%$%hd307578307636%_))
+                                                            _%$%hd309827309885%_))
                                                          (if (let ()
                                                                (##fast-call
                                                                 gx#stx-eq?
                                                                 '@abort
-                                                                _%$%hd307578307636%_))
+                                                                _%$%hd309827309885%_))
                                                              (if (let ()
 ;;<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<
-                           (##fast-call gx#stx-null? _%$%tl307579307638%_))
+                           (##fast-call gx#stx-null? _%$%tl309828309887%_))
                          (if (let ()
-                               (##fast-call gx#stx-pair? _%$%tl307576307630%_))
-                             (let ((_%$%e307580307641%_
+                               (##fast-call gx#stx-pair? _%$%tl309825309879%_))
+                             (let ((_%$%e309829309890%_
                                     (let ()
                                       (##fast-call
                                        gx#stx-e
-                                       _%$%tl307576307630%_))))
-                               (let ((_%$%tl307582307646%_
-                                      (##cdr _%$%e307580307641%_))
-                                     (_%$%hd307581307644%_
-                                      (##car _%$%e307580307641%_)))
+                                       _%$%tl309825309879%_))))
+                               (let ((_%$%tl309831309895%_
+                                      (##cdr _%$%e309829309890%_))
+                                     (_%$%hd309830309893%_
+                                      (##car _%$%e309829309890%_)))
                                  (if (let ()
                                        (##fast-call
                                         gx#stx-null?
-                                        _%$%tl307582307646%_))
-                                     (_%__kont308739308740%_
-                                      _%$%hd307581307644%_)
-                                     (_%__kont308741308742%_))))
-                             (_%__kont308741308742%_))
-                         (_%__kont308741308742%_))
-                     (_%__kont308741308742%_))
-                 (_%__kont308741308742%_))))
+                                        _%$%tl309831309895%_))
+                                     (_%__kont310988310989%_
+                                      _%$%hd309830309893%_)
+                                     (_%__kont310990310991%_))))
+                             (_%__kont310990310991%_))
+                         (_%__kont310990310991%_))
+                     (_%__kont310990310991%_))
+                 (_%__kont310990310991%_))))
 ;;>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
-                                                 (_%__kont308741308742%_))))
-                                         (_%__kont308741308742%_))
-                                     (_%__kont308741308742%_))))
-                              (_%__match308774308775%_
-                               (lambda (_%$%e307558307688%_
-                                        _%$%hd307559307691%_
-                                        _%$%tl307560307693%_)
+                                                 (_%__kont310990310991%_))))
+                                         (_%__kont310990310991%_))
+                                     (_%__kont310990310991%_))))
+                              (_%__match311023311024%_
+                               (lambda (_%$%e309807309937%_
+                                        _%$%hd309808309940%_
+                                        _%$%tl309809309942%_)
                                  (if (let ()
                                        (##fast-call
                                         gx#stx-eq?
                                         '%#if
-                                        _%$%hd307559307691%_))
+                                        _%$%hd309808309940%_))
                                      (if (let ()
                                            (##fast-call
                                             gx#stx-pair?
-                                            _%$%tl307560307693%_))
-                                         (let ((_%$%e307561307696%_
+                                            _%$%tl309809309942%_))
+                                         (let ((_%$%e309810309945%_
                                                 (let ()
                                                   (##fast-call
                                                    gx#stx-e
-                                                   _%$%tl307560307693%_))))
-                                           (let ((_%$%tl307563307701%_
-                                                  (##cdr _%$%e307561307696%_))
-                                                 (_%$%hd307562307699%_
-                                                  (##car _%$%e307561307696%_)))
+                                                   _%$%tl309809309942%_))))
+                                           (let ((_%$%tl309812309950%_
+                                                  (##cdr _%$%e309810309945%_))
+                                                 (_%$%hd309811309948%_
+                                                  (##car _%$%e309810309945%_)))
                                              (if (let ()
                                                    (##fast-call
                                                     gx#stx-pair?
-                                                    _%$%tl307563307701%_))
-                                                 (let ((_%$%e307564307704%_
+                                                    _%$%tl309812309950%_))
+                                                 (let ((_%$%e309813309953%_
                                                         (let ()
                                                           (##fast-call
                                                            gx#stx-e
-                                                           _%$%tl307563307701%_))))
-                                                   (let ((_%$%tl307566307709%_
-                                                          (##cdr _%$%e307564307704%_))
-                                                         (_%$%hd307565307707%_
-                                                          (##car _%$%e307564307704%_)))
+                                                           _%$%tl309812309950%_))))
+                                                   (let ((_%$%tl309815309958%_
+                                                          (##cdr _%$%e309813309953%_))
+                                                         (_%$%hd309814309956%_
+                                                          (##car _%$%e309813309953%_)))
                                                      (if (let ()
                                                            (##fast-call
                                                             gx#stx-pair?
-                                                            _%$%tl307566307709%_))
-                                                         (let ((_%$%e307567307712%_
+                                                            _%$%tl309815309958%_))
+                                                         (let ((_%$%e309816309961%_
                                                                 (let ()
 ;;<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<
-                          (##fast-call gx#stx-e _%$%tl307566307709%_))))
-                   (let ((_%$%tl307569307717%_ (##cdr _%$%e307567307712%_))
-                         (_%$%hd307568307715%_ (##car _%$%e307567307712%_)))
+                          (##fast-call gx#stx-e _%$%tl309815309958%_))))
+                   (let ((_%$%tl309818309966%_ (##cdr _%$%e309816309961%_))
+                         (_%$%hd309817309964%_ (##car _%$%e309816309961%_)))
                      (if (let ()
-                           (##fast-call gx#stx-null? _%$%tl307569307717%_))
-                         (_%__kont308737308738%_
-                          _%$%hd307568307715%_
-                          _%$%hd307565307707%_
-                          _%$%hd307562307699%_)
-                         (_%__kont308741308742%_))))
-                 (_%__kont308741308742%_))))
+                           (##fast-call gx#stx-null? _%$%tl309818309966%_))
+                         (_%__kont310986310987%_
+                          _%$%hd309817309964%_
+                          _%$%hd309814309956%_
+                          _%$%hd309811309948%_)
+                         (_%__kont310990310991%_))))
+                 (_%__kont310990310991%_))))
 ;;>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
-                                                 (_%__kont308741308742%_))))
-                                         (_%__kont308741308742%_))
-                                     (_%__match308804308805%_
-                                      _%$%e307558307688%_
-                                      _%$%hd307559307691%_
-                                      _%$%tl307560307693%_))))
-                              (_%__match308766308767%_
-                               (lambda (_%$%e307540307839%_
-                                        _%$%hd307541307842%_
-                                        _%$%tl307542307844%_
-                                        _%$%e307543307847%_
-                                        _%$%hd307544307850%_
-                                        _%$%tl307545307852%_
-                                        _%__splice308735308736%_
-                                        _%$%target307546307855%_
-                                        _%$%tl307548307857%_)
-                                 (letrec ((_%$%loop307549307860%_
-                                           (lambda (_%$%hd307547307863%_
-                                                    _%$%rest307553307865%_)
+                                                 (_%__kont310990310991%_))))
+                                         (_%__kont310990310991%_))
+                                     (_%__match311053311054%_
+                                      _%$%e309807309937%_
+                                      _%$%hd309808309940%_
+                                      _%$%tl309809309942%_))))
+                              (_%__match311015311016%_
+                               (lambda (_%$%e309789310088%_
+                                        _%$%hd309790310091%_
+                                        _%$%tl309791310093%_
+                                        _%$%e309792310096%_
+                                        _%$%hd309793310099%_
+                                        _%$%tl309794310101%_
+                                        _%__splice310984310985%_
+                                        _%$%target309795310104%_
+                                        _%$%tl309797310106%_)
+                                 (letrec ((_%$%loop309798310109%_
+                                           (lambda (_%$%hd309796310112%_
+                                                    _%$%rest309802310114%_)
                                              (if (let ()
                                                    (##fast-call
                                                     gx#stx-pair?
-                                                    _%$%hd307547307863%_))
-                                                 (let ((_%$%e307550307867%_
+                                                    _%$%hd309796310112%_))
+                                                 (let ((_%$%e309799310116%_
                                                         (let ()
                                                           (##fast-call
                                                            gx#stx-e
-                                                           _%$%hd307547307863%_))))
-                                                   (let ((_%$%lp-tl307552307872%_
-                                                          (##cdr _%$%e307550307867%_))
-                                                         (_%$%lp-hd307551307870%_
-                                                          (##car _%$%e307550307867%_)))
-                                                     (let ((__tmp308918
-                                                            (cons _%$%lp-hd307551307870%_
+                                                           _%$%hd309796310112%_))))
+                                                   (let ((_%$%lp-tl309801310121%_
+                                                          (##cdr _%$%e309799310116%_))
+                                                         (_%$%lp-hd309800310119%_
+                                                          (##car _%$%e309799310116%_)))
+                                                     (let ((__tmp311167
+                                                            (cons _%$%lp-hd309800310119%_
 ;;<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<
-                          _%$%rest307553307865%_)))
+                          _%$%rest309802310114%_)))
                (declare (not safe))
-               (_%$%loop307549307860%_ _%$%lp-tl307552307872%_ __tmp308918))))
+               (_%$%loop309798310109%_ _%$%lp-tl309801310121%_ __tmp311167))))
 ;;>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
-                                                 (let ((_%$%rest307554307875%_
-                                                        (reverse _%$%rest307553307865%_)))
-                                                   (_%__kont308733308734%_
-                                                    _%$%rest307554307875%_
-                                                    _%$%hd307544307850%_))))))
+                                                 (let ((_%$%rest309803310124%_
+                                                        (reverse _%$%rest309802310114%_)))
+                                                   (_%__kont310982310983%_
+                                                    _%$%rest309803310124%_
+                                                    _%$%hd309793310099%_))))))
                                    (let ()
                                      (declare (not safe))
-                                     (_%$%loop307549307860%_
-                                      _%$%target307546307855%_
+                                     (_%$%loop309798310109%_
+                                      _%$%target309795310104%_
                                       '()))))))
                          (if (let ()
                                (##fast-call
                                 gx#stx-pair?
-                                _%__stx308731308732%_))
-                             (let ((_%$%e307540307839%_
+                                _%__stx310980310981%_))
+                             (let ((_%$%e309789310088%_
                                     (let ()
                                       (##fast-call
                                        gx#stx-e
-                                       _%__stx308731308732%_))))
-                               (let ((_%$%tl307542307844%_
-                                      (##cdr _%$%e307540307839%_))
-                                     (_%$%hd307541307842%_
-                                      (##car _%$%e307540307839%_)))
+                                       _%__stx310980310981%_))))
+                               (let ((_%$%tl309791310093%_
+                                      (##cdr _%$%e309789310088%_))
+                                     (_%$%hd309790310091%_
+                                      (##car _%$%e309789310088%_)))
                                  (if (let ()
                                        (##fast-call
                                         gx#identifier?
-                                        _%$%hd307541307842%_))
+                                        _%$%hd309790310091%_))
                                      (if (let ()
                                            (##fast-call
                                             gx#stx-eq?
                                             '%#begin
-                                            _%$%hd307541307842%_))
+                                            _%$%hd309790310091%_))
                                          (if (let ()
                                                (##fast-call
                                                 gx#stx-pair?
-                                                _%$%tl307542307844%_))
-                                             (let ((_%$%e307543307847%_
+                                                _%$%tl309791310093%_))
+                                             (let ((_%$%e309792310096%_
                                                     (let ()
                                                       (##fast-call
                                                        gx#stx-e
-                                                       _%$%tl307542307844%_))))
-                                               (let ((_%$%tl307545307852%_
-                                                      (##cdr _%$%e307543307847%_))
-                                                     (_%$%hd307544307850%_
-                                                      (##car _%$%e307543307847%_)))
+                                                       _%$%tl309791310093%_))))
+                                               (let ((_%$%tl309794310101%_
+                                                      (##cdr _%$%e309792310096%_))
+                                                     (_%$%hd309793310099%_
+                                                      (##car _%$%e309792310096%_)))
                                                  (if (let ()
                                                        (##fast-call
                                                         gx#stx-pair/null?
-                                                        _%$%tl307545307852%_))
-                                                     (let ((_%__splice308735308736%_
+                                                        _%$%tl309794310101%_))
+                                                     (let ((_%__splice310984310985%_
                                                             (let ()
                                                               (##fast-call
                                                                gx#syntax-split-splice->vector
-                                                               _%$%tl307545307852%_
+                                                               _%$%tl309794310101%_
                                                                '0))))
-                                                       (let ((_%$%tl307548307857%_
+                                                       (let ((_%$%tl309797310106%_
                                                               (##vector-ref
-                                                               _%__splice308735308736%_
+                                                               _%__splice310984310985%_
                                                                '1))
-                                                             (_%$%target307546307855%_
+                                                             (_%$%target309795310104%_
                                                               (##vector-ref
-                                                               _%__splice308735308736%_
+                                                               _%__splice310984310985%_
                                                                '0)))
                                                          (if (let ()
                                                                (##fast-call
                                                                 gx#stx-null?
-                                                                _%$%tl307548307857%_))
-                                                             (_%__match308766308767%_
-                                                              _%$%e307540307839%_
-                                                              _%$%hd307541307842%_
-                                                              _%$%tl307542307844%_
-                                                              _%$%e307543307847%_
-                                                              _%$%hd307544307850%_
-                                                              _%$%tl307545307852%_
-                                                              _%__splice308735308736%_
-                                                              _%$%target307546307855%_
-                                                              _%$%tl307548307857%_)
-                                                             (_%__kont308741308742%_))))
-                                                     (_%__kont308741308742%_))))
-                                             (_%__kont308741308742%_))
-                                         (_%__match308774308775%_
-                                          _%$%e307540307839%_
-                                          _%$%hd307541307842%_
-                                          _%$%tl307542307844%_))
-                                     (_%__kont308741308742%_))))
-                             (_%__kont308741308742%_)))))))
-                (_%lower307429%_
-                 (lambda (_%expr307481%_ _%next307482%_)
-                   (let ((_%next307499%_
-                          (let ((_%val307491%_ _%next307482%_))
-                            (if (or (not _%val307491%_)
-                                    (fixnum? _%val307491%_))
-                                _%val307491%_
+                                                                _%$%tl309797310106%_))
+                                                             (_%__match311015311016%_
+                                                              _%$%e309789310088%_
+                                                              _%$%hd309790310091%_
+                                                              _%$%tl309791310093%_
+                                                              _%$%e309792310096%_
+                                                              _%$%hd309793310099%_
+                                                              _%$%tl309794310101%_
+                                                              _%__splice310984310985%_
+                                                              _%$%target309795310104%_
+                                                              _%$%tl309797310106%_)
+                                                             (_%__kont310990310991%_))))
+                                                     (_%__kont310990310991%_))))
+                                             (_%__kont310990310991%_))
+                                         (_%__match311023311024%_
+                                          _%$%e309789310088%_
+                                          _%$%hd309790310091%_
+                                          _%$%tl309791310093%_))
+                                     (_%__kont310990310991%_))))
+                             (_%__kont310990310991%_)))))))
+                (_%lower309678%_
+                 (lambda (_%expr309730%_ _%next309731%_)
+                   (let ((_%next309748%_
+                          (let ((_%val309740%_ _%next309731%_))
+                            (if (or (not _%val309740%_)
+                                    (fixnum? _%val309740%_))
+                                _%val309740%_
                                 (begin
                                   (let ()
                                     (declare (not safe))
-                                    (raise-contract-violation-error
-                                     '"contract violation"
-                                     'context:
+                                    (__raise-contract-violation
                                      '"\"gerbil/compiler/optimize-flow.ss\"@35.21-35.25"
-                                     'contract:
                                      '((lambda (val)
                                          (or (not val) (fixnum? val)))
                                        val)
-                                     'value:
-                                     _%val307491%_))
+                                     _%val309740%_))
                                   '#!void)))))
                      (declare (not safe))
-                     (_%__lower307428%_ _%expr307481%_ _%next307499%_)))))
-        (let* ((_%entry307453%_
-                (let* ((_%expr307431%_ _%stx307418%_)
-                       (_%next307434%_ '#f)
-                       (_%next307446%_ _%next307434%_))
+                     (_%__lower309677%_ _%expr309730%_ _%next309748%_)))))
+        (let* ((_%entry309702%_
+                (let* ((_%expr309680%_ _%stx309667%_)
+                       (_%next309683%_ '#f)
+                       (_%next309695%_ _%next309683%_))
                   (declare (not safe))
-                  (_%__lower307428%_ _%expr307431%_ _%next307446%_)))
-               (_%entry307455%_ _%entry307453%_)
-               (_%blocks307458%_ (reverse! _%blocks307421%_))
-               (_%entry307465%_
-                (let ((_%val307462%_ _%entry307455%_))
-                  (if (fixnum? _%val307462%_)
-                      _%val307462%_
+                  (_%__lower309677%_ _%expr309680%_ _%next309695%_)))
+               (_%entry309704%_ _%entry309702%_)
+               (_%blocks309707%_ (reverse! _%blocks309670%_))
+               (_%entry309714%_
+                (let ((_%val309711%_ _%entry309704%_))
+                  (if (fixnum? _%val309711%_)
+                      _%val309711%_
                       (begin
                         (let ()
                           (declare (not safe))
-                          (raise-contract-violation-error
-                           '"contract violation"
-                           'context:
+                          (__raise-contract-violation
                            'gerbil/compiler/optimize-flow
-                           'contract:
                            '(fixnum? val)
-                           'value:
-                           _%val307462%_))
+                           _%val309711%_))
                         '#!void))))
-               (_%blocks307477%_ _%blocks307458%_))
-          (gxc#__make-flow-graph _%entry307465%_ _%blocks307477%_)))))
+               (_%blocks309726%_ _%blocks309707%_))
+          (gxc#__make-flow-graph _%entry309714%_ _%blocks309726%_)))))
   (define gxc#__flow-block-normal-successors
-    (lambda (_%block307328%_)
-      (let ((_%val307408%_
-             (let* ((_%block307337%_ _%block307328%_)
-                    (_%exit307349%_
-                     (##unchecked-structure-ref _%block307337%_ '3 '#f '#f)))
+    (lambda (_%block309577%_)
+      (let ((_%val309657%_
+             (let* ((_%block309586%_ _%block309577%_)
+                    (_%exit309598%_
+                     (##unchecked-structure-ref _%block309586%_ '3 '#f '#f)))
                (if (##structure-direct-instance-of?
-                    _%exit307349%_
+                    _%exit309598%_
                     'gxc#flow-next::t)
-                   (let ((_%exit307355%_
-                          (let ((_%val307352%_ _%exit307349%_))
-                            _%val307352%_)))
+                   (let ((_%exit309604%_
+                          (let ((_%val309601%_ _%exit309598%_))
+                            _%val309601%_)))
                      (list (##unchecked-structure-ref
-                            _%exit307355%_
+                            _%exit309604%_
                             '1
                             '#f
                             '#f)))
                    (if (##structure-direct-instance-of?
-                        _%exit307349%_
+                        _%exit309598%_
                         'gxc#flow-branch::t)
-                       (let ((_%exit307365%_
-                              (let ((_%val307362%_ _%exit307349%_))
-                                _%val307362%_)))
+                       (let ((_%exit309614%_
+                              (let ((_%val309611%_ _%exit309598%_))
+                                _%val309611%_)))
                          (list (##unchecked-structure-ref
-                                _%exit307365%_
+                                _%exit309614%_
                                 '2
                                 '#f
                                 '#f)
                                (##unchecked-structure-ref
-                                _%exit307365%_
+                                _%exit309614%_
                                 '3
                                 '#f
                                 '#f)))
                        (if (or (##structure-direct-instance-of?
-                                _%exit307349%_
+                                _%exit309598%_
                                 'gxc#flow-return::t)
                                (##structure-direct-instance-of?
-                                _%exit307349%_
+                                _%exit309598%_
                                 'gxc#flow-abort::t))
                            '()
-                           (let* ((_%where307374%_
+                           (let* ((_%where309623%_
                                    '"\"gerbil/compiler/optimize-flow.ss\"@60.17-60.45")
-                                  (_%origin307377%_
+                                  (_%origin309626%_
                                    'flow-block-normal-successors)
-                                  (_%message307380%_ '"invalid flow exit")
-                                  (_%irritants307383%_
-                                   (cons _%exit307349%_ '()))
-                                  (_%message307390%_
-                                   (let ((_%val307387%_ _%message307380%_))
-                                     _%val307387%_))
-                                  (_%irritants307404%_ _%irritants307383%_))
+                                  (_%message309629%_ '"invalid flow exit")
+                                  (_%irritants309632%_
+                                   (cons _%exit309598%_ '()))
+                                  (_%message309639%_
+                                   (let ((_%val309636%_ _%message309629%_))
+                                     _%val309636%_))
+                                  (_%irritants309653%_ _%irritants309632%_))
                              (##fast-call
                               gxc#__raise-compiler-bug
-                              _%where307374%_
-                              _%origin307377%_
-                              _%message307390%_
-                              _%irritants307404%_))))))))
-        (if (let () (##fast-call list-of?__1 true _%val307408%_))
-            _%val307408%_
+                              _%where309623%_
+                              _%origin309626%_
+                              _%message309639%_
+                              _%irritants309653%_))))))))
+        (if (let () (##fast-call list-of?__1 true _%val309657%_))
+            _%val309657%_
             (begin
               (let ()
                 (declare (not safe))
-                (raise-contract-violation-error
-                 '"contract violation"
-                 'context:
+                (__raise-contract-violation
                  'gerbil/compiler/optimize-flow
-                 'contract:
                  '((lambda (val) (and (true val) (list-of? true val))) val)
-                 'value:
-                 _%val307408%_))
+                 _%val309657%_))
               '#!void)))))
   (define gxc#flow-block-normal-successors
-    (lambda (_%block307299%_)
-      (let ((_%block307311%_
-             (let ((_%val307308%_ _%block307299%_))
+    (lambda (_%block309548%_)
+      (let ((_%block309560%_
+             (let ((_%val309557%_ _%block309548%_))
                (if (##structure-direct-instance-of?
-                    _%val307308%_
+                    _%val309557%_
                     'gxc#flow-block::t)
-                   _%val307308%_
+                   _%val309557%_
                    (begin
                      (let ()
                        (declare (not safe))
-                       (raise-contract-violation-error
-                        '"contract violation"
-                        'context:
+                       (__raise-contract-violation
                         '"\"gerbil/compiler/optimize-flow.ss\"@52.37-52.42"
-                        'contract:
                         '(flow-block? val)
-                        'value:
-                        _%val307308%_))
+                        _%val309557%_))
                      '#!void)))))
-        (gxc#__flow-block-normal-successors _%block307311%_))))
+        (gxc#__flow-block-normal-successors _%block309560%_))))
   (define gxc#__flow-graph->syntax
-    (lambda (_%graph306087%_)
-      (let ((_%graph306096%_ _%graph306087%_))
-        (let ((_%blocks306108%_
+    (lambda (_%graph308336%_)
+      (let ((_%graph308345%_ _%graph308336%_))
+        (let ((_%blocks308357%_
                (let () (declare (not safe)) (make-hash-table-eq)))
-              (_%seen306109%_
+              (_%seen308358%_
                (let () (declare (not safe)) (make-hash-table-eq))))
-          (letrec ((_%__lookup306115%_
-                    (lambda (_%id307206%_)
-                      (let* ((_%id307215%_ _%id307206%_)
-                             (_%val307296%_
-                              (let ((_%$e307259%_
-                                     (let* ((_%h307233%_ _%blocks306108%_)
-                                            (_%key307236%_ _%id307215%_)
-                                            (_%key307257%_
-                                             (let ((_%owner307249%_
-                                                    _%h307233%_)
-                                                   (_%candidate307251%_
-                                                    _%key307236%_))
-                                               _%candidate307251%_)))
+          (letrec ((_%__lookup308364%_
+                    (lambda (_%id309455%_)
+                      (let* ((_%id309464%_ _%id309455%_)
+                             (_%val309545%_
+                              (let ((_%$e309508%_
+                                     (let* ((_%h309482%_ _%blocks308357%_)
+                                            (_%key309485%_ _%id309464%_)
+                                            (_%key309506%_
+                                             (let ((_%owner309498%_
+                                                    _%h309482%_)
+                                                   (_%candidate309500%_
+                                                    _%key309485%_))
+                                               _%candidate309500%_)))
                                        (##fast-call
                                         __hash-get
-                                        _%h307233%_
-                                        _%key307257%_))))
-                                (if _%$e307259%_
-                                    _%$e307259%_
-                                    (let* ((_%where307262%_
+                                        _%h309482%_
+                                        _%key309506%_))))
+                                (if _%$e309508%_
+                                    _%$e309508%_
+                                    (let* ((_%where309511%_
                                             '"\"gerbil/compiler/optimize-flow.ss\"@70.40-70.46")
-                                           (_%origin307265%_ 'lookup)
-                                           (_%message307268%_
+                                           (_%origin309514%_ 'lookup)
+                                           (_%message309517%_
                                             '"missing flow block")
-                                           (_%irritants307271%_
-                                            (cons _%id307215%_ '()))
-                                           (_%message307278%_
-                                            (let ((_%val307275%_
-                                                   _%message307268%_))
-                                              _%val307275%_))
-                                           (_%irritants307292%_
-                                            _%irritants307271%_))
+                                           (_%irritants309520%_
+                                            (cons _%id309464%_ '()))
+                                           (_%message309527%_
+                                            (let ((_%val309524%_
+                                                   _%message309517%_))
+                                              _%val309524%_))
+                                           (_%irritants309541%_
+                                            _%irritants309520%_))
                                       (##fast-call
                                        gxc#__raise-compiler-bug
-                                       _%where307262%_
-                                       _%origin307265%_
-                                       _%message307278%_
-                                       _%irritants307292%_))))))
+                                       _%where309511%_
+                                       _%origin309514%_
+                                       _%message309527%_
+                                       _%irritants309541%_))))))
                         (if (##structure-direct-instance-of?
-                             _%val307296%_
+                             _%val309545%_
                              'gxc#flow-block::t)
-                            _%val307296%_
+                            _%val309545%_
                             (begin
                               (let ()
                                 (declare (not safe))
-                                (raise-contract-violation-error
-                                 '"contract violation"
-                                 'context:
+                                (__raise-contract-violation
                                  '"\"gerbil/compiler/optimize-flow.ss\"@70.10-70.72"
-                                 'contract:
                                  '(flow-block? val)
-                                 'value:
-                                 _%val307296%_))
+                                 _%val309545%_))
                               '#!void)))))
-                   (_%lookup306116%_
-                    (lambda (_%id307182%_)
-                      (let ((_%id307194%_
-                             (let ((_%val307191%_ _%id307182%_))
-                               (if (fixnum? _%val307191%_)
-                                   _%val307191%_
+                   (_%lookup308365%_
+                    (lambda (_%id309431%_)
+                      (let ((_%id309443%_
+                             (let ((_%val309440%_ _%id309431%_))
+                               (if (fixnum? _%val309440%_)
+                                   _%val309440%_
                                    (begin
                                      (let ()
                                        (declare (not safe))
-                                       (raise-contract-violation-error
-                                        '"contract violation"
-                                        'context:
+                                       (__raise-contract-violation
                                         '"\"gerbil/compiler/optimize-flow.ss\"@69.19-69.21"
-                                        'contract:
                                         '(fixnum? val)
-                                        'value:
-                                        _%val307191%_))
+                                        _%val309440%_))
                                      '#!void)))))
                         (declare (not safe))
-                        (_%__lookup306115%_ _%id307194%_))))
-                   (_%wrap306117%_
-                    (lambda (_%form307179%_ _%source307180%_)
+                        (_%__lookup308364%_ _%id309443%_))))
+                   (_%wrap308366%_
+                    (lambda (_%form309428%_ _%source309429%_)
                       (let ()
                         (##fast-call
                          gxc#xform-wrap-source
-                         _%form307179%_
-                         _%source307180%_))))
-                   (_%__sequence306119%_
-                    (lambda (_%expression307123%_
-                             _%next307124%_
-                             _%stop307125%_
-                             _%source307126%_)
-                      (let* ((_%next307135%_ _%next307124%_)
-                             (_%stop307140%_ _%stop307125%_))
-                        (if (eqv? _%next307135%_ _%stop307140%_)
-                            _%expression307123%_
-                            (let ((__tmp308919
+                         _%form309428%_
+                         _%source309429%_))))
+                   (_%__sequence308368%_
+                    (lambda (_%expression309372%_
+                             _%next309373%_
+                             _%stop309374%_
+                             _%source309375%_)
+                      (let* ((_%next309384%_ _%next309373%_)
+                             (_%stop309389%_ _%stop309374%_))
+                        (if (eqv? _%next309384%_ _%stop309389%_)
+                            _%expression309372%_
+                            (let ((__tmp311168
                                    (cons '%#begin
-                                         (cons _%expression307123%_
-                                               (cons (let* ((_%id307150%_
-                                                             _%next307135%_)
-                                                            (_%stop307153%_
-                                                             _%stop307140%_)
-                                                            (_%id307160%_
-                                                             (let ((_%val307157%_
+                                         (cons _%expression309372%_
+                                               (cons (let* ((_%id309399%_
+                                                             _%next309384%_)
+                                                            (_%stop309402%_
+                                                             _%stop309389%_)
+                                                            (_%id309409%_
+                                                             (let ((_%val309406%_
 ;;<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<
-                            _%id307150%_))
-                       (if (fixnum? _%val307157%_)
-                           _%val307157%_
+                            _%id309399%_))
+                       (if (fixnum? _%val309406%_)
+                           _%val309406%_
                            (begin
                              (let ()
                                (declare (not safe))
-                               (raise-contract-violation-error
-                                '"contract violation"
-                                'context:
+                               (__raise-contract-violation
                                 'gerbil/compiler/optimize-flow
-                                'contract:
                                 '(fixnum? val)
-                                'value:
-                                _%val307157%_))
+                                _%val309406%_))
                              '#!void))))
-                    (_%stop307175%_ _%stop307153%_))
+                    (_%stop309424%_ _%stop309402%_))
                (declare (not safe))
-               (_%__region306122%_ _%id307160%_ _%stop307175%_))
+               (_%__region308371%_ _%id309409%_ _%stop309424%_))
 ;;>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
                                                      '())))))
                               (##fast-call
                                gxc#xform-wrap-source
-                               __tmp308919
-                               _%source307126%_))))))
-                   (_%sequence306120%_
-                    (lambda (_%expression307080%_
-                             _%next307081%_
-                             _%stop307082%_
-                             _%source307083%_)
-                      (let* ((_%next307100%_
-                              (let ((_%val307092%_ _%next307081%_))
-                                (if (or (not _%val307092%_)
-                                        (fixnum? _%val307092%_))
-                                    _%val307092%_
+                               __tmp311168
+                               _%source309375%_))))))
+                   (_%sequence308369%_
+                    (lambda (_%expression309329%_
+                             _%next309330%_
+                             _%stop309331%_
+                             _%source309332%_)
+                      (let* ((_%next309349%_
+                              (let ((_%val309341%_ _%next309330%_))
+                                (if (or (not _%val309341%_)
+                                        (fixnum? _%val309341%_))
+                                    _%val309341%_
                                     (begin
                                       (let ()
                                         (declare (not safe))
-                                        (raise-contract-violation-error
-                                         '"contract violation"
-                                         'context:
+                                        (__raise-contract-violation
                                          '"\"gerbil/compiler/optimize-flow.ss\"@72.32-72.36"
-                                         'contract:
                                          '((lambda (val)
                                              (or (not val) (fixnum? val)))
                                            val)
-                                         'value:
-                                         _%val307092%_))
+                                         _%val309341%_))
                                       '#!void))))
-                             (_%stop307113%_
-                              (let ((_%val307105%_ _%stop307082%_))
-                                (if (or (not _%val307105%_)
-                                        (fixnum? _%val307105%_))
-                                    _%val307105%_
+                             (_%stop309362%_
+                              (let ((_%val309354%_ _%stop309331%_))
+                                (if (or (not _%val309354%_)
+                                        (fixnum? _%val309354%_))
+                                    _%val309354%_
                                     (begin
                                       (let ()
                                         (declare (not safe))
-                                        (raise-contract-violation-error
-                                         '"contract violation"
-                                         'context:
+                                        (__raise-contract-violation
                                          '"\"gerbil/compiler/optimize-flow.ss\"@72.50-72.54"
-                                         'contract:
                                          '((lambda (val)
                                              (or (not val) (fixnum? val)))
                                            val)
-                                         'value:
-                                         _%val307105%_))
+                                         _%val309354%_))
                                       '#!void)))))
                         (declare (not safe))
-                        (_%__sequence306119%_
-                         _%expression307080%_
-                         _%next307100%_
-                         _%stop307113%_
-                         _%source307083%_))))
-                   (_%__region306122%_
-                    (lambda (_%id306429%_ _%stop306430%_)
-                      (let* ((_%id306439%_ _%id306429%_)
-                             (_%stop306444%_ _%stop306430%_))
-                        (if (eqv? _%id306439%_ _%stop306444%_)
-                            (let* ((_%where306454%_
+                        (_%__sequence308368%_
+                         _%expression309329%_
+                         _%next309349%_
+                         _%stop309362%_
+                         _%source309332%_))))
+                   (_%__region308371%_
+                    (lambda (_%id308678%_ _%stop308679%_)
+                      (let* ((_%id308688%_ _%id308678%_)
+                             (_%stop308693%_ _%stop308679%_))
+                        (if (eqv? _%id308688%_ _%stop308693%_)
+                            (let* ((_%where308703%_
                                     '"\"gerbil/compiler/optimize-flow.ss\"@78.14-78.20")
-                                   (_%origin306457%_ 'region)
-                                   (_%message306460%_ '"empty flow region")
-                                   (_%irritants306463%_
-                                    (cons _%id306439%_ '()))
-                                   (_%message306470%_
-                                    (let ((_%val306467%_ _%message306460%_))
-                                      _%val306467%_))
-                                   (_%irritants306484%_ _%irritants306463%_))
+                                   (_%origin308706%_ 'region)
+                                   (_%message308709%_ '"empty flow region")
+                                   (_%irritants308712%_
+                                    (cons _%id308688%_ '()))
+                                   (_%message308719%_
+                                    (let ((_%val308716%_ _%message308709%_))
+                                      _%val308716%_))
+                                   (_%irritants308733%_ _%irritants308712%_))
                               (##fast-call
                                gxc#__raise-compiler-bug
-                               _%where306454%_
-                               _%origin306457%_
-                               _%message306470%_
-                               _%irritants306484%_))
+                               _%where308703%_
+                               _%origin308706%_
+                               _%message308719%_
+                               _%irritants308733%_))
                             '#!void)
-                        (let* ((_%block306501%_
-                                (let* ((_%id306488%_ _%id306439%_)
-                                       (_%id306495%_
-                                        (let ((_%val306492%_ _%id306488%_))
-                                          _%val306492%_)))
+                        (let* ((_%block308750%_
+                                (let* ((_%id308737%_ _%id308688%_)
+                                       (_%id308744%_
+                                        (let ((_%val308741%_ _%id308737%_))
+                                          _%val308741%_)))
                                   (declare (not safe))
-                                  (_%__lookup306115%_ _%id306495%_)))
-                               (_%block306506%_
-                                (let ((_%val306503%_ _%block306501%_))
-                                  _%val306503%_)))
-                          (let ((_%expression306510%_
+                                  (_%__lookup308364%_ _%id308744%_)))
+                               (_%block308755%_
+                                (let ((_%val308752%_ _%block308750%_))
+                                  _%val308752%_)))
+                          (let ((_%expression308759%_
                                  (##unchecked-structure-ref
-                                  _%block306506%_
+                                  _%block308755%_
                                   '2
                                   '#f
                                   '#f))
-                                (_%exit306511%_
+                                (_%exit308760%_
                                  (##unchecked-structure-ref
-                                  _%block306506%_
+                                  _%block308755%_
                                   '3
                                   '#f
                                   '#f))
-                                (_%source306512%_
+                                (_%source308761%_
                                  (##unchecked-structure-ref
-                                  _%block306506%_
+                                  _%block308755%_
                                   '4
                                   '#f
                                   '#f)))
-                            (if (let* ((_%h306520%_ _%seen306109%_)
-                                       (_%key306523%_ _%id306439%_)
-                                       (_%key306544%_
-                                        (let ((_%owner306536%_ _%h306520%_)
-                                              (_%candidate306538%_
-                                               _%key306523%_))
-                                          _%candidate306538%_)))
+                            (if (let* ((_%h308769%_ _%seen308358%_)
+                                       (_%key308772%_ _%id308688%_)
+                                       (_%key308793%_
+                                        (let ((_%owner308785%_ _%h308769%_)
+                                              (_%candidate308787%_
+                                               _%key308772%_))
+                                          _%candidate308787%_)))
                                   (##fast-call
                                    __hash-get
-                                   _%h306520%_
-                                   _%key306544%_))
-                                (let* ((_%where306546%_
+                                   _%h308769%_
+                                   _%key308793%_))
+                                (let* ((_%where308795%_
                                         '"\"gerbil/compiler/optimize-flow.ss\"@82.18-82.24")
-                                       (_%origin306549%_ 'region)
-                                       (_%message306552%_
+                                       (_%origin308798%_ 'region)
+                                       (_%message308801%_
                                         '"cyclic or shared flow region")
-                                       (_%irritants306555%_
-                                        (cons _%id306439%_ '()))
-                                       (_%message306562%_
-                                        (let ((_%val306559%_
-                                               _%message306552%_))
-                                          _%val306559%_))
-                                       (_%irritants306575%_
-                                        _%irritants306555%_))
+                                       (_%irritants308804%_
+                                        (cons _%id308688%_ '()))
+                                       (_%message308811%_
+                                        (let ((_%val308808%_
+                                               _%message308801%_))
+                                          _%val308808%_))
+                                       (_%irritants308824%_
+                                        _%irritants308804%_))
                                   (##fast-call
                                    gxc#__raise-compiler-bug
-                                   _%where306546%_
-                                   _%origin306549%_
-                                   _%message306562%_
-                                   _%irritants306575%_))
+                                   _%where308795%_
+                                   _%origin308798%_
+                                   _%message308811%_
+                                   _%irritants308824%_))
                                 '#!void)
-                            (let* ((_%h306584%_ _%seen306109%_)
-                                   (_%key306587%_ _%id306439%_)
-                                   (_%value306590%_ '#t)
-                                   (_%key306612%_
-                                    (let ((_%owner306604%_ _%h306584%_)
-                                          (_%candidate306606%_ _%key306587%_))
-                                      _%candidate306606%_))
-                                   (_%value306622%_
-                                    (let ((_%owner306614%_ _%h306584%_)
-                                          (_%candidate306616%_
-                                           _%value306590%_))
-                                      _%candidate306616%_)))
+                            (let* ((_%h308833%_ _%seen308358%_)
+                                   (_%key308836%_ _%id308688%_)
+                                   (_%value308839%_ '#t)
+                                   (_%key308861%_
+                                    (let ((_%owner308853%_ _%h308833%_)
+                                          (_%candidate308855%_ _%key308836%_))
+                                      _%candidate308855%_))
+                                   (_%value308871%_
+                                    (let ((_%owner308863%_ _%h308833%_)
+                                          (_%candidate308865%_
+                                           _%value308839%_))
+                                      _%candidate308865%_)))
                               (##fast-call
                                __hash-put!
-                               _%h306584%_
-                               _%key306612%_
-                               _%value306622%_))
+                               _%h308833%_
+                               _%key308861%_
+                               _%value308871%_))
                             (if (##structure-direct-instance-of?
-                                 _%exit306511%_
+                                 _%exit308760%_
                                  'gxc#flow-branch::t)
                                 (let ()
-                                  (if _%expression306510%_
-                                      (let* ((_%where306625%_
+                                  (if _%expression308759%_
+                                      (let* ((_%where308874%_
                                               '"\"gerbil/compiler/optimize-flow.ss\"@86.35-86.41")
-                                             (_%origin306628%_ 'region)
-                                             (_%message306631%_
+                                             (_%origin308877%_ 'region)
+                                             (_%message308880%_
                                               '"branch block has an expression")
-                                             (_%irritants306634%_
-                                              (cons _%id306439%_ '()))
-                                             (_%message306641%_
-                                              (let ((_%val306638%_
-                                                     _%message306631%_))
-                                                _%val306638%_))
-                                             (_%irritants306655%_
-                                              _%irritants306634%_))
+                                             (_%irritants308883%_
+                                              (cons _%id308688%_ '()))
+                                             (_%message308890%_
+                                              (let ((_%val308887%_
+                                                     _%message308880%_))
+                                                _%val308887%_))
+                                             (_%irritants308904%_
+                                              _%irritants308883%_))
                                         (##fast-call
                                          gxc#__raise-compiler-bug
-                                         _%where306625%_
-                                         _%origin306628%_
-                                         _%message306641%_
-                                         _%irritants306655%_))
+                                         _%where308874%_
+                                         _%origin308877%_
+                                         _%message308890%_
+                                         _%irritants308904%_))
                                       '#!void)
-                                  (let* ((_%exit306662%_
-                                          (let ((_%val306659%_ _%exit306511%_))
-                                            _%val306659%_))
-                                         (_%join306665%_
+                                  (let* ((_%exit308911%_
+                                          (let ((_%val308908%_ _%exit308760%_))
+                                            _%val308908%_))
+                                         (_%join308914%_
                                           (##unchecked-structure-ref
-                                           _%exit306662%_
+                                           _%exit308911%_
                                            '4
                                            '#f
                                            '#f))
-                                         (_%K306696%_
-                                          (let* ((_%id306668%_
+                                         (_%K308945%_
+                                          (let* ((_%id308917%_
                                                   (##unchecked-structure-ref
-                                                   _%exit306662%_
+                                                   _%exit308911%_
                                                    '2
                                                    '#f
                                                    '#f))
-                                                 (_%stop306671%_
-                                                  _%join306665%_)
-                                                 (_%id306678%_
-                                                  (let ((_%val306675%_
-                                                         _%id306668%_))
-                                                    _%val306675%_))
-                                                 (_%stop306692%_
-                                                  _%stop306671%_))
+                                                 (_%stop308920%_
+                                                  _%join308914%_)
+                                                 (_%id308927%_
+                                                  (let ((_%val308924%_
+                                                         _%id308917%_))
+                                                    _%val308924%_))
+                                                 (_%stop308941%_
+                                                  _%stop308920%_))
                                             (declare (not safe))
-                                            (_%__region306122%_
-                                             _%id306678%_
-                                             _%stop306692%_)))
-                                         (_%E306727%_
-                                          (let* ((_%id306698%_
+                                            (_%__region308371%_
+                                             _%id308927%_
+                                             _%stop308941%_)))
+                                         (_%E308976%_
+                                          (let* ((_%id308947%_
                                                   (##unchecked-structure-ref
-                                                   _%exit306662%_
+                                                   _%exit308911%_
                                                    '3
                                                    '#f
                                                    '#f))
-                                                 (_%stop306701%_
-                                                  _%join306665%_)
-                                                 (_%id306708%_
-                                                  (let ((_%val306705%_
-                                                         _%id306698%_))
-                                                    _%val306705%_))
-                                                 (_%stop306723%_
-                                                  _%stop306701%_))
+                                                 (_%stop308950%_
+                                                  _%join308914%_)
+                                                 (_%id308957%_
+                                                  (let ((_%val308954%_
+                                                         _%id308947%_))
+                                                    _%val308954%_))
+                                                 (_%stop308972%_
+                                                  _%stop308950%_))
                                             (declare (not safe))
-                                            (_%__region306122%_
-                                             _%id306708%_
-                                             _%stop306723%_)))
-                                         (_%branch306729%_
-                                          (let ((__tmp308920
+                                            (_%__region308371%_
+                                             _%id308957%_
+                                             _%stop308972%_)))
+                                         (_%branch308978%_
+                                          (let ((__tmp311169
                                                  (cons '%#if
                                                        (cons (##unchecked-structure-ref
-                                                              _%exit306662%_
+                                                              _%exit308911%_
                                                               '1
                                                               '#f
                                                               '#f)
-                                                             (cons _%K306696%_
+                                                             (cons _%K308945%_
 ;;<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<
-                           (cons _%E306727%_ '()))))))
+                           (cons _%E308976%_ '()))))))
 ;;>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
                                             (##fast-call
                                              gxc#xform-wrap-source
-                                             __tmp308920
-                                             _%source306512%_)))
-                                         (_%expression306732%_
-                                          _%branch306729%_)
-                                         (_%next306735%_ _%join306665%_)
-                                         (_%stop306738%_ _%stop306444%_)
-                                         (_%source306741%_ _%source306512%_)
-                                         (_%next306753%_ _%next306735%_)
-                                         (_%stop306772%_ _%stop306738%_))
+                                             __tmp311169
+                                             _%source308761%_)))
+                                         (_%expression308981%_
+                                          _%branch308978%_)
+                                         (_%next308984%_ _%join308914%_)
+                                         (_%stop308987%_ _%stop308693%_)
+                                         (_%source308990%_ _%source308761%_)
+                                         (_%next309002%_ _%next308984%_)
+                                         (_%stop309021%_ _%stop308987%_))
                                     (declare (not safe))
-                                    (_%__sequence306119%_
-                                     _%expression306732%_
-                                     _%next306753%_
-                                     _%stop306772%_
-                                     _%source306741%_)))
+                                    (_%__sequence308368%_
+                                     _%expression308981%_
+                                     _%next309002%_
+                                     _%stop309021%_
+                                     _%source308990%_)))
                                 (let ()
-                                  (if _%expression306510%_
+                                  (if _%expression308759%_
                                       '#!void
-                                      (let* ((_%where306777%_
+                                      (let* ((_%where309026%_
                                               '"\"gerbil/compiler/optimize-flow.ss\"@94.37-94.43")
-                                             (_%origin306780%_ 'region)
-                                             (_%message306783%_
+                                             (_%origin309029%_ 'region)
+                                             (_%message309032%_
                                               '"flow block has no expression")
-                                             (_%irritants306786%_
-                                              (cons _%id306439%_ '()))
-                                             (_%message306793%_
-                                              (let ((_%val306790%_
-                                                     _%message306783%_))
-                                                _%val306790%_))
-                                             (_%irritants306807%_
-                                              _%irritants306786%_))
+                                             (_%irritants309035%_
+                                              (cons _%id308688%_ '()))
+                                             (_%message309042%_
+                                              (let ((_%val309039%_
+                                                     _%message309032%_))
+                                                _%val309039%_))
+                                             (_%irritants309056%_
+                                              _%irritants309035%_))
                                         (##fast-call
                                          gxc#__raise-compiler-bug
-                                         _%where306777%_
-                                         _%origin306780%_
-                                         _%message306793%_
-                                         _%irritants306807%_)))
+                                         _%where309026%_
+                                         _%origin309029%_
+                                         _%message309042%_
+                                         _%irritants309056%_)))
                                   (if (##structure-direct-instance-of?
-                                       _%exit306511%_
+                                       _%exit308760%_
                                        'gxc#flow-return::t)
                                       (let ()
-                                        (if _%stop306444%_
-                                            (let* ((_%where306812%_
+                                        (if _%stop308693%_
+                                            (let* ((_%where309061%_
                                                     '"\"gerbil/compiler/optimize-flow.ss\"@97.31-97.37")
-                                                   (_%origin306815%_ 'region)
-                                                   (_%message306818%_
+                                                   (_%origin309064%_ 'region)
+                                                   (_%message309067%_
                                                     '"return before flow join")
-                                                   (_%irritants306821%_
-                                                    (cons _%id306439%_
-                                                          (cons _%stop306444%_
+                                                   (_%irritants309070%_
+                                                    (cons _%id308688%_
+                                                          (cons _%stop308693%_
                                                                 '())))
-                                                   (_%message306828%_
-                                                    (let ((_%val306825%_
-                                                           _%message306818%_))
-                                                      _%val306825%_))
-                                                   (_%irritants306842%_
-                                                    _%irritants306821%_))
+                                                   (_%message309077%_
+                                                    (let ((_%val309074%_
+                                                           _%message309067%_))
+                                                      _%val309074%_))
+                                                   (_%irritants309091%_
+                                                    _%irritants309070%_))
                                               (##fast-call
                                                gxc#__raise-compiler-bug
-                                               _%where306812%_
-                                               _%origin306815%_
-                                               _%message306828%_
-                                               _%irritants306842%_))
+                                               _%where309061%_
+                                               _%origin309064%_
+                                               _%message309077%_
+                                               _%irritants309091%_))
                                             '#!void)
-                                        _%expression306510%_)
+                                        _%expression308759%_)
                                       (if (##structure-direct-instance-of?
-                                           _%exit306511%_
+                                           _%exit308760%_
                                            'gxc#flow-next::t)
-                                          (let* ((_%exit306850%_
-                                                  (let ((_%val306847%_
-                                                         _%exit306511%_))
-                                                    _%val306847%_))
-                                                 (_%expression306854%_
-                                                  _%expression306510%_)
-                                                 (_%next306857%_
+                                          (let* ((_%exit309099%_
+                                                  (let ((_%val309096%_
+                                                         _%exit308760%_))
+                                                    _%val309096%_))
+                                                 (_%expression309103%_
+                                                  _%expression308759%_)
+                                                 (_%next309106%_
                                                   (##unchecked-structure-ref
-                                                   _%exit306850%_
+                                                   _%exit309099%_
                                                    '1
                                                    '#f
                                                    '#f))
-                                                 (_%stop306860%_
-                                                  _%stop306444%_)
-                                                 (_%source306863%_
-                                                  _%source306512%_)
-                                                 (_%next306875%_
-                                                  _%next306857%_)
-                                                 (_%stop306891%_
-                                                  _%stop306860%_))
+                                                 (_%stop309109%_
+                                                  _%stop308693%_)
+                                                 (_%source309112%_
+                                                  _%source308761%_)
+                                                 (_%next309124%_
+                                                  _%next309106%_)
+                                                 (_%stop309140%_
+                                                  _%stop309109%_))
                                             (declare (not safe))
-                                            (_%__sequence306119%_
-                                             _%expression306854%_
-                                             _%next306875%_
-                                             _%stop306891%_
-                                             _%source306863%_))
+                                            (_%__sequence308368%_
+                                             _%expression309103%_
+                                             _%next309124%_
+                                             _%stop309140%_
+                                             _%source309112%_))
                                           (if (##structure-direct-instance-of?
-                                               _%exit306511%_
+                                               _%exit308760%_
                                                'gxc#flow-abort::t)
                                               (let ()
-                                                (if (let* ((_%__stx308835308836%_
-                                                            _%expression306510%_)
-                                                           (_%$%g306897306915%_
+                                                (if (let* ((_%__stx311084311085%_
+                                                            _%expression308759%_)
+                                                           (_%$%g309146309164%_
                                                             (lambda ()
                                                               (let ()
                                                                 (declare
@@ -1925,368 +1777,348 @@
                         (gx#raise-syntax-error
                          '#f
                          '"Bad syntax; invalid match target"
-                         _%__stx308835308836%_)))))
-              (let ((_%__kont308837308838%_ (lambda () '#t))
-                    (_%__kont308839308840%_ (lambda () '#f)))
-                (if (let () (##fast-call gx#stx-pair? _%__stx308835308836%_))
-                    (let ((_%$%e306899306927%_
+                         _%__stx311084311085%_)))))
+              (let ((_%__kont311086311087%_ (lambda () '#t))
+                    (_%__kont311088311089%_ (lambda () '#f)))
+                (if (let () (##fast-call gx#stx-pair? _%__stx311084311085%_))
+                    (let ((_%$%e309148309176%_
                            (let ()
-                             (##fast-call gx#stx-e _%__stx308835308836%_))))
-                      (let ((_%$%tl306901306932%_ (##cdr _%$%e306899306927%_))
-                            (_%$%hd306900306930%_ (##car _%$%e306899306927%_)))
+                             (##fast-call gx#stx-e _%__stx311084311085%_))))
+                      (let ((_%$%tl309150309181%_ (##cdr _%$%e309148309176%_))
+                            (_%$%hd309149309179%_ (##car _%$%e309148309176%_)))
                         (if (let ()
                               (##fast-call
                                gx#identifier?
-                               _%$%hd306900306930%_))
+                               _%$%hd309149309179%_))
                             (if (let ()
                                   (##fast-call
                                    gx#stx-eq?
                                    '%#begin-annotation
-                                   _%$%hd306900306930%_))
+                                   _%$%hd309149309179%_))
                                 (if (let ()
                                       (##fast-call
                                        gx#stx-pair?
-                                       _%$%tl306901306932%_))
-                                    (let ((_%$%e306902306935%_
+                                       _%$%tl309150309181%_))
+                                    (let ((_%$%e309151309184%_
                                            (let ()
                                              (##fast-call
                                               gx#stx-e
-                                              _%$%tl306901306932%_))))
-                                      (let ((_%$%tl306904306940%_
-                                             (##cdr _%$%e306902306935%_))
-                                            (_%$%hd306903306938%_
-                                             (##car _%$%e306902306935%_)))
+                                              _%$%tl309150309181%_))))
+                                      (let ((_%$%tl309153309189%_
+                                             (##cdr _%$%e309151309184%_))
+                                            (_%$%hd309152309187%_
+                                             (##car _%$%e309151309184%_)))
                                         (if (let ()
                                               (##fast-call
                                                gx#stx-pair?
-                                               _%$%hd306903306938%_))
-                                            (let ((_%$%e306905306943%_
+                                               _%$%hd309152309187%_))
+                                            (let ((_%$%e309154309192%_
                                                    (let ()
                                                      (##fast-call
                                                       gx#stx-e
-                                                      _%$%hd306903306938%_))))
-                                              (let ((_%$%tl306907306948%_
-                                                     (##cdr _%$%e306905306943%_))
-                                                    (_%$%hd306906306946%_
-                                                     (##car _%$%e306905306943%_)))
+                                                      _%$%hd309152309187%_))))
+                                              (let ((_%$%tl309156309197%_
+                                                     (##cdr _%$%e309154309192%_))
+                                                    (_%$%hd309155309195%_
+                                                     (##car _%$%e309154309192%_)))
                                                 (if (let ()
                                                       (##fast-call
                                                        gx#identifier?
-                                                       _%$%hd306906306946%_))
+                                                       _%$%hd309155309195%_))
                                                     (if (let ()
                                                           (##fast-call
                                                            gx#stx-eq?
                                                            '@abort
-                                                           _%$%hd306906306946%_))
+                                                           _%$%hd309155309195%_))
                                                         (if (let ()
                                                               (##fast-call
                                                                gx#stx-null?
-                                                               _%$%tl306907306948%_))
+                                                               _%$%tl309156309197%_))
                                                             (if (let ()
 ;;<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<
-                          (##fast-call gx#stx-pair? _%$%tl306904306940%_))
-                        (let ((_%$%e306908306951%_
+                          (##fast-call gx#stx-pair? _%$%tl309153309189%_))
+                        (let ((_%$%e309157309200%_
                                (let ()
-                                 (##fast-call gx#stx-e _%$%tl306904306940%_))))
-                          (let ((_%$%tl306910306956%_
-                                 (##cdr _%$%e306908306951%_))
-                                (_%$%hd306909306954%_
-                                 (##car _%$%e306908306951%_)))
+                                 (##fast-call gx#stx-e _%$%tl309153309189%_))))
+                          (let ((_%$%tl309159309205%_
+                                 (##cdr _%$%e309157309200%_))
+                                (_%$%hd309158309203%_
+                                 (##car _%$%e309157309200%_)))
                             (if (let ()
                                   (##fast-call
                                    gx#stx-null?
-                                   _%$%tl306910306956%_))
-                                (_%__kont308837308838%_)
-                                (_%__kont308839308840%_))))
-                        (_%__kont308839308840%_))
-                    (_%__kont308839308840%_))
-                (_%__kont308839308840%_))
+                                   _%$%tl309159309205%_))
+                                (_%__kont311086311087%_)
+                                (_%__kont311088311089%_))))
+                        (_%__kont311088311089%_))
+                    (_%__kont311088311089%_))
+                (_%__kont311088311089%_))
 ;;>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
-                                                    (_%__kont308839308840%_))))
-                                            (_%__kont308839308840%_))))
-                                    (_%__kont308839308840%_))
-                                (_%__kont308839308840%_))
-                            (_%__kont308839308840%_))))
-                    (_%__kont308839308840%_))))
+                                                    (_%__kont311088311089%_))))
+                                            (_%__kont311088311089%_))))
+                                    (_%__kont311088311089%_))
+                                (_%__kont311088311089%_))
+                            (_%__kont311088311089%_))))
+                    (_%__kont311088311089%_))))
 ;;>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
                                                     '#!void
-                                                    (let* ((_%where306964%_
+                                                    (let* ((_%where309213%_
                                                             '"\"gerbil/compiler/optimize-flow.ss\"@106.22-106.28")
-                                                           (_%origin306967%_
+                                                           (_%origin309216%_
                                                             'region)
-                                                           (_%message306970%_
+                                                           (_%message309219%_
                                                             '"flow abort lacks nonreturn evidence")
-                                                           (_%irritants306973%_
-                                                            (cons _%id306439%_
+                                                           (_%irritants309222%_
+                                                            (cons _%id308688%_
 ;;<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<
                           '()))
-                   (_%message306980%_
-                    (let ((_%val306977%_ _%message306970%_)) _%val306977%_))
-                   (_%irritants306994%_ _%irritants306973%_))
+                   (_%message309229%_
+                    (let ((_%val309226%_ _%message309219%_)) _%val309226%_))
+                   (_%irritants309243%_ _%irritants309222%_))
               (##fast-call
                gxc#__raise-compiler-bug
-               _%where306964%_
-               _%origin306967%_
-               _%message306980%_
-               _%irritants306994%_)))
+               _%where309213%_
+               _%origin309216%_
+               _%message309229%_
+               _%irritants309243%_)))
 ;;>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
-                                                (let* ((_%exit307001%_
-                                                        (let ((_%val306998%_
-                                                               _%exit306511%_))
-                                                          _%val306998%_))
-                                                       (_%expression307004%_
-                                                        _%expression306510%_)
-                                                       (_%next307007%_
+                                                (let* ((_%exit309250%_
+                                                        (let ((_%val309247%_
+                                                               _%exit308760%_))
+                                                          _%val309247%_))
+                                                       (_%expression309253%_
+                                                        _%expression308759%_)
+                                                       (_%next309256%_
                                                         (##unchecked-structure-ref
-                                                         _%exit307001%_
+                                                         _%exit309250%_
                                                          '1
                                                          '#f
                                                          '#f))
-                                                       (_%stop307010%_
-                                                        _%stop306444%_)
-                                                       (_%source307013%_
-                                                        _%source306512%_)
-                                                       (_%next307025%_
-                                                        _%next307007%_)
-                                                       (_%stop307041%_
-                                                        _%stop307010%_))
+                                                       (_%stop309259%_
+                                                        _%stop308693%_)
+                                                       (_%source309262%_
+                                                        _%source308761%_)
+                                                       (_%next309274%_
+                                                        _%next309256%_)
+                                                       (_%stop309290%_
+                                                        _%stop309259%_))
                                                   (declare (not safe))
-                                                  (_%__sequence306119%_
-                                                   _%expression307004%_
-                                                   _%next307025%_
-                                                   _%stop307041%_
-                                                   _%source307013%_)))
-                                              (let* ((_%where307046%_
+                                                  (_%__sequence308368%_
+                                                   _%expression309253%_
+                                                   _%next309274%_
+                                                   _%stop309290%_
+                                                   _%source309262%_)))
+                                              (let* ((_%where309295%_
                                                       '"\"gerbil/compiler/optimize-flow.ss\"@109.25-109.31")
-                                                     (_%origin307049%_ 'region)
-                                                     (_%message307052%_
+                                                     (_%origin309298%_ 'region)
+                                                     (_%message309301%_
                                                       '"invalid flow exit")
-                                                     (_%irritants307055%_
-                                                      (cons _%exit306511%_
+                                                     (_%irritants309304%_
+                                                      (cons _%exit308760%_
                                                             '()))
-                                                     (_%message307062%_
-                                                      (let ((_%val307059%_
-                                                             _%message307052%_))
-                                                        _%val307059%_))
-                                                     (_%irritants307076%_
-                                                      _%irritants307055%_))
+                                                     (_%message309311%_
+                                                      (let ((_%val309308%_
+                                                             _%message309301%_))
+                                                        _%val309308%_))
+                                                     (_%irritants309325%_
+                                                      _%irritants309304%_))
                                                 (##fast-call
                                                  gxc#__raise-compiler-bug
-                                                 _%where307046%_
-                                                 _%origin307049%_
-                                                 _%message307062%_
-                                                 _%irritants307076%_))))))))))))
-                   (_%region306123%_
-                    (lambda (_%id306393%_ _%stop306394%_)
-                      (let* ((_%id306406%_
-                              (let ((_%val306403%_ _%id306393%_))
-                                (if (fixnum? _%val306403%_)
-                                    _%val306403%_
+                                                 _%where309295%_
+                                                 _%origin309298%_
+                                                 _%message309311%_
+                                                 _%irritants309325%_))))))))))))
+                   (_%region308372%_
+                    (lambda (_%id308642%_ _%stop308643%_)
+                      (let* ((_%id308655%_
+                              (let ((_%val308652%_ _%id308642%_))
+                                (if (fixnum? _%val308652%_)
+                                    _%val308652%_
                                     (begin
                                       (let ()
                                         (declare (not safe))
-                                        (raise-contract-violation-error
-                                         '"contract violation"
-                                         'context:
+                                        (__raise-contract-violation
                                          '"\"gerbil/compiler/optimize-flow.ss\"@76.19-76.21"
-                                         'contract:
                                          '(fixnum? val)
-                                         'value:
-                                         _%val306403%_))
+                                         _%val308652%_))
                                       '#!void))))
-                             (_%stop306419%_
-                              (let ((_%val306411%_ _%stop306394%_))
-                                (if (or (not _%val306411%_)
-                                        (fixnum? _%val306411%_))
-                                    _%val306411%_
+                             (_%stop308668%_
+                              (let ((_%val308660%_ _%stop308643%_))
+                                (if (or (not _%val308660%_)
+                                        (fixnum? _%val308660%_))
+                                    _%val308660%_
                                     (begin
                                       (let ()
                                         (declare (not safe))
-                                        (raise-contract-violation-error
-                                         '"contract violation"
-                                         'context:
+                                        (__raise-contract-violation
                                          '"\"gerbil/compiler/optimize-flow.ss\"@76.34-76.38"
-                                         'contract:
                                          '((lambda (val)
                                              (or (not val) (fixnum? val)))
                                            val)
-                                         'value:
-                                         _%val306411%_))
+                                         _%val308660%_))
                                       '#!void)))))
                         (declare (not safe))
-                        (_%__region306122%_ _%id306406%_ _%stop306419%_)))))
+                        (_%__region308371%_ _%id308655%_ _%stop308668%_)))))
             (for-each
-             (lambda (_%block306125%_)
-               (let* ((_%block306137%_
-                       (let ((_%val306134%_ _%block306125%_))
+             (lambda (_%block308374%_)
+               (let* ((_%block308386%_
+                       (let ((_%val308383%_ _%block308374%_))
                          (if (##structure-direct-instance-of?
-                              _%val306134%_
+                              _%val308383%_
                               'gxc#flow-block::t)
-                             _%val306134%_
+                             _%val308383%_
                              (begin
                                (let ()
                                  (declare (not safe))
-                                 (raise-contract-violation-error
-                                  '"contract violation"
-                                  'context:
+                                 (__raise-contract-violation
                                   '"\"gerbil/compiler/optimize-flow.ss\"@111.17-111.22"
-                                  'contract:
                                   '(flow-block? val)
-                                  'value:
-                                  _%val306134%_))
+                                  _%val308383%_))
                                '#!void))))
-                      (_%id306149%_
-                       (##unchecked-structure-ref _%block306137%_ '1 '#f '#f)))
-                 (if (##fx< _%id306149%_ '0)
-                     (let* ((_%where306153%_
+                      (_%id308398%_
+                       (##unchecked-structure-ref _%block308386%_ '1 '#f '#f)))
+                 (if (##fx< _%id308398%_ '0)
+                     (let* ((_%where308402%_
                              '"\"gerbil/compiler/optimize-flow.ss\"@113.31-113.49")
-                            (_%origin306156%_ 'flow-graph->syntax)
-                            (_%message306159%_ '"invalid flow block id")
-                            (_%irritants306162%_ (cons _%id306149%_ '()))
-                            (_%message306169%_
-                             (let ((_%val306166%_ _%message306159%_))
-                               _%val306166%_))
-                            (_%irritants306182%_ _%irritants306162%_))
+                            (_%origin308405%_ 'flow-graph->syntax)
+                            (_%message308408%_ '"invalid flow block id")
+                            (_%irritants308411%_ (cons _%id308398%_ '()))
+                            (_%message308418%_
+                             (let ((_%val308415%_ _%message308408%_))
+                               _%val308415%_))
+                            (_%irritants308431%_ _%irritants308411%_))
                        (##fast-call
                         gxc#__raise-compiler-bug
-                        _%where306153%_
-                        _%origin306156%_
-                        _%message306169%_
-                        _%irritants306182%_))
+                        _%where308402%_
+                        _%origin308405%_
+                        _%message308418%_
+                        _%irritants308431%_))
                      '#!void)
-                 (if (let* ((_%h306191%_ _%blocks306108%_)
-                            (_%key306194%_ _%id306149%_)
-                            (_%key306215%_
-                             (let ((_%owner306207%_ _%h306191%_)
-                                   (_%candidate306209%_ _%key306194%_))
-                               _%candidate306209%_)))
-                       (##fast-call __hash-get _%h306191%_ _%key306215%_))
-                     (let* ((_%where306217%_
+                 (if (let* ((_%h308440%_ _%blocks308357%_)
+                            (_%key308443%_ _%id308398%_)
+                            (_%key308464%_
+                             (let ((_%owner308456%_ _%h308440%_)
+                                   (_%candidate308458%_ _%key308443%_))
+                               _%candidate308458%_)))
+                       (##fast-call __hash-get _%h308440%_ _%key308464%_))
+                     (let* ((_%where308466%_
                              '"\"gerbil/compiler/optimize-flow.ss\"@114.43-114.61")
-                            (_%origin306220%_ 'flow-graph->syntax)
-                            (_%message306223%_ '"duplicate flow block")
-                            (_%irritants306226%_ (cons _%id306149%_ '()))
-                            (_%message306233%_
-                             (let ((_%val306230%_ _%message306223%_))
-                               _%val306230%_))
-                            (_%irritants306246%_ _%irritants306226%_))
+                            (_%origin308469%_ 'flow-graph->syntax)
+                            (_%message308472%_ '"duplicate flow block")
+                            (_%irritants308475%_ (cons _%id308398%_ '()))
+                            (_%message308482%_
+                             (let ((_%val308479%_ _%message308472%_))
+                               _%val308479%_))
+                            (_%irritants308495%_ _%irritants308475%_))
                        (##fast-call
                         gxc#__raise-compiler-bug
-                        _%where306217%_
-                        _%origin306220%_
-                        _%message306233%_
-                        _%irritants306246%_))
+                        _%where308466%_
+                        _%origin308469%_
+                        _%message308482%_
+                        _%irritants308495%_))
                      '#!void)
-                 (let* ((_%h306255%_ _%blocks306108%_)
-                        (_%key306258%_ _%id306149%_)
-                        (_%value306261%_ _%block306137%_)
-                        (_%key306283%_
-                         (let ((_%owner306275%_ _%h306255%_)
-                               (_%candidate306277%_ _%key306258%_))
-                           _%candidate306277%_))
-                        (_%value306293%_
-                         (let ((_%owner306285%_ _%h306255%_)
-                               (_%candidate306287%_ _%value306261%_))
-                           _%candidate306287%_)))
+                 (let* ((_%h308504%_ _%blocks308357%_)
+                        (_%key308507%_ _%id308398%_)
+                        (_%value308510%_ _%block308386%_)
+                        (_%key308532%_
+                         (let ((_%owner308524%_ _%h308504%_)
+                               (_%candidate308526%_ _%key308507%_))
+                           _%candidate308526%_))
+                        (_%value308542%_
+                         (let ((_%owner308534%_ _%h308504%_)
+                               (_%candidate308536%_ _%value308510%_))
+                           _%candidate308536%_)))
                    (##fast-call
                     __hash-put!
-                    _%h306255%_
-                    _%key306283%_
-                    _%value306293%_))))
-             (##unchecked-structure-ref _%graph306096%_ '2 '#f '#f))
-            (let ((_%result306323%_
-                   (let* ((_%id306295%_
+                    _%h308504%_
+                    _%key308532%_
+                    _%value308542%_))))
+             (##unchecked-structure-ref _%graph308345%_ '2 '#f '#f))
+            (let ((_%result308572%_
+                   (let* ((_%id308544%_
                            (##unchecked-structure-ref
-                            _%graph306096%_
+                            _%graph308345%_
                             '1
                             '#f
                             '#f))
-                          (_%stop306298%_ '#f)
-                          (_%id306305%_
-                           (let ((_%val306302%_ _%id306295%_)) _%val306302%_))
-                          (_%stop306319%_ _%stop306298%_))
+                          (_%stop308547%_ '#f)
+                          (_%id308554%_
+                           (let ((_%val308551%_ _%id308544%_)) _%val308551%_))
+                          (_%stop308568%_ _%stop308547%_))
                      (declare (not safe))
-                     (_%__region306122%_ _%id306305%_ _%stop306319%_))))
-              (if (##fx= (let ((_%h306331%_ _%seen306109%_))
-                           (##fast-call __hash-length _%h306331%_))
-                         (let ((_%h306348%_ _%blocks306108%_))
-                           (##fast-call __hash-length _%h306348%_)))
+                     (_%__region308371%_ _%id308554%_ _%stop308568%_))))
+              (if (##fx= (let ((_%h308580%_ _%seen308358%_))
+                           (##fast-call __hash-length _%h308580%_))
+                         (let ((_%h308597%_ _%blocks308357%_))
+                           (##fast-call __hash-length _%h308597%_)))
                   '#!void
-                  (let* ((_%where306360%_
+                  (let* ((_%where308609%_
                           '"\"gerbil/compiler/optimize-flow.ss\"@119.14-119.32")
-                         (_%origin306363%_ 'flow-graph->syntax)
-                         (_%message306366%_ '"orphan flow blocks")
-                         (_%irritants306369%_ (cons _%graph306096%_ '()))
-                         (_%message306376%_
-                          (let ((_%val306373%_ _%message306366%_))
-                            _%val306373%_))
-                         (_%irritants306389%_ _%irritants306369%_))
+                         (_%origin308612%_ 'flow-graph->syntax)
+                         (_%message308615%_ '"orphan flow blocks")
+                         (_%irritants308618%_ (cons _%graph308345%_ '()))
+                         (_%message308625%_
+                          (let ((_%val308622%_ _%message308615%_))
+                            _%val308622%_))
+                         (_%irritants308638%_ _%irritants308618%_))
                     (##fast-call
                      gxc#__raise-compiler-bug
-                     _%where306360%_
-                     _%origin306363%_
-                     _%message306376%_
-                     _%irritants306389%_)))
-              _%result306323%_))))))
+                     _%where308609%_
+                     _%origin308612%_
+                     _%message308625%_
+                     _%irritants308638%_)))
+              _%result308572%_))))))
   (define gxc#flow-graph->syntax
-    (lambda (_%graph306063%_)
-      (let ((_%graph306075%_
-             (let ((_%val306072%_ _%graph306063%_))
+    (lambda (_%graph308312%_)
+      (let ((_%graph308324%_
+             (let ((_%val308321%_ _%graph308312%_))
                (if (##structure-direct-instance-of?
-                    _%val306072%_
+                    _%val308321%_
                     'gxc#flow-graph::t)
-                   _%val306072%_
+                   _%val308321%_
                    (begin
                      (let ()
                        (declare (not safe))
-                       (raise-contract-violation-error
-                        '"contract violation"
-                        'context:
+                       (__raise-contract-violation
                         '"\"gerbil/compiler/optimize-flow.ss\"@67.27-67.32"
-                        'contract:
                         '(flow-graph? val)
-                        'value:
-                        _%val306072%_))
+                        _%val308321%_))
                      '#!void)))))
-        (gxc#__flow-graph->syntax _%graph306075%_))))
+        (gxc#__flow-graph->syntax _%graph308324%_))))
   (define gxc#__verify-flow-graph
-    (lambda (_%graph306028%_)
-      (let ((_%graph306037%_ _%graph306028%_))
-        (let* ((_%graph306049%_ _%graph306037%_)
-               (_%graph306056%_
-                (let ((_%val306053%_ _%graph306049%_)) _%val306053%_)))
-          (gxc#__flow-graph->syntax _%graph306056%_))
+    (lambda (_%graph308277%_)
+      (let ((_%graph308286%_ _%graph308277%_))
+        (let* ((_%graph308298%_ _%graph308286%_)
+               (_%graph308305%_
+                (let ((_%val308302%_ _%graph308298%_)) _%val308302%_)))
+          (gxc#__flow-graph->syntax _%graph308305%_))
         '#t)))
   (define gxc#verify-flow-graph
-    (lambda (_%graph306004%_)
-      (let ((_%graph306016%_
-             (let ((_%val306013%_ _%graph306004%_))
+    (lambda (_%graph308253%_)
+      (let ((_%graph308265%_
+             (let ((_%val308262%_ _%graph308253%_))
                (if (##structure-direct-instance-of?
-                    _%val306013%_
+                    _%val308262%_
                     'gxc#flow-graph::t)
-                   _%val306013%_
+                   _%val308262%_
                    (begin
                      (let ()
                        (declare (not safe))
-                       (raise-contract-violation-error
-                        '"contract violation"
-                        'context:
+                       (__raise-contract-violation
                         '"\"gerbil/compiler/optimize-flow.ss\"@122.26-122.31"
-                        'contract:
                         '(flow-graph? val)
-                        'value:
-                        _%val306013%_))
+                        _%val308262%_))
                      '#!void)))))
-        (gxc#__verify-flow-graph _%graph306016%_))))
+        (gxc#__verify-flow-graph _%graph308265%_))))
   (define gxc#flow-value::t
-    (let ((__tmp308922 (list)) (__tmp308921 (cons (cons 'struct: '#t) '())))
+    (let ((__tmp311171 (list)) (__tmp311170 (cons (cons 'struct: '#t) '())))
       (##fast-call
        make-class-type
        'gxc#flow-value::t
        'flow-value
-       __tmp308922
+       __tmp311171
        '(id)
-       __tmp308921
+       __tmp311170
        '#f)))
   (define gxc#flow-value?
     (let () (##fast-call __make-class-predicate gxc#flow-value::t)))
@@ -2304,78 +2136,66 @@
     (let ()
       (##fast-call __make-class-slot-unchecked-mutator gxc#flow-value::t 'id)))
   (define gxc#__make-flow-value
-    (lambda (_%id305983%_)
-      (let ((_%id305992%_ _%id305983%_))
-        (##structure gxc#flow-value::t _%id305992%_))))
+    (lambda (_%id308232%_)
+      (let ((_%id308241%_ _%id308232%_))
+        (##structure gxc#flow-value::t _%id308241%_))))
   (define gxc#make-flow-value
-    (lambda (_%id305959%_)
-      (let ((_%id305971%_
-             (let ((_%val305968%_ _%id305959%_))
-               (if (fixnum? _%val305968%_)
-                   _%val305968%_
+    (lambda (_%id308208%_)
+      (let ((_%id308220%_
+             (let ((_%val308217%_ _%id308208%_))
+               (if (fixnum? _%val308217%_)
+                   _%val308217%_
                    (begin
                      (let ()
                        (declare (not safe))
-                       (raise-contract-violation-error
-                        '"contract violation"
-                        'context:
+                       (__raise-contract-violation
                         'gerbil/compiler/optimize-flow
-                        'contract:
                         '(fixnum? val)
-                        'value:
-                        _%val305968%_))
+                        _%val308217%_))
                      '#!void)))))
-        (gxc#__make-flow-value _%id305971%_))))
+        (gxc#__make-flow-value _%id308220%_))))
   (define gxc#__flow-value-id-set!
-    (lambda (_%$obj305934%_ _%id305935%_)
-      (let* ((_%$obj305944%_ _%$obj305934%_) (_%id305949%_ _%id305935%_))
-        (##unchecked-structure-set! _%$obj305944%_ _%id305949%_ '1 '#f '#f))))
+    (lambda (_%$obj308183%_ _%id308184%_)
+      (let* ((_%$obj308193%_ _%$obj308183%_) (_%id308198%_ _%id308184%_))
+        (##unchecked-structure-set! _%$obj308193%_ _%id308198%_ '1 '#f '#f))))
   (define gxc#flow-value-id-set!
-    (lambda (_%$obj305901%_ _%id305903%_)
-      (let* ((_%$obj305916%_
-              (let ((_%val305913%_ _%$obj305901%_))
-                (if (##structure-instance-of? _%val305913%_ 'gxc#flow-value::t)
-                    _%val305913%_
+    (lambda (_%$obj308150%_ _%id308152%_)
+      (let* ((_%$obj308165%_
+              (let ((_%val308162%_ _%$obj308150%_))
+                (if (##structure-instance-of? _%val308162%_ 'gxc#flow-value::t)
+                    _%val308162%_
                     (begin
                       (let ()
                         (declare (not safe))
-                        (raise-contract-violation-error
-                         '"contract violation"
-                         'context:
+                        (__raise-contract-violation
                          'gerbil/compiler/optimize-flow
-                         'contract:
                          '(flow-value? val)
-                         'value:
-                         _%val305913%_))
+                         _%val308162%_))
                       '#!void))))
-             (_%id305924%_
-              (let ((_%val305921%_ _%id305903%_))
-                (if (fixnum? _%val305921%_)
-                    _%val305921%_
+             (_%id308173%_
+              (let ((_%val308170%_ _%id308152%_))
+                (if (fixnum? _%val308170%_)
+                    _%val308170%_
                     (begin
                       (let ()
                         (declare (not safe))
-                        (raise-contract-violation-error
-                         '"contract violation"
-                         'context:
+                        (__raise-contract-violation
                          'gerbil/compiler/optimize-flow
-                         'contract:
                          '(fixnum? val)
-                         'value:
-                         _%val305921%_))
+                         _%val308170%_))
                       '#!void)))))
-        (gxc#__flow-value-id-set! _%$obj305916%_ _%id305924%_))))
+        (gxc#__flow-value-id-set! _%$obj308165%_ _%id308173%_))))
   (define gxc#flow-bundle::t
-    (let ((__tmp308924 (list gxc#flow-value::t))
-          (__tmp308923
+    (let ((__tmp311173 (list gxc#flow-value::t))
+          (__tmp311172
            (cons (cons 'struct: '#t) (cons (cons 'final: '#t) '()))))
       (##fast-call
        make-class-type
        'gxc#flow-bundle::t
        'flow-bundle
-       __tmp308924
+       __tmp311173
        '(block)
-       __tmp308923
+       __tmp311172
        '#f)))
   (define gxc#flow-bundle?
     (let () (##fast-call __make-class-predicate gxc#flow-bundle::t)))
@@ -2413,142 +2233,118 @@
        gxc#flow-bundle::t
        'id)))
   (define gxc#__make-flow-bundle
-    (lambda (_%id305876%_ _%block305877%_)
-      (let* ((_%id305886%_ _%id305876%_) (_%block305891%_ _%block305877%_))
-        (##structure gxc#flow-bundle::t _%id305886%_ _%block305891%_))))
+    (lambda (_%id308125%_ _%block308126%_)
+      (let* ((_%id308135%_ _%id308125%_) (_%block308140%_ _%block308126%_))
+        (##structure gxc#flow-bundle::t _%id308135%_ _%block308140%_))))
   (define gxc#make-flow-bundle
-    (lambda (_%id305845%_ _%block305846%_)
-      (let* ((_%id305858%_
-              (let ((_%val305855%_ _%id305845%_))
-                (if (fixnum? _%val305855%_)
-                    _%val305855%_
+    (lambda (_%id308094%_ _%block308095%_)
+      (let* ((_%id308107%_
+              (let ((_%val308104%_ _%id308094%_))
+                (if (fixnum? _%val308104%_)
+                    _%val308104%_
                     (begin
                       (let ()
                         (declare (not safe))
-                        (raise-contract-violation-error
-                         '"contract violation"
-                         'context:
+                        (__raise-contract-violation
                          'gerbil/compiler/optimize-flow
-                         'contract:
                          '(fixnum? val)
-                         'value:
-                         _%val305855%_))
+                         _%val308104%_))
                       '#!void))))
-             (_%block305866%_
-              (let ((_%val305863%_ _%block305846%_))
-                (if (fixnum? _%val305863%_)
-                    _%val305863%_
+             (_%block308115%_
+              (let ((_%val308112%_ _%block308095%_))
+                (if (fixnum? _%val308112%_)
+                    _%val308112%_
                     (begin
                       (let ()
                         (declare (not safe))
-                        (raise-contract-violation-error
-                         '"contract violation"
-                         'context:
+                        (__raise-contract-violation
                          'gerbil/compiler/optimize-flow
-                         'contract:
                          '(fixnum? val)
-                         'value:
-                         _%val305863%_))
+                         _%val308112%_))
                       '#!void)))))
-        (gxc#__make-flow-bundle _%id305858%_ _%block305866%_))))
+        (gxc#__make-flow-bundle _%id308107%_ _%block308115%_))))
   (define gxc#__flow-bundle-block-set!
-    (lambda (_%$obj305820%_ _%block305821%_)
-      (let* ((_%$obj305830%_ _%$obj305820%_) (_%block305835%_ _%block305821%_))
+    (lambda (_%$obj308069%_ _%block308070%_)
+      (let* ((_%$obj308079%_ _%$obj308069%_) (_%block308084%_ _%block308070%_))
         (##unchecked-structure-set!
-         _%$obj305830%_
-         _%block305835%_
+         _%$obj308079%_
+         _%block308084%_
          '2
          '#f
          '#f))))
   (define gxc#flow-bundle-block-set!
-    (lambda (_%$obj305788%_ _%block305789%_)
-      (let* ((_%$obj305802%_
-              (let ((_%val305799%_ _%$obj305788%_))
+    (lambda (_%$obj308037%_ _%block308038%_)
+      (let* ((_%$obj308051%_
+              (let ((_%val308048%_ _%$obj308037%_))
                 (if (##structure-direct-instance-of?
-                     _%val305799%_
+                     _%val308048%_
                      'gxc#flow-bundle::t)
-                    _%val305799%_
+                    _%val308048%_
                     (begin
                       (let ()
                         (declare (not safe))
-                        (raise-contract-violation-error
-                         '"contract violation"
-                         'context:
+                        (__raise-contract-violation
                          'gerbil/compiler/optimize-flow
-                         'contract:
                          '(flow-bundle? val)
-                         'value:
-                         _%val305799%_))
+                         _%val308048%_))
                       '#!void))))
-             (_%block305810%_
-              (let ((_%val305807%_ _%block305789%_))
-                (if (fixnum? _%val305807%_)
-                    _%val305807%_
+             (_%block308059%_
+              (let ((_%val308056%_ _%block308038%_))
+                (if (fixnum? _%val308056%_)
+                    _%val308056%_
                     (begin
                       (let ()
                         (declare (not safe))
-                        (raise-contract-violation-error
-                         '"contract violation"
-                         'context:
+                        (__raise-contract-violation
                          'gerbil/compiler/optimize-flow
-                         'contract:
                          '(fixnum? val)
-                         'value:
-                         _%val305807%_))
+                         _%val308056%_))
                       '#!void)))))
-        (gxc#__flow-bundle-block-set! _%$obj305802%_ _%block305810%_))))
+        (gxc#__flow-bundle-block-set! _%$obj308051%_ _%block308059%_))))
   (define gxc#__flow-bundle-id-set!
-    (lambda (_%$obj305763%_ _%id305764%_)
-      (let* ((_%$obj305773%_ _%$obj305763%_) (_%id305778%_ _%id305764%_))
-        (##unchecked-structure-set! _%$obj305773%_ _%id305778%_ '1 '#f '#f))))
+    (lambda (_%$obj308012%_ _%id308013%_)
+      (let* ((_%$obj308022%_ _%$obj308012%_) (_%id308027%_ _%id308013%_))
+        (##unchecked-structure-set! _%$obj308022%_ _%id308027%_ '1 '#f '#f))))
   (define gxc#flow-bundle-id-set!
-    (lambda (_%$obj305730%_ _%id305732%_)
-      (let* ((_%$obj305745%_
-              (let ((_%val305742%_ _%$obj305730%_))
+    (lambda (_%$obj307979%_ _%id307981%_)
+      (let* ((_%$obj307994%_
+              (let ((_%val307991%_ _%$obj307979%_))
                 (if (##structure-direct-instance-of?
-                     _%val305742%_
+                     _%val307991%_
                      'gxc#flow-bundle::t)
-                    _%val305742%_
+                    _%val307991%_
                     (begin
                       (let ()
                         (declare (not safe))
-                        (raise-contract-violation-error
-                         '"contract violation"
-                         'context:
+                        (__raise-contract-violation
                          'gerbil/compiler/optimize-flow
-                         'contract:
                          '(flow-bundle? val)
-                         'value:
-                         _%val305742%_))
+                         _%val307991%_))
                       '#!void))))
-             (_%id305753%_
-              (let ((_%val305750%_ _%id305732%_))
-                (if (fixnum? _%val305750%_)
-                    _%val305750%_
+             (_%id308002%_
+              (let ((_%val307999%_ _%id307981%_))
+                (if (fixnum? _%val307999%_)
+                    _%val307999%_
                     (begin
                       (let ()
                         (declare (not safe))
-                        (raise-contract-violation-error
-                         '"contract violation"
-                         'context:
+                        (__raise-contract-violation
                          'gerbil/compiler/optimize-flow
-                         'contract:
                          '(fixnum? val)
-                         'value:
-                         _%val305750%_))
+                         _%val307999%_))
                       '#!void)))))
-        (gxc#__flow-bundle-id-set! _%$obj305745%_ _%id305753%_))))
+        (gxc#__flow-bundle-id-set! _%$obj307994%_ _%id308002%_))))
   (define gxc#flow-value-join::t
-    (let ((__tmp308926 (list gxc#flow-value::t))
-          (__tmp308925
+    (let ((__tmp311175 (list gxc#flow-value::t))
+          (__tmp311174
            (cons (cons 'struct: '#t) (cons (cons 'final: '#t) '()))))
       (##fast-call
        make-class-type
        'gxc#flow-value-join::t
        'flow-value-join
-       __tmp308926
+       __tmp311175
        '(branch inputs)
-       __tmp308925
+       __tmp311174
        '#f)))
   (define gxc#flow-value-join?
     (let () (##fast-call __make-class-predicate gxc#flow-value-join::t)))
@@ -2607,217 +2403,181 @@
        gxc#flow-value-join::t
        'id)))
   (define gxc#__make-flow-value-join
-    (lambda (_%id305701%_ _%branch305702%_ _%inputs305703%_)
-      (let* ((_%id305712%_ _%id305701%_)
-             (_%branch305717%_ _%branch305702%_)
-             (_%inputs305720%_ _%inputs305703%_))
+    (lambda (_%id307950%_ _%branch307951%_ _%inputs307952%_)
+      (let* ((_%id307961%_ _%id307950%_)
+             (_%branch307966%_ _%branch307951%_)
+             (_%inputs307969%_ _%inputs307952%_))
         (##structure
          gxc#flow-value-join::t
-         _%id305712%_
-         _%branch305717%_
-         _%inputs305720%_))))
+         _%id307961%_
+         _%branch307966%_
+         _%inputs307969%_))))
   (define gxc#make-flow-value-join
-    (lambda (_%id305661%_ _%branch305662%_ _%inputs305663%_)
-      (let* ((_%id305675%_
-              (let ((_%val305672%_ _%id305661%_))
-                (if (fixnum? _%val305672%_)
-                    _%val305672%_
+    (lambda (_%id307910%_ _%branch307911%_ _%inputs307912%_)
+      (let* ((_%id307924%_
+              (let ((_%val307921%_ _%id307910%_))
+                (if (fixnum? _%val307921%_)
+                    _%val307921%_
                     (begin
                       (let ()
                         (declare (not safe))
-                        (raise-contract-violation-error
-                         '"contract violation"
-                         'context:
+                        (__raise-contract-violation
                          'gerbil/compiler/optimize-flow
-                         'contract:
                          '(fixnum? val)
-                         'value:
-                         _%val305672%_))
+                         _%val307921%_))
                       '#!void))))
-             (_%branch305683%_
-              (let ((_%val305680%_ _%branch305662%_))
-                (if (fixnum? _%val305680%_)
-                    _%val305680%_
+             (_%branch307932%_
+              (let ((_%val307929%_ _%branch307911%_))
+                (if (fixnum? _%val307929%_)
+                    _%val307929%_
                     (begin
                       (let ()
                         (declare (not safe))
-                        (raise-contract-violation-error
-                         '"contract violation"
-                         'context:
+                        (__raise-contract-violation
                          'gerbil/compiler/optimize-flow
-                         'contract:
                          '(fixnum? val)
-                         'value:
-                         _%val305680%_))
+                         _%val307929%_))
                       '#!void))))
-             (_%inputs305691%_
-              (let ((_%val305686%_ _%inputs305663%_))
-                (if (let () (##fast-call list-of?__1 true _%val305686%_))
-                    _%val305686%_
+             (_%inputs307940%_
+              (let ((_%val307935%_ _%inputs307912%_))
+                (if (let () (##fast-call list-of?__1 true _%val307935%_))
+                    _%val307935%_
                     (begin
                       (let ()
                         (declare (not safe))
-                        (raise-contract-violation-error
-                         '"contract violation"
-                         'context:
+                        (__raise-contract-violation
                          'gerbil/compiler/optimize-flow
-                         'contract:
                          '((lambda (val) (and (true val) (list-of? true val)))
                            val)
-                         'value:
-                         _%val305686%_))
+                         _%val307935%_))
                       '#!void)))))
         (gxc#__make-flow-value-join
-         _%id305675%_
-         _%branch305683%_
-         _%inputs305691%_))))
+         _%id307924%_
+         _%branch307932%_
+         _%inputs307940%_))))
   (define gxc#__flow-value-join-branch-set!
-    (lambda (_%$obj305636%_ _%branch305637%_)
-      (let* ((_%$obj305646%_ _%$obj305636%_)
-             (_%branch305651%_ _%branch305637%_))
+    (lambda (_%$obj307885%_ _%branch307886%_)
+      (let* ((_%$obj307895%_ _%$obj307885%_)
+             (_%branch307900%_ _%branch307886%_))
         (##unchecked-structure-set!
-         _%$obj305646%_
-         _%branch305651%_
+         _%$obj307895%_
+         _%branch307900%_
          '2
          '#f
          '#f))))
   (define gxc#flow-value-join-branch-set!
-    (lambda (_%$obj305604%_ _%branch305605%_)
-      (let* ((_%$obj305618%_
-              (let ((_%val305615%_ _%$obj305604%_))
+    (lambda (_%$obj307853%_ _%branch307854%_)
+      (let* ((_%$obj307867%_
+              (let ((_%val307864%_ _%$obj307853%_))
                 (if (##structure-direct-instance-of?
-                     _%val305615%_
+                     _%val307864%_
                      'gxc#flow-value-join::t)
-                    _%val305615%_
+                    _%val307864%_
                     (begin
                       (let ()
                         (declare (not safe))
-                        (raise-contract-violation-error
-                         '"contract violation"
-                         'context:
+                        (__raise-contract-violation
                          'gerbil/compiler/optimize-flow
-                         'contract:
                          '(flow-value-join? val)
-                         'value:
-                         _%val305615%_))
+                         _%val307864%_))
                       '#!void))))
-             (_%branch305626%_
-              (let ((_%val305623%_ _%branch305605%_))
-                (if (fixnum? _%val305623%_)
-                    _%val305623%_
+             (_%branch307875%_
+              (let ((_%val307872%_ _%branch307854%_))
+                (if (fixnum? _%val307872%_)
+                    _%val307872%_
                     (begin
                       (let ()
                         (declare (not safe))
-                        (raise-contract-violation-error
-                         '"contract violation"
-                         'context:
+                        (__raise-contract-violation
                          'gerbil/compiler/optimize-flow
-                         'contract:
                          '(fixnum? val)
-                         'value:
-                         _%val305623%_))
+                         _%val307872%_))
                       '#!void)))))
-        (gxc#__flow-value-join-branch-set! _%$obj305618%_ _%branch305626%_))))
+        (gxc#__flow-value-join-branch-set! _%$obj307867%_ _%branch307875%_))))
   (define gxc#__flow-value-join-inputs-set!
-    (lambda (_%$obj305579%_ _%inputs305580%_)
-      (let* ((_%$obj305589%_ _%$obj305579%_)
-             (_%inputs305594%_ _%inputs305580%_))
+    (lambda (_%$obj307828%_ _%inputs307829%_)
+      (let* ((_%$obj307838%_ _%$obj307828%_)
+             (_%inputs307843%_ _%inputs307829%_))
         (##unchecked-structure-set!
-         _%$obj305589%_
-         _%inputs305594%_
+         _%$obj307838%_
+         _%inputs307843%_
          '3
          '#f
          '#f))))
   (define gxc#flow-value-join-inputs-set!
-    (lambda (_%$obj305545%_ _%inputs305546%_)
-      (let* ((_%$obj305559%_
-              (let ((_%val305556%_ _%$obj305545%_))
+    (lambda (_%$obj307794%_ _%inputs307795%_)
+      (let* ((_%$obj307808%_
+              (let ((_%val307805%_ _%$obj307794%_))
                 (if (##structure-direct-instance-of?
-                     _%val305556%_
+                     _%val307805%_
                      'gxc#flow-value-join::t)
-                    _%val305556%_
+                    _%val307805%_
                     (begin
                       (let ()
                         (declare (not safe))
-                        (raise-contract-violation-error
-                         '"contract violation"
-                         'context:
+                        (__raise-contract-violation
                          'gerbil/compiler/optimize-flow
-                         'contract:
                          '(flow-value-join? val)
-                         'value:
-                         _%val305556%_))
+                         _%val307805%_))
                       '#!void))))
-             (_%inputs305569%_
-              (let ((_%val305564%_ _%inputs305546%_))
-                (if (let () (##fast-call list-of?__1 true _%val305564%_))
-                    _%val305564%_
+             (_%inputs307818%_
+              (let ((_%val307813%_ _%inputs307795%_))
+                (if (let () (##fast-call list-of?__1 true _%val307813%_))
+                    _%val307813%_
                     (begin
                       (let ()
                         (declare (not safe))
-                        (raise-contract-violation-error
-                         '"contract violation"
-                         'context:
+                        (__raise-contract-violation
                          'gerbil/compiler/optimize-flow
-                         'contract:
                          '((lambda (val) (and (true val) (list-of? true val)))
                            val)
-                         'value:
-                         _%val305564%_))
+                         _%val307813%_))
                       '#!void)))))
-        (gxc#__flow-value-join-inputs-set! _%$obj305559%_ _%inputs305569%_))))
+        (gxc#__flow-value-join-inputs-set! _%$obj307808%_ _%inputs307818%_))))
   (define gxc#__flow-value-join-id-set!
-    (lambda (_%$obj305520%_ _%id305521%_)
-      (let* ((_%$obj305530%_ _%$obj305520%_) (_%id305535%_ _%id305521%_))
-        (##unchecked-structure-set! _%$obj305530%_ _%id305535%_ '1 '#f '#f))))
+    (lambda (_%$obj307769%_ _%id307770%_)
+      (let* ((_%$obj307779%_ _%$obj307769%_) (_%id307784%_ _%id307770%_))
+        (##unchecked-structure-set! _%$obj307779%_ _%id307784%_ '1 '#f '#f))))
   (define gxc#flow-value-join-id-set!
-    (lambda (_%$obj305487%_ _%id305489%_)
-      (let* ((_%$obj305502%_
-              (let ((_%val305499%_ _%$obj305487%_))
+    (lambda (_%$obj307736%_ _%id307738%_)
+      (let* ((_%$obj307751%_
+              (let ((_%val307748%_ _%$obj307736%_))
                 (if (##structure-direct-instance-of?
-                     _%val305499%_
+                     _%val307748%_
                      'gxc#flow-value-join::t)
-                    _%val305499%_
+                    _%val307748%_
                     (begin
                       (let ()
                         (declare (not safe))
-                        (raise-contract-violation-error
-                         '"contract violation"
-                         'context:
+                        (__raise-contract-violation
                          'gerbil/compiler/optimize-flow
-                         'contract:
                          '(flow-value-join? val)
-                         'value:
-                         _%val305499%_))
+                         _%val307748%_))
                       '#!void))))
-             (_%id305510%_
-              (let ((_%val305507%_ _%id305489%_))
-                (if (fixnum? _%val305507%_)
-                    _%val305507%_
+             (_%id307759%_
+              (let ((_%val307756%_ _%id307738%_))
+                (if (fixnum? _%val307756%_)
+                    _%val307756%_
                     (begin
                       (let ()
                         (declare (not safe))
-                        (raise-contract-violation-error
-                         '"contract violation"
-                         'context:
+                        (__raise-contract-violation
                          'gerbil/compiler/optimize-flow
-                         'contract:
                          '(fixnum? val)
-                         'value:
-                         _%val305507%_))
+                         _%val307756%_))
                       '#!void)))))
-        (gxc#__flow-value-join-id-set! _%$obj305502%_ _%id305510%_))))
+        (gxc#__flow-value-join-id-set! _%$obj307751%_ _%id307759%_))))
   (define gxc#flow-value-input::t
-    (let ((__tmp308928 (list))
-          (__tmp308927
+    (let ((__tmp311177 (list))
+          (__tmp311176
            (cons (cons 'struct: '#t) (cons (cons 'final: '#t) '()))))
       (##fast-call
        make-class-type
        'gxc#flow-value-input::t
        'flow-value-input
-       __tmp308928
+       __tmp311177
        '(arm value)
-       __tmp308927
+       __tmp311176
        '#f)))
   (define gxc#flow-value-input?
     (let () (##fast-call __make-class-predicate gxc#flow-value-input::t)))
@@ -2858,142 +2618,118 @@
        gxc#flow-value-input::t
        'value)))
   (define gxc#__make-flow-value-input
-    (lambda (_%arm305462%_ _%value305463%_)
-      (let* ((_%arm305472%_ _%arm305462%_) (_%value305477%_ _%value305463%_))
-        (##structure gxc#flow-value-input::t _%arm305472%_ _%value305477%_))))
+    (lambda (_%arm307711%_ _%value307712%_)
+      (let* ((_%arm307721%_ _%arm307711%_) (_%value307726%_ _%value307712%_))
+        (##structure gxc#flow-value-input::t _%arm307721%_ _%value307726%_))))
   (define gxc#make-flow-value-input
-    (lambda (_%arm305431%_ _%value305432%_)
-      (let* ((_%arm305444%_
-              (let ((_%val305441%_ _%arm305431%_))
-                (if (fixnum? _%val305441%_)
-                    _%val305441%_
+    (lambda (_%arm307680%_ _%value307681%_)
+      (let* ((_%arm307693%_
+              (let ((_%val307690%_ _%arm307680%_))
+                (if (fixnum? _%val307690%_)
+                    _%val307690%_
                     (begin
                       (let ()
                         (declare (not safe))
-                        (raise-contract-violation-error
-                         '"contract violation"
-                         'context:
+                        (__raise-contract-violation
                          'gerbil/compiler/optimize-flow
-                         'contract:
                          '(fixnum? val)
-                         'value:
-                         _%val305441%_))
+                         _%val307690%_))
                       '#!void))))
-             (_%value305452%_
-              (let ((_%val305449%_ _%value305432%_))
-                (if (fixnum? _%val305449%_)
-                    _%val305449%_
+             (_%value307701%_
+              (let ((_%val307698%_ _%value307681%_))
+                (if (fixnum? _%val307698%_)
+                    _%val307698%_
                     (begin
                       (let ()
                         (declare (not safe))
-                        (raise-contract-violation-error
-                         '"contract violation"
-                         'context:
+                        (__raise-contract-violation
                          'gerbil/compiler/optimize-flow
-                         'contract:
                          '(fixnum? val)
-                         'value:
-                         _%val305449%_))
+                         _%val307698%_))
                       '#!void)))))
-        (gxc#__make-flow-value-input _%arm305444%_ _%value305452%_))))
+        (gxc#__make-flow-value-input _%arm307693%_ _%value307701%_))))
   (define gxc#__flow-value-input-arm-set!
-    (lambda (_%$obj305406%_ _%arm305407%_)
-      (let* ((_%$obj305416%_ _%$obj305406%_) (_%arm305421%_ _%arm305407%_))
-        (##unchecked-structure-set! _%$obj305416%_ _%arm305421%_ '1 '#f '#f))))
+    (lambda (_%$obj307655%_ _%arm307656%_)
+      (let* ((_%$obj307665%_ _%$obj307655%_) (_%arm307670%_ _%arm307656%_))
+        (##unchecked-structure-set! _%$obj307665%_ _%arm307670%_ '1 '#f '#f))))
   (define gxc#flow-value-input-arm-set!
-    (lambda (_%$obj305374%_ _%arm305375%_)
-      (let* ((_%$obj305388%_
-              (let ((_%val305385%_ _%$obj305374%_))
+    (lambda (_%$obj307623%_ _%arm307624%_)
+      (let* ((_%$obj307637%_
+              (let ((_%val307634%_ _%$obj307623%_))
                 (if (##structure-direct-instance-of?
-                     _%val305385%_
+                     _%val307634%_
                      'gxc#flow-value-input::t)
-                    _%val305385%_
+                    _%val307634%_
                     (begin
                       (let ()
                         (declare (not safe))
-                        (raise-contract-violation-error
-                         '"contract violation"
-                         'context:
+                        (__raise-contract-violation
                          'gerbil/compiler/optimize-flow
-                         'contract:
                          '(flow-value-input? val)
-                         'value:
-                         _%val305385%_))
+                         _%val307634%_))
                       '#!void))))
-             (_%arm305396%_
-              (let ((_%val305393%_ _%arm305375%_))
-                (if (fixnum? _%val305393%_)
-                    _%val305393%_
+             (_%arm307645%_
+              (let ((_%val307642%_ _%arm307624%_))
+                (if (fixnum? _%val307642%_)
+                    _%val307642%_
                     (begin
                       (let ()
                         (declare (not safe))
-                        (raise-contract-violation-error
-                         '"contract violation"
-                         'context:
+                        (__raise-contract-violation
                          'gerbil/compiler/optimize-flow
-                         'contract:
                          '(fixnum? val)
-                         'value:
-                         _%val305393%_))
+                         _%val307642%_))
                       '#!void)))))
-        (gxc#__flow-value-input-arm-set! _%$obj305388%_ _%arm305396%_))))
+        (gxc#__flow-value-input-arm-set! _%$obj307637%_ _%arm307645%_))))
   (define gxc#__flow-value-input-value-set!
-    (lambda (_%$obj305349%_ _%value305350%_)
-      (let* ((_%$obj305359%_ _%$obj305349%_) (_%value305364%_ _%value305350%_))
+    (lambda (_%$obj307598%_ _%value307599%_)
+      (let* ((_%$obj307608%_ _%$obj307598%_) (_%value307613%_ _%value307599%_))
         (##unchecked-structure-set!
-         _%$obj305359%_
-         _%value305364%_
+         _%$obj307608%_
+         _%value307613%_
          '2
          '#f
          '#f))))
   (define gxc#flow-value-input-value-set!
-    (lambda (_%$obj305316%_ _%value305318%_)
-      (let* ((_%$obj305331%_
-              (let ((_%val305328%_ _%$obj305316%_))
+    (lambda (_%$obj307565%_ _%value307567%_)
+      (let* ((_%$obj307580%_
+              (let ((_%val307577%_ _%$obj307565%_))
                 (if (##structure-direct-instance-of?
-                     _%val305328%_
+                     _%val307577%_
                      'gxc#flow-value-input::t)
-                    _%val305328%_
+                    _%val307577%_
                     (begin
                       (let ()
                         (declare (not safe))
-                        (raise-contract-violation-error
-                         '"contract violation"
-                         'context:
+                        (__raise-contract-violation
                          'gerbil/compiler/optimize-flow
-                         'contract:
                          '(flow-value-input? val)
-                         'value:
-                         _%val305328%_))
+                         _%val307577%_))
                       '#!void))))
-             (_%value305339%_
-              (let ((_%val305336%_ _%value305318%_))
-                (if (fixnum? _%val305336%_)
-                    _%val305336%_
+             (_%value307588%_
+              (let ((_%val307585%_ _%value307567%_))
+                (if (fixnum? _%val307585%_)
+                    _%val307585%_
                     (begin
                       (let ()
                         (declare (not safe))
-                        (raise-contract-violation-error
-                         '"contract violation"
-                         'context:
+                        (__raise-contract-violation
                          'gerbil/compiler/optimize-flow
-                         'contract:
                          '(fixnum? val)
-                         'value:
-                         _%val305336%_))
+                         _%val307585%_))
                       '#!void)))))
-        (gxc#__flow-value-input-value-set! _%$obj305331%_ _%value305339%_))))
+        (gxc#__flow-value-input-value-set! _%$obj307580%_ _%value307588%_))))
   (define gxc#flow-discard::t
-    (let ((__tmp308930 (list))
-          (__tmp308929
+    (let ((__tmp311179 (list))
+          (__tmp311178
            (cons (cons 'struct: '#t) (cons (cons 'final: '#t) '()))))
       (##fast-call
        make-class-type
        'gxc#flow-discard::t
        'flow-discard
-       __tmp308930
+       __tmp311179
        '(value target)
-       __tmp308929
+       __tmp311178
        '#f)))
   (define gxc#flow-discard?
     (let () (##fast-call __make-class-predicate gxc#flow-discard::t)))
@@ -3034,149 +2770,125 @@
        gxc#flow-discard::t
        'target)))
   (define gxc#__make-flow-discard
-    (lambda (_%value305291%_ _%target305292%_)
-      (let* ((_%value305301%_ _%value305291%_)
-             (_%target305306%_ _%target305292%_))
-        (##structure gxc#flow-discard::t _%value305301%_ _%target305306%_))))
+    (lambda (_%value307540%_ _%target307541%_)
+      (let* ((_%value307550%_ _%value307540%_)
+             (_%target307555%_ _%target307541%_))
+        (##structure gxc#flow-discard::t _%value307550%_ _%target307555%_))))
   (define gxc#make-flow-discard
-    (lambda (_%value305260%_ _%target305261%_)
-      (let* ((_%value305273%_
-              (let ((_%val305270%_ _%value305260%_))
-                (if (fixnum? _%val305270%_)
-                    _%val305270%_
+    (lambda (_%value307509%_ _%target307510%_)
+      (let* ((_%value307522%_
+              (let ((_%val307519%_ _%value307509%_))
+                (if (fixnum? _%val307519%_)
+                    _%val307519%_
                     (begin
                       (let ()
                         (declare (not safe))
-                        (raise-contract-violation-error
-                         '"contract violation"
-                         'context:
+                        (__raise-contract-violation
                          'gerbil/compiler/optimize-flow
-                         'contract:
                          '(fixnum? val)
-                         'value:
-                         _%val305270%_))
+                         _%val307519%_))
                       '#!void))))
-             (_%target305281%_
-              (let ((_%val305278%_ _%target305261%_))
-                (if (fixnum? _%val305278%_)
-                    _%val305278%_
+             (_%target307530%_
+              (let ((_%val307527%_ _%target307510%_))
+                (if (fixnum? _%val307527%_)
+                    _%val307527%_
                     (begin
                       (let ()
                         (declare (not safe))
-                        (raise-contract-violation-error
-                         '"contract violation"
-                         'context:
+                        (__raise-contract-violation
                          'gerbil/compiler/optimize-flow
-                         'contract:
                          '(fixnum? val)
-                         'value:
-                         _%val305278%_))
+                         _%val307527%_))
                       '#!void)))))
-        (gxc#__make-flow-discard _%value305273%_ _%target305281%_))))
+        (gxc#__make-flow-discard _%value307522%_ _%target307530%_))))
   (define gxc#__flow-discard-value-set!
-    (lambda (_%$obj305235%_ _%value305236%_)
-      (let* ((_%$obj305245%_ _%$obj305235%_) (_%value305250%_ _%value305236%_))
+    (lambda (_%$obj307484%_ _%value307485%_)
+      (let* ((_%$obj307494%_ _%$obj307484%_) (_%value307499%_ _%value307485%_))
         (##unchecked-structure-set!
-         _%$obj305245%_
-         _%value305250%_
+         _%$obj307494%_
+         _%value307499%_
          '1
          '#f
          '#f))))
   (define gxc#flow-discard-value-set!
-    (lambda (_%$obj305203%_ _%value305204%_)
-      (let* ((_%$obj305217%_
-              (let ((_%val305214%_ _%$obj305203%_))
+    (lambda (_%$obj307452%_ _%value307453%_)
+      (let* ((_%$obj307466%_
+              (let ((_%val307463%_ _%$obj307452%_))
                 (if (##structure-direct-instance-of?
-                     _%val305214%_
+                     _%val307463%_
                      'gxc#flow-discard::t)
-                    _%val305214%_
+                    _%val307463%_
                     (begin
                       (let ()
                         (declare (not safe))
-                        (raise-contract-violation-error
-                         '"contract violation"
-                         'context:
+                        (__raise-contract-violation
                          'gerbil/compiler/optimize-flow
-                         'contract:
                          '(flow-discard? val)
-                         'value:
-                         _%val305214%_))
+                         _%val307463%_))
                       '#!void))))
-             (_%value305225%_
-              (let ((_%val305222%_ _%value305204%_))
-                (if (fixnum? _%val305222%_)
-                    _%val305222%_
+             (_%value307474%_
+              (let ((_%val307471%_ _%value307453%_))
+                (if (fixnum? _%val307471%_)
+                    _%val307471%_
                     (begin
                       (let ()
                         (declare (not safe))
-                        (raise-contract-violation-error
-                         '"contract violation"
-                         'context:
+                        (__raise-contract-violation
                          'gerbil/compiler/optimize-flow
-                         'contract:
                          '(fixnum? val)
-                         'value:
-                         _%val305222%_))
+                         _%val307471%_))
                       '#!void)))))
-        (gxc#__flow-discard-value-set! _%$obj305217%_ _%value305225%_))))
+        (gxc#__flow-discard-value-set! _%$obj307466%_ _%value307474%_))))
   (define gxc#__flow-discard-target-set!
-    (lambda (_%$obj305178%_ _%target305179%_)
-      (let* ((_%$obj305188%_ _%$obj305178%_)
-             (_%target305193%_ _%target305179%_))
+    (lambda (_%$obj307427%_ _%target307428%_)
+      (let* ((_%$obj307437%_ _%$obj307427%_)
+             (_%target307442%_ _%target307428%_))
         (##unchecked-structure-set!
-         _%$obj305188%_
-         _%target305193%_
+         _%$obj307437%_
+         _%target307442%_
          '2
          '#f
          '#f))))
   (define gxc#flow-discard-target-set!
-    (lambda (_%$obj305145%_ _%target305147%_)
-      (let* ((_%$obj305160%_
-              (let ((_%val305157%_ _%$obj305145%_))
+    (lambda (_%$obj307394%_ _%target307396%_)
+      (let* ((_%$obj307409%_
+              (let ((_%val307406%_ _%$obj307394%_))
                 (if (##structure-direct-instance-of?
-                     _%val305157%_
+                     _%val307406%_
                      'gxc#flow-discard::t)
-                    _%val305157%_
+                    _%val307406%_
                     (begin
                       (let ()
                         (declare (not safe))
-                        (raise-contract-violation-error
-                         '"contract violation"
-                         'context:
+                        (__raise-contract-violation
                          'gerbil/compiler/optimize-flow
-                         'contract:
                          '(flow-discard? val)
-                         'value:
-                         _%val305157%_))
+                         _%val307406%_))
                       '#!void))))
-             (_%target305168%_
-              (let ((_%val305165%_ _%target305147%_))
-                (if (fixnum? _%val305165%_)
-                    _%val305165%_
+             (_%target307417%_
+              (let ((_%val307414%_ _%target307396%_))
+                (if (fixnum? _%val307414%_)
+                    _%val307414%_
                     (begin
                       (let ()
                         (declare (not safe))
-                        (raise-contract-violation-error
-                         '"contract violation"
-                         'context:
+                        (__raise-contract-violation
                          'gerbil/compiler/optimize-flow
-                         'contract:
                          '(fixnum? val)
-                         'value:
-                         _%val305165%_))
+                         _%val307414%_))
                       '#!void)))))
-        (gxc#__flow-discard-target-set! _%$obj305160%_ _%target305168%_))))
+        (gxc#__flow-discard-target-set! _%$obj307409%_ _%target307417%_))))
   (define gxc#flow-values::t
-    (let ((__tmp308932 (list))
-          (__tmp308931
+    (let ((__tmp311181 (list))
+          (__tmp311180
            (cons (cons 'struct: '#t) (cons (cons 'final: '#t) '()))))
       (##fast-call
        make-class-type
        'gxc#flow-values::t
        'flow-values
-       __tmp308932
+       __tmp311181
        '(graph definitions discards result)
-       __tmp308931
+       __tmp311180
        '#f)))
   (define gxc#flow-values?
     (let () (##fast-call __make-class-predicate gxc#flow-values::t)))
@@ -3255,2355 +2967,2107 @@
        gxc#flow-values::t
        'result)))
   (define gxc#__make-flow-values
-    (lambda (_%graph305112%_
-             _%definitions305113%_
-             _%discards305114%_
-             _%result305115%_)
-      (let* ((_%graph305124%_ _%graph305112%_)
-             (_%definitions305129%_ _%definitions305113%_)
-             (_%discards305132%_ _%discards305114%_)
-             (_%result305135%_ _%result305115%_))
+    (lambda (_%graph307361%_
+             _%definitions307362%_
+             _%discards307363%_
+             _%result307364%_)
+      (let* ((_%graph307373%_ _%graph307361%_)
+             (_%definitions307378%_ _%definitions307362%_)
+             (_%discards307381%_ _%discards307363%_)
+             (_%result307384%_ _%result307364%_))
         (##structure
          gxc#flow-values::t
-         _%graph305124%_
-         _%definitions305129%_
-         _%discards305132%_
-         _%result305135%_))))
+         _%graph307373%_
+         _%definitions307378%_
+         _%discards307381%_
+         _%result307384%_))))
   (define gxc#make-flow-values
-    (lambda (_%graph305058%_
-             _%definitions305059%_
-             _%discards305060%_
-             _%result305061%_)
-      (let* ((_%graph305073%_
-              (let ((_%val305070%_ _%graph305058%_))
+    (lambda (_%graph307307%_
+             _%definitions307308%_
+             _%discards307309%_
+             _%result307310%_)
+      (let* ((_%graph307322%_
+              (let ((_%val307319%_ _%graph307307%_))
                 (if (##structure-direct-instance-of?
-                     _%val305070%_
+                     _%val307319%_
                      'gxc#flow-graph::t)
-                    _%val305070%_
+                    _%val307319%_
                     (begin
                       (let ()
                         (declare (not safe))
-                        (raise-contract-violation-error
-                         '"contract violation"
-                         'context:
+                        (__raise-contract-violation
                          'gerbil/compiler/optimize-flow
-                         'contract:
                          '(flow-graph? val)
-                         'value:
-                         _%val305070%_))
+                         _%val307319%_))
                       '#!void))))
-             (_%definitions305083%_
-              (let ((_%val305078%_ _%definitions305059%_))
-                (if (let () (##fast-call list-of?__1 true _%val305078%_))
-                    _%val305078%_
+             (_%definitions307332%_
+              (let ((_%val307327%_ _%definitions307308%_))
+                (if (let () (##fast-call list-of?__1 true _%val307327%_))
+                    _%val307327%_
                     (begin
                       (let ()
                         (declare (not safe))
-                        (raise-contract-violation-error
-                         '"contract violation"
-                         'context:
+                        (__raise-contract-violation
                          'gerbil/compiler/optimize-flow
-                         'contract:
                          '((lambda (val) (and (true val) (list-of? true val)))
                            val)
-                         'value:
-                         _%val305078%_))
+                         _%val307327%_))
                       '#!void))))
-             (_%discards305091%_
-              (let ((_%val305086%_ _%discards305060%_))
-                (if (let () (##fast-call list-of?__1 true _%val305086%_))
-                    _%val305086%_
+             (_%discards307340%_
+              (let ((_%val307335%_ _%discards307309%_))
+                (if (let () (##fast-call list-of?__1 true _%val307335%_))
+                    _%val307335%_
                     (begin
                       (let ()
                         (declare (not safe))
-                        (raise-contract-violation-error
-                         '"contract violation"
-                         'context:
+                        (__raise-contract-violation
                          'gerbil/compiler/optimize-flow
-                         'contract:
                          '((lambda (val) (and (true val) (list-of? true val)))
                            val)
-                         'value:
-                         _%val305086%_))
+                         _%val307335%_))
                       '#!void))))
-             (_%result305102%_
-              (let ((_%val305094%_ _%result305061%_))
-                (if (or (not _%val305094%_) (fixnum? _%val305094%_))
-                    _%val305094%_
+             (_%result307351%_
+              (let ((_%val307343%_ _%result307310%_))
+                (if (or (not _%val307343%_) (fixnum? _%val307343%_))
+                    _%val307343%_
                     (begin
                       (let ()
                         (declare (not safe))
-                        (raise-contract-violation-error
-                         '"contract violation"
-                         'context:
+                        (__raise-contract-violation
                          'gerbil/compiler/optimize-flow
-                         'contract:
                          '((lambda (val) (or (not val) (fixnum? val))) val)
-                         'value:
-                         _%val305094%_))
+                         _%val307343%_))
                       '#!void)))))
         (gxc#__make-flow-values
-         _%graph305073%_
-         _%definitions305083%_
-         _%discards305091%_
-         _%result305102%_))))
+         _%graph307322%_
+         _%definitions307332%_
+         _%discards307340%_
+         _%result307351%_))))
   (define gxc#__flow-values-graph-set!
-    (lambda (_%$obj305033%_ _%graph305034%_)
-      (let* ((_%$obj305043%_ _%$obj305033%_) (_%graph305048%_ _%graph305034%_))
+    (lambda (_%$obj307282%_ _%graph307283%_)
+      (let* ((_%$obj307292%_ _%$obj307282%_) (_%graph307297%_ _%graph307283%_))
         (##unchecked-structure-set!
-         _%$obj305043%_
-         _%graph305048%_
+         _%$obj307292%_
+         _%graph307297%_
          '1
          '#f
          '#f))))
   (define gxc#flow-values-graph-set!
-    (lambda (_%$obj305001%_ _%graph305002%_)
-      (let* ((_%$obj305015%_
-              (let ((_%val305012%_ _%$obj305001%_))
+    (lambda (_%$obj307250%_ _%graph307251%_)
+      (let* ((_%$obj307264%_
+              (let ((_%val307261%_ _%$obj307250%_))
                 (if (##structure-direct-instance-of?
-                     _%val305012%_
+                     _%val307261%_
                      'gxc#flow-values::t)
-                    _%val305012%_
+                    _%val307261%_
                     (begin
                       (let ()
                         (declare (not safe))
-                        (raise-contract-violation-error
-                         '"contract violation"
-                         'context:
+                        (__raise-contract-violation
                          'gerbil/compiler/optimize-flow
-                         'contract:
                          '(flow-values? val)
-                         'value:
-                         _%val305012%_))
+                         _%val307261%_))
                       '#!void))))
-             (_%graph305023%_
-              (let ((_%val305020%_ _%graph305002%_))
+             (_%graph307272%_
+              (let ((_%val307269%_ _%graph307251%_))
                 (if (##structure-direct-instance-of?
-                     _%val305020%_
+                     _%val307269%_
                      'gxc#flow-graph::t)
-                    _%val305020%_
+                    _%val307269%_
                     (begin
                       (let ()
                         (declare (not safe))
-                        (raise-contract-violation-error
-                         '"contract violation"
-                         'context:
+                        (__raise-contract-violation
                          'gerbil/compiler/optimize-flow
-                         'contract:
                          '(flow-graph? val)
-                         'value:
-                         _%val305020%_))
+                         _%val307269%_))
                       '#!void)))))
-        (gxc#__flow-values-graph-set! _%$obj305015%_ _%graph305023%_))))
+        (gxc#__flow-values-graph-set! _%$obj307264%_ _%graph307272%_))))
   (define gxc#__flow-values-definitions-set!
-    (lambda (_%$obj304976%_ _%definitions304977%_)
-      (let* ((_%$obj304986%_ _%$obj304976%_)
-             (_%definitions304991%_ _%definitions304977%_))
+    (lambda (_%$obj307225%_ _%definitions307226%_)
+      (let* ((_%$obj307235%_ _%$obj307225%_)
+             (_%definitions307240%_ _%definitions307226%_))
         (##unchecked-structure-set!
-         _%$obj304986%_
-         _%definitions304991%_
+         _%$obj307235%_
+         _%definitions307240%_
          '2
          '#f
          '#f))))
   (define gxc#flow-values-definitions-set!
-    (lambda (_%$obj304942%_ _%definitions304943%_)
-      (let* ((_%$obj304956%_
-              (let ((_%val304953%_ _%$obj304942%_))
+    (lambda (_%$obj307191%_ _%definitions307192%_)
+      (let* ((_%$obj307205%_
+              (let ((_%val307202%_ _%$obj307191%_))
                 (if (##structure-direct-instance-of?
-                     _%val304953%_
+                     _%val307202%_
                      'gxc#flow-values::t)
-                    _%val304953%_
+                    _%val307202%_
                     (begin
                       (let ()
                         (declare (not safe))
-                        (raise-contract-violation-error
-                         '"contract violation"
-                         'context:
+                        (__raise-contract-violation
                          'gerbil/compiler/optimize-flow
-                         'contract:
                          '(flow-values? val)
-                         'value:
-                         _%val304953%_))
+                         _%val307202%_))
                       '#!void))))
-             (_%definitions304966%_
-              (let ((_%val304961%_ _%definitions304943%_))
-                (if (let () (##fast-call list-of?__1 true _%val304961%_))
-                    _%val304961%_
+             (_%definitions307215%_
+              (let ((_%val307210%_ _%definitions307192%_))
+                (if (let () (##fast-call list-of?__1 true _%val307210%_))
+                    _%val307210%_
                     (begin
                       (let ()
                         (declare (not safe))
-                        (raise-contract-violation-error
-                         '"contract violation"
-                         'context:
+                        (__raise-contract-violation
                          'gerbil/compiler/optimize-flow
-                         'contract:
                          '((lambda (val) (and (true val) (list-of? true val)))
                            val)
-                         'value:
-                         _%val304961%_))
+                         _%val307210%_))
                       '#!void)))))
         (gxc#__flow-values-definitions-set!
-         _%$obj304956%_
-         _%definitions304966%_))))
+         _%$obj307205%_
+         _%definitions307215%_))))
   (define gxc#__flow-values-discards-set!
-    (lambda (_%$obj304917%_ _%discards304918%_)
-      (let* ((_%$obj304927%_ _%$obj304917%_)
-             (_%discards304932%_ _%discards304918%_))
+    (lambda (_%$obj307166%_ _%discards307167%_)
+      (let* ((_%$obj307176%_ _%$obj307166%_)
+             (_%discards307181%_ _%discards307167%_))
         (##unchecked-structure-set!
-         _%$obj304927%_
-         _%discards304932%_
+         _%$obj307176%_
+         _%discards307181%_
          '3
          '#f
          '#f))))
   (define gxc#flow-values-discards-set!
-    (lambda (_%$obj304883%_ _%discards304884%_)
-      (let* ((_%$obj304897%_
-              (let ((_%val304894%_ _%$obj304883%_))
+    (lambda (_%$obj307132%_ _%discards307133%_)
+      (let* ((_%$obj307146%_
+              (let ((_%val307143%_ _%$obj307132%_))
                 (if (##structure-direct-instance-of?
-                     _%val304894%_
+                     _%val307143%_
                      'gxc#flow-values::t)
-                    _%val304894%_
+                    _%val307143%_
                     (begin
                       (let ()
                         (declare (not safe))
-                        (raise-contract-violation-error
-                         '"contract violation"
-                         'context:
+                        (__raise-contract-violation
                          'gerbil/compiler/optimize-flow
-                         'contract:
                          '(flow-values? val)
-                         'value:
-                         _%val304894%_))
+                         _%val307143%_))
                       '#!void))))
-             (_%discards304907%_
-              (let ((_%val304902%_ _%discards304884%_))
-                (if (let () (##fast-call list-of?__1 true _%val304902%_))
-                    _%val304902%_
+             (_%discards307156%_
+              (let ((_%val307151%_ _%discards307133%_))
+                (if (let () (##fast-call list-of?__1 true _%val307151%_))
+                    _%val307151%_
                     (begin
                       (let ()
                         (declare (not safe))
-                        (raise-contract-violation-error
-                         '"contract violation"
-                         'context:
+                        (__raise-contract-violation
                          'gerbil/compiler/optimize-flow
-                         'contract:
                          '((lambda (val) (and (true val) (list-of? true val)))
                            val)
-                         'value:
-                         _%val304902%_))
+                         _%val307151%_))
                       '#!void)))))
-        (gxc#__flow-values-discards-set! _%$obj304897%_ _%discards304907%_))))
+        (gxc#__flow-values-discards-set! _%$obj307146%_ _%discards307156%_))))
   (define gxc#__flow-values-result-set!
-    (lambda (_%$obj304858%_ _%result304859%_)
-      (let* ((_%$obj304868%_ _%$obj304858%_)
-             (_%result304873%_ _%result304859%_))
+    (lambda (_%$obj307107%_ _%result307108%_)
+      (let* ((_%$obj307117%_ _%$obj307107%_)
+             (_%result307122%_ _%result307108%_))
         (##unchecked-structure-set!
-         _%$obj304868%_
-         _%result304873%_
+         _%$obj307117%_
+         _%result307122%_
          '4
          '#f
          '#f))))
   (define gxc#flow-values-result-set!
-    (lambda (_%$obj304820%_ _%result304822%_)
-      (let* ((_%$obj304835%_
-              (let ((_%val304832%_ _%$obj304820%_))
+    (lambda (_%$obj307069%_ _%result307071%_)
+      (let* ((_%$obj307084%_
+              (let ((_%val307081%_ _%$obj307069%_))
                 (if (##structure-direct-instance-of?
-                     _%val304832%_
+                     _%val307081%_
                      'gxc#flow-values::t)
-                    _%val304832%_
+                    _%val307081%_
                     (begin
                       (let ()
                         (declare (not safe))
-                        (raise-contract-violation-error
-                         '"contract violation"
-                         'context:
+                        (__raise-contract-violation
                          'gerbil/compiler/optimize-flow
-                         'contract:
                          '(flow-values? val)
-                         'value:
-                         _%val304832%_))
+                         _%val307081%_))
                       '#!void))))
-             (_%result304848%_
-              (let ((_%val304840%_ _%result304822%_))
-                (if (or (not _%val304840%_) (fixnum? _%val304840%_))
-                    _%val304840%_
+             (_%result307097%_
+              (let ((_%val307089%_ _%result307071%_))
+                (if (or (not _%val307089%_) (fixnum? _%val307089%_))
+                    _%val307089%_
                     (begin
                       (let ()
                         (declare (not safe))
-                        (raise-contract-violation-error
-                         '"contract violation"
-                         'context:
+                        (__raise-contract-violation
                          'gerbil/compiler/optimize-flow
-                         'contract:
                          '((lambda (val) (or (not val) (fixnum? val))) val)
-                         'value:
-                         _%val304840%_))
+                         _%val307089%_))
                       '#!void)))))
-        (gxc#__flow-values-result-set! _%$obj304835%_ _%result304848%_))))
+        (gxc#__flow-values-result-set! _%$obj307084%_ _%result307097%_))))
   (define gxc#__fold-flow-values
-    (lambda (_%graph304047%_
-             _%produce304048%_
-             _%merge304049%_
-             _%discard304050%_)
-      (let* ((_%graph304059%_ _%graph304047%_)
-             (_%produce304064%_ _%produce304048%_)
-             (_%merge304067%_ _%merge304049%_)
-             (_%discard304070%_ _%discard304050%_))
-        (let* ((_%graph304080%_ _%graph304059%_)
-               (_%graph304087%_
-                (let ((_%val304084%_ _%graph304080%_)) _%val304084%_)))
-          (gxc#__verify-flow-graph _%graph304087%_))
-        (let ((_%blocks304094%_
+    (lambda (_%graph306296%_
+             _%produce306297%_
+             _%merge306298%_
+             _%discard306299%_)
+      (let* ((_%graph306308%_ _%graph306296%_)
+             (_%produce306313%_ _%produce306297%_)
+             (_%merge306316%_ _%merge306298%_)
+             (_%discard306319%_ _%discard306299%_))
+        (let* ((_%graph306329%_ _%graph306308%_)
+               (_%graph306336%_
+                (let ((_%val306333%_ _%graph306329%_)) _%val306333%_)))
+          (gxc#__verify-flow-graph _%graph306336%_))
+        (let ((_%blocks306343%_
                (let () (declare (not safe)) (make-hash-table-eq))))
-          (letrec ((_%__lookup304099%_
-                    (lambda (_%id304711%_)
-                      (let* ((_%id304720%_ _%id304711%_)
-                             (_%val304801%_
-                              (let ((_%$e304764%_
-                                     (let* ((_%h304738%_ _%blocks304094%_)
-                                            (_%key304741%_ _%id304720%_)
-                                            (_%key304762%_
-                                             (let ((_%owner304754%_
-                                                    _%h304738%_)
-                                                   (_%candidate304756%_
-                                                    _%key304741%_))
-                                               _%candidate304756%_)))
+          (letrec ((_%__lookup306348%_
+                    (lambda (_%id306960%_)
+                      (let* ((_%id306969%_ _%id306960%_)
+                             (_%val307050%_
+                              (let ((_%$e307013%_
+                                     (let* ((_%h306987%_ _%blocks306343%_)
+                                            (_%key306990%_ _%id306969%_)
+                                            (_%key307011%_
+                                             (let ((_%owner307003%_
+                                                    _%h306987%_)
+                                                   (_%candidate307005%_
+                                                    _%key306990%_))
+                                               _%candidate307005%_)))
                                        (##fast-call
                                         __hash-get
-                                        _%h304738%_
-                                        _%key304762%_))))
-                                (if _%$e304764%_
-                                    _%$e304764%_
-                                    (let* ((_%where304767%_
+                                        _%h306987%_
+                                        _%key307011%_))))
+                                (if _%$e307013%_
+                                    _%$e307013%_
+                                    (let* ((_%where307016%_
                                             '"\"gerbil/compiler/optimize-flow.ss\"@149.40-149.46")
-                                           (_%origin304770%_ 'lookup)
-                                           (_%message304773%_
+                                           (_%origin307019%_ 'lookup)
+                                           (_%message307022%_
                                             '"missing value-flow block")
-                                           (_%irritants304776%_
-                                            (cons _%id304720%_ '()))
-                                           (_%message304783%_
-                                            (let ((_%val304780%_
-                                                   _%message304773%_))
-                                              _%val304780%_))
-                                           (_%irritants304797%_
-                                            _%irritants304776%_))
+                                           (_%irritants307025%_
+                                            (cons _%id306969%_ '()))
+                                           (_%message307032%_
+                                            (let ((_%val307029%_
+                                                   _%message307022%_))
+                                              _%val307029%_))
+                                           (_%irritants307046%_
+                                            _%irritants307025%_))
                                       (##fast-call
                                        gxc#__raise-compiler-bug
-                                       _%where304767%_
-                                       _%origin304770%_
-                                       _%message304783%_
-                                       _%irritants304797%_))))))
+                                       _%where307016%_
+                                       _%origin307019%_
+                                       _%message307032%_
+                                       _%irritants307046%_))))))
                         (if (##structure-direct-instance-of?
-                             _%val304801%_
+                             _%val307050%_
                              'gxc#flow-block::t)
-                            _%val304801%_
+                            _%val307050%_
                             (begin
                               (let ()
                                 (declare (not safe))
-                                (raise-contract-violation-error
-                                 '"contract violation"
-                                 'context:
+                                (__raise-contract-violation
                                  '"\"gerbil/compiler/optimize-flow.ss\"@149.10-149.78"
-                                 'contract:
                                  '(flow-block? val)
-                                 'value:
-                                 _%val304801%_))
+                                 _%val307050%_))
                               '#!void)))))
-                   (_%lookup304100%_
-                    (lambda (_%id304687%_)
-                      (let ((_%id304699%_
-                             (let ((_%val304696%_ _%id304687%_))
-                               (if (fixnum? _%val304696%_)
-                                   _%val304696%_
+                   (_%lookup306349%_
+                    (lambda (_%id306936%_)
+                      (let ((_%id306948%_
+                             (let ((_%val306945%_ _%id306936%_))
+                               (if (fixnum? _%val306945%_)
+                                   _%val306945%_
                                    (begin
                                      (let ()
                                        (declare (not safe))
-                                       (raise-contract-violation-error
-                                        '"contract violation"
-                                        'context:
+                                       (__raise-contract-violation
                                         '"\"gerbil/compiler/optimize-flow.ss\"@148.19-148.21"
-                                        'contract:
                                         '(fixnum? val)
-                                        'value:
-                                        _%val304696%_))
+                                        _%val306945%_))
                                      '#!void)))))
                         (declare (not safe))
-                        (_%__lookup304099%_ _%id304699%_))))
-                   (_%__finish304102%_
-                    (lambda (_%value304582%_ _%next304583%_ _%stop304584%_)
-                      (let* ((_%value304593%_ _%value304582%_)
-                             (_%next304598%_ _%next304583%_)
-                             (_%stop304601%_ _%stop304584%_))
-                        (if _%value304593%_
-                            (if (eqv? _%next304598%_ _%stop304601%_)
-                                _%value304593%_
-                                (let ((_%next304656%_
-                                       (let ((_%val304653%_
-                                              (let ((_%$e304614%_
-                                                     _%next304598%_))
-                                                (if _%$e304614%_
-                                                    _%$e304614%_
-                                                    (let* ((_%where304617%_
+                        (_%__lookup306348%_ _%id306948%_))))
+                   (_%__finish306351%_
+                    (lambda (_%value306831%_ _%next306832%_ _%stop306833%_)
+                      (let* ((_%value306842%_ _%value306831%_)
+                             (_%next306847%_ _%next306832%_)
+                             (_%stop306850%_ _%stop306833%_))
+                        (if _%value306842%_
+                            (if (eqv? _%next306847%_ _%stop306850%_)
+                                _%value306842%_
+                                (let ((_%next306905%_
+                                       (let ((_%val306902%_
+                                              (let ((_%$e306863%_
+                                                     _%next306847%_))
+                                                (if _%$e306863%_
+                                                    _%$e306863%_
+                                                    (let* ((_%where306866%_
                                                             '"\"gerbil/compiler/optimize-flow.ss\"@155.37-155.43")
-                                                           (_%origin304620%_
+                                                           (_%origin306869%_
                                                             'finish)
-                                                           (_%message304623%_
+                                                           (_%message306872%_
                                                             '"missing value continuation")
-                                                           (_%irritants304626%_
-                                                            (cons _%value304593%_
+                                                           (_%irritants306875%_
+                                                            (cons _%value306842%_
 ;;<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<
-                          (cons _%stop304601%_ '())))
-                   (_%message304633%_
-                    (let ((_%val304630%_ _%message304623%_)) _%val304630%_))
-                   (_%irritants304649%_ _%irritants304626%_))
+                          (cons _%stop306850%_ '())))
+                   (_%message306882%_
+                    (let ((_%val306879%_ _%message306872%_)) _%val306879%_))
+                   (_%irritants306898%_ _%irritants306875%_))
               (##fast-call
                gxc#__raise-compiler-bug
-               _%where304617%_
-               _%origin304620%_
-               _%message304633%_
-               _%irritants304649%_))))))
+               _%where306866%_
+               _%origin306869%_
+               _%message306882%_
+               _%irritants306898%_))))))
 ;;>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
-                                         _%val304653%_)))
+                                         _%val306902%_)))
                                   (let ()
                                     (declare (not safe))
-                                    (_%discard304070%_
-                                     _%value304593%_
-                                     _%next304656%_))
-                                  (let* ((_%id304659%_ _%next304656%_)
-                                         (_%stop304662%_ _%stop304601%_)
-                                         (_%id304669%_
-                                          (let ((_%val304666%_ _%id304659%_))
-                                            _%val304666%_))
-                                         (_%stop304683%_ _%stop304662%_))
+                                    (_%discard306319%_
+                                     _%value306842%_
+                                     _%next306905%_))
+                                  (let* ((_%id306908%_ _%next306905%_)
+                                         (_%stop306911%_ _%stop306850%_)
+                                         (_%id306918%_
+                                          (let ((_%val306915%_ _%id306908%_))
+                                            _%val306915%_))
+                                         (_%stop306932%_ _%stop306911%_))
                                     (declare (not safe))
-                                    (_%__walk304105%_
-                                     _%id304669%_
-                                     _%stop304683%_))))
+                                    (_%__walk306354%_
+                                     _%id306918%_
+                                     _%stop306932%_))))
                             '#f))))
-                   (_%finish304103%_
-                    (lambda (_%value304529%_ _%next304530%_ _%stop304531%_)
-                      (let* ((_%value304548%_
-                              (let ((_%val304540%_ _%value304529%_))
-                                (if (or (not _%val304540%_)
-                                        (fixnum? _%val304540%_))
-                                    _%val304540%_
+                   (_%finish306352%_
+                    (lambda (_%value306778%_ _%next306779%_ _%stop306780%_)
+                      (let* ((_%value306797%_
+                              (let ((_%val306789%_ _%value306778%_))
+                                (if (or (not _%val306789%_)
+                                        (fixnum? _%val306789%_))
+                                    _%val306789%_
                                     (begin
                                       (let ()
                                         (declare (not safe))
-                                        (raise-contract-violation-error
-                                         '"contract violation"
-                                         'context:
+                                        (__raise-contract-violation
                                          '"\"gerbil/compiler/optimize-flow.ss\"@150.19-150.24"
-                                         'contract:
                                          '((lambda (val)
                                              (or (not val) (fixnum? val)))
                                            val)
-                                         'value:
-                                         _%val304540%_))
+                                         _%val306789%_))
                                       '#!void))))
-                             (_%next304561%_
-                              (let ((_%val304553%_ _%next304530%_))
-                                (if (or (not _%val304553%_)
-                                        (fixnum? _%val304553%_))
-                                    _%val304553%_
+                             (_%next306810%_
+                              (let ((_%val306802%_ _%next306779%_))
+                                (if (or (not _%val306802%_)
+                                        (fixnum? _%val306802%_))
+                                    _%val306802%_
                                     (begin
                                       (let ()
                                         (declare (not safe))
-                                        (raise-contract-violation-error
-                                         '"contract violation"
-                                         'context:
+                                        (__raise-contract-violation
                                          '"\"gerbil/compiler/optimize-flow.ss\"@150.38-150.42"
-                                         'contract:
                                          '((lambda (val)
                                              (or (not val) (fixnum? val)))
                                            val)
-                                         'value:
-                                         _%val304553%_))
+                                         _%val306802%_))
                                       '#!void))))
-                             (_%stop304572%_
-                              (let ((_%val304564%_ _%stop304531%_))
-                                (if (or (not _%val304564%_)
-                                        (fixnum? _%val304564%_))
-                                    _%val304564%_
+                             (_%stop306821%_
+                              (let ((_%val306813%_ _%stop306780%_))
+                                (if (or (not _%val306813%_)
+                                        (fixnum? _%val306813%_))
+                                    _%val306813%_
                                     (begin
                                       (let ()
                                         (declare (not safe))
-                                        (raise-contract-violation-error
-                                         '"contract violation"
-                                         'context:
+                                        (__raise-contract-violation
                                          '"\"gerbil/compiler/optimize-flow.ss\"@150.56-150.60"
-                                         'contract:
                                          '((lambda (val)
                                              (or (not val) (fixnum? val)))
                                            val)
-                                         'value:
-                                         _%val304564%_))
+                                         _%val306813%_))
                                       '#!void)))))
                         (declare (not safe))
-                        (_%__finish304102%_
-                         _%value304548%_
-                         _%next304561%_
-                         _%stop304572%_))))
-                   (_%__walk304105%_
-                    (lambda (_%id304250%_ _%stop304251%_)
-                      (let* ((_%id304260%_ _%id304250%_)
-                             (_%stop304265%_ _%stop304251%_)
-                             (_%block304289%_
-                              (let* ((_%id304275%_ _%id304260%_)
-                                     (_%id304282%_
-                                      (let ((_%val304279%_ _%id304275%_))
-                                        _%val304279%_)))
+                        (_%__finish306351%_
+                         _%value306797%_
+                         _%next306810%_
+                         _%stop306821%_))))
+                   (_%__walk306354%_
+                    (lambda (_%id306499%_ _%stop306500%_)
+                      (let* ((_%id306509%_ _%id306499%_)
+                             (_%stop306514%_ _%stop306500%_)
+                             (_%block306538%_
+                              (let* ((_%id306524%_ _%id306509%_)
+                                     (_%id306531%_
+                                      (let ((_%val306528%_ _%id306524%_))
+                                        _%val306528%_)))
                                 (declare (not safe))
-                                (_%__lookup304099%_ _%id304282%_)))
-                             (_%block304294%_
-                              (let ((_%val304291%_ _%block304289%_))
-                                _%val304291%_))
-                             (_%exit304298%_
+                                (_%__lookup306348%_ _%id306531%_)))
+                             (_%block306543%_
+                              (let ((_%val306540%_ _%block306538%_))
+                                _%val306540%_))
+                             (_%exit306547%_
                               (##unchecked-structure-ref
-                               _%block304294%_
+                               _%block306543%_
                                '3
                                '#f
                                '#f)))
                         (if (##structure-direct-instance-of?
-                             _%exit304298%_
+                             _%exit306547%_
                              'gxc#flow-abort::t)
                             '#f
                             (if (##structure-direct-instance-of?
-                                 _%exit304298%_
+                                 _%exit306547%_
                                  'gxc#flow-branch::t)
-                                (let* ((_%exit304305%_
-                                        (let ((_%val304302%_ _%exit304298%_))
-                                          _%val304302%_))
-                                       (_%K304338%_
-                                        (let* ((_%id304310%_
+                                (let* ((_%exit306554%_
+                                        (let ((_%val306551%_ _%exit306547%_))
+                                          _%val306551%_))
+                                       (_%K306587%_
+                                        (let* ((_%id306559%_
                                                 (##unchecked-structure-ref
-                                                 _%exit304305%_
+                                                 _%exit306554%_
                                                  '2
                                                  '#f
                                                  '#f))
-                                               (_%stop304313%_
+                                               (_%stop306562%_
                                                 (##unchecked-structure-ref
-                                                 _%exit304305%_
+                                                 _%exit306554%_
                                                  '4
                                                  '#f
                                                  '#f))
-                                               (_%id304320%_
-                                                (let ((_%val304317%_
-                                                       _%id304310%_))
-                                                  _%val304317%_))
-                                               (_%stop304334%_ _%stop304313%_))
+                                               (_%id306569%_
+                                                (let ((_%val306566%_
+                                                       _%id306559%_))
+                                                  _%val306566%_))
+                                               (_%stop306583%_ _%stop306562%_))
                                           (declare (not safe))
-                                          (_%__walk304105%_
-                                           _%id304320%_
-                                           _%stop304334%_)))
-                                       (_%E304369%_
-                                        (let* ((_%id304340%_
+                                          (_%__walk306354%_
+                                           _%id306569%_
+                                           _%stop306583%_)))
+                                       (_%E306618%_
+                                        (let* ((_%id306589%_
                                                 (##unchecked-structure-ref
-                                                 _%exit304305%_
+                                                 _%exit306554%_
                                                  '3
                                                  '#f
                                                  '#f))
-                                               (_%stop304343%_
+                                               (_%stop306592%_
                                                 (##unchecked-structure-ref
-                                                 _%exit304305%_
+                                                 _%exit306554%_
                                                  '4
                                                  '#f
                                                  '#f))
-                                               (_%id304350%_
-                                                (let ((_%val304347%_
-                                                       _%id304340%_))
-                                                  _%val304347%_))
-                                               (_%stop304365%_ _%stop304343%_))
+                                               (_%id306599%_
+                                                (let ((_%val306596%_
+                                                       _%id306589%_))
+                                                  _%val306596%_))
+                                               (_%stop306614%_ _%stop306592%_))
                                           (declare (not safe))
-                                          (_%__walk304105%_
-                                           _%id304350%_
-                                           _%stop304365%_)))
-                                       (_%value304377%_
-                                        (if (or _%K304338%_ _%E304369%_)
-                                            (let ((_%val304374%_
-                                                   (let ((__tmp308935
+                                          (_%__walk306354%_
+                                           _%id306599%_
+                                           _%stop306614%_)))
+                                       (_%value306626%_
+                                        (if (or _%K306587%_ _%E306618%_)
+                                            (let ((_%val306623%_
+                                                   (let ((__tmp311184
                                                           (##unchecked-structure-ref
-                                                           _%block304294%_
+                                                           _%block306543%_
                                                            '1
                                                            '#f
                                                            '#f))
-                                                         (__tmp308934
+                                                         (__tmp311183
                                                           (##unchecked-structure-ref
-                                                           _%exit304305%_
+                                                           _%exit306554%_
                                                            '2
                                                            '#f
                                                            '#f))
-                                                         (__tmp308933
+                                                         (__tmp311182
                                                           (##unchecked-structure-ref
-                                                           _%exit304305%_
+                                                           _%exit306554%_
                                                            '3
                                                            '#f
                                                            '#f)))
                                                      (declare (not safe))
-                                                     (_%merge304067%_
-                                                      __tmp308935
-                                                      __tmp308934
-                                                      _%K304338%_
-                                                      __tmp308933
-                                                      _%E304369%_))))
-                                              (if (fixnum? _%val304374%_)
-                                                  _%val304374%_
+                                                     (_%merge306316%_
+                                                      __tmp311184
+                                                      __tmp311183
+                                                      _%K306587%_
+                                                      __tmp311182
+                                                      _%E306618%_))))
+                                              (if (fixnum? _%val306623%_)
+                                                  _%val306623%_
                                                   (begin
                                                     (let ()
                                                       (declare (not safe))
-                                                      (raise-contract-violation-error
-                                                       '"contract violation"
-                                                       'context:
+                                                      (__raise-contract-violation
                                                        '"\"gerbil/compiler/optimize-flow.ss\"@168.37-168.88"
-                                                       'contract:
                                                        '(fixnum? val)
-                                                       'value:
-                                                       _%val304374%_))
+                                                       _%val306623%_))
                                                     '#!void)))
                                             '#f))
-                                       (_%value304380%_ _%value304377%_)
-                                       (_%next304383%_
+                                       (_%value306629%_ _%value306626%_)
+                                       (_%next306632%_
                                         (##unchecked-structure-ref
-                                         _%exit304305%_
+                                         _%exit306554%_
                                          '4
                                          '#f
                                          '#f))
-                                       (_%stop304386%_ _%stop304265%_)
-                                       (_%value304398%_ _%value304380%_)
-                                       (_%next304416%_ _%next304383%_)
-                                       (_%stop304427%_ _%stop304386%_))
+                                       (_%stop306635%_ _%stop306514%_)
+                                       (_%value306647%_ _%value306629%_)
+                                       (_%next306665%_ _%next306632%_)
+                                       (_%stop306676%_ _%stop306635%_))
                                   (declare (not safe))
-                                  (_%__finish304102%_
-                                   _%value304398%_
-                                   _%next304416%_
-                                   _%stop304427%_))
+                                  (_%__finish306351%_
+                                   _%value306647%_
+                                   _%next306665%_
+                                   _%stop306676%_))
                                 (if (##structure-direct-instance-of?
-                                     _%exit304298%_
+                                     _%exit306547%_
                                      'gxc#flow-return::t)
-                                    (let ((_%val304432%_
-                                           (let ((__tmp308936
+                                    (let ((_%val306681%_
+                                           (let ((__tmp311185
                                                   (##unchecked-structure-ref
-                                                   _%block304294%_
+                                                   _%block306543%_
                                                    '1
                                                    '#f
                                                    '#f)))
                                              (declare (not safe))
-                                             (_%produce304064%_ __tmp308936))))
-                                      (if (fixnum? _%val304432%_)
-                                          _%val304432%_
+                                             (_%produce306313%_ __tmp311185))))
+                                      (if (fixnum? _%val306681%_)
+                                          _%val306681%_
                                           (begin
                                             (let ()
                                               (declare (not safe))
-                                              (raise-contract-violation-error
-                                               '"contract violation"
-                                               'context:
+                                              (__raise-contract-violation
                                                '"\"gerbil/compiler/optimize-flow.ss\"@170.36-170.54"
-                                               'contract:
                                                '(fixnum? val)
-                                               'value:
-                                               _%val304432%_))
+                                               _%val306681%_))
                                             '#!void)))
                                     (if (##structure-direct-instance-of?
-                                         _%exit304298%_
+                                         _%exit306547%_
                                          'gxc#flow-next::t)
-                                        (let* ((_%exit304439%_
-                                                (let ((_%val304436%_
-                                                       _%exit304298%_))
-                                                  _%val304436%_))
-                                               (_%value304446%_
-                                                (let ((_%val304443%_
-                                                       (let ((__tmp308937
+                                        (let* ((_%exit306688%_
+                                                (let ((_%val306685%_
+                                                       _%exit306547%_))
+                                                  _%val306685%_))
+                                               (_%value306695%_
+                                                (let ((_%val306692%_
+                                                       (let ((__tmp311186
                                                               (##unchecked-structure-ref
-                                                               _%block304294%_
+                                                               _%block306543%_
                                                                '1
                                                                '#f
                                                                '#f)))
                                                          (declare (not safe))
-                                                         (_%produce304064%_
-                                                          __tmp308937))))
-                                                  (if (fixnum? _%val304443%_)
-                                                      _%val304443%_
+                                                         (_%produce306313%_
+                                                          __tmp311186))))
+                                                  (if (fixnum? _%val306692%_)
+                                                      _%val306692%_
                                                       (begin
                                                         (let ()
                                                           (declare (not safe))
-                                                          (raise-contract-violation-error
-                                                           '"contract violation"
-                                                           'context:
+                                                          (__raise-contract-violation
                                                            '"\"gerbil/compiler/optimize-flow.ss\"@173.26-173.44"
-                                                           'contract:
                                                            '(fixnum? val)
-                                                           'value:
-                                                           _%val304443%_))
+                                                           _%val306692%_))
                                                         '#!void))))
-                                               (_%next304449%_
+                                               (_%next306698%_
                                                 (##unchecked-structure-ref
-                                                 _%exit304439%_
+                                                 _%exit306688%_
                                                  '1
                                                  '#f
                                                  '#f))
-                                               (_%stop304452%_ _%stop304265%_)
-                                               (_%value304464%_
-                                                _%value304446%_)
-                                               (_%next304479%_ _%next304449%_)
-                                               (_%stop304490%_ _%stop304452%_))
+                                               (_%stop306701%_ _%stop306514%_)
+                                               (_%value306713%_
+                                                _%value306695%_)
+                                               (_%next306728%_ _%next306698%_)
+                                               (_%stop306739%_ _%stop306701%_))
                                           (declare (not safe))
-                                          (_%__finish304102%_
-                                           _%value304464%_
-                                           _%next304479%_
-                                           _%stop304490%_))
-                                        (let* ((_%where304495%_
+                                          (_%__finish306351%_
+                                           _%value306713%_
+                                           _%next306728%_
+                                           _%stop306739%_))
+                                        (let* ((_%where306744%_
                                                 '"\"gerbil/compiler/optimize-flow.ss\"@174.23-174.27")
-                                               (_%origin304498%_ 'walk)
-                                               (_%message304501%_
+                                               (_%origin306747%_ 'walk)
+                                               (_%message306750%_
                                                 '"invalid value-flow exit")
-                                               (_%irritants304504%_
-                                                (cons _%exit304298%_ '()))
-                                               (_%message304511%_
-                                                (let ((_%val304508%_
-                                                       _%message304501%_))
-                                                  _%val304508%_))
-                                               (_%irritants304525%_
-                                                _%irritants304504%_))
+                                               (_%irritants306753%_
+                                                (cons _%exit306547%_ '()))
+                                               (_%message306760%_
+                                                (let ((_%val306757%_
+                                                       _%message306750%_))
+                                                  _%val306757%_))
+                                               (_%irritants306774%_
+                                                _%irritants306753%_))
                                           (##fast-call
                                            gxc#__raise-compiler-bug
-                                           _%where304495%_
-                                           _%origin304498%_
-                                           _%message304511%_
-                                           _%irritants304525%_)))))))))
-                   (_%walk304106%_
-                    (lambda (_%id304214%_ _%stop304215%_)
-                      (let* ((_%id304227%_
-                              (let ((_%val304224%_ _%id304214%_))
-                                (if (fixnum? _%val304224%_)
-                                    _%val304224%_
+                                           _%where306744%_
+                                           _%origin306747%_
+                                           _%message306760%_
+                                           _%irritants306774%_)))))))))
+                   (_%walk306355%_
+                    (lambda (_%id306463%_ _%stop306464%_)
+                      (let* ((_%id306476%_
+                              (let ((_%val306473%_ _%id306463%_))
+                                (if (fixnum? _%val306473%_)
+                                    _%val306473%_
                                     (begin
                                       (let ()
                                         (declare (not safe))
-                                        (raise-contract-violation-error
-                                         '"contract violation"
-                                         'context:
+                                        (__raise-contract-violation
                                          '"\"gerbil/compiler/optimize-flow.ss\"@158.17-158.19"
-                                         'contract:
                                          '(fixnum? val)
-                                         'value:
-                                         _%val304224%_))
+                                         _%val306473%_))
                                       '#!void))))
-                             (_%stop304240%_
-                              (let ((_%val304232%_ _%stop304215%_))
-                                (if (or (not _%val304232%_)
-                                        (fixnum? _%val304232%_))
-                                    _%val304232%_
+                             (_%stop306489%_
+                              (let ((_%val306481%_ _%stop306464%_))
+                                (if (or (not _%val306481%_)
+                                        (fixnum? _%val306481%_))
+                                    _%val306481%_
                                     (begin
                                       (let ()
                                         (declare (not safe))
-                                        (raise-contract-violation-error
-                                         '"contract violation"
-                                         'context:
+                                        (__raise-contract-violation
                                          '"\"gerbil/compiler/optimize-flow.ss\"@158.32-158.36"
-                                         'contract:
                                          '((lambda (val)
                                              (or (not val) (fixnum? val)))
                                            val)
-                                         'value:
-                                         _%val304232%_))
+                                         _%val306481%_))
                                       '#!void)))))
                         (declare (not safe))
-                        (_%__walk304105%_ _%id304227%_ _%stop304240%_)))))
+                        (_%__walk306354%_ _%id306476%_ _%stop306489%_)))))
             (for-each
-             (lambda (_%block304108%_)
-               (let* ((_%block304120%_
-                       (let ((_%val304117%_ _%block304108%_))
+             (lambda (_%block306357%_)
+               (let* ((_%block306369%_
+                       (let ((_%val306366%_ _%block306357%_))
                          (if (##structure-direct-instance-of?
-                              _%val304117%_
+                              _%val306366%_
                               'gxc#flow-block::t)
-                             _%val304117%_
+                             _%val306366%_
                              (begin
                                (let ()
                                  (declare (not safe))
-                                 (raise-contract-violation-error
-                                  '"contract violation"
-                                  'context:
+                                 (__raise-contract-violation
                                   '"\"gerbil/compiler/optimize-flow.ss\"@176.17-176.22"
-                                  'contract:
                                   '(flow-block? val)
-                                  'value:
-                                  _%val304117%_))
+                                  _%val306366%_))
                                '#!void))))
-                      (_%h304138%_ _%blocks304094%_)
-                      (_%key304141%_
-                       (##unchecked-structure-ref _%block304120%_ '1 '#f '#f))
-                      (_%value304144%_ _%block304120%_)
-                      (_%key304166%_
-                       (let ((_%owner304158%_ _%h304138%_)
-                             (_%candidate304160%_ _%key304141%_))
-                         _%candidate304160%_))
-                      (_%value304176%_
-                       (let ((_%owner304168%_ _%h304138%_)
-                             (_%candidate304170%_ _%value304144%_))
-                         _%candidate304170%_)))
+                      (_%h306387%_ _%blocks306343%_)
+                      (_%key306390%_
+                       (##unchecked-structure-ref _%block306369%_ '1 '#f '#f))
+                      (_%value306393%_ _%block306369%_)
+                      (_%key306415%_
+                       (let ((_%owner306407%_ _%h306387%_)
+                             (_%candidate306409%_ _%key306390%_))
+                         _%candidate306409%_))
+                      (_%value306425%_
+                       (let ((_%owner306417%_ _%h306387%_)
+                             (_%candidate306419%_ _%value306393%_))
+                         _%candidate306419%_)))
                  (##fast-call
                   __hash-put!
-                  _%h304138%_
-                  _%key304166%_
-                  _%value304176%_)))
-             (##unchecked-structure-ref _%graph304059%_ '2 '#f '#f))
-            (let* ((_%id304178%_
-                    (##unchecked-structure-ref _%graph304059%_ '1 '#f '#f))
-                   (_%stop304181%_ '#f)
-                   (_%id304188%_
-                    (let ((_%val304185%_ _%id304178%_)) _%val304185%_))
-                   (_%stop304202%_ _%stop304181%_))
+                  _%h306387%_
+                  _%key306415%_
+                  _%value306425%_)))
+             (##unchecked-structure-ref _%graph306308%_ '2 '#f '#f))
+            (let* ((_%id306427%_
+                    (##unchecked-structure-ref _%graph306308%_ '1 '#f '#f))
+                   (_%stop306430%_ '#f)
+                   (_%id306437%_
+                    (let ((_%val306434%_ _%id306427%_)) _%val306434%_))
+                   (_%stop306451%_ _%stop306430%_))
               (declare (not safe))
-              (_%__walk304105%_ _%id304188%_ _%stop304202%_)))))))
+              (_%__walk306354%_ _%id306437%_ _%stop306451%_)))))))
   (define gxc#fold-flow-values
-    (lambda (_%graph303994%_
-             _%produce303995%_
-             _%merge303996%_
-             _%discard303997%_)
-      (let* ((_%graph304009%_
-              (let ((_%val304006%_ _%graph303994%_))
+    (lambda (_%graph306243%_
+             _%produce306244%_
+             _%merge306245%_
+             _%discard306246%_)
+      (let* ((_%graph306258%_
+              (let ((_%val306255%_ _%graph306243%_))
                 (if (##structure-direct-instance-of?
-                     _%val304006%_
+                     _%val306255%_
                      'gxc#flow-graph::t)
-                    _%val304006%_
+                    _%val306255%_
                     (begin
                       (let ()
                         (declare (not safe))
-                        (raise-contract-violation-error
-                         '"contract violation"
-                         'context:
+                        (__raise-contract-violation
                          '"\"gerbil/compiler/optimize-flow.ss\"@144.25-144.30"
-                         'contract:
                          '(flow-graph? val)
-                         'value:
-                         _%val304006%_))
+                         _%val306255%_))
                       '#!void))))
-             (_%produce304017%_
-              (let ((_%val304014%_ _%produce303995%_))
-                (if (procedure? _%val304014%_)
-                    _%val304014%_
+             (_%produce306266%_
+              (let ((_%val306263%_ _%produce306244%_))
+                (if (procedure? _%val306263%_)
+                    _%val306263%_
                     (begin
                       (let ()
                         (declare (not safe))
-                        (raise-contract-violation-error
-                         '"contract violation"
-                         'context:
+                        (__raise-contract-violation
                          '"\"gerbil/compiler/optimize-flow.ss\"@144.46-144.53"
-                         'contract:
                          '(procedure? val)
-                         'value:
-                         _%val304014%_))
+                         _%val306263%_))
                       '#!void))))
-             (_%merge304023%_
-              (let ((_%val304020%_ _%merge303996%_))
-                (if (procedure? _%val304020%_)
-                    _%val304020%_
+             (_%merge306272%_
+              (let ((_%val306269%_ _%merge306245%_))
+                (if (procedure? _%val306269%_)
+                    _%val306269%_
                     (begin
                       (let ()
                         (declare (not safe))
-                        (raise-contract-violation-error
-                         '"contract violation"
-                         'context:
+                        (__raise-contract-violation
                          '"\"gerbil/compiler/optimize-flow.ss\"@145.25-145.30"
-                         'contract:
                          '(procedure? val)
-                         'value:
-                         _%val304020%_))
+                         _%val306269%_))
                       '#!void))))
-             (_%discard304029%_
-              (let ((_%val304026%_ _%discard303997%_))
-                (if (procedure? _%val304026%_)
-                    _%val304026%_
+             (_%discard306278%_
+              (let ((_%val306275%_ _%discard306246%_))
+                (if (procedure? _%val306275%_)
+                    _%val306275%_
                     (begin
                       (let ()
                         (declare (not safe))
-                        (raise-contract-violation-error
-                         '"contract violation"
-                         'context:
+                        (__raise-contract-violation
                          '"\"gerbil/compiler/optimize-flow.ss\"@145.46-145.53"
-                         'contract:
                          '(procedure? val)
-                         'value:
-                         _%val304026%_))
+                         _%val306275%_))
                       '#!void)))))
         (gxc#__fold-flow-values
-         _%graph304009%_
-         _%produce304017%_
-         _%merge304023%_
-         _%discard304029%_))))
+         _%graph306258%_
+         _%produce306266%_
+         _%merge306272%_
+         _%discard306278%_))))
   (define gxc#__flow-value-inputs
-    (lambda (_%K-arm303904%_ _%K303905%_ _%E-arm303906%_ _%E303907%_)
-      (let ((_%val303984%_
-             (let* ((_%K-arm303916%_ _%K-arm303904%_)
-                    (_%K303921%_ _%K303905%_)
-                    (_%E-arm303924%_ _%E-arm303906%_)
-                    (_%E303927%_ _%E303907%_))
-               (append (if _%K303921%_
-                           (list (let* ((_%arm303937%_ _%K-arm303916%_)
-                                        (_%value303940%_ _%K303921%_)
-                                        (_%arm303947%_
-                                         (let ((_%val303944%_ _%arm303937%_))
-                                           _%val303944%_))
-                                        (_%value303957%_
-                                         (let ((_%val303954%_ _%value303940%_))
-                                           _%val303954%_)))
+    (lambda (_%K-arm306153%_ _%K306154%_ _%E-arm306155%_ _%E306156%_)
+      (let ((_%val306233%_
+             (let* ((_%K-arm306165%_ _%K-arm306153%_)
+                    (_%K306170%_ _%K306154%_)
+                    (_%E-arm306173%_ _%E-arm306155%_)
+                    (_%E306176%_ _%E306156%_))
+               (append (if _%K306170%_
+                           (list (let* ((_%arm306186%_ _%K-arm306165%_)
+                                        (_%value306189%_ _%K306170%_)
+                                        (_%arm306196%_
+                                         (let ((_%val306193%_ _%arm306186%_))
+                                           _%val306193%_))
+                                        (_%value306206%_
+                                         (let ((_%val306203%_ _%value306189%_))
+                                           _%val306203%_)))
                                    (gxc#__make-flow-value-input
-                                    _%arm303947%_
-                                    _%value303957%_)))
+                                    _%arm306196%_
+                                    _%value306206%_)))
                            '())
-                       (if _%E303927%_
-                           (list (let* ((_%arm303961%_ _%E-arm303924%_)
-                                        (_%value303964%_ _%E303927%_)
-                                        (_%arm303971%_
-                                         (let ((_%val303968%_ _%arm303961%_))
-                                           _%val303968%_))
-                                        (_%value303980%_
-                                         (let ((_%val303977%_ _%value303964%_))
-                                           _%val303977%_)))
+                       (if _%E306176%_
+                           (list (let* ((_%arm306210%_ _%E-arm306173%_)
+                                        (_%value306213%_ _%E306176%_)
+                                        (_%arm306220%_
+                                         (let ((_%val306217%_ _%arm306210%_))
+                                           _%val306217%_))
+                                        (_%value306229%_
+                                         (let ((_%val306226%_ _%value306213%_))
+                                           _%val306226%_)))
                                    (gxc#__make-flow-value-input
-                                    _%arm303971%_
-                                    _%value303980%_)))
+                                    _%arm306220%_
+                                    _%value306229%_)))
                            '())))))
-        (if (let () (##fast-call list-of?__1 true _%val303984%_))
-            _%val303984%_
+        (if (let () (##fast-call list-of?__1 true _%val306233%_))
+            _%val306233%_
             (begin
               (let ()
                 (declare (not safe))
-                (raise-contract-violation-error
-                 '"contract violation"
-                 'context:
+                (__raise-contract-violation
                  'gerbil/compiler/optimize-flow
-                 'contract:
                  '((lambda (val) (and (true val) (list-of? true val))) val)
-                 'value:
-                 _%val303984%_))
+                 _%val306233%_))
               '#!void)))))
   (define gxc#flow-value-inputs
-    (lambda (_%K-arm303844%_ _%K303845%_ _%E-arm303846%_ _%E303847%_)
-      (let* ((_%K-arm303859%_
-              (let ((_%val303856%_ _%K-arm303844%_))
-                (if (fixnum? _%val303856%_)
-                    _%val303856%_
+    (lambda (_%K-arm306093%_ _%K306094%_ _%E-arm306095%_ _%E306096%_)
+      (let* ((_%K-arm306108%_
+              (let ((_%val306105%_ _%K-arm306093%_))
+                (if (fixnum? _%val306105%_)
+                    _%val306105%_
                     (begin
                       (let ()
                         (declare (not safe))
-                        (raise-contract-violation-error
-                         '"contract violation"
-                         'context:
+                        (__raise-contract-violation
                          '"\"gerbil/compiler/optimize-flow.ss\"@180.26-180.31"
-                         'contract:
                          '(fixnum? val)
-                         'value:
-                         _%val303856%_))
+                         _%val306105%_))
                       '#!void))))
-             (_%K303872%_
-              (let ((_%val303864%_ _%K303845%_))
-                (if (or (not _%val303864%_) (fixnum? _%val303864%_))
-                    _%val303864%_
+             (_%K306121%_
+              (let ((_%val306113%_ _%K306094%_))
+                (if (or (not _%val306113%_) (fixnum? _%val306113%_))
+                    _%val306113%_
                     (begin
                       (let ()
                         (declare (not safe))
-                        (raise-contract-violation-error
-                         '"contract violation"
-                         'context:
+                        (__raise-contract-violation
                          '"\"gerbil/compiler/optimize-flow.ss\"@180.44-180.45"
-                         'contract:
                          '((lambda (val) (or (not val) (fixnum? val))) val)
-                         'value:
-                         _%val303864%_))
+                         _%val306113%_))
                       '#!void))))
-             (_%E-arm303878%_
-              (let ((_%val303875%_ _%E-arm303846%_))
-                (if (fixnum? _%val303875%_)
-                    _%val303875%_
+             (_%E-arm306127%_
+              (let ((_%val306124%_ _%E-arm306095%_))
+                (if (fixnum? _%val306124%_)
+                    _%val306124%_
                     (begin
                       (let ()
                         (declare (not safe))
-                        (raise-contract-violation-error
-                         '"contract violation"
-                         'context:
+                        (__raise-contract-violation
                          '"\"gerbil/compiler/optimize-flow.ss\"@181.25-181.30"
-                         'contract:
                          '(fixnum? val)
-                         'value:
-                         _%val303875%_))
+                         _%val306124%_))
                       '#!void))))
-             (_%E303889%_
-              (let ((_%val303881%_ _%E303847%_))
-                (if (or (not _%val303881%_) (fixnum? _%val303881%_))
-                    _%val303881%_
+             (_%E306138%_
+              (let ((_%val306130%_ _%E306096%_))
+                (if (or (not _%val306130%_) (fixnum? _%val306130%_))
+                    _%val306130%_
                     (begin
                       (let ()
                         (declare (not safe))
-                        (raise-contract-violation-error
-                         '"contract violation"
-                         'context:
+                        (__raise-contract-violation
                          '"\"gerbil/compiler/optimize-flow.ss\"@181.43-181.44"
-                         'contract:
                          '((lambda (val) (or (not val) (fixnum? val))) val)
-                         'value:
-                         _%val303881%_))
+                         _%val306130%_))
                       '#!void)))))
         (gxc#__flow-value-inputs
-         _%K-arm303859%_
-         _%K303872%_
-         _%E-arm303878%_
-         _%E303889%_))))
+         _%K-arm306108%_
+         _%K306121%_
+         _%E-arm306127%_
+         _%E306138%_))))
   (define gxc#__flow-value-input-pairs
-    (lambda (_%inputs303788%_)
-      (let ((_%inputs303797%_ _%inputs303788%_))
-        (map (lambda (_%input303809%_)
-               (let ((_%input303822%_
-                      (let ((_%val303819%_ _%input303809%_))
+    (lambda (_%inputs306037%_)
+      (let ((_%inputs306046%_ _%inputs306037%_))
+        (map (lambda (_%input306058%_)
+               (let ((_%input306071%_
+                      (let ((_%val306068%_ _%input306058%_))
                         (if (##structure-direct-instance-of?
-                             _%val303819%_
+                             _%val306068%_
                              'gxc#flow-value-input::t)
-                            _%val303819%_
+                            _%val306068%_
                             (begin
                               (let ()
                                 (declare (not safe))
-                                (raise-contract-violation-error
-                                 '"contract violation"
-                                 'context:
+                                (__raise-contract-violation
                                  '"\"gerbil/compiler/optimize-flow.ss\"@186.18-186.23"
-                                 'contract:
                                  '(flow-value-input? val)
-                                 'value:
-                                 _%val303819%_))
+                                 _%val306068%_))
                               '#!void)))))
-                 (cons (##unchecked-structure-ref _%input303822%_ '1 '#f '#f)
+                 (cons (##unchecked-structure-ref _%input306071%_ '1 '#f '#f)
                        (##unchecked-structure-ref
-                        _%input303822%_
+                        _%input306071%_
                         '2
                         '#f
                         '#f))))
-             _%inputs303797%_))))
+             _%inputs306046%_))))
   (define gxc#flow-value-input-pairs
-    (lambda (_%inputs303757%_)
-      (let ((_%inputs303771%_
-             (let ((_%val303766%_ _%inputs303757%_))
-               (if (let () (##fast-call list-of?__1 true _%val303766%_))
-                   _%val303766%_
+    (lambda (_%inputs306006%_)
+      (let ((_%inputs306020%_
+             (let ((_%val306015%_ _%inputs306006%_))
+               (if (let () (##fast-call list-of?__1 true _%val306015%_))
+                   _%val306015%_
                    (begin
                      (let ()
                        (declare (not safe))
-                       (raise-contract-violation-error
-                        '"contract violation"
-                        'context:
+                       (__raise-contract-violation
                         '"\"gerbil/compiler/optimize-flow.ss\"@185.31-185.37"
-                        'contract:
                         '((lambda (val) (and (true val) (list-of? true val)))
                           val)
-                        'value:
-                        _%val303766%_))
+                        _%val306015%_))
                      '#!void)))))
-        (gxc#__flow-value-input-pairs _%inputs303771%_))))
+        (gxc#__flow-value-input-pairs _%inputs306020%_))))
   (define gxc#__flow-graph-values
-    (lambda (_%graph303276%_)
-      (let ((_%graph303285%_ _%graph303276%_))
-        (letrec* ((_%serial303297%_ '0)
-                  (_%definitions303298%_ '())
-                  (_%discards303301%_ '())
-                  (_%fresh303302%_
+    (lambda (_%graph305525%_)
+      (let ((_%graph305534%_ _%graph305525%_))
+        (letrec* ((_%serial305546%_ '0)
+                  (_%definitions305547%_ '())
+                  (_%discards305550%_ '())
+                  (_%fresh305551%_
                    (lambda ()
-                     (let ((_%id303755%_ _%serial303297%_))
-                       (set! _%serial303297%_ (+ _%serial303297%_ '1))
-                       _%id303755%_)))
-                  (_%__produce303304%_
-                   (lambda (_%block303706%_)
-                     (let* ((_%block303715%_ _%block303706%_)
-                            (_%id303727%_
-                             (let () (declare (not safe)) (_%fresh303302%_))))
-                       (set! _%definitions303298%_
-                             (cons (let* ((_%id303729%_ _%id303727%_)
-                                          (_%block303732%_ _%block303715%_)
-                                          (_%id303739%_
-                                           (let ((_%val303736%_ _%id303729%_))
-                                             (if (fixnum? _%val303736%_)
-                                                 _%val303736%_
+                     (let ((_%id306004%_ _%serial305546%_))
+                       (set! _%serial305546%_ (+ _%serial305546%_ '1))
+                       _%id306004%_)))
+                  (_%__produce305553%_
+                   (lambda (_%block305955%_)
+                     (let* ((_%block305964%_ _%block305955%_)
+                            (_%id305976%_
+                             (let () (declare (not safe)) (_%fresh305551%_))))
+                       (set! _%definitions305547%_
+                             (cons (let* ((_%id305978%_ _%id305976%_)
+                                          (_%block305981%_ _%block305964%_)
+                                          (_%id305988%_
+                                           (let ((_%val305985%_ _%id305978%_))
+                                             (if (fixnum? _%val305985%_)
+                                                 _%val305985%_
                                                  (begin
                                                    (let ()
                                                      (declare (not safe))
-                                                     (raise-contract-violation-error
-                                                      '"contract violation"
-                                                      'context:
+                                                     (__raise-contract-violation
                                                       'gerbil/compiler/optimize-flow
-                                                      'contract:
                                                       '(fixnum? val)
-                                                      'value:
-                                                      _%val303736%_))
+                                                      _%val305985%_))
                                                    '#!void))))
-                                          (_%block303750%_
-                                           (let ((_%val303747%_
-                                                  _%block303732%_))
-                                             _%val303747%_)))
+                                          (_%block305999%_
+                                           (let ((_%val305996%_
+                                                  _%block305981%_))
+                                             _%val305996%_)))
                                      (gxc#__make-flow-bundle
-                                      _%id303739%_
-                                      _%block303750%_))
-                                   _%definitions303298%_))
-                       _%id303727%_)))
-                  (_%produce303305%_
-                   (lambda (_%block303682%_)
-                     (let ((_%block303694%_
-                            (let ((_%val303691%_ _%block303682%_))
-                              (if (fixnum? _%val303691%_)
-                                  _%val303691%_
+                                      _%id305988%_
+                                      _%block305999%_))
+                                   _%definitions305547%_))
+                       _%id305976%_)))
+                  (_%produce305554%_
+                   (lambda (_%block305931%_)
+                     (let ((_%block305943%_
+                            (let ((_%val305940%_ _%block305931%_))
+                              (if (fixnum? _%val305940%_)
+                                  _%val305940%_
                                   (begin
                                     (let ()
                                       (declare (not safe))
-                                      (raise-contract-violation-error
-                                       '"contract violation"
-                                       'context:
+                                      (__raise-contract-violation
                                        '"\"gerbil/compiler/optimize-flow.ss\"@194.18-194.23"
-                                       'contract:
                                        '(fixnum? val)
-                                       'value:
-                                       _%val303691%_))
+                                       _%val305940%_))
                                     '#!void)))))
                        (declare (not safe))
-                       (_%__produce303304%_ _%block303694%_))))
-                  (_%__merge303307%_
-                   (lambda (_%branch303553%_
-                            _%K-arm303554%_
-                            _%K303555%_
-                            _%E-arm303556%_
-                            _%E303557%_)
-                     (let* ((_%branch303566%_ _%branch303553%_)
-                            (_%K-arm303571%_ _%K-arm303554%_)
-                            (_%K303574%_ _%K303555%_)
-                            (_%E-arm303577%_ _%E-arm303556%_)
-                            (_%E303580%_ _%E303557%_)
-                            (_%id303590%_
-                             (let () (declare (not safe)) (_%fresh303302%_))))
-                       (set! _%definitions303298%_
-                             (cons (let* ((_%id303592%_ _%id303590%_)
-                                          (_%branch303595%_ _%branch303566%_)
-                                          (_%inputs303655%_
-                                           (let* ((_%K-arm303598%_
-                                                   _%K-arm303571%_)
-                                                  (_%K303601%_ _%K303574%_)
-                                                  (_%E-arm303604%_
-                                                   _%E-arm303577%_)
-                                                  (_%E303607%_ _%E303580%_)
-                                                  (_%K-arm303614%_
-                                                   (let ((_%val303611%_
-                                                          _%K-arm303598%_))
-                                                     _%val303611%_))
-                                                  (_%K303634%_ _%K303601%_)
-                                                  (_%E-arm303640%_
-                                                   (let ((_%val303637%_
-                                                          _%E-arm303604%_))
-                                                     _%val303637%_))
-                                                  (_%E303651%_ _%E303607%_))
+                       (_%__produce305553%_ _%block305943%_))))
+                  (_%__merge305556%_
+                   (lambda (_%branch305802%_
+                            _%K-arm305803%_
+                            _%K305804%_
+                            _%E-arm305805%_
+                            _%E305806%_)
+                     (let* ((_%branch305815%_ _%branch305802%_)
+                            (_%K-arm305820%_ _%K-arm305803%_)
+                            (_%K305823%_ _%K305804%_)
+                            (_%E-arm305826%_ _%E-arm305805%_)
+                            (_%E305829%_ _%E305806%_)
+                            (_%id305839%_
+                             (let () (declare (not safe)) (_%fresh305551%_))))
+                       (set! _%definitions305547%_
+                             (cons (let* ((_%id305841%_ _%id305839%_)
+                                          (_%branch305844%_ _%branch305815%_)
+                                          (_%inputs305904%_
+                                           (let* ((_%K-arm305847%_
+                                                   _%K-arm305820%_)
+                                                  (_%K305850%_ _%K305823%_)
+                                                  (_%E-arm305853%_
+                                                   _%E-arm305826%_)
+                                                  (_%E305856%_ _%E305829%_)
+                                                  (_%K-arm305863%_
+                                                   (let ((_%val305860%_
+                                                          _%K-arm305847%_))
+                                                     _%val305860%_))
+                                                  (_%K305883%_ _%K305850%_)
+                                                  (_%E-arm305889%_
+                                                   (let ((_%val305886%_
+                                                          _%E-arm305853%_))
+                                                     _%val305886%_))
+                                                  (_%E305900%_ _%E305856%_))
                                              (gxc#__flow-value-inputs
-                                              _%K-arm303614%_
-                                              _%K303634%_
-                                              _%E-arm303640%_
-                                              _%E303651%_)))
-                                          (_%id303662%_
-                                           (let ((_%val303659%_ _%id303592%_))
-                                             (if (fixnum? _%val303659%_)
-                                                 _%val303659%_
+                                              _%K-arm305863%_
+                                              _%K305883%_
+                                              _%E-arm305889%_
+                                              _%E305900%_)))
+                                          (_%id305911%_
+                                           (let ((_%val305908%_ _%id305841%_))
+                                             (if (fixnum? _%val305908%_)
+                                                 _%val305908%_
                                                  (begin
                                                    (let ()
                                                      (declare (not safe))
-                                                     (raise-contract-violation-error
-                                                      '"contract violation"
-                                                      'context:
+                                                     (__raise-contract-violation
                                                       'gerbil/compiler/optimize-flow
-                                                      'contract:
                                                       '(fixnum? val)
-                                                      'value:
-                                                      _%val303659%_))
+                                                      _%val305908%_))
                                                    '#!void))))
-                                          (_%branch303670%_
-                                           (let ((_%val303667%_
-                                                  _%branch303595%_))
-                                             _%val303667%_))
-                                          (_%inputs303678%_ _%inputs303655%_))
+                                          (_%branch305919%_
+                                           (let ((_%val305916%_
+                                                  _%branch305844%_))
+                                             _%val305916%_))
+                                          (_%inputs305927%_ _%inputs305904%_))
                                      (gxc#__make-flow-value-join
-                                      _%id303662%_
-                                      _%branch303670%_
-                                      _%inputs303678%_))
-                                   _%definitions303298%_))
-                       _%id303590%_)))
-                  (_%merge303308%_
-                   (lambda (_%branch303491%_
-                            _%K-arm303492%_
-                            _%K303493%_
-                            _%E-arm303494%_
-                            _%E303495%_)
-                     (let* ((_%branch303507%_
-                             (let ((_%val303504%_ _%branch303491%_))
-                               (if (fixnum? _%val303504%_)
-                                   _%val303504%_
+                                      _%id305911%_
+                                      _%branch305919%_
+                                      _%inputs305927%_))
+                                   _%definitions305547%_))
+                       _%id305839%_)))
+                  (_%merge305557%_
+                   (lambda (_%branch305740%_
+                            _%K-arm305741%_
+                            _%K305742%_
+                            _%E-arm305743%_
+                            _%E305744%_)
+                     (let* ((_%branch305756%_
+                             (let ((_%val305753%_ _%branch305740%_))
+                               (if (fixnum? _%val305753%_)
+                                   _%val305753%_
                                    (begin
                                      (let ()
                                        (declare (not safe))
-                                       (raise-contract-violation-error
-                                        '"contract violation"
-                                        'context:
+                                       (__raise-contract-violation
                                         '"\"gerbil/compiler/optimize-flow.ss\"@198.16-198.22"
-                                        'contract:
                                         '(fixnum? val)
-                                        'value:
-                                        _%val303504%_))
+                                        _%val305753%_))
                                      '#!void))))
-                            (_%K-arm303515%_
-                             (let ((_%val303512%_ _%K-arm303492%_))
-                               (if (fixnum? _%val303512%_)
-                                   _%val303512%_
+                            (_%K-arm305764%_
+                             (let ((_%val305761%_ _%K-arm305741%_))
+                               (if (fixnum? _%val305761%_)
+                                   _%val305761%_
                                    (begin
                                      (let ()
                                        (declare (not safe))
-                                       (raise-contract-violation-error
-                                        '"contract violation"
-                                        'context:
+                                       (__raise-contract-violation
                                         '"\"gerbil/compiler/optimize-flow.ss\"@198.35-198.40"
-                                        'contract:
                                         '(fixnum? val)
-                                        'value:
-                                        _%val303512%_))
+                                        _%val305761%_))
                                      '#!void))))
-                            (_%K303526%_
-                             (let ((_%val303518%_ _%K303493%_))
-                               (if (or (not _%val303518%_)
-                                       (fixnum? _%val303518%_))
-                                   _%val303518%_
+                            (_%K305775%_
+                             (let ((_%val305767%_ _%K305742%_))
+                               (if (or (not _%val305767%_)
+                                       (fixnum? _%val305767%_))
+                                   _%val305767%_
                                    (begin
                                      (let ()
                                        (declare (not safe))
-                                       (raise-contract-violation-error
-                                        '"contract violation"
-                                        'context:
+                                       (__raise-contract-violation
                                         '"\"gerbil/compiler/optimize-flow.ss\"@198.53-198.54"
-                                        'contract:
                                         '((lambda (val)
                                             (or (not val) (fixnum? val)))
                                           val)
-                                        'value:
-                                        _%val303518%_))
+                                        _%val305767%_))
                                      '#!void))))
-                            (_%E-arm303532%_
-                             (let ((_%val303529%_ _%E-arm303494%_))
-                               (if (fixnum? _%val303529%_)
-                                   _%val303529%_
+                            (_%E-arm305781%_
+                             (let ((_%val305778%_ _%E-arm305743%_))
+                               (if (fixnum? _%val305778%_)
+                                   _%val305778%_
                                    (begin
                                      (let ()
                                        (declare (not safe))
-                                       (raise-contract-violation-error
-                                        '"contract violation"
-                                        'context:
+                                       (__raise-contract-violation
                                         '"\"gerbil/compiler/optimize-flow.ss\"@199.16-199.21"
-                                        'contract:
                                         '(fixnum? val)
-                                        'value:
-                                        _%val303529%_))
+                                        _%val305778%_))
                                      '#!void))))
-                            (_%E303543%_
-                             (let ((_%val303535%_ _%E303495%_))
-                               (if (or (not _%val303535%_)
-                                       (fixnum? _%val303535%_))
-                                   _%val303535%_
+                            (_%E305792%_
+                             (let ((_%val305784%_ _%E305744%_))
+                               (if (or (not _%val305784%_)
+                                       (fixnum? _%val305784%_))
+                                   _%val305784%_
                                    (begin
                                      (let ()
                                        (declare (not safe))
-                                       (raise-contract-violation-error
-                                        '"contract violation"
-                                        'context:
+                                       (__raise-contract-violation
                                         '"\"gerbil/compiler/optimize-flow.ss\"@199.34-199.35"
-                                        'contract:
                                         '((lambda (val)
                                             (or (not val) (fixnum? val)))
                                           val)
-                                        'value:
-                                        _%val303535%_))
+                                        _%val305784%_))
                                      '#!void)))))
                        (declare (not safe))
-                       (_%__merge303307%_
-                        _%branch303507%_
-                        _%K-arm303515%_
-                        _%K303526%_
-                        _%E-arm303532%_
-                        _%E303543%_))))
-                  (_%__discard303310%_
-                   (lambda (_%value303442%_ _%target303443%_)
-                     (let* ((_%value303452%_ _%value303442%_)
-                            (_%target303457%_ _%target303443%_))
-                       (set! _%discards303301%_
-                             (cons (let* ((_%value303467%_ _%value303452%_)
-                                          (_%target303470%_ _%target303457%_)
-                                          (_%value303477%_
-                                           (let ((_%val303474%_
-                                                  _%value303467%_))
-                                             _%val303474%_))
-                                          (_%target303487%_
-                                           (let ((_%val303484%_
-                                                  _%target303470%_))
-                                             _%val303484%_)))
+                       (_%__merge305556%_
+                        _%branch305756%_
+                        _%K-arm305764%_
+                        _%K305775%_
+                        _%E-arm305781%_
+                        _%E305792%_))))
+                  (_%__discard305559%_
+                   (lambda (_%value305691%_ _%target305692%_)
+                     (let* ((_%value305701%_ _%value305691%_)
+                            (_%target305706%_ _%target305692%_))
+                       (set! _%discards305550%_
+                             (cons (let* ((_%value305716%_ _%value305701%_)
+                                          (_%target305719%_ _%target305706%_)
+                                          (_%value305726%_
+                                           (let ((_%val305723%_
+                                                  _%value305716%_))
+                                             _%val305723%_))
+                                          (_%target305736%_
+                                           (let ((_%val305733%_
+                                                  _%target305719%_))
+                                             _%val305733%_)))
                                      (gxc#__make-flow-discard
-                                      _%value303477%_
-                                      _%target303487%_))
-                                   _%discards303301%_)))))
-                  (_%discard303311%_
-                   (lambda (_%value303411%_ _%target303412%_)
-                     (let* ((_%value303424%_
-                             (let ((_%val303421%_ _%value303411%_))
-                               (if (fixnum? _%val303421%_)
-                                   _%val303421%_
+                                      _%value305726%_
+                                      _%target305736%_))
+                                   _%discards305550%_)))))
+                  (_%discard305560%_
+                   (lambda (_%value305660%_ _%target305661%_)
+                     (let* ((_%value305673%_
+                             (let ((_%val305670%_ _%value305660%_))
+                               (if (fixnum? _%val305670%_)
+                                   _%val305670%_
                                    (begin
                                      (let ()
                                        (declare (not safe))
-                                       (raise-contract-violation-error
-                                        '"contract violation"
-                                        'context:
+                                       (__raise-contract-violation
                                         '"\"gerbil/compiler/optimize-flow.ss\"@205.18-205.23"
-                                        'contract:
                                         '(fixnum? val)
-                                        'value:
-                                        _%val303421%_))
+                                        _%val305670%_))
                                      '#!void))))
-                            (_%target303432%_
-                             (let ((_%val303429%_ _%target303412%_))
-                               (if (fixnum? _%val303429%_)
-                                   _%val303429%_
+                            (_%target305681%_
+                             (let ((_%val305678%_ _%target305661%_))
+                               (if (fixnum? _%val305678%_)
+                                   _%val305678%_
                                    (begin
                                      (let ()
                                        (declare (not safe))
-                                       (raise-contract-violation-error
-                                        '"contract violation"
-                                        'context:
+                                       (__raise-contract-violation
                                         '"\"gerbil/compiler/optimize-flow.ss\"@205.36-205.42"
-                                        'contract:
                                         '(fixnum? val)
-                                        'value:
-                                        _%val303429%_))
+                                        _%val305678%_))
                                      '#!void)))))
                        (declare (not safe))
-                       (_%__discard303310%_
-                        _%value303424%_
-                        _%target303432%_)))))
-          (let* ((_%result303356%_
-                  (let* ((_%graph303313%_ _%graph303285%_)
-                         (_%produce303316%_ _%produce303305%_)
-                         (_%merge303319%_ _%merge303308%_)
-                         (_%discard303322%_ _%discard303311%_)
-                         (_%graph303329%_
-                          (let ((_%val303326%_ _%graph303313%_))
-                            _%val303326%_))
-                         (_%produce303340%_
-                          (let ((_%val303337%_ _%produce303316%_))
-                            _%val303337%_))
-                         (_%merge303346%_
-                          (let ((_%val303343%_ _%merge303319%_))
-                            _%val303343%_))
-                         (_%discard303352%_
-                          (let ((_%val303349%_ _%discard303322%_))
-                            _%val303349%_)))
+                       (_%__discard305559%_
+                        _%value305673%_
+                        _%target305681%_)))))
+          (let* ((_%result305605%_
+                  (let* ((_%graph305562%_ _%graph305534%_)
+                         (_%produce305565%_ _%produce305554%_)
+                         (_%merge305568%_ _%merge305557%_)
+                         (_%discard305571%_ _%discard305560%_)
+                         (_%graph305578%_
+                          (let ((_%val305575%_ _%graph305562%_))
+                            _%val305575%_))
+                         (_%produce305589%_
+                          (let ((_%val305586%_ _%produce305565%_))
+                            _%val305586%_))
+                         (_%merge305595%_
+                          (let ((_%val305592%_ _%merge305568%_))
+                            _%val305592%_))
+                         (_%discard305601%_
+                          (let ((_%val305598%_ _%discard305571%_))
+                            _%val305598%_)))
                     (gxc#__fold-flow-values
-                     _%graph303329%_
-                     _%produce303340%_
-                     _%merge303346%_
-                     _%discard303352%_)))
-                 (_%graph303359%_ _%graph303285%_)
-                 (_%definitions303362%_ (reverse! _%definitions303298%_))
-                 (_%discards303365%_ (reverse! _%discards303301%_))
-                 (_%result303368%_ _%result303356%_)
-                 (_%graph303375%_
-                  (let ((_%val303372%_ _%graph303359%_)) _%val303372%_))
-                 (_%definitions303388%_
-                  (let ((_%val303383%_ _%definitions303362%_))
-                    (if (let () (##fast-call list-of?__1 true _%val303383%_))
-                        _%val303383%_
+                     _%graph305578%_
+                     _%produce305589%_
+                     _%merge305595%_
+                     _%discard305601%_)))
+                 (_%graph305608%_ _%graph305534%_)
+                 (_%definitions305611%_ (reverse! _%definitions305547%_))
+                 (_%discards305614%_ (reverse! _%discards305550%_))
+                 (_%result305617%_ _%result305605%_)
+                 (_%graph305624%_
+                  (let ((_%val305621%_ _%graph305608%_)) _%val305621%_))
+                 (_%definitions305637%_
+                  (let ((_%val305632%_ _%definitions305611%_))
+                    (if (let () (##fast-call list-of?__1 true _%val305632%_))
+                        _%val305632%_
                         (begin
                           (let ()
                             (declare (not safe))
-                            (raise-contract-violation-error
-                             '"contract violation"
-                             'context:
+                            (__raise-contract-violation
                              'gerbil/compiler/optimize-flow
-                             'contract:
                              '((lambda (val)
                                  (and (true val) (list-of? true val)))
                                val)
-                             'value:
-                             _%val303383%_))
+                             _%val305632%_))
                           '#!void))))
-                 (_%discards303396%_ _%discards303365%_)
-                 (_%result303407%_ _%result303368%_))
+                 (_%discards305645%_ _%discards305614%_)
+                 (_%result305656%_ _%result305617%_))
             (gxc#__make-flow-values
-             _%graph303375%_
-             _%definitions303388%_
-             _%discards303396%_
-             _%result303407%_))))))
+             _%graph305624%_
+             _%definitions305637%_
+             _%discards305645%_
+             _%result305656%_))))))
   (define gxc#flow-graph-values
-    (lambda (_%graph303252%_)
-      (let ((_%graph303264%_
-             (let ((_%val303261%_ _%graph303252%_))
+    (lambda (_%graph305501%_)
+      (let ((_%graph305513%_
+             (let ((_%val305510%_ _%graph305501%_))
                (if (##structure-direct-instance-of?
-                    _%val303261%_
+                    _%val305510%_
                     'gxc#flow-graph::t)
-                   _%val303261%_
+                   _%val305510%_
                    (begin
                      (let ()
                        (declare (not safe))
-                       (raise-contract-violation-error
-                        '"contract violation"
-                        'context:
+                       (__raise-contract-violation
                         '"\"gerbil/compiler/optimize-flow.ss\"@188.26-188.31"
-                        'contract:
                         '(flow-graph? val)
-                        'value:
-                        _%val303261%_))
+                        _%val305510%_))
                      '#!void)))))
-        (gxc#__flow-graph-values _%graph303264%_))))
+        (gxc#__flow-graph-values _%graph305513%_))))
   (define gxc#lower-flow-values
-    (lambda (_%stx303234%_)
-      (let* ((_%graph303237%_ (gxc#lower-flow-graph _%stx303234%_))
-             (_%graph303244%_
-              (let ((_%val303241%_ _%graph303237%_)) _%val303241%_)))
-        (gxc#__flow-graph-values _%graph303244%_))))
+    (lambda (_%stx305483%_)
+      (let* ((_%graph305486%_ (gxc#lower-flow-graph _%stx305483%_))
+             (_%graph305493%_
+              (let ((_%val305490%_ _%graph305486%_)) _%val305490%_)))
+        (gxc#__flow-graph-values _%graph305493%_))))
   (define gxc#__verify-flow-values
-    (lambda (_%view301769%_)
-      (let ((_%view301778%_ _%view301769%_))
-        (let ((_%definitions301790%_
+    (lambda (_%view304018%_)
+      (let ((_%view304027%_ _%view304018%_))
+        (let ((_%definitions304039%_
                (let () (declare (not safe)) (make-hash-table-eq)))
-              (_%producers301791%_
+              (_%producers304040%_
                (let () (declare (not safe)) (make-hash-table-eq)))
-              (_%joins301792%_
+              (_%joins304041%_
                (let () (declare (not safe)) (make-hash-table-eq)))
-              (_%discards301793%_
+              (_%discards304042%_
                (let () (declare (not safe)) (make-hash-table-eq)))
-              (_%seen301794%_
+              (_%seen304043%_
                (let () (declare (not safe)) (make-hash-table-eq)))
-              (_%seen-discards301795%_
+              (_%seen-discards304044%_
                (let () (declare (not safe)) (make-hash-table-eq))))
-          (letrec ((_%__register!301801%_
-                    (lambda (_%table303101%_ _%key303102%_ _%value303103%_)
-                      (let ((_%table303112%_ _%table303101%_))
-                        (if (let* ((_%h303130%_ _%table303112%_)
-                                   (_%key303133%_ _%key303102%_)
-                                   (_%key303154%_
-                                    (let ((_%owner303146%_ _%h303130%_)
-                                          (_%candidate303148%_ _%key303133%_))
-                                      _%candidate303148%_)))
+          (letrec ((_%__register!304050%_
+                    (lambda (_%table305350%_ _%key305351%_ _%value305352%_)
+                      (let ((_%table305361%_ _%table305350%_))
+                        (if (let* ((_%h305379%_ _%table305361%_)
+                                   (_%key305382%_ _%key305351%_)
+                                   (_%key305403%_
+                                    (let ((_%owner305395%_ _%h305379%_)
+                                          (_%candidate305397%_ _%key305382%_))
+                                      _%candidate305397%_)))
                               (##fast-call
                                __hash-get
-                               _%h303130%_
-                               _%key303154%_))
-                            (let* ((_%where303156%_
+                               _%h305379%_
+                               _%key305403%_))
+                            (let* ((_%where305405%_
                                     '"\"gerbil/compiler/optimize-flow.ss\"@225.39-225.48")
-                                   (_%origin303159%_ 'register!)
-                                   (_%message303162%_
+                                   (_%origin305408%_ 'register!)
+                                   (_%message305411%_
                                     '"duplicate value-flow definition")
-                                   (_%irritants303165%_
-                                    (cons _%key303102%_ '()))
-                                   (_%message303172%_
-                                    (let ((_%val303169%_ _%message303162%_))
-                                      _%val303169%_))
-                                   (_%irritants303185%_ _%irritants303165%_))
+                                   (_%irritants305414%_
+                                    (cons _%key305351%_ '()))
+                                   (_%message305421%_
+                                    (let ((_%val305418%_ _%message305411%_))
+                                      _%val305418%_))
+                                   (_%irritants305434%_ _%irritants305414%_))
                               (##fast-call
                                gxc#__raise-compiler-bug
-                               _%where303156%_
-                               _%origin303159%_
-                               _%message303172%_
-                               _%irritants303185%_))
+                               _%where305405%_
+                               _%origin305408%_
+                               _%message305421%_
+                               _%irritants305434%_))
                             '#!void)
-                        (let* ((_%h303194%_ _%table303112%_)
-                               (_%key303197%_ _%key303102%_)
-                               (_%value303200%_ _%value303103%_)
-                               (_%key303222%_
-                                (let ((_%owner303214%_ _%h303194%_)
-                                      (_%candidate303216%_ _%key303197%_))
-                                  _%candidate303216%_))
-                               (_%value303232%_
-                                (let ((_%owner303224%_ _%h303194%_)
-                                      (_%candidate303226%_ _%value303200%_))
-                                  _%candidate303226%_)))
+                        (let* ((_%h305443%_ _%table305361%_)
+                               (_%key305446%_ _%key305351%_)
+                               (_%value305449%_ _%value305352%_)
+                               (_%key305471%_
+                                (let ((_%owner305463%_ _%h305443%_)
+                                      (_%candidate305465%_ _%key305446%_))
+                                  _%candidate305465%_))
+                               (_%value305481%_
+                                (let ((_%owner305473%_ _%h305443%_)
+                                      (_%candidate305475%_ _%value305449%_))
+                                  _%candidate305475%_)))
                           (##fast-call
                            __hash-put!
-                           _%h303194%_
-                           _%key303222%_
-                           _%value303232%_)))))
-                   (_%register!301802%_
-                    (lambda (_%table303078%_ _%key303079%_ _%value303080%_)
-                      (let ((_%table303089%_
-                             (let ((_g308890_ _%table303078%_))
+                           _%h305443%_
+                           _%key305471%_
+                           _%value305481%_)))))
+                   (_%register!304051%_
+                    (lambda (_%table305327%_ _%key305328%_ _%value305329%_)
+                      (let ((_%table305338%_
+                             (let ((_g311139_ _%table305327%_))
                                (if (##structure-direct-instance-of?
-                                    _g308890_
+                                    _g311139_
                                     'HashTable::t)
-                                   _g308890_
+                                   _g311139_
                                    (let ()
                                      (##fast-call
                                       cast-adapt
                                       HashTable::interface
-                                      _g308890_))))))
+                                      _g311139_))))))
                         (declare (not safe))
-                        (_%__register!301801%_
-                         _%table303089%_
-                         _%key303079%_
-                         _%value303080%_))))
-                   (_%__use301804%_
-                    (lambda (_%value302947%_)
-                      (let ((_%value302956%_ _%value302947%_))
-                        (if (let* ((_%h302974%_ _%seen301794%_)
-                                   (_%key302977%_
+                        (_%__register!304050%_
+                         _%table305338%_
+                         _%key305328%_
+                         _%value305329%_))))
+                   (_%__use304053%_
+                    (lambda (_%value305196%_)
+                      (let ((_%value305205%_ _%value305196%_))
+                        (if (let* ((_%h305223%_ _%seen304043%_)
+                                   (_%key305226%_
                                     (##unchecked-structure-ref
-                                     _%value302956%_
+                                     _%value305205%_
                                      '1
                                      '#f
                                      '#f))
-                                   (_%key302998%_
-                                    (let ((_%owner302990%_ _%h302974%_)
-                                          (_%candidate302992%_ _%key302977%_))
-                                      _%candidate302992%_)))
+                                   (_%key305247%_
+                                    (let ((_%owner305239%_ _%h305223%_)
+                                          (_%candidate305241%_ _%key305226%_))
+                                      _%candidate305241%_)))
                               (##fast-call
                                __hash-get
-                               _%h302974%_
-                               _%key302998%_))
-                            (let* ((_%where303000%_
+                               _%h305223%_
+                               _%key305247%_))
+                            (let* ((_%where305249%_
                                     '"\"gerbil/compiler/optimize-flow.ss\"@228.43-228.46")
-                                   (_%origin303003%_ 'use)
-                                   (_%message303006%_
+                                   (_%origin305252%_ 'use)
+                                   (_%message305255%_
                                     '"shared value-flow definition")
-                                   (_%irritants303009%_
+                                   (_%irritants305258%_
                                     (cons (##unchecked-structure-ref
-                                           _%value302956%_
+                                           _%value305205%_
                                            '1
                                            '#f
                                            '#f)
                                           '()))
-                                   (_%message303016%_
-                                    (let ((_%val303013%_ _%message303006%_))
-                                      _%val303013%_))
-                                   (_%irritants303029%_ _%irritants303009%_))
+                                   (_%message305265%_
+                                    (let ((_%val305262%_ _%message305255%_))
+                                      _%val305262%_))
+                                   (_%irritants305278%_ _%irritants305258%_))
                               (##fast-call
                                gxc#__raise-compiler-bug
-                               _%where303000%_
-                               _%origin303003%_
-                               _%message303016%_
-                               _%irritants303029%_))
+                               _%where305249%_
+                               _%origin305252%_
+                               _%message305265%_
+                               _%irritants305278%_))
                             '#!void)
-                        (let* ((_%h303038%_ _%seen301794%_)
-                               (_%key303041%_
+                        (let* ((_%h305287%_ _%seen304043%_)
+                               (_%key305290%_
                                 (##unchecked-structure-ref
-                                 _%value302956%_
+                                 _%value305205%_
                                  '1
                                  '#f
                                  '#f))
-                               (_%value303044%_ '#t)
-                               (_%key303066%_
-                                (let ((_%owner303058%_ _%h303038%_)
-                                      (_%candidate303060%_ _%key303041%_))
-                                  _%candidate303060%_))
-                               (_%value303076%_
-                                (let ((_%owner303068%_ _%h303038%_)
-                                      (_%candidate303070%_ _%value303044%_))
-                                  _%candidate303070%_)))
+                               (_%value305293%_ '#t)
+                               (_%key305315%_
+                                (let ((_%owner305307%_ _%h305287%_)
+                                      (_%candidate305309%_ _%key305290%_))
+                                  _%candidate305309%_))
+                               (_%value305325%_
+                                (let ((_%owner305317%_ _%h305287%_)
+                                      (_%candidate305319%_ _%value305293%_))
+                                  _%candidate305319%_)))
                           (##fast-call
                            __hash-put!
-                           _%h303038%_
-                           _%key303066%_
-                           _%value303076%_))
+                           _%h305287%_
+                           _%key305315%_
+                           _%value305325%_))
                         (##unchecked-structure-ref
-                         _%value302956%_
+                         _%value305205%_
                          '1
                          '#f
                          '#f))))
-                   (_%use301805%_
-                    (lambda (_%value302923%_)
-                      (let ((_%value302935%_
-                             (let ((_%val302932%_ _%value302923%_))
+                   (_%use304054%_
+                    (lambda (_%value305172%_)
+                      (let ((_%value305184%_
+                             (let ((_%val305181%_ _%value305172%_))
                                (if (##structure-instance-of?
-                                    _%val302932%_
+                                    _%val305181%_
                                     'gxc#flow-value::t)
-                                   _%val302932%_
+                                   _%val305181%_
                                    (begin
                                      (let ()
                                        (declare (not safe))
-                                       (raise-contract-violation-error
-                                        '"contract violation"
-                                        'context:
+                                       (__raise-contract-violation
                                         '"\"gerbil/compiler/optimize-flow.ss\"@227.16-227.21"
-                                        'contract:
                                         '(flow-value? val)
-                                        'value:
-                                        _%val302932%_))
+                                        _%val305181%_))
                                      '#!void)))))
                         (declare (not safe))
-                        (_%__use301804%_ _%value302935%_))))
-                   (_%__produce301807%_
-                    (lambda (_%block302817%_)
-                      (let* ((_%block302826%_ _%block302817%_)
-                             (_%value302910%_
-                              (let ((_%val302907%_
-                                     (let ((_%$e302870%_
-                                            (let* ((_%h302844%_
-                                                    _%producers301791%_)
-                                                   (_%key302847%_
-                                                    _%block302826%_)
-                                                   (_%key302868%_
-                                                    (let ((_%owner302860%_
-                                                           _%h302844%_)
-                                                          (_%candidate302862%_
-                                                           _%key302847%_))
-                                                      _%candidate302862%_)))
+                        (_%__use304053%_ _%value305184%_))))
+                   (_%__produce304056%_
+                    (lambda (_%block305066%_)
+                      (let* ((_%block305075%_ _%block305066%_)
+                             (_%value305159%_
+                              (let ((_%val305156%_
+                                     (let ((_%$e305119%_
+                                            (let* ((_%h305093%_
+                                                    _%producers304040%_)
+                                                   (_%key305096%_
+                                                    _%block305075%_)
+                                                   (_%key305117%_
+                                                    (let ((_%owner305109%_
+                                                           _%h305093%_)
+                                                          (_%candidate305111%_
+                                                           _%key305096%_))
+                                                      _%candidate305111%_)))
                                               (##fast-call
                                                __hash-get
-                                               _%h302844%_
-                                               _%key302868%_))))
-                                       (if _%$e302870%_
-                                           _%$e302870%_
-                                           (let* ((_%where302873%_
+                                               _%h305093%_
+                                               _%key305117%_))))
+                                       (if _%$e305119%_
+                                           _%$e305119%_
+                                           (let* ((_%where305122%_
                                                    '"\"gerbil/compiler/optimize-flow.ss\"@233.24-233.31")
-                                                  (_%origin302876%_ 'produce)
-                                                  (_%message302879%_
+                                                  (_%origin305125%_ 'produce)
+                                                  (_%message305128%_
                                                    '"missing bundle producer")
-                                                  (_%irritants302882%_
-                                                   (cons _%block302826%_ '()))
-                                                  (_%message302889%_
-                                                   (let ((_%val302886%_
-                                                          _%message302879%_))
-                                                     _%val302886%_))
-                                                  (_%irritants302903%_
-                                                   _%irritants302882%_))
+                                                  (_%irritants305131%_
+                                                   (cons _%block305075%_ '()))
+                                                  (_%message305138%_
+                                                   (let ((_%val305135%_
+                                                          _%message305128%_))
+                                                     _%val305135%_))
+                                                  (_%irritants305152%_
+                                                   _%irritants305131%_))
                                              (##fast-call
                                               gxc#__raise-compiler-bug
-                                              _%where302873%_
-                                              _%origin302876%_
-                                              _%message302889%_
-                                              _%irritants302903%_))))))
+                                              _%where305122%_
+                                              _%origin305125%_
+                                              _%message305138%_
+                                              _%irritants305152%_))))))
                                 (if (##structure-direct-instance-of?
-                                     _%val302907%_
+                                     _%val305156%_
                                      'gxc#flow-bundle::t)
-                                    _%val302907%_
+                                    _%val305156%_
                                     (begin
                                       (let ()
                                         (declare (not safe))
-                                        (raise-contract-violation-error
-                                         '"contract violation"
-                                         'context:
+                                        (__raise-contract-violation
                                          '"\"gerbil/compiler/optimize-flow.ss\"@232.15-233.65"
-                                         'contract:
                                          '(flow-bundle? val)
-                                         'value:
-                                         _%val302907%_))
+                                         _%val305156%_))
                                       '#!void))))
-                             (_%value302917%_
-                              (let ((_%val302914%_ _%value302910%_))
-                                _%val302914%_)))
+                             (_%value305166%_
+                              (let ((_%val305163%_ _%value305159%_))
+                                _%val305163%_)))
                         (declare (not safe))
-                        (_%__use301804%_ _%value302917%_))))
-                   (_%produce301808%_
-                    (lambda (_%block302793%_)
-                      (let ((_%block302805%_
-                             (let ((_%val302802%_ _%block302793%_))
-                               (if (fixnum? _%val302802%_)
-                                   _%val302802%_
+                        (_%__use304053%_ _%value305166%_))))
+                   (_%produce304057%_
+                    (lambda (_%block305042%_)
+                      (let ((_%block305054%_
+                             (let ((_%val305051%_ _%block305042%_))
+                               (if (fixnum? _%val305051%_)
+                                   _%val305051%_
                                    (begin
                                      (let ()
                                        (declare (not safe))
-                                       (raise-contract-violation-error
-                                        '"contract violation"
-                                        'context:
+                                       (__raise-contract-violation
                                         '"\"gerbil/compiler/optimize-flow.ss\"@231.20-231.25"
-                                        'contract:
                                         '(fixnum? val)
-                                        'value:
-                                        _%val302802%_))
+                                        _%val305051%_))
                                      '#!void)))))
                         (declare (not safe))
-                        (_%__produce301807%_ _%block302805%_))))
-                   (_%__merge301810%_
-                    (lambda (_%branch302546%_
-                             _%K-arm302547%_
-                             _%K302548%_
-                             _%E-arm302549%_
-                             _%E302550%_)
-                      (let* ((_%branch302559%_ _%branch302546%_)
-                             (_%K-arm302564%_ _%K-arm302547%_)
-                             (_%K302567%_ _%K302548%_)
-                             (_%E-arm302570%_ _%E-arm302549%_)
-                             (_%E302573%_ _%E302550%_)
-                             (_%node302652%_
-                              (let ((_%$e302615%_
-                                     (let* ((_%h302589%_ _%joins301792%_)
-                                            (_%key302592%_ _%branch302559%_)
-                                            (_%key302613%_
-                                             (let ((_%owner302605%_
-                                                    _%h302589%_)
-                                                   (_%candidate302607%_
-                                                    _%key302592%_))
-                                               _%candidate302607%_)))
+                        (_%__produce304056%_ _%block305054%_))))
+                   (_%__merge304059%_
+                    (lambda (_%branch304795%_
+                             _%K-arm304796%_
+                             _%K304797%_
+                             _%E-arm304798%_
+                             _%E304799%_)
+                      (let* ((_%branch304808%_ _%branch304795%_)
+                             (_%K-arm304813%_ _%K-arm304796%_)
+                             (_%K304816%_ _%K304797%_)
+                             (_%E-arm304819%_ _%E-arm304798%_)
+                             (_%E304822%_ _%E304799%_)
+                             (_%node304901%_
+                              (let ((_%$e304864%_
+                                     (let* ((_%h304838%_ _%joins304041%_)
+                                            (_%key304841%_ _%branch304808%_)
+                                            (_%key304862%_
+                                             (let ((_%owner304854%_
+                                                    _%h304838%_)
+                                                   (_%candidate304856%_
+                                                    _%key304841%_))
+                                               _%candidate304856%_)))
                                        (##fast-call
                                         __hash-get
-                                        _%h302589%_
-                                        _%key302613%_))))
-                                (if _%$e302615%_
-                                    _%$e302615%_
-                                    (let* ((_%where302618%_
+                                        _%h304838%_
+                                        _%key304862%_))))
+                                (if _%$e304864%_
+                                    _%$e304864%_
+                                    (let* ((_%where304867%_
                                             '"\"gerbil/compiler/optimize-flow.ss\"@237.28-237.33")
-                                           (_%origin302621%_ 'merge)
-                                           (_%message302624%_
+                                           (_%origin304870%_ 'merge)
+                                           (_%message304873%_
                                             '"missing bundle join")
-                                           (_%irritants302627%_
-                                            (cons _%branch302559%_ '()))
-                                           (_%message302634%_
-                                            (let ((_%val302631%_
-                                                   _%message302624%_))
-                                              _%val302631%_))
-                                           (_%irritants302648%_
-                                            _%irritants302627%_))
+                                           (_%irritants304876%_
+                                            (cons _%branch304808%_ '()))
+                                           (_%message304883%_
+                                            (let ((_%val304880%_
+                                                   _%message304873%_))
+                                              _%val304880%_))
+                                           (_%irritants304897%_
+                                            _%irritants304876%_))
                                       (##fast-call
                                        gxc#__raise-compiler-bug
-                                       _%where302618%_
-                                       _%origin302621%_
-                                       _%message302634%_
-                                       _%irritants302648%_)))))
-                             (_%node302657%_
-                              (let ((_%val302654%_ _%node302652%_))
+                                       _%where304867%_
+                                       _%origin304870%_
+                                       _%message304883%_
+                                       _%irritants304897%_)))))
+                             (_%node304906%_
+                              (let ((_%val304903%_ _%node304901%_))
                                 (if (##structure-direct-instance-of?
-                                     _%val302654%_
+                                     _%val304903%_
                                      'gxc#flow-value-join::t)
-                                    _%val302654%_
+                                    _%val304903%_
                                     (begin
                                       (let ()
                                         (declare (not safe))
-                                        (raise-contract-violation-error
-                                         '"contract violation"
-                                         'context:
+                                        (__raise-contract-violation
                                          '"\"gerbil/compiler/optimize-flow.ss\"@236.15-236.19"
-                                         'contract:
                                          '(flow-value-join? val)
-                                         'value:
-                                         _%val302654%_))
+                                         _%val304903%_))
                                       '#!void)))))
-                        (let ((_%expected302729%_
-                               (let* ((_%inputs302714%_
-                                       (let* ((_%K-arm302661%_ _%K-arm302564%_)
-                                              (_%K302664%_ _%K302567%_)
-                                              (_%E-arm302667%_ _%E-arm302570%_)
-                                              (_%E302670%_ _%E302573%_)
-                                              (_%K-arm302677%_
-                                               (let ((_%val302674%_
-                                                      _%K-arm302661%_))
-                                                 _%val302674%_))
-                                              (_%K302693%_ _%K302664%_)
-                                              (_%E-arm302699%_
-                                               (let ((_%val302696%_
-                                                      _%E-arm302667%_))
-                                                 _%val302696%_))
-                                              (_%E302710%_ _%E302670%_))
+                        (let ((_%expected304978%_
+                               (let* ((_%inputs304963%_
+                                       (let* ((_%K-arm304910%_ _%K-arm304813%_)
+                                              (_%K304913%_ _%K304816%_)
+                                              (_%E-arm304916%_ _%E-arm304819%_)
+                                              (_%E304919%_ _%E304822%_)
+                                              (_%K-arm304926%_
+                                               (let ((_%val304923%_
+                                                      _%K-arm304910%_))
+                                                 _%val304923%_))
+                                              (_%K304942%_ _%K304913%_)
+                                              (_%E-arm304948%_
+                                               (let ((_%val304945%_
+                                                      _%E-arm304916%_))
+                                                 _%val304945%_))
+                                              (_%E304959%_ _%E304919%_))
                                          (gxc#__flow-value-inputs
-                                          _%K-arm302677%_
-                                          _%K302693%_
-                                          _%E-arm302699%_
-                                          _%E302710%_)))
-                                      (_%inputs302723%_ _%inputs302714%_))
+                                          _%K-arm304926%_
+                                          _%K304942%_
+                                          _%E-arm304948%_
+                                          _%E304959%_)))
+                                      (_%inputs304972%_ _%inputs304963%_))
                                  (gxc#__flow-value-input-pairs
-                                  _%inputs302723%_))))
-                          (if (equal? (let* ((_%inputs302732%_
+                                  _%inputs304972%_))))
+                          (if (equal? (let* ((_%inputs304981%_
                                               (##unchecked-structure-ref
-                                               _%node302657%_
+                                               _%node304906%_
                                                '3
                                                '#f
                                                '#f))
-                                             (_%inputs302741%_
-                                              _%inputs302732%_))
+                                             (_%inputs304990%_
+                                              _%inputs304981%_))
                                         (gxc#__flow-value-input-pairs
-                                         _%inputs302741%_))
-                                      _%expected302729%_)
+                                         _%inputs304990%_))
+                                      _%expected304978%_)
                               '#!void
-                              (let* ((_%where302747%_
+                              (let* ((_%where304996%_
                                       '"\"gerbil/compiler/optimize-flow.ss\"@240.18-240.23")
-                                     (_%origin302750%_ 'merge)
-                                     (_%message302753%_
+                                     (_%origin304999%_ 'merge)
+                                     (_%message305002%_
                                       '"invalid bundle join inputs")
-                                     (_%irritants302756%_
-                                      (cons _%node302657%_
-                                            (cons _%expected302729%_ '())))
-                                     (_%message302763%_
-                                      (let ((_%val302760%_ _%message302753%_))
-                                        _%val302760%_))
-                                     (_%irritants302776%_ _%irritants302756%_))
+                                     (_%irritants305005%_
+                                      (cons _%node304906%_
+                                            (cons _%expected304978%_ '())))
+                                     (_%message305012%_
+                                      (let ((_%val305009%_ _%message305002%_))
+                                        _%val305009%_))
+                                     (_%irritants305025%_ _%irritants305005%_))
                                 (##fast-call
                                  gxc#__raise-compiler-bug
-                                 _%where302747%_
-                                 _%origin302750%_
-                                 _%message302763%_
-                                 _%irritants302776%_))))
-                        (let* ((_%value302780%_ _%node302657%_)
-                               (_%value302787%_
-                                (let ((_%val302784%_ _%value302780%_))
-                                  _%val302784%_)))
+                                 _%where304996%_
+                                 _%origin304999%_
+                                 _%message305012%_
+                                 _%irritants305025%_))))
+                        (let* ((_%value305029%_ _%node304906%_)
+                               (_%value305036%_
+                                (let ((_%val305033%_ _%value305029%_))
+                                  _%val305033%_)))
                           (declare (not safe))
-                          (_%__use301804%_ _%value302787%_)))))
-                   (_%merge301811%_
-                    (lambda (_%branch302484%_
-                             _%K-arm302485%_
-                             _%K302486%_
-                             _%E-arm302487%_
-                             _%E302488%_)
-                      (let* ((_%branch302500%_
-                              (let ((_%val302497%_ _%branch302484%_))
-                                (if (fixnum? _%val302497%_)
-                                    _%val302497%_
+                          (_%__use304053%_ _%value305036%_)))))
+                   (_%merge304060%_
+                    (lambda (_%branch304733%_
+                             _%K-arm304734%_
+                             _%K304735%_
+                             _%E-arm304736%_
+                             _%E304737%_)
+                      (let* ((_%branch304749%_
+                              (let ((_%val304746%_ _%branch304733%_))
+                                (if (fixnum? _%val304746%_)
+                                    _%val304746%_
                                     (begin
                                       (let ()
                                         (declare (not safe))
-                                        (raise-contract-violation-error
-                                         '"contract violation"
-                                         'context:
+                                        (__raise-contract-violation
                                          '"\"gerbil/compiler/optimize-flow.ss\"@234.18-234.24"
-                                         'contract:
                                          '(fixnum? val)
-                                         'value:
-                                         _%val302497%_))
+                                         _%val304746%_))
                                       '#!void))))
-                             (_%K-arm302508%_
-                              (let ((_%val302505%_ _%K-arm302485%_))
-                                (if (fixnum? _%val302505%_)
-                                    _%val302505%_
+                             (_%K-arm304757%_
+                              (let ((_%val304754%_ _%K-arm304734%_))
+                                (if (fixnum? _%val304754%_)
+                                    _%val304754%_
                                     (begin
                                       (let ()
                                         (declare (not safe))
-                                        (raise-contract-violation-error
-                                         '"contract violation"
-                                         'context:
+                                        (__raise-contract-violation
                                          '"\"gerbil/compiler/optimize-flow.ss\"@234.37-234.42"
-                                         'contract:
                                          '(fixnum? val)
-                                         'value:
-                                         _%val302505%_))
+                                         _%val304754%_))
                                       '#!void))))
-                             (_%K302519%_
-                              (let ((_%val302511%_ _%K302486%_))
-                                (if (or (not _%val302511%_)
-                                        (fixnum? _%val302511%_))
-                                    _%val302511%_
+                             (_%K304768%_
+                              (let ((_%val304760%_ _%K304735%_))
+                                (if (or (not _%val304760%_)
+                                        (fixnum? _%val304760%_))
+                                    _%val304760%_
                                     (begin
                                       (let ()
                                         (declare (not safe))
-                                        (raise-contract-violation-error
-                                         '"contract violation"
-                                         'context:
+                                        (__raise-contract-violation
                                          '"\"gerbil/compiler/optimize-flow.ss\"@234.55-234.56"
-                                         'contract:
                                          '((lambda (val)
                                              (or (not val) (fixnum? val)))
                                            val)
-                                         'value:
-                                         _%val302511%_))
+                                         _%val304760%_))
                                       '#!void))))
-                             (_%E-arm302525%_
-                              (let ((_%val302522%_ _%E-arm302487%_))
-                                (if (fixnum? _%val302522%_)
-                                    _%val302522%_
+                             (_%E-arm304774%_
+                              (let ((_%val304771%_ _%E-arm304736%_))
+                                (if (fixnum? _%val304771%_)
+                                    _%val304771%_
                                     (begin
                                       (let ()
                                         (declare (not safe))
-                                        (raise-contract-violation-error
-                                         '"contract violation"
-                                         'context:
+                                        (__raise-contract-violation
                                          '"\"gerbil/compiler/optimize-flow.ss\"@235.18-235.23"
-                                         'contract:
                                          '(fixnum? val)
-                                         'value:
-                                         _%val302522%_))
+                                         _%val304771%_))
                                       '#!void))))
-                             (_%E302536%_
-                              (let ((_%val302528%_ _%E302488%_))
-                                (if (or (not _%val302528%_)
-                                        (fixnum? _%val302528%_))
-                                    _%val302528%_
+                             (_%E304785%_
+                              (let ((_%val304777%_ _%E304737%_))
+                                (if (or (not _%val304777%_)
+                                        (fixnum? _%val304777%_))
+                                    _%val304777%_
                                     (begin
                                       (let ()
                                         (declare (not safe))
-                                        (raise-contract-violation-error
-                                         '"contract violation"
-                                         'context:
+                                        (__raise-contract-violation
                                          '"\"gerbil/compiler/optimize-flow.ss\"@235.36-235.37"
-                                         'contract:
                                          '((lambda (val)
                                              (or (not val) (fixnum? val)))
                                            val)
-                                         'value:
-                                         _%val302528%_))
+                                         _%val304777%_))
                                       '#!void)))))
                         (declare (not safe))
-                        (_%__merge301810%_
-                         _%branch302500%_
-                         _%K-arm302508%_
-                         _%K302519%_
-                         _%E-arm302525%_
-                         _%E302536%_))))
-                   (_%__discard301813%_
-                    (lambda (_%value302330%_ _%target302331%_)
-                      (let* ((_%value302340%_ _%value302330%_)
-                             (_%target302345%_ _%target302331%_)
-                             (_%node302424%_
-                              (let ((_%$e302387%_
-                                     (let* ((_%h302361%_ _%discards301793%_)
-                                            (_%key302364%_ _%value302340%_)
-                                            (_%key302385%_
-                                             (let ((_%owner302377%_
-                                                    _%h302361%_)
-                                                   (_%candidate302379%_
-                                                    _%key302364%_))
-                                               _%candidate302379%_)))
+                        (_%__merge304059%_
+                         _%branch304749%_
+                         _%K-arm304757%_
+                         _%K304768%_
+                         _%E-arm304774%_
+                         _%E304785%_))))
+                   (_%__discard304062%_
+                    (lambda (_%value304579%_ _%target304580%_)
+                      (let* ((_%value304589%_ _%value304579%_)
+                             (_%target304594%_ _%target304580%_)
+                             (_%node304673%_
+                              (let ((_%$e304636%_
+                                     (let* ((_%h304610%_ _%discards304042%_)
+                                            (_%key304613%_ _%value304589%_)
+                                            (_%key304634%_
+                                             (let ((_%owner304626%_
+                                                    _%h304610%_)
+                                                   (_%candidate304628%_
+                                                    _%key304613%_))
+                                               _%candidate304628%_)))
                                        (##fast-call
                                         __hash-get
-                                        _%h302361%_
-                                        _%key302385%_))))
-                                (if _%$e302387%_
-                                    _%$e302387%_
-                                    (let* ((_%where302390%_
+                                        _%h304610%_
+                                        _%key304634%_))))
+                                (if _%$e304636%_
+                                    _%$e304636%_
+                                    (let* ((_%where304639%_
                                             '"\"gerbil/compiler/optimize-flow.ss\"@244.28-244.35")
-                                           (_%origin302393%_ 'discard)
-                                           (_%message302396%_
+                                           (_%origin304642%_ 'discard)
+                                           (_%message304645%_
                                             '"missing bundle discard")
-                                           (_%irritants302399%_
-                                            (cons _%value302340%_
-                                                  (cons _%target302345%_ '())))
-                                           (_%message302406%_
-                                            (let ((_%val302403%_
-                                                   _%message302396%_))
-                                              _%val302403%_))
-                                           (_%irritants302420%_
-                                            _%irritants302399%_))
+                                           (_%irritants304648%_
+                                            (cons _%value304589%_
+                                                  (cons _%target304594%_ '())))
+                                           (_%message304655%_
+                                            (let ((_%val304652%_
+                                                   _%message304645%_))
+                                              _%val304652%_))
+                                           (_%irritants304669%_
+                                            _%irritants304648%_))
                                       (##fast-call
                                        gxc#__raise-compiler-bug
-                                       _%where302390%_
-                                       _%origin302393%_
-                                       _%message302406%_
-                                       _%irritants302420%_)))))
-                             (_%node302429%_
-                              (let ((_%val302426%_ _%node302424%_))
+                                       _%where304639%_
+                                       _%origin304642%_
+                                       _%message304655%_
+                                       _%irritants304669%_)))))
+                             (_%node304678%_
+                              (let ((_%val304675%_ _%node304673%_))
                                 (if (##structure-direct-instance-of?
-                                     _%val302426%_
+                                     _%val304675%_
                                      'gxc#flow-discard::t)
-                                    _%val302426%_
+                                    _%val304675%_
                                     (begin
                                       (let ()
                                         (declare (not safe))
-                                        (raise-contract-violation-error
-                                         '"contract violation"
-                                         'context:
+                                        (__raise-contract-violation
                                          '"\"gerbil/compiler/optimize-flow.ss\"@243.15-243.19"
-                                         'contract:
                                          '(flow-discard? val)
-                                         'value:
-                                         _%val302426%_))
+                                         _%val304675%_))
                                       '#!void)))))
                         (if (eqv? (##unchecked-structure-ref
-                                   _%node302429%_
+                                   _%node304678%_
                                    '2
                                    '#f
                                    '#f)
-                                  _%target302345%_)
+                                  _%target304594%_)
                             '#!void
-                            (let* ((_%where302433%_
+                            (let* ((_%where304682%_
                                     '"\"gerbil/compiler/optimize-flow.ss\"@246.16-246.23")
-                                   (_%origin302436%_ 'discard)
-                                   (_%message302439%_
+                                   (_%origin304685%_ 'discard)
+                                   (_%message304688%_
                                     '"invalid bundle discard target")
-                                   (_%irritants302442%_
-                                    (cons _%node302429%_
-                                          (cons _%target302345%_ '())))
-                                   (_%message302449%_
-                                    (let ((_%val302446%_ _%message302439%_))
-                                      _%val302446%_))
-                                   (_%irritants302462%_ _%irritants302442%_))
+                                   (_%irritants304691%_
+                                    (cons _%node304678%_
+                                          (cons _%target304594%_ '())))
+                                   (_%message304698%_
+                                    (let ((_%val304695%_ _%message304688%_))
+                                      _%val304695%_))
+                                   (_%irritants304711%_ _%irritants304691%_))
                               (##fast-call
                                gxc#__raise-compiler-bug
-                               _%where302433%_
-                               _%origin302436%_
-                               _%message302449%_
-                               _%irritants302462%_)))
-                        (let* ((_%table302466%_ _%seen-discards301795%_)
-                               (_%key302469%_ _%value302340%_)
-                               (_%value302472%_ '#t)
-                               (_%table302476%_ _%table302466%_))
+                               _%where304682%_
+                               _%origin304685%_
+                               _%message304698%_
+                               _%irritants304711%_)))
+                        (let* ((_%table304715%_ _%seen-discards304044%_)
+                               (_%key304718%_ _%value304589%_)
+                               (_%value304721%_ '#t)
+                               (_%table304725%_ _%table304715%_))
                           (declare (not safe))
-                          (_%__register!301801%_
-                           _%table302476%_
-                           _%key302469%_
-                           _%value302472%_)))))
-                   (_%discard301814%_
-                    (lambda (_%value302299%_ _%target302300%_)
-                      (let* ((_%value302312%_
-                              (let ((_%val302309%_ _%value302299%_))
-                                (if (fixnum? _%val302309%_)
-                                    _%val302309%_
+                          (_%__register!304050%_
+                           _%table304725%_
+                           _%key304718%_
+                           _%value304721%_)))))
+                   (_%discard304063%_
+                    (lambda (_%value304548%_ _%target304549%_)
+                      (let* ((_%value304561%_
+                              (let ((_%val304558%_ _%value304548%_))
+                                (if (fixnum? _%val304558%_)
+                                    _%val304558%_
                                     (begin
                                       (let ()
                                         (declare (not safe))
-                                        (raise-contract-violation-error
-                                         '"contract violation"
-                                         'context:
+                                        (__raise-contract-violation
                                          '"\"gerbil/compiler/optimize-flow.ss\"@242.20-242.25"
-                                         'contract:
                                          '(fixnum? val)
-                                         'value:
-                                         _%val302309%_))
+                                         _%val304558%_))
                                       '#!void))))
-                             (_%target302320%_
-                              (let ((_%val302317%_ _%target302300%_))
-                                (if (fixnum? _%val302317%_)
-                                    _%val302317%_
+                             (_%target304569%_
+                              (let ((_%val304566%_ _%target304549%_))
+                                (if (fixnum? _%val304566%_)
+                                    _%val304566%_
                                     (begin
                                       (let ()
                                         (declare (not safe))
-                                        (raise-contract-violation-error
-                                         '"contract violation"
-                                         'context:
+                                        (__raise-contract-violation
                                          '"\"gerbil/compiler/optimize-flow.ss\"@242.38-242.44"
-                                         'contract:
                                          '(fixnum? val)
-                                         'value:
-                                         _%val302317%_))
+                                         _%val304566%_))
                                       '#!void)))))
                         (declare (not safe))
-                        (_%__discard301813%_
-                         _%value302312%_
-                         _%target302320%_)))))
+                        (_%__discard304062%_
+                         _%value304561%_
+                         _%target304569%_)))))
             (for-each
-             (lambda (_%node301816%_)
-               (let ((_%node301828%_
-                      (let ((_%val301825%_ _%node301816%_))
+             (lambda (_%node304065%_)
+               (let ((_%node304077%_
+                      (let ((_%val304074%_ _%node304065%_))
                         (if (##structure-instance-of?
-                             _%val301825%_
+                             _%val304074%_
                              'gxc#flow-value::t)
-                            _%val301825%_
+                            _%val304074%_
                             (begin
                               (let ()
                                 (declare (not safe))
-                                (raise-contract-violation-error
-                                 '"contract violation"
-                                 'context:
+                                (__raise-contract-violation
                                  '"\"gerbil/compiler/optimize-flow.ss\"@249.17-249.21"
-                                 'contract:
                                  '(flow-value? val)
-                                 'value:
-                                 _%val301825%_))
+                                 _%val304074%_))
                               '#!void)))))
                  (if (##fx< (##unchecked-structure-ref
-                             _%node301828%_
+                             _%node304077%_
                              '1
                              '#f
                              '#f)
                             '0)
-                     (let* ((_%where301840%_
+                     (let* ((_%where304089%_
                              '"\"gerbil/compiler/optimize-flow.ss\"@250.34-250.52")
-                            (_%origin301843%_ 'verify-flow-values)
-                            (_%message301846%_ '"negative value id")
-                            (_%irritants301849%_
+                            (_%origin304092%_ 'verify-flow-values)
+                            (_%message304095%_ '"negative value id")
+                            (_%irritants304098%_
                              (cons (##unchecked-structure-ref
-                                    _%node301828%_
+                                    _%node304077%_
                                     '1
                                     '#f
                                     '#f)
                                    '()))
-                            (_%message301856%_
-                             (let ((_%val301853%_ _%message301846%_))
-                               _%val301853%_))
-                            (_%irritants301870%_ _%irritants301849%_))
+                            (_%message304105%_
+                             (let ((_%val304102%_ _%message304095%_))
+                               _%val304102%_))
+                            (_%irritants304119%_ _%irritants304098%_))
                        (##fast-call
                         gxc#__raise-compiler-bug
-                        _%where301840%_
-                        _%origin301843%_
-                        _%message301856%_
-                        _%irritants301870%_))
+                        _%where304089%_
+                        _%origin304092%_
+                        _%message304105%_
+                        _%irritants304119%_))
                      '#!void)
-                 (let* ((_%table301874%_ _%definitions301790%_)
-                        (_%key301877%_
-                         (##unchecked-structure-ref _%node301828%_ '1 '#f '#f))
-                        (_%value301880%_ _%node301828%_)
-                        (_%table301884%_ _%table301874%_))
+                 (let* ((_%table304123%_ _%definitions304039%_)
+                        (_%key304126%_
+                         (##unchecked-structure-ref _%node304077%_ '1 '#f '#f))
+                        (_%value304129%_ _%node304077%_)
+                        (_%table304133%_ _%table304123%_))
                    (declare (not safe))
-                   (_%__register!301801%_
-                    _%table301884%_
-                    _%key301877%_
-                    _%value301880%_))
+                   (_%__register!304050%_
+                    _%table304133%_
+                    _%key304126%_
+                    _%value304129%_))
                  (if (##structure-direct-instance-of?
-                      _%node301828%_
+                      _%node304077%_
                       'gxc#flow-bundle::t)
-                     (let* ((_%node301896%_
-                             (let ((_%val301893%_ _%node301828%_))
-                               _%val301893%_))
-                            (_%table301900%_ _%producers301791%_)
-                            (_%key301903%_
+                     (let* ((_%node304145%_
+                             (let ((_%val304142%_ _%node304077%_))
+                               _%val304142%_))
+                            (_%table304149%_ _%producers304040%_)
+                            (_%key304152%_
                              (##unchecked-structure-ref
-                              _%node301896%_
+                              _%node304145%_
                               '2
                               '#f
                               '#f))
-                            (_%value301906%_ _%node301896%_)
-                            (_%table301910%_ _%table301900%_))
+                            (_%value304155%_ _%node304145%_)
+                            (_%table304159%_ _%table304149%_))
                        (declare (not safe))
-                       (_%__register!301801%_
-                        _%table301910%_
-                        _%key301903%_
-                        _%value301906%_))
+                       (_%__register!304050%_
+                        _%table304159%_
+                        _%key304152%_
+                        _%value304155%_))
                      (if (##structure-direct-instance-of?
-                          _%node301828%_
+                          _%node304077%_
                           'gxc#flow-value-join::t)
-                         (let* ((_%node301922%_
-                                 (let ((_%val301919%_ _%node301828%_))
-                                   _%val301919%_))
-                                (_%table301926%_ _%joins301792%_)
-                                (_%key301929%_
+                         (let* ((_%node304171%_
+                                 (let ((_%val304168%_ _%node304077%_))
+                                   _%val304168%_))
+                                (_%table304175%_ _%joins304041%_)
+                                (_%key304178%_
                                  (##unchecked-structure-ref
-                                  _%node301922%_
+                                  _%node304171%_
                                   '2
                                   '#f
                                   '#f))
-                                (_%value301932%_ _%node301922%_)
-                                (_%table301936%_ _%table301926%_))
+                                (_%value304181%_ _%node304171%_)
+                                (_%table304185%_ _%table304175%_))
                            (declare (not safe))
-                           (_%__register!301801%_
-                            _%table301936%_
-                            _%key301929%_
-                            _%value301932%_))
-                         (let* ((_%where301945%_
+                           (_%__register!304050%_
+                            _%table304185%_
+                            _%key304178%_
+                            _%value304181%_))
+                         (let* ((_%where304194%_
                                  '"\"gerbil/compiler/optimize-flow.ss\"@257.21-257.39")
-                                (_%origin301948%_ 'verify-flow-values)
-                                (_%message301951%_
+                                (_%origin304197%_ 'verify-flow-values)
+                                (_%message304200%_
                                  '"invalid bundle definition")
-                                (_%irritants301954%_ (cons _%node301828%_ '()))
-                                (_%message301961%_
-                                 (let ((_%val301958%_ _%message301951%_))
-                                   _%val301958%_))
-                                (_%irritants301975%_ _%irritants301954%_))
+                                (_%irritants304203%_ (cons _%node304077%_ '()))
+                                (_%message304210%_
+                                 (let ((_%val304207%_ _%message304200%_))
+                                   _%val304207%_))
+                                (_%irritants304224%_ _%irritants304203%_))
                            (##fast-call
                             gxc#__raise-compiler-bug
-                            _%where301945%_
-                            _%origin301948%_
-                            _%message301961%_
-                            _%irritants301975%_))))))
-             (##unchecked-structure-ref _%view301778%_ '2 '#f '#f))
+                            _%where304194%_
+                            _%origin304197%_
+                            _%message304210%_
+                            _%irritants304224%_))))))
+             (##unchecked-structure-ref _%view304027%_ '2 '#f '#f))
             (for-each
-             (lambda (_%node301979%_)
-               (let ((_%node301991%_
-                      (let ((_%val301988%_ _%node301979%_))
+             (lambda (_%node304228%_)
+               (let ((_%node304240%_
+                      (let ((_%val304237%_ _%node304228%_))
                         (if (##structure-direct-instance-of?
-                             _%val301988%_
+                             _%val304237%_
                              'gxc#flow-discard::t)
-                            _%val301988%_
+                            _%val304237%_
                             (begin
                               (let ()
                                 (declare (not safe))
-                                (raise-contract-violation-error
-                                 '"contract violation"
-                                 'context:
+                                (__raise-contract-violation
                                  '"\"gerbil/compiler/optimize-flow.ss\"@260.17-260.21"
-                                 'contract:
                                  '(flow-discard? val)
-                                 'value:
-                                 _%val301988%_))
+                                 _%val304237%_))
                               '#!void)))))
-                 (if (let* ((_%h302009%_ _%definitions301790%_)
-                            (_%key302012%_
+                 (if (let* ((_%h304258%_ _%definitions304039%_)
+                            (_%key304261%_
                              (##unchecked-structure-ref
-                              _%node301991%_
+                              _%node304240%_
                               '1
                               '#f
                               '#f))
-                            (_%key302033%_
-                             (let ((_%owner302025%_ _%h302009%_)
-                                   (_%candidate302027%_ _%key302012%_))
-                               _%candidate302027%_)))
-                       (##fast-call __hash-get _%h302009%_ _%key302033%_))
+                            (_%key304282%_
+                             (let ((_%owner304274%_ _%h304258%_)
+                                   (_%candidate304276%_ _%key304261%_))
+                               _%candidate304276%_)))
+                       (##fast-call __hash-get _%h304258%_ _%key304282%_))
                      '#!void
-                     (let* ((_%where302035%_
+                     (let* ((_%where304284%_
                              '"\"gerbil/compiler/optimize-flow.ss\"@262.16-262.34")
-                            (_%origin302038%_ 'verify-flow-values)
-                            (_%message302041%_ '"undefined discarded bundle")
-                            (_%irritants302044%_
+                            (_%origin304287%_ 'verify-flow-values)
+                            (_%message304290%_ '"undefined discarded bundle")
+                            (_%irritants304293%_
                              (cons (##unchecked-structure-ref
-                                    _%node301991%_
+                                    _%node304240%_
                                     '1
                                     '#f
                                     '#f)
                                    '()))
-                            (_%message302051%_
-                             (let ((_%val302048%_ _%message302041%_))
-                               _%val302048%_))
-                            (_%irritants302064%_ _%irritants302044%_))
+                            (_%message304300%_
+                             (let ((_%val304297%_ _%message304290%_))
+                               _%val304297%_))
+                            (_%irritants304313%_ _%irritants304293%_))
                        (##fast-call
                         gxc#__raise-compiler-bug
-                        _%where302035%_
-                        _%origin302038%_
-                        _%message302051%_
-                        _%irritants302064%_)))
-                 (let* ((_%table302068%_ _%discards301793%_)
-                        (_%key302071%_
-                         (##unchecked-structure-ref _%node301991%_ '1 '#f '#f))
-                        (_%value302074%_ _%node301991%_)
-                        (_%table302078%_ _%table302068%_))
+                        _%where304284%_
+                        _%origin304287%_
+                        _%message304300%_
+                        _%irritants304313%_)))
+                 (let* ((_%table304317%_ _%discards304042%_)
+                        (_%key304320%_
+                         (##unchecked-structure-ref _%node304240%_ '1 '#f '#f))
+                        (_%value304323%_ _%node304240%_)
+                        (_%table304327%_ _%table304317%_))
                    (declare (not safe))
-                   (_%__register!301801%_
-                    _%table302078%_
-                    _%key302071%_
-                    _%value302074%_))))
-             (##unchecked-structure-ref _%view301778%_ '3 '#f '#f))
-            (let ((_%result302129%_
-                   (let* ((_%graph302086%_
+                   (_%__register!304050%_
+                    _%table304327%_
+                    _%key304320%_
+                    _%value304323%_))))
+             (##unchecked-structure-ref _%view304027%_ '3 '#f '#f))
+            (let ((_%result304378%_
+                   (let* ((_%graph304335%_
                            (##unchecked-structure-ref
-                            _%view301778%_
+                            _%view304027%_
                             '1
                             '#f
                             '#f))
-                          (_%produce302089%_ _%produce301808%_)
-                          (_%merge302092%_ _%merge301811%_)
-                          (_%discard302095%_ _%discard301814%_)
-                          (_%graph302102%_
-                           (let ((_%val302099%_ _%graph302086%_))
-                             _%val302099%_))
-                          (_%produce302113%_
-                           (let ((_%val302110%_ _%produce302089%_))
-                             _%val302110%_))
-                          (_%merge302119%_
-                           (let ((_%val302116%_ _%merge302092%_))
-                             _%val302116%_))
-                          (_%discard302125%_
-                           (let ((_%val302122%_ _%discard302095%_))
-                             _%val302122%_)))
+                          (_%produce304338%_ _%produce304057%_)
+                          (_%merge304341%_ _%merge304060%_)
+                          (_%discard304344%_ _%discard304063%_)
+                          (_%graph304351%_
+                           (let ((_%val304348%_ _%graph304335%_))
+                             _%val304348%_))
+                          (_%produce304362%_
+                           (let ((_%val304359%_ _%produce304338%_))
+                             _%val304359%_))
+                          (_%merge304368%_
+                           (let ((_%val304365%_ _%merge304341%_))
+                             _%val304365%_))
+                          (_%discard304374%_
+                           (let ((_%val304371%_ _%discard304344%_))
+                             _%val304371%_)))
                      (gxc#__fold-flow-values
-                      _%graph302102%_
-                      _%produce302113%_
-                      _%merge302119%_
-                      _%discard302125%_))))
-              (if (eqv? _%result302129%_
-                        (##unchecked-structure-ref _%view301778%_ '4 '#f '#f))
+                      _%graph304351%_
+                      _%produce304362%_
+                      _%merge304368%_
+                      _%discard304374%_))))
+              (if (eqv? _%result304378%_
+                        (##unchecked-structure-ref _%view304027%_ '4 '#f '#f))
                   '#!void
-                  (let* ((_%where302132%_
+                  (let* ((_%where304381%_
                           '"\"gerbil/compiler/optimize-flow.ss\"@267.14-267.32")
-                         (_%origin302135%_ 'verify-flow-values)
-                         (_%message302138%_ '"invalid returned bundle")
-                         (_%irritants302141%_
+                         (_%origin304384%_ 'verify-flow-values)
+                         (_%message304387%_ '"invalid returned bundle")
+                         (_%irritants304390%_
                           (cons (##unchecked-structure-ref
-                                 _%view301778%_
+                                 _%view304027%_
                                  '4
                                  '#f
                                  '#f)
-                                (cons _%result302129%_ '())))
-                         (_%message302148%_
-                          (let ((_%val302145%_ _%message302138%_))
-                            _%val302145%_))
-                         (_%irritants302161%_ _%irritants302141%_))
+                                (cons _%result304378%_ '())))
+                         (_%message304397%_
+                          (let ((_%val304394%_ _%message304387%_))
+                            _%val304394%_))
+                         (_%irritants304410%_ _%irritants304390%_))
                     (##fast-call
                      gxc#__raise-compiler-bug
-                     _%where302132%_
-                     _%origin302135%_
-                     _%message302148%_
-                     _%irritants302161%_))))
-            (if (##fx= (let ((_%h302170%_ _%definitions301790%_))
-                         (##fast-call __hash-length _%h302170%_))
-                       (let ((_%h302187%_ _%seen301794%_))
-                         (##fast-call __hash-length _%h302187%_)))
+                     _%where304381%_
+                     _%origin304384%_
+                     _%message304397%_
+                     _%irritants304410%_))))
+            (if (##fx= (let ((_%h304419%_ _%definitions304039%_))
+                         (##fast-call __hash-length _%h304419%_))
+                       (let ((_%h304436%_ _%seen304043%_))
+                         (##fast-call __hash-length _%h304436%_)))
                 '#!void
-                (let* ((_%where302199%_
+                (let* ((_%where304448%_
                         '"\"gerbil/compiler/optimize-flow.ss\"@269.12-269.30")
-                       (_%origin302202%_ 'verify-flow-values)
-                       (_%message302205%_ '"orphan bundle definitions")
-                       (_%irritants302208%_ (cons _%view301778%_ '()))
-                       (_%message302215%_
-                        (let ((_%val302212%_ _%message302205%_))
-                          _%val302212%_))
-                       (_%irritants302228%_ _%irritants302208%_))
+                       (_%origin304451%_ 'verify-flow-values)
+                       (_%message304454%_ '"orphan bundle definitions")
+                       (_%irritants304457%_ (cons _%view304027%_ '()))
+                       (_%message304464%_
+                        (let ((_%val304461%_ _%message304454%_))
+                          _%val304461%_))
+                       (_%irritants304477%_ _%irritants304457%_))
                   (##fast-call
                    gxc#__raise-compiler-bug
-                   _%where302199%_
-                   _%origin302202%_
-                   _%message302215%_
-                   _%irritants302228%_)))
-            (if (##fx= (let ((_%h302237%_ _%discards301793%_))
-                         (##fast-call __hash-length _%h302237%_))
-                       (let ((_%h302254%_ _%seen-discards301795%_))
-                         (##fast-call __hash-length _%h302254%_)))
+                   _%where304448%_
+                   _%origin304451%_
+                   _%message304464%_
+                   _%irritants304477%_)))
+            (if (##fx= (let ((_%h304486%_ _%discards304042%_))
+                         (##fast-call __hash-length _%h304486%_))
+                       (let ((_%h304503%_ _%seen-discards304044%_))
+                         (##fast-call __hash-length _%h304503%_)))
                 '#!void
-                (let* ((_%where302266%_
+                (let* ((_%where304515%_
                         '"\"gerbil/compiler/optimize-flow.ss\"@271.12-271.30")
-                       (_%origin302269%_ 'verify-flow-values)
-                       (_%message302272%_ '"orphan bundle discards")
-                       (_%irritants302275%_ (cons _%view301778%_ '()))
-                       (_%message302282%_
-                        (let ((_%val302279%_ _%message302272%_))
-                          _%val302279%_))
-                       (_%irritants302295%_ _%irritants302275%_))
+                       (_%origin304518%_ 'verify-flow-values)
+                       (_%message304521%_ '"orphan bundle discards")
+                       (_%irritants304524%_ (cons _%view304027%_ '()))
+                       (_%message304531%_
+                        (let ((_%val304528%_ _%message304521%_))
+                          _%val304528%_))
+                       (_%irritants304544%_ _%irritants304524%_))
                   (##fast-call
                    gxc#__raise-compiler-bug
-                   _%where302266%_
-                   _%origin302269%_
-                   _%message302282%_
-                   _%irritants302295%_)))
+                   _%where304515%_
+                   _%origin304518%_
+                   _%message304531%_
+                   _%irritants304544%_)))
             '#t)))))
   (define gxc#verify-flow-values
-    (lambda (_%view301745%_)
-      (let ((_%view301757%_
-             (let ((_%val301754%_ _%view301745%_))
+    (lambda (_%view303994%_)
+      (let ((_%view304006%_
+             (let ((_%val304003%_ _%view303994%_))
                (if (##structure-direct-instance-of?
-                    _%val301754%_
+                    _%val304003%_
                     'gxc#flow-values::t)
-                   _%val301754%_
+                   _%val304003%_
                    (begin
                      (let ()
                        (declare (not safe))
-                       (raise-contract-violation-error
-                        '"contract violation"
-                        'context:
+                       (__raise-contract-violation
                         '"\"gerbil/compiler/optimize-flow.ss\"@217.27-217.31"
-                        'contract:
                         '(flow-values? val)
-                        'value:
-                        _%val301754%_))
+                        _%val304003%_))
                      '#!void)))))
-        (gxc#__verify-flow-values _%view301757%_))))
+        (gxc#__verify-flow-values _%view304006%_))))
   (define gxc#__flow-values->syntax
-    (lambda (_%view301697%_)
-      (let ((_%view301706%_ _%view301697%_))
-        (let* ((_%view301718%_ _%view301706%_)
-               (_%view301725%_
-                (let ((_%val301722%_ _%view301718%_)) _%val301722%_)))
-          (gxc#__verify-flow-values _%view301725%_))
-        (let* ((_%graph301732%_
-                (##unchecked-structure-ref _%view301706%_ '1 '#f '#f))
-               (_%graph301739%_
-                (let ((_%val301736%_ _%graph301732%_)) _%val301736%_)))
-          (gxc#__flow-graph->syntax _%graph301739%_)))))
+    (lambda (_%view303946%_)
+      (let ((_%view303955%_ _%view303946%_))
+        (let* ((_%view303967%_ _%view303955%_)
+               (_%view303974%_
+                (let ((_%val303971%_ _%view303967%_)) _%val303971%_)))
+          (gxc#__verify-flow-values _%view303974%_))
+        (let* ((_%graph303981%_
+                (##unchecked-structure-ref _%view303955%_ '1 '#f '#f))
+               (_%graph303988%_
+                (let ((_%val303985%_ _%graph303981%_)) _%val303985%_)))
+          (gxc#__flow-graph->syntax _%graph303988%_)))))
   (define gxc#flow-values->syntax
-    (lambda (_%view301673%_)
-      (let ((_%view301685%_
-             (let ((_%val301682%_ _%view301673%_))
+    (lambda (_%view303922%_)
+      (let ((_%view303934%_
+             (let ((_%val303931%_ _%view303922%_))
                (if (##structure-direct-instance-of?
-                    _%val301682%_
+                    _%val303931%_
                     'gxc#flow-values::t)
-                   _%val301682%_
+                   _%val303931%_
                    (begin
                      (let ()
                        (declare (not safe))
-                       (raise-contract-violation-error
-                        '"contract violation"
-                        'context:
+                       (__raise-contract-violation
                         '"\"gerbil/compiler/optimize-flow.ss\"@274.28-274.32"
-                        'contract:
                         '(flow-values? val)
-                        'value:
-                        _%val301682%_))
+                        _%val303931%_))
                      '#!void)))))
-        (gxc#__flow-values->syntax _%view301685%_))))
+        (gxc#__flow-values->syntax _%view303934%_))))
   (define gxc#flow-analysis::t
-    (let ((__tmp308939 (list))
-          (__tmp308938
+    (let ((__tmp311188 (list))
+          (__tmp311187
            (cons (cons 'struct: '#t) (cons (cons 'final: '#t) '()))))
       (##fast-call
        make-class-type
        'gxc#flow-analysis::t
        'flow-analysis
-       __tmp308939
+       __tmp311188
        '(entries exits normal)
-       __tmp308938
+       __tmp311187
        '#f)))
   (define gxc#flow-analysis?
     (let () (##fast-call __make-class-predicate gxc#flow-analysis::t)))
@@ -5662,498 +5126,459 @@
        gxc#flow-analysis::t
        'normal)))
   (define gxc#__make-flow-analysis
-    (lambda (_%entries301644%_ _%exits301645%_ _%normal301646%_)
-      (let* ((_%entries301655%_ _%entries301644%_)
-             (_%exits301660%_ _%exits301645%_)
-             (_%normal301663%_ _%normal301646%_))
+    (lambda (_%entries303893%_ _%exits303894%_ _%normal303895%_)
+      (let* ((_%entries303904%_ _%entries303893%_)
+             (_%exits303909%_ _%exits303894%_)
+             (_%normal303912%_ _%normal303895%_))
         (##structure
          gxc#flow-analysis::t
-         _%entries301655%_
-         _%exits301660%_
-         _%normal301663%_))))
+         _%entries303904%_
+         _%exits303909%_
+         _%normal303912%_))))
   (define gxc#make-flow-analysis
-    (lambda (_%entries301605%_ _%exits301606%_ _%normal301607%_)
-      (let* ((_%entries301616%_
-              (let ((_g308892_ _%entries301605%_))
-                (if (##structure-direct-instance-of? _g308892_ 'HashTable::t)
-                    _g308892_
+    (lambda (_%entries303854%_ _%exits303855%_ _%normal303856%_)
+      (let* ((_%entries303865%_
+              (let ((_g311141_ _%entries303854%_))
+                (if (##structure-direct-instance-of? _g311141_ 'HashTable::t)
+                    _g311141_
                     (let ()
                       (##fast-call
                        cast-adapt
                        HashTable::interface
-                       _g308892_)))))
-             (_%exits301621%_
-              (let ((_g308893_ _%exits301606%_))
-                (if (##structure-direct-instance-of? _g308893_ 'HashTable::t)
-                    _g308893_
+                       _g311141_)))))
+             (_%exits303870%_
+              (let ((_g311142_ _%exits303855%_))
+                (if (##structure-direct-instance-of? _g311142_ 'HashTable::t)
+                    _g311142_
                     (let ()
                       (##fast-call
                        cast-adapt
                        HashTable::interface
-                       _g308893_)))))
-             (_%normal301634%_
-              (let ((_%val301624%_ _%normal301607%_))
-                (if (or (not _%val301624%_)
-                        (let () (##fast-call list-of?__1 true _%val301624%_)))
-                    _%val301624%_
+                       _g311142_)))))
+             (_%normal303883%_
+              (let ((_%val303873%_ _%normal303856%_))
+                (if (or (not _%val303873%_)
+                        (let () (##fast-call list-of?__1 true _%val303873%_)))
+                    _%val303873%_
                     (begin
                       (let ()
                         (declare (not safe))
-                        (raise-contract-violation-error
-                         '"contract violation"
-                         'context:
+                        (__raise-contract-violation
                          'gerbil/compiler/optimize-flow
-                         'contract:
                          '((lambda (val)
                              (or (not val)
                                  ((lambda (val)
                                     (and (true val) (list-of? true val)))
                                   val)))
                            val)
-                         'value:
-                         _%val301624%_))
+                         _%val303873%_))
                       '#!void)))))
         (gxc#__make-flow-analysis
-         _%entries301616%_
-         _%exits301621%_
-         _%normal301634%_))))
+         _%entries303865%_
+         _%exits303870%_
+         _%normal303883%_))))
   (define gxc#__flow-analysis-entries-set!
-    (lambda (_%$obj301580%_ _%entries301581%_)
-      (let* ((_%$obj301590%_ _%$obj301580%_)
-             (_%entries301595%_ _%entries301581%_))
+    (lambda (_%$obj303829%_ _%entries303830%_)
+      (let* ((_%$obj303839%_ _%$obj303829%_)
+             (_%entries303844%_ _%entries303830%_))
         (##unchecked-structure-set!
-         _%$obj301590%_
-         _%entries301595%_
+         _%$obj303839%_
+         _%entries303844%_
          '1
          '#f
          '#f))))
   (define gxc#flow-analysis-entries-set!
-    (lambda (_%$obj301551%_ _%entries301552%_)
-      (let* ((_%$obj301565%_
-              (let ((_%val301562%_ _%$obj301551%_))
+    (lambda (_%$obj303800%_ _%entries303801%_)
+      (let* ((_%$obj303814%_
+              (let ((_%val303811%_ _%$obj303800%_))
                 (if (##structure-direct-instance-of?
-                     _%val301562%_
+                     _%val303811%_
                      'gxc#flow-analysis::t)
-                    _%val301562%_
+                    _%val303811%_
                     (begin
                       (let ()
                         (declare (not safe))
-                        (raise-contract-violation-error
-                         '"contract violation"
-                         'context:
+                        (__raise-contract-violation
                          'gerbil/compiler/optimize-flow
-                         'contract:
                          '(flow-analysis? val)
-                         'value:
-                         _%val301562%_))
+                         _%val303811%_))
                       '#!void))))
-             (_%entries301570%_
-              (let ((_g308894_ _%entries301552%_))
-                (if (##structure-direct-instance-of? _g308894_ 'HashTable::t)
-                    _g308894_
+             (_%entries303819%_
+              (let ((_g311143_ _%entries303801%_))
+                (if (##structure-direct-instance-of? _g311143_ 'HashTable::t)
+                    _g311143_
                     (let ()
                       (##fast-call
                        cast-adapt
                        HashTable::interface
-                       _g308894_))))))
-        (gxc#__flow-analysis-entries-set! _%$obj301565%_ _%entries301570%_))))
+                       _g311143_))))))
+        (gxc#__flow-analysis-entries-set! _%$obj303814%_ _%entries303819%_))))
   (define gxc#__flow-analysis-exits-set!
-    (lambda (_%$obj301526%_ _%exits301527%_)
-      (let* ((_%$obj301536%_ _%$obj301526%_) (_%exits301541%_ _%exits301527%_))
+    (lambda (_%$obj303775%_ _%exits303776%_)
+      (let* ((_%$obj303785%_ _%$obj303775%_) (_%exits303790%_ _%exits303776%_))
         (##unchecked-structure-set!
-         _%$obj301536%_
-         _%exits301541%_
+         _%$obj303785%_
+         _%exits303790%_
          '2
          '#f
          '#f))))
   (define gxc#flow-analysis-exits-set!
-    (lambda (_%$obj301497%_ _%exits301498%_)
-      (let* ((_%$obj301511%_
-              (let ((_%val301508%_ _%$obj301497%_))
+    (lambda (_%$obj303746%_ _%exits303747%_)
+      (let* ((_%$obj303760%_
+              (let ((_%val303757%_ _%$obj303746%_))
                 (if (##structure-direct-instance-of?
-                     _%val301508%_
+                     _%val303757%_
                      'gxc#flow-analysis::t)
-                    _%val301508%_
+                    _%val303757%_
                     (begin
                       (let ()
                         (declare (not safe))
-                        (raise-contract-violation-error
-                         '"contract violation"
-                         'context:
+                        (__raise-contract-violation
                          'gerbil/compiler/optimize-flow
-                         'contract:
                          '(flow-analysis? val)
-                         'value:
-                         _%val301508%_))
+                         _%val303757%_))
                       '#!void))))
-             (_%exits301516%_
-              (let ((_g308895_ _%exits301498%_))
-                (if (##structure-direct-instance-of? _g308895_ 'HashTable::t)
-                    _g308895_
+             (_%exits303765%_
+              (let ((_g311144_ _%exits303747%_))
+                (if (##structure-direct-instance-of? _g311144_ 'HashTable::t)
+                    _g311144_
                     (let ()
                       (##fast-call
                        cast-adapt
                        HashTable::interface
-                       _g308895_))))))
-        (gxc#__flow-analysis-exits-set! _%$obj301511%_ _%exits301516%_))))
+                       _g311144_))))))
+        (gxc#__flow-analysis-exits-set! _%$obj303760%_ _%exits303765%_))))
   (define gxc#__flow-analysis-normal-set!
-    (lambda (_%$obj301472%_ _%normal301473%_)
-      (let* ((_%$obj301482%_ _%$obj301472%_)
-             (_%normal301487%_ _%normal301473%_))
+    (lambda (_%$obj303721%_ _%normal303722%_)
+      (let* ((_%$obj303731%_ _%$obj303721%_)
+             (_%normal303736%_ _%normal303722%_))
         (##unchecked-structure-set!
-         _%$obj301482%_
-         _%normal301487%_
+         _%$obj303731%_
+         _%normal303736%_
          '3
          '#f
          '#f))))
   (define gxc#flow-analysis-normal-set!
-    (lambda (_%$obj301432%_ _%normal301434%_)
-      (let* ((_%$obj301447%_
-              (let ((_%val301444%_ _%$obj301432%_))
+    (lambda (_%$obj303681%_ _%normal303683%_)
+      (let* ((_%$obj303696%_
+              (let ((_%val303693%_ _%$obj303681%_))
                 (if (##structure-direct-instance-of?
-                     _%val301444%_
+                     _%val303693%_
                      'gxc#flow-analysis::t)
-                    _%val301444%_
+                    _%val303693%_
                     (begin
                       (let ()
                         (declare (not safe))
-                        (raise-contract-violation-error
-                         '"contract violation"
-                         'context:
+                        (__raise-contract-violation
                          'gerbil/compiler/optimize-flow
-                         'contract:
                          '(flow-analysis? val)
-                         'value:
-                         _%val301444%_))
+                         _%val303693%_))
                       '#!void))))
-             (_%normal301462%_
-              (let ((_%val301452%_ _%normal301434%_))
-                (if (or (not _%val301452%_)
-                        (let () (##fast-call list-of?__1 true _%val301452%_)))
-                    _%val301452%_
+             (_%normal303711%_
+              (let ((_%val303701%_ _%normal303683%_))
+                (if (or (not _%val303701%_)
+                        (let () (##fast-call list-of?__1 true _%val303701%_)))
+                    _%val303701%_
                     (begin
                       (let ()
                         (declare (not safe))
-                        (raise-contract-violation-error
-                         '"contract violation"
-                         'context:
+                        (__raise-contract-violation
                          'gerbil/compiler/optimize-flow
-                         'contract:
                          '((lambda (val)
                              (or (not val)
                                  ((lambda (val)
                                     (and (true val) (list-of? true val)))
                                   val)))
                            val)
-                         'value:
-                         _%val301452%_))
+                         _%val303701%_))
                       '#!void)))))
-        (gxc#__flow-analysis-normal-set! _%$obj301447%_ _%normal301462%_))))
+        (gxc#__flow-analysis-normal-set! _%$obj303696%_ _%normal303711%_))))
   (define gxc#__analyze-flow-graph__%
-    (lambda (_%graph300485%_
-             _%incoming300486%_
-             _%transfer300487%_
-             _%split300488%_
-             _%join300489%_
-             _%visit300490%_)
-      (let* ((_%graph300499%_ _%graph300485%_)
-             (_%incoming300504%_ _%incoming300486%_)
-             (_%transfer300507%_ _%transfer300487%_)
-             (_%split300510%_ _%split300488%_)
-             (_%join300513%_ _%join300489%_))
-        (let* ((_%graph300523%_ _%graph300499%_)
-               (_%graph300530%_
-                (let ((_%val300527%_ _%graph300523%_)) _%val300527%_)))
-          (gxc#__verify-flow-graph _%graph300530%_))
-        (let ((_%blocks300537%_
+    (lambda (_%graph302734%_
+             _%incoming302735%_
+             _%transfer302736%_
+             _%split302737%_
+             _%join302738%_
+             _%visit302739%_)
+      (let* ((_%graph302748%_ _%graph302734%_)
+             (_%incoming302753%_ _%incoming302735%_)
+             (_%transfer302756%_ _%transfer302736%_)
+             (_%split302759%_ _%split302737%_)
+             (_%join302762%_ _%join302738%_))
+        (let* ((_%graph302772%_ _%graph302748%_)
+               (_%graph302779%_
+                (let ((_%val302776%_ _%graph302772%_)) _%val302776%_)))
+          (gxc#__verify-flow-graph _%graph302779%_))
+        (let ((_%blocks302786%_
                (let () (declare (not safe)) (make-hash-table-eq)))
-              (_%entries300538%_
+              (_%entries302787%_
                (let () (declare (not safe)) (make-hash-table-eq)))
-              (_%exits300539%_
+              (_%exits302788%_
                (let () (declare (not safe)) (make-hash-table-eq))))
-          (letrec ((_%__lookup300544%_
-                    (lambda (_%id301321%_)
-                      (let* ((_%id301330%_ _%id301321%_)
-                             (_%val301411%_
-                              (let ((_%$e301374%_
-                                     (let* ((_%h301348%_ _%blocks300537%_)
-                                            (_%key301351%_ _%id301330%_)
-                                            (_%key301372%_
-                                             (let ((_%owner301364%_
-                                                    _%h301348%_)
-                                                   (_%candidate301366%_
-                                                    _%key301351%_))
-                                               _%candidate301366%_)))
+          (letrec ((_%__lookup302793%_
+                    (lambda (_%id303570%_)
+                      (let* ((_%id303579%_ _%id303570%_)
+                             (_%val303660%_
+                              (let ((_%$e303623%_
+                                     (let* ((_%h303597%_ _%blocks302786%_)
+                                            (_%key303600%_ _%id303579%_)
+                                            (_%key303621%_
+                                             (let ((_%owner303613%_
+                                                    _%h303597%_)
+                                                   (_%candidate303615%_
+                                                    _%key303600%_))
+                                               _%candidate303615%_)))
                                        (##fast-call
                                         __hash-get
-                                        _%h301348%_
-                                        _%key301372%_))))
-                                (if _%$e301374%_
-                                    _%$e301374%_
-                                    (let* ((_%where301377%_
+                                        _%h303597%_
+                                        _%key303621%_))))
+                                (if _%$e303623%_
+                                    _%$e303623%_
+                                    (let* ((_%where303626%_
                                             '"\"gerbil/compiler/optimize-flow.ss\"@301.40-301.46")
-                                           (_%origin301380%_ 'lookup)
-                                           (_%message301383%_
+                                           (_%origin303629%_ 'lookup)
+                                           (_%message303632%_
                                             '"missing flow block")
-                                           (_%irritants301386%_
-                                            (cons _%id301330%_ '()))
-                                           (_%message301393%_
-                                            (let ((_%val301390%_
-                                                   _%message301383%_))
-                                              _%val301390%_))
-                                           (_%irritants301407%_
-                                            _%irritants301386%_))
+                                           (_%irritants303635%_
+                                            (cons _%id303579%_ '()))
+                                           (_%message303642%_
+                                            (let ((_%val303639%_
+                                                   _%message303632%_))
+                                              _%val303639%_))
+                                           (_%irritants303656%_
+                                            _%irritants303635%_))
                                       (##fast-call
                                        gxc#__raise-compiler-bug
-                                       _%where301377%_
-                                       _%origin301380%_
-                                       _%message301393%_
-                                       _%irritants301407%_))))))
+                                       _%where303626%_
+                                       _%origin303629%_
+                                       _%message303642%_
+                                       _%irritants303656%_))))))
                         (if (##structure-direct-instance-of?
-                             _%val301411%_
+                             _%val303660%_
                              'gxc#flow-block::t)
-                            _%val301411%_
+                            _%val303660%_
                             (begin
                               (let ()
                                 (declare (not safe))
-                                (raise-contract-violation-error
-                                 '"contract violation"
-                                 'context:
+                                (__raise-contract-violation
                                  '"\"gerbil/compiler/optimize-flow.ss\"@301.10-301.72"
-                                 'contract:
                                  '(flow-block? val)
-                                 'value:
-                                 _%val301411%_))
+                                 _%val303660%_))
                               '#!void)))))
-                   (_%lookup300545%_
-                    (lambda (_%id301297%_)
-                      (let ((_%id301309%_
-                             (let ((_%val301306%_ _%id301297%_))
-                               (if (fixnum? _%val301306%_)
-                                   _%val301306%_
+                   (_%lookup302794%_
+                    (lambda (_%id303546%_)
+                      (let ((_%id303558%_
+                             (let ((_%val303555%_ _%id303546%_))
+                               (if (fixnum? _%val303555%_)
+                                   _%val303555%_
                                    (begin
                                      (let ()
                                        (declare (not safe))
-                                       (raise-contract-violation-error
-                                        '"contract violation"
-                                        'context:
+                                       (__raise-contract-violation
                                         '"\"gerbil/compiler/optimize-flow.ss\"@300.19-300.21"
-                                        'contract:
                                         '(fixnum? val)
-                                        'value:
-                                        _%val301306%_))
+                                        _%val303555%_))
                                      '#!void)))))
                         (declare (not safe))
-                        (_%__lookup300544%_ _%id301309%_))))
-                   (_%__walk300547%_
-                    (lambda (_%id300759%_ _%stop300760%_ _%path300761%_)
-                      (let* ((_%id300770%_ _%id300759%_)
-                             (_%stop300775%_ _%stop300760%_)
-                             (_%path300778%_ _%path300761%_))
-                        (if _%path300778%_
-                            (if (eqv? _%id300770%_ _%stop300775%_)
-                                _%path300778%_
-                                (let* ((_%block300806%_
-                                        (let* ((_%id300791%_ _%id300770%_)
-                                               (_%id300798%_
-                                                (let ((_%val300795%_
-                                                       _%id300791%_))
-                                                  (if (fixnum? _%val300795%_)
-                                                      _%val300795%_
+                        (_%__lookup302793%_ _%id303558%_))))
+                   (_%__walk302796%_
+                    (lambda (_%id303008%_ _%stop303009%_ _%path303010%_)
+                      (let* ((_%id303019%_ _%id303008%_)
+                             (_%stop303024%_ _%stop303009%_)
+                             (_%path303027%_ _%path303010%_))
+                        (if _%path303027%_
+                            (if (eqv? _%id303019%_ _%stop303024%_)
+                                _%path303027%_
+                                (let* ((_%block303055%_
+                                        (let* ((_%id303040%_ _%id303019%_)
+                                               (_%id303047%_
+                                                (let ((_%val303044%_
+                                                       _%id303040%_))
+                                                  (if (fixnum? _%val303044%_)
+                                                      _%val303044%_
                                                       (begin
                                                         (let ()
                                                           (declare (not safe))
-                                                          (raise-contract-violation-error
-                                                           '"contract violation"
-                                                           'context:
+                                                          (__raise-contract-violation
                                                            'gerbil/compiler/optimize-flow
-                                                           'contract:
                                                            '(fixnum? val)
-                                                           'value:
-                                                           _%val300795%_))
+                                                           _%val303044%_))
                                                         '#!void)))))
                                           (declare (not safe))
-                                          (_%__lookup300544%_ _%id300798%_)))
-                                       (_%block300811%_
-                                        (let ((_%val300808%_ _%block300806%_))
-                                          _%val300808%_)))
-                                  (let* ((_%h300820%_ _%entries300538%_)
-                                         (_%key300823%_ _%id300770%_)
-                                         (_%value300826%_ _%path300778%_)
-                                         (_%key300848%_
-                                          (let ((_%owner300840%_ _%h300820%_)
-                                                (_%candidate300842%_
-                                                 _%key300823%_))
-                                            _%candidate300842%_))
-                                         (_%value300858%_
-                                          (let ((_%owner300850%_ _%h300820%_)
-                                                (_%candidate300852%_
-                                                 _%value300826%_))
-                                            _%candidate300852%_)))
+                                          (_%__lookup302793%_ _%id303047%_)))
+                                       (_%block303060%_
+                                        (let ((_%val303057%_ _%block303055%_))
+                                          _%val303057%_)))
+                                  (let* ((_%h303069%_ _%entries302787%_)
+                                         (_%key303072%_ _%id303019%_)
+                                         (_%value303075%_ _%path303027%_)
+                                         (_%key303097%_
+                                          (let ((_%owner303089%_ _%h303069%_)
+                                                (_%candidate303091%_
+                                                 _%key303072%_))
+                                            _%candidate303091%_))
+                                         (_%value303107%_
+                                          (let ((_%owner303099%_ _%h303069%_)
+                                                (_%candidate303101%_
+                                                 _%value303075%_))
+                                            _%candidate303101%_)))
                                     (##fast-call
                                      __hash-put!
-                                     _%h300820%_
-                                     _%key300848%_
-                                     _%value300858%_))
-                                  (let* ((_%exit300860%_
+                                     _%h303069%_
+                                     _%key303097%_
+                                     _%value303107%_))
+                                  (let* ((_%exit303109%_
                                           (##unchecked-structure-ref
-                                           _%block300811%_
+                                           _%block303060%_
                                            '3
                                            '#f
                                            '#f))
-                                         (_%test300862%_
+                                         (_%test303111%_
                                           (if (##structure-direct-instance-of?
-                                               _%exit300860%_
+                                               _%exit303109%_
                                                'gxc#flow-branch::t)
                                               (##unchecked-structure-ref
-                                               _%exit300860%_
+                                               _%exit303109%_
                                                '1
                                                '#f
                                                '#f)
                                               '#f)))
-                                    (if _%visit300490%_
-                                        (_%visit300490%_
-                                         _%block300811%_
-                                         _%path300778%_)
+                                    (if _%visit302739%_
+                                        (_%visit302739%_
+                                         _%block303060%_
+                                         _%path303027%_)
                                         '#!void)
                                     (if (##structure-direct-instance-of?
-                                         _%exit300860%_
+                                         _%exit303109%_
                                          'gxc#flow-abort::t)
                                         (let ()
-                                          (let* ((_%h300875%_ _%exits300539%_)
-                                                 (_%key300878%_ _%id300770%_)
-                                                 (_%value300881%_ '#f)
-                                                 (_%key300903%_
-                                                  (let ((_%owner300895%_
-                                                         _%h300875%_)
-                                                        (_%candidate300897%_
-                                                         _%key300878%_))
-                                                    _%candidate300897%_))
-                                                 (_%value300913%_
-                                                  (let ((_%owner300905%_
-                                                         _%h300875%_)
-                                                        (_%candidate300907%_
-                                                         _%value300881%_))
-                                                    _%candidate300907%_)))
+                                          (let* ((_%h303124%_ _%exits302788%_)
+                                                 (_%key303127%_ _%id303019%_)
+                                                 (_%value303130%_ '#f)
+                                                 (_%key303152%_
+                                                  (let ((_%owner303144%_
+                                                         _%h303124%_)
+                                                        (_%candidate303146%_
+                                                         _%key303127%_))
+                                                    _%candidate303146%_))
+                                                 (_%value303162%_
+                                                  (let ((_%owner303154%_
+                                                         _%h303124%_)
+                                                        (_%candidate303156%_
+                                                         _%value303130%_))
+                                                    _%candidate303156%_)))
                                             (##fast-call
                                              __hash-put!
-                                             _%h300875%_
-                                             _%key300903%_
-                                             _%value300913%_))
+                                             _%h303124%_
+                                             _%key303152%_
+                                             _%value303162%_))
                                           '#f)
                                         (if (##structure-direct-instance-of?
-                                             _%exit300860%_
+                                             _%exit303109%_
                                              'gxc#flow-branch::t)
-                                            (let* ((_%exit300919%_
-                                                    (let ((_%val300916%_
-                                                           _%exit300860%_))
-                                                      _%val300916%_))
-                                                   (_%out300933%_
-                                                    (let ((_%val300923%_
-                                                           (let ((__tmp308940
+                                            (let* ((_%exit303168%_
+                                                    (let ((_%val303165%_
+                                                           _%exit303109%_))
+                                                      _%val303165%_))
+                                                   (_%out303182%_
+                                                    (let ((_%val303172%_
+                                                           (let ((__tmp311189
 ;;<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<
                           (##unchecked-structure-ref
-                           _%exit300919%_
+                           _%exit303168%_
                            '1
                            '#f
                            '#f)))
                      (declare (not safe))
-                     (_%transfer300507%_ __tmp308940 _%path300778%_))))
-              (if (or (not _%val300923%_)
-                      (let () (##fast-call list-of?__1 true _%val300923%_)))
-                  _%val300923%_
+                     (_%transfer302756%_ __tmp311189 _%path303027%_))))
+              (if (or (not _%val303172%_)
+                      (let () (##fast-call list-of?__1 true _%val303172%_)))
+                  _%val303172%_
                   (begin
                     (let ()
                       (declare (not safe))
-                      (raise-contract-violation-error
-                       '"contract violation"
-                       'context:
+                      (__raise-contract-violation
                        '"\"gerbil/compiler/optimize-flow.ss\"@319.31-319.56"
-                       'contract:
                        '((lambda (val)
                            (or (not val)
                                ((lambda (val)
                                   (and (true val) (list-of? true val)))
                                 val)))
                          val)
-                       'value:
-                       _%val300923%_))
+                       _%val303172%_))
                     '#!void)))))
 ;;>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
-                                              (let* ((_%h300941%_
-                                                      _%exits300539%_)
-                                                     (_%key300944%_
-                                                      _%id300770%_)
-                                                     (_%value300947%_
-                                                      _%out300933%_)
-                                                     (_%key300969%_
-                                                      (let ((_%owner300961%_
-                                                             _%h300941%_)
-                                                            (_%candidate300963%_
-                                                             _%key300944%_))
-                                                        _%candidate300963%_))
-                                                     (_%value300979%_
-                                                      (let ((_%owner300971%_
-                                                             _%h300941%_)
-                                                            (_%candidate300973%_
-                                                             _%value300947%_))
-                                                        _%candidate300973%_)))
+                                              (let* ((_%h303190%_
+                                                      _%exits302788%_)
+                                                     (_%key303193%_
+                                                      _%id303019%_)
+                                                     (_%value303196%_
+                                                      _%out303182%_)
+                                                     (_%key303218%_
+                                                      (let ((_%owner303210%_
+                                                             _%h303190%_)
+                                                            (_%candidate303212%_
+                                                             _%key303193%_))
+                                                        _%candidate303212%_))
+                                                     (_%value303228%_
+                                                      (let ((_%owner303220%_
+                                                             _%h303190%_)
+                                                            (_%candidate303222%_
+                                                             _%value303196%_))
+                                                        _%candidate303222%_)))
                                                 (##fast-call
                                                  __hash-put!
-                                                 _%h300941%_
-                                                 _%key300969%_
-                                                 _%value300979%_))
-                                              (if _%out300933%_
-                                                  (let ((_g308941_
+                                                 _%h303190%_
+                                                 _%key303218%_
+                                                 _%value303228%_))
+                                              (if _%out303182%_
+                                                  (let ((_g311190_
                                                          (let ()
                                                            (declare (not safe))
-                                                           (_%split300510%_
-                                                            _%test300862%_
-                                                            _%out300933%_))))
+                                                           (_%split302759%_
+                                                            _%test303111%_
+                                                            _%out303182%_))))
                                                     (begin
-                                                      (let ((_g308942_
+                                                      (let ((_g311191_
                                                              (if (##values?
 ;;<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<
-                          _g308941_)
-                         (##values-length _g308941_)
+                          _g311190_)
+                         (##values-length _g311190_)
                          1)))
-                (if (not (##fx= _g308942_ 2))
-                    (error "Context expects 2 values" _g308942_)))
-              (let ((_%K300981%_ (##values-ref _g308941_ 0))
-                    (_%E300982%_ (##values-ref _g308941_ 1)))
-                (let* ((_%K-out301035%_
-                        (let* ((_%id300984%_
+                (if (not (##fx= _g311191_ 2))
+                    (error "Context expects 2 values" _g311191_)))
+              (let ((_%K303230%_ (##values-ref _g311190_ 0))
+                    (_%E303231%_ (##values-ref _g311190_ 1)))
+                (let* ((_%K-out303284%_
+                        (let* ((_%id303233%_
                                 (##unchecked-structure-ref
-                                 _%exit300919%_
+                                 _%exit303168%_
                                  '2
                                  '#f
                                  '#f))
-                               (_%stop300987%_
+                               (_%stop303236%_
                                 (##unchecked-structure-ref
-                                 _%exit300919%_
+                                 _%exit303168%_
                                  '4
                                  '#f
                                  '#f))
-                               (_%path300990%_ _%K300981%_)
-                               (_%id301002%_ _%id300984%_)
-                               (_%stop301018%_ _%stop300987%_)
-                               (_%path301031%_
-                                (let ((_%val301021%_ _%path300990%_))
-                                  (if (or (not _%val301021%_)
+                               (_%path303239%_ _%K303230%_)
+                               (_%id303251%_ _%id303233%_)
+                               (_%stop303267%_ _%stop303236%_)
+                               (_%path303280%_
+                                (let ((_%val303270%_ _%path303239%_))
+                                  (if (or (not _%val303270%_)
                                           (let ()
                                             (##fast-call
                                              list-of?__1
                                              true
-                                             _%val301021%_)))
-                                      _%val301021%_
+                                             _%val303270%_)))
+                                      _%val303270%_
                                       (begin
                                         (let ()
                                           (declare (not safe))
-                                          (raise-contract-violation-error
-                                           '"contract violation"
-                                           'context:
+                                          (__raise-contract-violation
                                            'gerbil/compiler/optimize-flow
-                                           'contract:
                                            '((lambda (val)
                                                (or (not val)
                                                    ((lambda (val)
@@ -6163,47 +5588,43 @@
                                                             val)))
                                                     val)))
                                              val)
-                                           'value:
-                                           _%val301021%_))
+                                           _%val303270%_))
                                         '#!void)))))
                           (declare (not safe))
-                          (_%__walk300547%_
-                           _%id301002%_
-                           _%stop301018%_
-                           _%path301031%_)))
-                       (_%E-out301088%_
-                        (let* ((_%id301037%_
+                          (_%__walk302796%_
+                           _%id303251%_
+                           _%stop303267%_
+                           _%path303280%_)))
+                       (_%E-out303337%_
+                        (let* ((_%id303286%_
                                 (##unchecked-structure-ref
-                                 _%exit300919%_
+                                 _%exit303168%_
                                  '3
                                  '#f
                                  '#f))
-                               (_%stop301040%_
+                               (_%stop303289%_
                                 (##unchecked-structure-ref
-                                 _%exit300919%_
+                                 _%exit303168%_
                                  '4
                                  '#f
                                  '#f))
-                               (_%path301043%_ _%E300982%_)
-                               (_%id301055%_ _%id301037%_)
-                               (_%stop301071%_ _%stop301040%_)
-                               (_%path301084%_
-                                (let ((_%val301074%_ _%path301043%_))
-                                  (if (or (not _%val301074%_)
+                               (_%path303292%_ _%E303231%_)
+                               (_%id303304%_ _%id303286%_)
+                               (_%stop303320%_ _%stop303289%_)
+                               (_%path303333%_
+                                (let ((_%val303323%_ _%path303292%_))
+                                  (if (or (not _%val303323%_)
                                           (let ()
                                             (##fast-call
                                              list-of?__1
                                              true
-                                             _%val301074%_)))
-                                      _%val301074%_
+                                             _%val303323%_)))
+                                      _%val303323%_
                                       (begin
                                         (let ()
                                           (declare (not safe))
-                                          (raise-contract-violation-error
-                                           '"contract violation"
-                                           'context:
+                                          (__raise-contract-violation
                                            'gerbil/compiler/optimize-flow
-                                           'contract:
                                            '((lambda (val)
                                                (or (not val)
                                                    ((lambda (val)
@@ -6213,40 +5634,36 @@
                                                             val)))
                                                     val)))
                                              val)
-                                           'value:
-                                           _%val301074%_))
+                                           _%val303323%_))
                                         '#!void)))))
                           (declare (not safe))
-                          (_%__walk300547%_
-                           _%id301055%_
-                           _%stop301071%_
-                           _%path301084%_)))
-                       (_%id301091%_
-                        (##unchecked-structure-ref _%exit300919%_ '4 '#f '#f))
-                       (_%stop301094%_ _%stop300775%_)
-                       (_%path301097%_
+                          (_%__walk302796%_
+                           _%id303304%_
+                           _%stop303320%_
+                           _%path303333%_)))
+                       (_%id303340%_
+                        (##unchecked-structure-ref _%exit303168%_ '4 '#f '#f))
+                       (_%stop303343%_ _%stop303024%_)
+                       (_%path303346%_
                         (let ()
                           (declare (not safe))
-                          (_%join300513%_ _%K-out301035%_ _%E-out301088%_)))
-                       (_%id301109%_ _%id301091%_)
-                       (_%stop301126%_ _%stop301094%_)
-                       (_%path301139%_
-                        (let ((_%val301129%_ _%path301097%_))
-                          (if (or (not _%val301129%_)
+                          (_%join302762%_ _%K-out303284%_ _%E-out303337%_)))
+                       (_%id303358%_ _%id303340%_)
+                       (_%stop303375%_ _%stop303343%_)
+                       (_%path303388%_
+                        (let ((_%val303378%_ _%path303346%_))
+                          (if (or (not _%val303378%_)
                                   (let ()
                                     (##fast-call
                                      list-of?__1
                                      true
-                                     _%val301129%_)))
-                              _%val301129%_
+                                     _%val303378%_)))
+                              _%val303378%_
                               (begin
                                 (let ()
                                   (declare (not safe))
-                                  (raise-contract-violation-error
-                                   '"contract violation"
-                                   'context:
+                                  (__raise-contract-violation
                                    'gerbil/compiler/optimize-flow
-                                   'contract:
                                    '((lambda (val)
                                        (or (not val)
                                            ((lambda (val)
@@ -6254,44 +5671,40 @@
                                                    (list-of? true val)))
                                             val)))
                                      val)
-                                   'value:
-                                   _%val301129%_))
+                                   _%val303378%_))
                                 '#!void)))))
                   (declare (not safe))
-                  (_%__walk300547%_
-                   _%id301109%_
-                   _%stop301126%_
-                   _%path301139%_)))))
+                  (_%__walk302796%_
+                   _%id303358%_
+                   _%stop303375%_
+                   _%path303388%_)))))
 ;;>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
                                                   '#f))
-                                            (let ((_%out301154%_
-                                                   (let ((_%val301144%_
-                                                          (let ((__tmp308943
+                                            (let ((_%out303403%_
+                                                   (let ((_%val303393%_
+                                                          (let ((__tmp311192
 ;;<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<
                          (##unchecked-structure-ref
-                          _%block300811%_
+                          _%block303060%_
                           '2
                           '#f
                           '#f)))
                     (declare (not safe))
-                    (_%transfer300507%_ __tmp308943 _%path300778%_))))
+                    (_%transfer302756%_ __tmp311192 _%path303027%_))))
 ;;>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
-                                                     (if (or (not _%val301144%_)
+                                                     (if (or (not _%val303393%_)
                                                              (let ()
                                                                (##fast-call
                                                                 list-of?__1
                                                                 true
-                                                                _%val301144%_)))
-                                                         _%val301144%_
+                                                                _%val303393%_)))
+                                                         _%val303393%_
                                                          (begin
                                                            (let ()
                                                              (declare
                                                                (not safe))
-                                                             (raise-contract-violation-error
-                                                              '"contract violation"
-                                                              'context:
+                                                             (__raise-contract-violation
                                                               '"\"gerbil/compiler/optimize-flow.ss\"@327.29-327.61"
-                                                              'contract:
                                                               '((lambda (val)
 ;;<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<
                           (or (not val)
@@ -6299,127 +5712,115 @@
                                  (and (true val) (list-of? true val)))
                                val)))
                         val)
-                      'value:
-                      _%val301144%_))
+                      _%val303393%_))
                    '#!void)))))
 ;;>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
-                                              (let* ((_%h301163%_
-                                                      _%exits300539%_)
-                                                     (_%key301166%_
-                                                      _%id300770%_)
-                                                     (_%value301169%_
-                                                      _%out301154%_)
-                                                     (_%key301191%_
-                                                      (let ((_%owner301183%_
-                                                             _%h301163%_)
-                                                            (_%candidate301185%_
-                                                             _%key301166%_))
-                                                        _%candidate301185%_))
-                                                     (_%value301201%_
-                                                      (let ((_%owner301193%_
-                                                             _%h301163%_)
-                                                            (_%candidate301195%_
-                                                             _%value301169%_))
-                                                        _%candidate301195%_)))
+                                              (let* ((_%h303412%_
+                                                      _%exits302788%_)
+                                                     (_%key303415%_
+                                                      _%id303019%_)
+                                                     (_%value303418%_
+                                                      _%out303403%_)
+                                                     (_%key303440%_
+                                                      (let ((_%owner303432%_
+                                                             _%h303412%_)
+                                                            (_%candidate303434%_
+                                                             _%key303415%_))
+                                                        _%candidate303434%_))
+                                                     (_%value303450%_
+                                                      (let ((_%owner303442%_
+                                                             _%h303412%_)
+                                                            (_%candidate303444%_
+                                                             _%value303418%_))
+                                                        _%candidate303444%_)))
                                                 (##fast-call
                                                  __hash-put!
-                                                 _%h301163%_
-                                                 _%key301191%_
-                                                 _%value301201%_))
+                                                 _%h303412%_
+                                                 _%key303440%_
+                                                 _%value303450%_))
                                               (if (##structure-direct-instance-of?
-                                                   _%exit300860%_
+                                                   _%exit303109%_
                                                    'gxc#flow-return::t)
-                                                  _%out301154%_
+                                                  _%out303403%_
                                                   (if (##structure-direct-instance-of?
-                                                       _%exit300860%_
+                                                       _%exit303109%_
                                                        'gxc#flow-next::t)
-                                                      (let* ((_%exit301208%_
-                                                              (let ((_%val301205%_
+                                                      (let* ((_%exit303457%_
+                                                              (let ((_%val303454%_
 ;;<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<
-                             _%exit300860%_))
-                        _%val301205%_))
-                     (_%id301212%_
-                      (##unchecked-structure-ref _%exit301208%_ '1 '#f '#f))
-                     (_%stop301215%_ _%stop300775%_)
-                     (_%path301218%_ _%out301154%_)
-                     (_%id301230%_ _%id301212%_)
-                     (_%stop301245%_ _%stop301215%_)
-                     (_%path301258%_ _%path301218%_))
+                             _%exit303109%_))
+                        _%val303454%_))
+                     (_%id303461%_
+                      (##unchecked-structure-ref _%exit303457%_ '1 '#f '#f))
+                     (_%stop303464%_ _%stop303024%_)
+                     (_%path303467%_ _%out303403%_)
+                     (_%id303479%_ _%id303461%_)
+                     (_%stop303494%_ _%stop303464%_)
+                     (_%path303507%_ _%path303467%_))
                 (declare (not safe))
-                (_%__walk300547%_ _%id301230%_ _%stop301245%_ _%path301258%_))
-              (let* ((_%where301263%_
+                (_%__walk302796%_ _%id303479%_ _%stop303494%_ _%path303507%_))
+              (let* ((_%where303512%_
                       '"\"gerbil/compiler/optimize-flow.ss\"@333.29-333.33")
-                     (_%origin301266%_ 'walk)
-                     (_%message301269%_ '"invalid flow exit")
-                     (_%irritants301272%_ (cons _%exit300860%_ '()))
-                     (_%message301279%_
-                      (let ((_%val301276%_ _%message301269%_)) _%val301276%_))
-                     (_%irritants301293%_ _%irritants301272%_))
+                     (_%origin303515%_ 'walk)
+                     (_%message303518%_ '"invalid flow exit")
+                     (_%irritants303521%_ (cons _%exit303109%_ '()))
+                     (_%message303528%_
+                      (let ((_%val303525%_ _%message303518%_)) _%val303525%_))
+                     (_%irritants303542%_ _%irritants303521%_))
                 (##fast-call
                  gxc#__raise-compiler-bug
-                 _%where301263%_
-                 _%origin301266%_
-                 _%message301279%_
-                 _%irritants301293%_))))))))))
+                 _%where303512%_
+                 _%origin303515%_
+                 _%message303528%_
+                 _%irritants303542%_))))))))))
 ;;>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
                             '#f))))
-                   (_%walk300548%_
-                    (lambda (_%id300704%_ _%stop300705%_ _%path300706%_)
-                      (let* ((_%id300723%_
-                              (let ((_%val300715%_ _%id300704%_))
-                                (if (or (not _%val300715%_)
-                                        (fixnum? _%val300715%_))
-                                    _%val300715%_
+                   (_%walk302797%_
+                    (lambda (_%id302953%_ _%stop302954%_ _%path302955%_)
+                      (let* ((_%id302972%_
+                              (let ((_%val302964%_ _%id302953%_))
+                                (if (or (not _%val302964%_)
+                                        (fixnum? _%val302964%_))
+                                    _%val302964%_
                                     (begin
                                       (let ()
                                         (declare (not safe))
-                                        (raise-contract-violation-error
-                                         '"contract violation"
-                                         'context:
+                                        (__raise-contract-violation
                                          '"\"gerbil/compiler/optimize-flow.ss\"@302.17-302.19"
-                                         'contract:
                                          '((lambda (val)
                                              (or (not val) (fixnum? val)))
                                            val)
-                                         'value:
-                                         _%val300715%_))
+                                         _%val302964%_))
                                       '#!void))))
-                             (_%stop300736%_
-                              (let ((_%val300728%_ _%stop300705%_))
-                                (if (or (not _%val300728%_)
-                                        (fixnum? _%val300728%_))
-                                    _%val300728%_
+                             (_%stop302985%_
+                              (let ((_%val302977%_ _%stop302954%_))
+                                (if (or (not _%val302977%_)
+                                        (fixnum? _%val302977%_))
+                                    _%val302977%_
                                     (begin
                                       (let ()
                                         (declare (not safe))
-                                        (raise-contract-violation-error
-                                         '"contract violation"
-                                         'context:
+                                        (__raise-contract-violation
                                          '"\"gerbil/compiler/optimize-flow.ss\"@302.33-302.37"
-                                         'contract:
                                          '((lambda (val)
                                              (or (not val) (fixnum? val)))
                                            val)
-                                         'value:
-                                         _%val300728%_))
+                                         _%val302977%_))
                                       '#!void))))
-                             (_%path300749%_
-                              (let ((_%val300739%_ _%path300706%_))
-                                (if (or (not _%val300739%_)
+                             (_%path302998%_
+                              (let ((_%val302988%_ _%path302955%_))
+                                (if (or (not _%val302988%_)
                                         (let ()
                                           (##fast-call
                                            list-of?__1
                                            true
-                                           _%val300739%_)))
-                                    _%val300739%_
+                                           _%val302988%_)))
+                                    _%val302988%_
                                     (begin
                                       (let ()
                                         (declare (not safe))
-                                        (raise-contract-violation-error
-                                         '"contract violation"
-                                         'context:
+                                        (__raise-contract-violation
                                          '"\"gerbil/compiler/optimize-flow.ss\"@302.51-302.55"
-                                         'contract:
                                          '((lambda (val)
                                              (or (not val)
                                                  ((lambda (val)
@@ -6427,272 +5828,247 @@
                                                          (list-of? true val)))
                                                   val)))
                                            val)
-                                         'value:
-                                         _%val300739%_))
+                                         _%val302988%_))
                                       '#!void)))))
                         (declare (not safe))
-                        (_%__walk300547%_
-                         _%id300723%_
-                         _%stop300736%_
-                         _%path300749%_)))))
+                        (_%__walk302796%_
+                         _%id302972%_
+                         _%stop302985%_
+                         _%path302998%_)))))
             (for-each
-             (lambda (_%block300550%_)
-               (let* ((_%block300562%_
-                       (let ((_%val300559%_ _%block300550%_))
+             (lambda (_%block302799%_)
+               (let* ((_%block302811%_
+                       (let ((_%val302808%_ _%block302799%_))
                          (if (##structure-direct-instance-of?
-                              _%val300559%_
+                              _%val302808%_
                               'gxc#flow-block::t)
-                             _%val300559%_
+                             _%val302808%_
                              (begin
                                (let ()
                                  (declare (not safe))
-                                 (raise-contract-violation-error
-                                  '"contract violation"
-                                  'context:
+                                 (__raise-contract-violation
                                   '"\"gerbil/compiler/optimize-flow.ss\"@335.17-335.22"
-                                  'contract:
                                   '(flow-block? val)
-                                  'value:
-                                  _%val300559%_))
+                                  _%val302808%_))
                                '#!void))))
-                      (_%h300580%_ _%blocks300537%_)
-                      (_%key300583%_
-                       (##unchecked-structure-ref _%block300562%_ '1 '#f '#f))
-                      (_%value300586%_ _%block300562%_)
-                      (_%key300608%_
-                       (let ((_%owner300600%_ _%h300580%_)
-                             (_%candidate300602%_ _%key300583%_))
-                         _%candidate300602%_))
-                      (_%value300618%_
-                       (let ((_%owner300610%_ _%h300580%_)
-                             (_%candidate300612%_ _%value300586%_))
-                         _%candidate300612%_)))
+                      (_%h302829%_ _%blocks302786%_)
+                      (_%key302832%_
+                       (##unchecked-structure-ref _%block302811%_ '1 '#f '#f))
+                      (_%value302835%_ _%block302811%_)
+                      (_%key302857%_
+                       (let ((_%owner302849%_ _%h302829%_)
+                             (_%candidate302851%_ _%key302832%_))
+                         _%candidate302851%_))
+                      (_%value302867%_
+                       (let ((_%owner302859%_ _%h302829%_)
+                             (_%candidate302861%_ _%value302835%_))
+                         _%candidate302861%_)))
                  (##fast-call
                   __hash-put!
-                  _%h300580%_
-                  _%key300608%_
-                  _%value300618%_)))
-             (##unchecked-structure-ref _%graph300499%_ '2 '#f '#f))
-            (let* ((_%entries300620%_ _%entries300538%_)
-                   (_%exits300623%_ _%exits300539%_)
-                   (_%normal300678%_
-                    (let* ((_%id300626%_
+                  _%h302829%_
+                  _%key302857%_
+                  _%value302867%_)))
+             (##unchecked-structure-ref _%graph302748%_ '2 '#f '#f))
+            (let* ((_%entries302869%_ _%entries302787%_)
+                   (_%exits302872%_ _%exits302788%_)
+                   (_%normal302927%_
+                    (let* ((_%id302875%_
                             (##unchecked-structure-ref
-                             _%graph300499%_
+                             _%graph302748%_
                              '1
                              '#f
                              '#f))
-                           (_%stop300629%_ '#f)
-                           (_%path300632%_ _%incoming300504%_)
-                           (_%id300644%_ _%id300626%_)
-                           (_%stop300661%_ _%stop300629%_)
-                           (_%path300674%_ _%path300632%_))
+                           (_%stop302878%_ '#f)
+                           (_%path302881%_ _%incoming302753%_)
+                           (_%id302893%_ _%id302875%_)
+                           (_%stop302910%_ _%stop302878%_)
+                           (_%path302923%_ _%path302881%_))
                       (declare (not safe))
-                      (_%__walk300547%_
-                       _%id300644%_
-                       _%stop300661%_
-                       _%path300674%_)))
-                   (_%entries300682%_ _%entries300620%_)
-                   (_%exits300687%_ _%exits300623%_)
-                   (_%normal300700%_ _%normal300678%_))
+                      (_%__walk302796%_
+                       _%id302893%_
+                       _%stop302910%_
+                       _%path302923%_)))
+                   (_%entries302931%_ _%entries302869%_)
+                   (_%exits302936%_ _%exits302872%_)
+                   (_%normal302949%_ _%normal302927%_))
               (gxc#__make-flow-analysis
-               _%entries300682%_
-               _%exits300687%_
-               _%normal300700%_)))))))
+               _%entries302931%_
+               _%exits302936%_
+               _%normal302949%_)))))))
   (define gxc#__analyze-flow-graph__0
-    (lambda (_%graph301417%_
-             _%incoming301418%_
-             _%transfer301419%_
-             _%split301420%_
-             _%join301421%_)
-      (let ((_%visit301423%_ '#f))
+    (lambda (_%graph303666%_
+             _%incoming303667%_
+             _%transfer303668%_
+             _%split303669%_
+             _%join303670%_)
+      (let ((_%visit303672%_ '#f))
         (gxc#__analyze-flow-graph__%
-         _%graph301417%_
-         _%incoming301418%_
-         _%transfer301419%_
-         _%split301420%_
-         _%join301421%_
-         _%visit301423%_))))
+         _%graph303666%_
+         _%incoming303667%_
+         _%transfer303668%_
+         _%split303669%_
+         _%join303670%_
+         _%visit303672%_))))
   (define gxc#__analyze-flow-graph
-    (lambda (_g308944_
-             _g308945_
-             _g308946_
-             _g308947_
-             _g308948_
+    (lambda (_g311193_
+             _g311194_
+             _g311195_
+             _g311196_
+             _g311197_
              #!optional
-             (_g308949_ '#!missing-argument))
-      (cond ((##eq? _g308949_ '#!missing-argument)
+             (_g311198_ '#!missing-argument))
+      (cond ((##eq? _g311198_ '#!missing-argument)
              (gxc#__analyze-flow-graph__0
-              _g308944_
-              _g308945_
-              _g308946_
-              _g308947_
-              _g308948_))
+              _g311193_
+              _g311194_
+              _g311195_
+              _g311196_
+              _g311197_))
             (else
              (gxc#__analyze-flow-graph__%
-              _g308944_
-              _g308945_
-              _g308946_
-              _g308947_
-              _g308948_
-              _g308949_)))))
+              _g311193_
+              _g311194_
+              _g311195_
+              _g311196_
+              _g311197_
+              _g311198_)))))
   (define gxc#analyze-flow-graph__%
-    (lambda (_%graph300406%_
-             _%incoming300407%_
-             _%transfer300408%_
-             _%split300409%_
-             _%join300410%_
-             _%visit300411%_)
-      (let* ((_%graph300423%_
-              (let ((_%val300420%_ _%graph300406%_))
+    (lambda (_%graph302655%_
+             _%incoming302656%_
+             _%transfer302657%_
+             _%split302658%_
+             _%join302659%_
+             _%visit302660%_)
+      (let* ((_%graph302672%_
+              (let ((_%val302669%_ _%graph302655%_))
                 (if (##structure-direct-instance-of?
-                     _%val300420%_
+                     _%val302669%_
                      'gxc#flow-graph::t)
-                    _%val300420%_
+                    _%val302669%_
                     (begin
                       (let ()
                         (declare (not safe))
-                        (raise-contract-violation-error
-                         '"contract violation"
-                         'context:
+                        (__raise-contract-violation
                          '"\"gerbil/compiler/optimize-flow.ss\"@293.27-293.32"
-                         'contract:
                          '(flow-graph? val)
-                         'value:
-                         _%val300420%_))
+                         _%val302669%_))
                       '#!void))))
-             (_%incoming300438%_
-              (let ((_%val300428%_ _%incoming300407%_))
-                (if (or (not _%val300428%_)
-                        (let () (##fast-call list-of?__1 true _%val300428%_)))
-                    _%val300428%_
+             (_%incoming302687%_
+              (let ((_%val302677%_ _%incoming302656%_))
+                (if (or (not _%val302677%_)
+                        (let () (##fast-call list-of?__1 true _%val302677%_)))
+                    _%val302677%_
                     (begin
                       (let ()
                         (declare (not safe))
-                        (raise-contract-violation-error
-                         '"contract violation"
-                         'context:
+                        (__raise-contract-violation
                          '"\"gerbil/compiler/optimize-flow.ss\"@293.48-293.56"
-                         'contract:
                          '((lambda (val)
                              (or (not val)
                                  ((lambda (val)
                                     (and (true val) (list-of? true val)))
                                   val)))
                            val)
-                         'value:
-                         _%val300428%_))
+                         _%val302677%_))
                       '#!void))))
-             (_%transfer300444%_
-              (let ((_%val300441%_ _%transfer300408%_))
-                (if (procedure? _%val300441%_)
-                    _%val300441%_
+             (_%transfer302693%_
+              (let ((_%val302690%_ _%transfer302657%_))
+                (if (procedure? _%val302690%_)
+                    _%val302690%_
                     (begin
                       (let ()
                         (declare (not safe))
-                        (raise-contract-violation-error
-                         '"contract violation"
-                         'context:
+                        (__raise-contract-violation
                          '"\"gerbil/compiler/optimize-flow.ss\"@294.27-294.35"
-                         'contract:
                          '(procedure? val)
-                         'value:
-                         _%val300441%_))
+                         _%val302690%_))
                       '#!void))))
-             (_%split300450%_
-              (let ((_%val300447%_ _%split300409%_))
-                (if (procedure? _%val300447%_)
-                    _%val300447%_
+             (_%split302699%_
+              (let ((_%val302696%_ _%split302658%_))
+                (if (procedure? _%val302696%_)
+                    _%val302696%_
                     (begin
                       (let ()
                         (declare (not safe))
-                        (raise-contract-violation-error
-                         '"contract violation"
-                         'context:
+                        (__raise-contract-violation
                          '"\"gerbil/compiler/optimize-flow.ss\"@294.51-294.56"
-                         'contract:
                          '(procedure? val)
-                         'value:
-                         _%val300447%_))
+                         _%val302696%_))
                       '#!void))))
-             (_%join300456%_
-              (let ((_%val300453%_ _%join300410%_))
-                (if (procedure? _%val300453%_)
-                    _%val300453%_
+             (_%join302705%_
+              (let ((_%val302702%_ _%join302659%_))
+                (if (procedure? _%val302702%_)
+                    _%val302702%_
                     (begin
                       (let ()
                         (declare (not safe))
-                        (raise-contract-violation-error
-                         '"contract violation"
-                         'context:
+                        (__raise-contract-violation
                          '"\"gerbil/compiler/optimize-flow.ss\"@295.27-295.31"
-                         'contract:
                          '(procedure? val)
-                         'value:
-                         _%val300453%_))
+                         _%val302702%_))
                       '#!void)))))
         (gxc#__analyze-flow-graph__%
-         _%graph300423%_
-         _%incoming300438%_
-         _%transfer300444%_
-         _%split300450%_
-         _%join300456%_
-         _%visit300411%_))))
+         _%graph302672%_
+         _%incoming302687%_
+         _%transfer302693%_
+         _%split302699%_
+         _%join302705%_
+         _%visit302660%_))))
   (define gxc#analyze-flow-graph__0
-    (lambda (_%graph300469%_
-             _%incoming300470%_
-             _%transfer300471%_
-             _%split300472%_
-             _%join300473%_)
-      (let ((_%visit300475%_ '#f))
+    (lambda (_%graph302718%_
+             _%incoming302719%_
+             _%transfer302720%_
+             _%split302721%_
+             _%join302722%_)
+      (let ((_%visit302724%_ '#f))
         (gxc#analyze-flow-graph__%
-         _%graph300469%_
-         _%incoming300470%_
-         _%transfer300471%_
-         _%split300472%_
-         _%join300473%_
-         _%visit300475%_))))
+         _%graph302718%_
+         _%incoming302719%_
+         _%transfer302720%_
+         _%split302721%_
+         _%join302722%_
+         _%visit302724%_))))
   (define gxc#analyze-flow-graph
-    (lambda (_g308950_
-             _g308951_
-             _g308952_
-             _g308953_
-             _g308954_
+    (lambda (_g311199_
+             _g311200_
+             _g311201_
+             _g311202_
+             _g311203_
              #!optional
-             (_g308955_ '#!missing-argument))
-      (cond ((##eq? _g308955_ '#!missing-argument)
+             (_g311204_ '#!missing-argument))
+      (cond ((##eq? _g311204_ '#!missing-argument)
              (gxc#analyze-flow-graph__0
-              _g308950_
-              _g308951_
-              _g308952_
-              _g308953_
-              _g308954_))
+              _g311199_
+              _g311200_
+              _g311201_
+              _g311202_
+              _g311203_))
             (else
              (gxc#analyze-flow-graph__%
-              _g308950_
-              _g308951_
-              _g308952_
-              _g308953_
-              _g308954_
-              _g308955_)))))
+              _g311199_
+              _g311200_
+              _g311201_
+              _g311202_
+              _g311203_
+              _g311204_)))))
   (define gxc#::flow-roundtrip::t
-    (let ((__tmp308957 (list gxc#::basic-xform::t))
-          (__tmp308956 (cons (cons 'final: '#t) '())))
+    (let ((__tmp311206 (list gxc#::basic-xform::t))
+          (__tmp311205 (cons (cons 'final: '#t) '())))
       (##fast-call
        make-class-type
        'gxc#::flow-roundtrip::t
        '::flow-roundtrip
-       __tmp308957
+       __tmp311206
        '()
-       __tmp308956
+       __tmp311205
        '#f)))
   (define gxc#::flow-roundtrip?
     (let () (##fast-call __make-class-predicate gxc#::flow-roundtrip::t)))
   (define gxc#make-::flow-roundtrip
-    (lambda _%$args300402%_
-      (##apply make-instance gxc#::flow-roundtrip::t _%$args300402%_)))
+    (lambda _%$args302651%_
+      (##apply make-instance gxc#::flow-roundtrip::t _%$args302651%_)))
   (define gxc#::flow-roundtrip-bind-methods!
-    (let ((__tmp308958
+    (let ((__tmp311207
            (lambda ()
              (force gxc#::basic-xform-bind-methods!)
              (let ()
@@ -6708,56 +6084,56 @@
                 '%#if
                 gxc#flow-roundtrip%))
              (let () (##fast-call __seal-class! gxc#::flow-roundtrip::t)))))
-      (##fast-call make-atomic-promise __tmp308958)))
+      (##fast-call make-atomic-promise __tmp311207)))
   (define gxc#apply-flow-roundtrip
-    (lambda (_%stx300392%_)
+    (lambda (_%stx302641%_)
       (force gxc#::flow-roundtrip-bind-methods!)
-      (let* ((_%self300395%_
-              (let ((__obj308897 (##structure gxc#::flow-roundtrip::t)))
-                __obj308897))
-             (__tmp308959
+      (let* ((_%self302644%_
+              (let ((__obj311146 (##structure gxc#::flow-roundtrip::t)))
+                __obj311146))
+             (__tmp311208
               (lambda ()
                 (let ()
                   (##fast-call
                    gxc#compile-e__1
-                   _%self300395%_
-                   _%stx300392%_)))))
+                   _%self302644%_
+                   _%stx302641%_)))))
         (##fast-call
          call-with-parameters__1
-         __tmp308959
+         __tmp311208
          gxc#current-compile-method
-         _%self300395%_))))
+         _%self302644%_))))
   (define gxc#flow-roundtrip%
-    (lambda (_%self300375%_ _%stx300376%_)
-      (let* ((_%graph300378%_
+    (lambda (_%self302624%_ _%stx302625%_)
+      (let* ((_%graph302627%_
               (gxc#lower-flow-graph
                (let ()
                  (##fast-call
                   gxc#xform-operands
-                  _%self300375%_
-                  _%stx300376%_))))
-             (_%graph300385%_
-              (let ((_%val300382%_ _%graph300378%_)) _%val300382%_)))
-        (gxc#__flow-graph->syntax _%graph300385%_))))
+                  _%self302624%_
+                  _%stx302625%_))))
+             (_%graph302634%_
+              (let ((_%val302631%_ _%graph302627%_)) _%val302631%_)))
+        (gxc#__flow-graph->syntax _%graph302634%_))))
   (define gxc#::flow-values-roundtrip::t
-    (let ((__tmp308961 (list gxc#::basic-xform::t))
-          (__tmp308960 (cons (cons 'final: '#t) '())))
+    (let ((__tmp311210 (list gxc#::basic-xform::t))
+          (__tmp311209 (cons (cons 'final: '#t) '())))
       (##fast-call
        make-class-type
        'gxc#::flow-values-roundtrip::t
        '::flow-values-roundtrip
-       __tmp308961
+       __tmp311210
        '()
-       __tmp308960
+       __tmp311209
        '#f)))
   (define gxc#::flow-values-roundtrip?
     (let ()
       (##fast-call __make-class-predicate gxc#::flow-values-roundtrip::t)))
   (define gxc#make-::flow-values-roundtrip
-    (lambda _%$args300372%_
-      (##apply make-instance gxc#::flow-values-roundtrip::t _%$args300372%_)))
+    (lambda _%$args302621%_
+      (##apply make-instance gxc#::flow-values-roundtrip::t _%$args302621%_)))
   (define gxc#::flow-values-roundtrip-bind-methods!
-    (let ((__tmp308962
+    (let ((__tmp311211
            (lambda ()
              (force gxc#::basic-xform-bind-methods!)
              (let ()
@@ -6774,34 +6150,34 @@
                 gxc#flow-values-roundtrip%))
              (let ()
                (##fast-call __seal-class! gxc#::flow-values-roundtrip::t)))))
-      (##fast-call make-atomic-promise __tmp308962)))
+      (##fast-call make-atomic-promise __tmp311211)))
   (define gxc#apply-flow-values-roundtrip
-    (lambda (_%stx300362%_)
+    (lambda (_%stx302611%_)
       (force gxc#::flow-values-roundtrip-bind-methods!)
-      (let* ((_%self300365%_
-              (let ((__obj308899 (##structure gxc#::flow-values-roundtrip::t)))
-                __obj308899))
-             (__tmp308963
+      (let* ((_%self302614%_
+              (let ((__obj311148 (##structure gxc#::flow-values-roundtrip::t)))
+                __obj311148))
+             (__tmp311212
               (lambda ()
                 (let ()
                   (##fast-call
                    gxc#compile-e__1
-                   _%self300365%_
-                   _%stx300362%_)))))
+                   _%self302614%_
+                   _%stx302611%_)))))
         (##fast-call
          call-with-parameters__1
-         __tmp308963
+         __tmp311212
          gxc#current-compile-method
-         _%self300365%_))))
+         _%self302614%_))))
   (define gxc#flow-values-roundtrip%
-    (lambda (_%self300345%_ _%stx300346%_)
-      (let* ((_%view300348%_
+    (lambda (_%self302594%_ _%stx302595%_)
+      (let* ((_%view302597%_
               (gxc#lower-flow-values
                (let ()
                  (##fast-call
                   gxc#xform-operands
-                  _%self300345%_
-                  _%stx300346%_))))
-             (_%view300355%_
-              (let ((_%val300352%_ _%view300348%_)) _%val300352%_)))
-        (gxc#__flow-values->syntax _%view300355%_)))))
+                  _%self302594%_
+                  _%stx302595%_))))
+             (_%view302604%_
+              (let ((_%val302601%_ _%view302597%_)) _%val302601%_)))
+        (gxc#__flow-values->syntax _%view302604%_)))))

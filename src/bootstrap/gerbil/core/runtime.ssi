@@ -1520,6 +1520,7 @@ namespace: gerbil/core/runtime
                     (max-char-code max-char-code)
                     (raise-contract-violation-error
                      raise-contract-violation-error)
+                    (__raise-contract-violation __raise-contract-violation)
                     (displayln displayln)
                     (display* display*)
                     (file-newer? file-newer?)

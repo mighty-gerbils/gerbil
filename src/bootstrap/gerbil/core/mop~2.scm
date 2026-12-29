@@ -1,6 +1,6 @@
 (declare (block) (standard-bindings) (extended-bindings) (inlining-limit 200))
 (begin
-  (define |gerbil/core/mop~MOP-3[1]#_g30845_|
+  (define |gerbil/core/mop~MOP-3[1]#_g30879_|
     (##structure
      gx#syntax-quote::t
      'runtime-type-info
@@ -8,7 +8,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gerbil/core/mop~MOP-3[1]#_g30846_|
+  (define |gerbil/core/mop~MOP-3[1]#_g30880_|
     (##structure
      gx#syntax-quote::t
      'runtime-type-info::t
@@ -16,7 +16,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gerbil/core/mop~MOP-3[1]#_g30847_|
+  (define |gerbil/core/mop~MOP-3[1]#_g30881_|
     (##structure
      gx#syntax-quote::t
      'make-runtime-type-info
@@ -24,7 +24,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gerbil/core/mop~MOP-3[1]#_g30848_|
+  (define |gerbil/core/mop~MOP-3[1]#_g30882_|
     (##structure
      gx#syntax-quote::t
      'runtime-type-info?
@@ -32,7 +32,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gerbil/core/mop~MOP-3[1]#_g30849_|
+  (define |gerbil/core/mop~MOP-3[1]#_g30883_|
     (##structure
      gx#syntax-quote::t
      '!runtime-type-id
@@ -40,7 +40,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gerbil/core/mop~MOP-3[1]#_g30850_|
+  (define |gerbil/core/mop~MOP-3[1]#_g30884_|
     (##structure
      gx#syntax-quote::t
      '!runtime-type-name
@@ -48,7 +48,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gerbil/core/mop~MOP-3[1]#_g30851_|
+  (define |gerbil/core/mop~MOP-3[1]#_g30885_|
     (##structure
      gx#syntax-quote::t
      '!runtime-type-descriptor
@@ -56,7 +56,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gerbil/core/mop~MOP-3[1]#_g30852_|
+  (define |gerbil/core/mop~MOP-3[1]#_g30886_|
     (##structure
      gx#syntax-quote::t
      '!runtime-type-identifier
@@ -64,7 +64,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gerbil/core/mop~MOP-3[1]#_g30853_|
+  (define |gerbil/core/mop~MOP-3[1]#_g30887_|
     (##structure
      gx#syntax-quote::t
      '!runtime-type-id-set!
@@ -72,7 +72,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gerbil/core/mop~MOP-3[1]#_g30854_|
+  (define |gerbil/core/mop~MOP-3[1]#_g30888_|
     (##structure
      gx#syntax-quote::t
      '!runtime-type-name-set!
@@ -80,7 +80,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gerbil/core/mop~MOP-3[1]#_g30855_|
+  (define |gerbil/core/mop~MOP-3[1]#_g30889_|
     (##structure
      gx#syntax-quote::t
      '!runtime-type-descriptor-set!
@@ -88,7 +88,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gerbil/core/mop~MOP-3[1]#_g30856_|
+  (define |gerbil/core/mop~MOP-3[1]#_g30890_|
     (##structure
      gx#syntax-quote::t
      '!runtime-type-identifier-set!
@@ -96,7 +96,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gerbil/core/mop~MOP-3[1]#_g30857_|
+  (define |gerbil/core/mop~MOP-3[1]#_g30891_|
     (##structure
      gx#syntax-quote::t
      '&!runtime-type-id
@@ -104,7 +104,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gerbil/core/mop~MOP-3[1]#_g30858_|
+  (define |gerbil/core/mop~MOP-3[1]#_g30892_|
     (##structure
      gx#syntax-quote::t
      '&!runtime-type-name
@@ -112,7 +112,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gerbil/core/mop~MOP-3[1]#_g30859_|
+  (define |gerbil/core/mop~MOP-3[1]#_g30893_|
     (##structure
      gx#syntax-quote::t
      '&!runtime-type-descriptor
@@ -120,7 +120,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gerbil/core/mop~MOP-3[1]#_g30860_|
+  (define |gerbil/core/mop~MOP-3[1]#_g30894_|
     (##structure
      gx#syntax-quote::t
      '&!runtime-type-identifier
@@ -128,7 +128,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gerbil/core/mop~MOP-3[1]#_g30861_|
+  (define |gerbil/core/mop~MOP-3[1]#_g30895_|
     (##structure
      gx#syntax-quote::t
      '&!runtime-type-id-set!
@@ -136,7 +136,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gerbil/core/mop~MOP-3[1]#_g30862_|
+  (define |gerbil/core/mop~MOP-3[1]#_g30896_|
     (##structure
      gx#syntax-quote::t
      '&!runtime-type-name-set!
@@ -144,7 +144,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gerbil/core/mop~MOP-3[1]#_g30863_|
+  (define |gerbil/core/mop~MOP-3[1]#_g30897_|
     (##structure
      gx#syntax-quote::t
      '&!runtime-type-descriptor-set!
@@ -152,7 +152,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gerbil/core/mop~MOP-3[1]#_g30864_|
+  (define |gerbil/core/mop~MOP-3[1]#_g30898_|
     (##structure
      gx#syntax-quote::t
      '&!runtime-type-identifier-set!
@@ -160,7 +160,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gerbil/core/mop~MOP-3[1]#_g30865_|
+  (define |gerbil/core/mop~MOP-3[1]#_g30899_|
     (##structure
      gx#syntax-quote::t
      'meta-object
@@ -168,7 +168,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gerbil/core/mop~MOP-3[1]#_g30866_|
+  (define |gerbil/core/mop~MOP-3[1]#_g30900_|
     (##structure
      gx#syntax-quote::t
      'meta-object::t
@@ -176,7 +176,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gerbil/core/mop~MOP-3[1]#_g30867_|
+  (define |gerbil/core/mop~MOP-3[1]#_g30901_|
     (##structure
      gx#syntax-quote::t
      'make-meta-object
@@ -184,7 +184,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gerbil/core/mop~MOP-3[1]#_g30868_|
+  (define |gerbil/core/mop~MOP-3[1]#_g30902_|
     (##structure
      gx#syntax-quote::t
      'meta-object?
@@ -192,7 +192,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gerbil/core/mop~MOP-3[1]#_g30869_|
+  (define |gerbil/core/mop~MOP-3[1]#_g30903_|
     (##structure
      gx#syntax-quote::t
      'meta-object-methods
@@ -200,7 +200,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gerbil/core/mop~MOP-3[1]#_g30870_|
+  (define |gerbil/core/mop~MOP-3[1]#_g30904_|
     (##structure
      gx#syntax-quote::t
      'meta-object-methods-set!
@@ -208,7 +208,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gerbil/core/mop~MOP-3[1]#_g30871_|
+  (define |gerbil/core/mop~MOP-3[1]#_g30905_|
     (##structure
      gx#syntax-quote::t
      '&meta-object-methods
@@ -216,7 +216,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gerbil/core/mop~MOP-3[1]#_g30872_|
+  (define |gerbil/core/mop~MOP-3[1]#_g30906_|
     (##structure
      gx#syntax-quote::t
      '&meta-object-methods-set!
@@ -224,7 +224,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gerbil/core/mop~MOP-3[1]#_g30873_|
+  (define |gerbil/core/mop~MOP-3[1]#_g30907_|
     (##structure
      gx#syntax-quote::t
      'class-type-info
@@ -232,7 +232,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gerbil/core/mop~MOP-3[1]#_g30874_|
+  (define |gerbil/core/mop~MOP-3[1]#_g30908_|
     (##structure
      gx#syntax-quote::t
      'class-type-info::t
@@ -240,7 +240,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gerbil/core/mop~MOP-3[1]#_g30875_|
+  (define |gerbil/core/mop~MOP-3[1]#_g30909_|
     (##structure
      gx#syntax-quote::t
      'make-class-type-info
@@ -248,7 +248,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gerbil/core/mop~MOP-3[1]#_g30876_|
+  (define |gerbil/core/mop~MOP-3[1]#_g30910_|
     (##structure
      gx#syntax-quote::t
      'class-type-info?
@@ -256,7 +256,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gerbil/core/mop~MOP-3[1]#_g30877_|
+  (define |gerbil/core/mop~MOP-3[1]#_g30911_|
     (##structure
      gx#syntax-quote::t
      '!class-type-id
@@ -264,7 +264,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gerbil/core/mop~MOP-3[1]#_g30878_|
+  (define |gerbil/core/mop~MOP-3[1]#_g30912_|
     (##structure
      gx#syntax-quote::t
      '!class-type-name
@@ -272,7 +272,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gerbil/core/mop~MOP-3[1]#_g30879_|
+  (define |gerbil/core/mop~MOP-3[1]#_g30913_|
     (##structure
      gx#syntax-quote::t
      '!class-type-super
@@ -280,7 +280,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gerbil/core/mop~MOP-3[1]#_g30880_|
+  (define |gerbil/core/mop~MOP-3[1]#_g30914_|
     (##structure
      gx#syntax-quote::t
      '!class-type-slots
@@ -288,7 +288,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gerbil/core/mop~MOP-3[1]#_g30881_|
+  (define |gerbil/core/mop~MOP-3[1]#_g30915_|
     (##structure
      gx#syntax-quote::t
      '!class-type-precedence-list
@@ -296,7 +296,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gerbil/core/mop~MOP-3[1]#_g30882_|
+  (define |gerbil/core/mop~MOP-3[1]#_g30916_|
     (##structure
      gx#syntax-quote::t
      '!class-type-ordered-slots
@@ -304,7 +304,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gerbil/core/mop~MOP-3[1]#_g30883_|
+  (define |gerbil/core/mop~MOP-3[1]#_g30917_|
     (##structure
      gx#syntax-quote::t
      '!class-type-struct?
@@ -312,7 +312,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gerbil/core/mop~MOP-3[1]#_g30884_|
+  (define |gerbil/core/mop~MOP-3[1]#_g30918_|
     (##structure
      gx#syntax-quote::t
      '!class-type-final?
@@ -320,7 +320,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gerbil/core/mop~MOP-3[1]#_g30885_|
+  (define |gerbil/core/mop~MOP-3[1]#_g30919_|
     (##structure
      gx#syntax-quote::t
      '!class-type-system?
@@ -328,7 +328,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gerbil/core/mop~MOP-3[1]#_g30886_|
+  (define |gerbil/core/mop~MOP-3[1]#_g30920_|
     (##structure
      gx#syntax-quote::t
      '!class-type-metaclass
@@ -336,7 +336,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gerbil/core/mop~MOP-3[1]#_g30887_|
+  (define |gerbil/core/mop~MOP-3[1]#_g30921_|
     (##structure
      gx#syntax-quote::t
      '!class-type-constructor-method
@@ -344,7 +344,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gerbil/core/mop~MOP-3[1]#_g30888_|
+  (define |gerbil/core/mop~MOP-3[1]#_g30922_|
     (##structure
      gx#syntax-quote::t
      '!class-type-descriptor
@@ -352,7 +352,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gerbil/core/mop~MOP-3[1]#_g30889_|
+  (define |gerbil/core/mop~MOP-3[1]#_g30923_|
     (##structure
      gx#syntax-quote::t
      '!class-type-constructor
@@ -360,7 +360,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gerbil/core/mop~MOP-3[1]#_g30890_|
+  (define |gerbil/core/mop~MOP-3[1]#_g30924_|
     (##structure
      gx#syntax-quote::t
      '!class-type-predicate
@@ -368,7 +368,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gerbil/core/mop~MOP-3[1]#_g30891_|
+  (define |gerbil/core/mop~MOP-3[1]#_g30925_|
     (##structure
      gx#syntax-quote::t
      '!class-type-accessors
@@ -376,7 +376,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gerbil/core/mop~MOP-3[1]#_g30892_|
+  (define |gerbil/core/mop~MOP-3[1]#_g30926_|
     (##structure
      gx#syntax-quote::t
      '!class-type-mutators
@@ -384,7 +384,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gerbil/core/mop~MOP-3[1]#_g30893_|
+  (define |gerbil/core/mop~MOP-3[1]#_g30927_|
     (##structure
      gx#syntax-quote::t
      '!class-type-unchecked-accessors
@@ -392,7 +392,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gerbil/core/mop~MOP-3[1]#_g30894_|
+  (define |gerbil/core/mop~MOP-3[1]#_g30928_|
     (##structure
      gx#syntax-quote::t
      '!class-type-unchecked-mutators
@@ -400,7 +400,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gerbil/core/mop~MOP-3[1]#_g30895_|
+  (define |gerbil/core/mop~MOP-3[1]#_g30929_|
     (##structure
      gx#syntax-quote::t
      '!class-type-slot-types
@@ -408,7 +408,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gerbil/core/mop~MOP-3[1]#_g30896_|
+  (define |gerbil/core/mop~MOP-3[1]#_g30930_|
     (##structure
      gx#syntax-quote::t
      '!class-type-slot-defaults
@@ -416,7 +416,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gerbil/core/mop~MOP-3[1]#_g30897_|
+  (define |gerbil/core/mop~MOP-3[1]#_g30931_|
     (##structure
      gx#syntax-quote::t
      '!class-type-slot-contracts
@@ -424,7 +424,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gerbil/core/mop~MOP-3[1]#_g30898_|
+  (define |gerbil/core/mop~MOP-3[1]#_g30932_|
     (##structure
      gx#syntax-quote::t
      '!class-type-slot-offset
@@ -432,7 +432,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gerbil/core/mop~MOP-3[1]#_g30899_|
+  (define |gerbil/core/mop~MOP-3[1]#_g30933_|
     (##structure
      gx#syntax-quote::t
      '!class-type-methods
@@ -440,7 +440,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gerbil/core/mop~MOP-3[1]#_g30900_|
+  (define |gerbil/core/mop~MOP-3[1]#_g30934_|
     (##structure
      gx#syntax-quote::t
      '!class-type-id-set!
@@ -448,7 +448,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gerbil/core/mop~MOP-3[1]#_g30901_|
+  (define |gerbil/core/mop~MOP-3[1]#_g30935_|
     (##structure
      gx#syntax-quote::t
      '!class-type-name-set!
@@ -456,7 +456,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gerbil/core/mop~MOP-3[1]#_g30902_|
+  (define |gerbil/core/mop~MOP-3[1]#_g30936_|
     (##structure
      gx#syntax-quote::t
      '!class-type-super-set!
@@ -464,7 +464,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gerbil/core/mop~MOP-3[1]#_g30903_|
+  (define |gerbil/core/mop~MOP-3[1]#_g30937_|
     (##structure
      gx#syntax-quote::t
      '!class-type-slots-set!
@@ -472,7 +472,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gerbil/core/mop~MOP-3[1]#_g30904_|
+  (define |gerbil/core/mop~MOP-3[1]#_g30938_|
     (##structure
      gx#syntax-quote::t
      '!class-type-precedence-list-set!
@@ -480,7 +480,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gerbil/core/mop~MOP-3[1]#_g30905_|
+  (define |gerbil/core/mop~MOP-3[1]#_g30939_|
     (##structure
      gx#syntax-quote::t
      '!class-type-ordered-slots-set!
@@ -488,7 +488,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gerbil/core/mop~MOP-3[1]#_g30906_|
+  (define |gerbil/core/mop~MOP-3[1]#_g30940_|
     (##structure
      gx#syntax-quote::t
      '!class-type-struct?-set!
@@ -496,7 +496,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gerbil/core/mop~MOP-3[1]#_g30907_|
+  (define |gerbil/core/mop~MOP-3[1]#_g30941_|
     (##structure
      gx#syntax-quote::t
      '!class-type-final?-set!
@@ -504,7 +504,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gerbil/core/mop~MOP-3[1]#_g30908_|
+  (define |gerbil/core/mop~MOP-3[1]#_g30942_|
     (##structure
      gx#syntax-quote::t
      '!class-type-system?-set!
@@ -512,7 +512,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gerbil/core/mop~MOP-3[1]#_g30909_|
+  (define |gerbil/core/mop~MOP-3[1]#_g30943_|
     (##structure
      gx#syntax-quote::t
      '!class-type-metaclass-set!
@@ -520,7 +520,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gerbil/core/mop~MOP-3[1]#_g30910_|
+  (define |gerbil/core/mop~MOP-3[1]#_g30944_|
     (##structure
      gx#syntax-quote::t
      '!class-type-constructor-method-set!
@@ -528,7 +528,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gerbil/core/mop~MOP-3[1]#_g30911_|
+  (define |gerbil/core/mop~MOP-3[1]#_g30945_|
     (##structure
      gx#syntax-quote::t
      '!class-type-descriptor-set!
@@ -536,7 +536,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gerbil/core/mop~MOP-3[1]#_g30912_|
+  (define |gerbil/core/mop~MOP-3[1]#_g30946_|
     (##structure
      gx#syntax-quote::t
      '!class-type-constructor-set!
@@ -544,7 +544,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gerbil/core/mop~MOP-3[1]#_g30913_|
+  (define |gerbil/core/mop~MOP-3[1]#_g30947_|
     (##structure
      gx#syntax-quote::t
      '!class-type-predicate-set!
@@ -552,7 +552,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gerbil/core/mop~MOP-3[1]#_g30914_|
+  (define |gerbil/core/mop~MOP-3[1]#_g30948_|
     (##structure
      gx#syntax-quote::t
      '!class-type-accessors-set!
@@ -560,7 +560,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gerbil/core/mop~MOP-3[1]#_g30915_|
+  (define |gerbil/core/mop~MOP-3[1]#_g30949_|
     (##structure
      gx#syntax-quote::t
      '!class-type-mutators-set!
@@ -568,7 +568,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gerbil/core/mop~MOP-3[1]#_g30916_|
+  (define |gerbil/core/mop~MOP-3[1]#_g30950_|
     (##structure
      gx#syntax-quote::t
      '!class-type-unchecked-accessors-set!
@@ -576,7 +576,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gerbil/core/mop~MOP-3[1]#_g30917_|
+  (define |gerbil/core/mop~MOP-3[1]#_g30951_|
     (##structure
      gx#syntax-quote::t
      '!class-type-unchecked-mutators-set!
@@ -584,7 +584,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gerbil/core/mop~MOP-3[1]#_g30918_|
+  (define |gerbil/core/mop~MOP-3[1]#_g30952_|
     (##structure
      gx#syntax-quote::t
      '!class-type-slot-types-set!
@@ -592,7 +592,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gerbil/core/mop~MOP-3[1]#_g30919_|
+  (define |gerbil/core/mop~MOP-3[1]#_g30953_|
     (##structure
      gx#syntax-quote::t
      '!class-type-slot-defaults-set!
@@ -600,7 +600,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gerbil/core/mop~MOP-3[1]#_g30920_|
+  (define |gerbil/core/mop~MOP-3[1]#_g30954_|
     (##structure
      gx#syntax-quote::t
      '!class-type-slot-contracts-set!
@@ -608,7 +608,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gerbil/core/mop~MOP-3[1]#_g30921_|
+  (define |gerbil/core/mop~MOP-3[1]#_g30955_|
     (##structure
      gx#syntax-quote::t
      '!class-type-slot-offset-set!
@@ -616,7 +616,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gerbil/core/mop~MOP-3[1]#_g30922_|
+  (define |gerbil/core/mop~MOP-3[1]#_g30956_|
     (##structure
      gx#syntax-quote::t
      '!class-type-methods-set!
@@ -624,7 +624,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gerbil/core/mop~MOP-3[1]#_g30923_|
+  (define |gerbil/core/mop~MOP-3[1]#_g30957_|
     (##structure
      gx#syntax-quote::t
      '&!class-type-id
@@ -632,7 +632,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gerbil/core/mop~MOP-3[1]#_g30924_|
+  (define |gerbil/core/mop~MOP-3[1]#_g30958_|
     (##structure
      gx#syntax-quote::t
      '&!class-type-name
@@ -640,7 +640,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gerbil/core/mop~MOP-3[1]#_g30925_|
+  (define |gerbil/core/mop~MOP-3[1]#_g30959_|
     (##structure
      gx#syntax-quote::t
      '&!class-type-super
@@ -648,7 +648,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gerbil/core/mop~MOP-3[1]#_g30926_|
+  (define |gerbil/core/mop~MOP-3[1]#_g30960_|
     (##structure
      gx#syntax-quote::t
      '&!class-type-slots
@@ -656,7 +656,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gerbil/core/mop~MOP-3[1]#_g30927_|
+  (define |gerbil/core/mop~MOP-3[1]#_g30961_|
     (##structure
      gx#syntax-quote::t
      '&!class-type-precedence-list
@@ -664,7 +664,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gerbil/core/mop~MOP-3[1]#_g30928_|
+  (define |gerbil/core/mop~MOP-3[1]#_g30962_|
     (##structure
      gx#syntax-quote::t
      '&!class-type-ordered-slots
@@ -672,7 +672,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gerbil/core/mop~MOP-3[1]#_g30929_|
+  (define |gerbil/core/mop~MOP-3[1]#_g30963_|
     (##structure
      gx#syntax-quote::t
      '&!class-type-struct?
@@ -680,7 +680,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gerbil/core/mop~MOP-3[1]#_g30930_|
+  (define |gerbil/core/mop~MOP-3[1]#_g30964_|
     (##structure
      gx#syntax-quote::t
      '&!class-type-final?
@@ -688,7 +688,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gerbil/core/mop~MOP-3[1]#_g30931_|
+  (define |gerbil/core/mop~MOP-3[1]#_g30965_|
     (##structure
      gx#syntax-quote::t
      '&!class-type-system?
@@ -696,7 +696,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gerbil/core/mop~MOP-3[1]#_g30932_|
+  (define |gerbil/core/mop~MOP-3[1]#_g30966_|
     (##structure
      gx#syntax-quote::t
      '&!class-type-constructor-method
@@ -704,7 +704,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gerbil/core/mop~MOP-3[1]#_g30933_|
+  (define |gerbil/core/mop~MOP-3[1]#_g30967_|
     (##structure
      gx#syntax-quote::t
      '&!class-type-descriptor
@@ -712,7 +712,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gerbil/core/mop~MOP-3[1]#_g30934_|
+  (define |gerbil/core/mop~MOP-3[1]#_g30968_|
     (##structure
      gx#syntax-quote::t
      '&!class-type-constructor
@@ -720,7 +720,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gerbil/core/mop~MOP-3[1]#_g30935_|
+  (define |gerbil/core/mop~MOP-3[1]#_g30969_|
     (##structure
      gx#syntax-quote::t
      '&!class-type-predicate
@@ -728,7 +728,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gerbil/core/mop~MOP-3[1]#_g30936_|
+  (define |gerbil/core/mop~MOP-3[1]#_g30970_|
     (##structure
      gx#syntax-quote::t
      '&!class-type-accessors
@@ -736,7 +736,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gerbil/core/mop~MOP-3[1]#_g30937_|
+  (define |gerbil/core/mop~MOP-3[1]#_g30971_|
     (##structure
      gx#syntax-quote::t
      '&!class-type-mutators
@@ -744,7 +744,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gerbil/core/mop~MOP-3[1]#_g30938_|
+  (define |gerbil/core/mop~MOP-3[1]#_g30972_|
     (##structure
      gx#syntax-quote::t
      '&!class-type-unchecked-accessors
@@ -752,7 +752,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gerbil/core/mop~MOP-3[1]#_g30939_|
+  (define |gerbil/core/mop~MOP-3[1]#_g30973_|
     (##structure
      gx#syntax-quote::t
      '&!class-type-unchecked-mutators
@@ -760,7 +760,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gerbil/core/mop~MOP-3[1]#_g30940_|
+  (define |gerbil/core/mop~MOP-3[1]#_g30974_|
     (##structure
      gx#syntax-quote::t
      '&!class-type-slot-types
@@ -768,7 +768,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gerbil/core/mop~MOP-3[1]#_g30941_|
+  (define |gerbil/core/mop~MOP-3[1]#_g30975_|
     (##structure
      gx#syntax-quote::t
      '&!class-type-slot-defaults
@@ -776,7 +776,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gerbil/core/mop~MOP-3[1]#_g30942_|
+  (define |gerbil/core/mop~MOP-3[1]#_g30976_|
     (##structure
      gx#syntax-quote::t
      '&!class-type-slot-contracts
@@ -784,7 +784,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gerbil/core/mop~MOP-3[1]#_g30943_|
+  (define |gerbil/core/mop~MOP-3[1]#_g30977_|
     (##structure
      gx#syntax-quote::t
      '&!class-type-slot-offset
@@ -792,7 +792,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gerbil/core/mop~MOP-3[1]#_g30944_|
+  (define |gerbil/core/mop~MOP-3[1]#_g30978_|
     (##structure
      gx#syntax-quote::t
      '&!class-type-methods
@@ -800,7 +800,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gerbil/core/mop~MOP-3[1]#_g30945_|
+  (define |gerbil/core/mop~MOP-3[1]#_g30979_|
     (##structure
      gx#syntax-quote::t
      '&!class-type-id-set!
@@ -808,7 +808,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gerbil/core/mop~MOP-3[1]#_g30946_|
+  (define |gerbil/core/mop~MOP-3[1]#_g30980_|
     (##structure
      gx#syntax-quote::t
      '&!class-type-name-set!
@@ -816,7 +816,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gerbil/core/mop~MOP-3[1]#_g30947_|
+  (define |gerbil/core/mop~MOP-3[1]#_g30981_|
     (##structure
      gx#syntax-quote::t
      '&!class-type-super-set!
@@ -824,7 +824,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gerbil/core/mop~MOP-3[1]#_g30948_|
+  (define |gerbil/core/mop~MOP-3[1]#_g30982_|
     (##structure
      gx#syntax-quote::t
      '&!class-type-slots-set!
@@ -832,7 +832,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gerbil/core/mop~MOP-3[1]#_g30949_|
+  (define |gerbil/core/mop~MOP-3[1]#_g30983_|
     (##structure
      gx#syntax-quote::t
      '&!class-type-precedence-list-set!
@@ -840,7 +840,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gerbil/core/mop~MOP-3[1]#_g30950_|
+  (define |gerbil/core/mop~MOP-3[1]#_g30984_|
     (##structure
      gx#syntax-quote::t
      '&!class-type-ordered-slots-set!
@@ -848,7 +848,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gerbil/core/mop~MOP-3[1]#_g30951_|
+  (define |gerbil/core/mop~MOP-3[1]#_g30985_|
     (##structure
      gx#syntax-quote::t
      '&!class-type-struct?-set!
@@ -856,7 +856,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gerbil/core/mop~MOP-3[1]#_g30952_|
+  (define |gerbil/core/mop~MOP-3[1]#_g30986_|
     (##structure
      gx#syntax-quote::t
      '&!class-type-final?-set!
@@ -864,7 +864,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gerbil/core/mop~MOP-3[1]#_g30953_|
+  (define |gerbil/core/mop~MOP-3[1]#_g30987_|
     (##structure
      gx#syntax-quote::t
      '&!class-type-system?-set!
@@ -872,7 +872,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gerbil/core/mop~MOP-3[1]#_g30954_|
+  (define |gerbil/core/mop~MOP-3[1]#_g30988_|
     (##structure
      gx#syntax-quote::t
      '&!class-type-metaclass-set!
@@ -880,7 +880,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gerbil/core/mop~MOP-3[1]#_g30955_|
+  (define |gerbil/core/mop~MOP-3[1]#_g30989_|
     (##structure
      gx#syntax-quote::t
      '&!class-type-constructor-method-set!
@@ -888,7 +888,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gerbil/core/mop~MOP-3[1]#_g30956_|
+  (define |gerbil/core/mop~MOP-3[1]#_g30990_|
     (##structure
      gx#syntax-quote::t
      '&!class-type-descriptor-set!
@@ -896,7 +896,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gerbil/core/mop~MOP-3[1]#_g30957_|
+  (define |gerbil/core/mop~MOP-3[1]#_g30991_|
     (##structure
      gx#syntax-quote::t
      '&!class-type-constructor-set!
@@ -904,7 +904,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gerbil/core/mop~MOP-3[1]#_g30958_|
+  (define |gerbil/core/mop~MOP-3[1]#_g30992_|
     (##structure
      gx#syntax-quote::t
      '&!class-type-predicate-set!
@@ -912,7 +912,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gerbil/core/mop~MOP-3[1]#_g30959_|
+  (define |gerbil/core/mop~MOP-3[1]#_g30993_|
     (##structure
      gx#syntax-quote::t
      '&!class-type-accessors-set!
@@ -920,7 +920,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gerbil/core/mop~MOP-3[1]#_g30960_|
+  (define |gerbil/core/mop~MOP-3[1]#_g30994_|
     (##structure
      gx#syntax-quote::t
      '&!class-type-mutators-set!
@@ -928,7 +928,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gerbil/core/mop~MOP-3[1]#_g30961_|
+  (define |gerbil/core/mop~MOP-3[1]#_g30995_|
     (##structure
      gx#syntax-quote::t
      '&!class-type-unchecked-accessors-set!
@@ -936,7 +936,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gerbil/core/mop~MOP-3[1]#_g30962_|
+  (define |gerbil/core/mop~MOP-3[1]#_g30996_|
     (##structure
      gx#syntax-quote::t
      '&!class-type-unchecked-mutators-set!
@@ -944,7 +944,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gerbil/core/mop~MOP-3[1]#_g30963_|
+  (define |gerbil/core/mop~MOP-3[1]#_g30997_|
     (##structure
      gx#syntax-quote::t
      '&!class-type-slot-types-set!
@@ -952,7 +952,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gerbil/core/mop~MOP-3[1]#_g30964_|
+  (define |gerbil/core/mop~MOP-3[1]#_g30998_|
     (##structure
      gx#syntax-quote::t
      '&!class-type-slot-defaults-set!
@@ -960,7 +960,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gerbil/core/mop~MOP-3[1]#_g30965_|
+  (define |gerbil/core/mop~MOP-3[1]#_g30999_|
     (##structure
      gx#syntax-quote::t
      '&!class-type-slot-contracts-set!
@@ -968,7 +968,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gerbil/core/mop~MOP-3[1]#_g30966_|
+  (define |gerbil/core/mop~MOP-3[1]#_g31000_|
     (##structure
      gx#syntax-quote::t
      '&!class-type-slot-offset-set!
@@ -976,7 +976,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gerbil/core/mop~MOP-3[1]#_g30967_|
+  (define |gerbil/core/mop~MOP-3[1]#_g31001_|
     (##structure
      gx#syntax-quote::t
      '&!class-type-methods-set!
@@ -986,7 +986,7 @@
      #f))
   (begin
     (define |gerbil/core/mop~MOP-3[:0:]#runtime-type-info|
-      (let ((__obj30694
+      (let ((__obj30728
              (##structure
               gerbil/core/mop~MOP-2#class-type-info::t
               '#f
@@ -1014,94 +1014,94 @@
               '#f
               '#f)))
         (##unchecked-structure-set!
-         __obj30694
+         __obj30728
          'gerbil/core#runtime-type-info::t
          '2
          '#f
          '#f)
-        (##unchecked-structure-set! __obj30694 'runtime-type-info '3 '#f '#f)
+        (##unchecked-structure-set! __obj30728 'runtime-type-info '3 '#f '#f)
         (##unchecked-structure-set!
-         __obj30694
-         |gerbil/core/mop~MOP-3[1]#_g30845_|
+         __obj30728
+         |gerbil/core/mop~MOP-3[1]#_g30879_|
          '5
          '#f
          '#f)
-        (##unchecked-structure-set! __obj30694 '() '6 '#f '#f)
+        (##unchecked-structure-set! __obj30728 '() '6 '#f '#f)
         (##unchecked-structure-set!
-         __obj30694
+         __obj30728
          '(id name type-descriptor type-identifier)
          '7
          '#f
          '#f)
         (##unchecked-structure-set!
-         __obj30694
-         |gerbil/core/mop~MOP-3[1]#_g30846_|
+         __obj30728
+         |gerbil/core/mop~MOP-3[1]#_g30880_|
          '4
          '#f
          '#f)
         (##unchecked-structure-set!
-         __obj30694
-         |gerbil/core/mop~MOP-3[1]#_g30847_|
+         __obj30728
+         |gerbil/core/mop~MOP-3[1]#_g30881_|
          '15
          '#f
          '#f)
         (##unchecked-structure-set!
-         __obj30694
-         |gerbil/core/mop~MOP-3[1]#_g30848_|
+         __obj30728
+         |gerbil/core/mop~MOP-3[1]#_g30882_|
          '16
          '#f
          '#f)
         (##unchecked-structure-set!
-         __obj30694
-         (cons (cons 'id |gerbil/core/mop~MOP-3[1]#_g30849_|)
-               (cons (cons 'name |gerbil/core/mop~MOP-3[1]#_g30850_|)
+         __obj30728
+         (cons (cons 'id |gerbil/core/mop~MOP-3[1]#_g30883_|)
+               (cons (cons 'name |gerbil/core/mop~MOP-3[1]#_g30884_|)
                      (cons (cons 'type-descriptor
-                                 |gerbil/core/mop~MOP-3[1]#_g30851_|)
+                                 |gerbil/core/mop~MOP-3[1]#_g30885_|)
                            (cons (cons 'type-identifier
-                                       |gerbil/core/mop~MOP-3[1]#_g30852_|)
+                                       |gerbil/core/mop~MOP-3[1]#_g30886_|)
                                  '()))))
          '17
          '#f
          '#f)
         (##unchecked-structure-set!
-         __obj30694
-         (cons (cons 'id |gerbil/core/mop~MOP-3[1]#_g30853_|)
-               (cons (cons 'name |gerbil/core/mop~MOP-3[1]#_g30854_|)
+         __obj30728
+         (cons (cons 'id |gerbil/core/mop~MOP-3[1]#_g30887_|)
+               (cons (cons 'name |gerbil/core/mop~MOP-3[1]#_g30888_|)
                      (cons (cons 'type-descriptor
-                                 |gerbil/core/mop~MOP-3[1]#_g30855_|)
+                                 |gerbil/core/mop~MOP-3[1]#_g30889_|)
                            (cons (cons 'type-identifier
-                                       |gerbil/core/mop~MOP-3[1]#_g30856_|)
+                                       |gerbil/core/mop~MOP-3[1]#_g30890_|)
                                  '()))))
          '18
          '#f
          '#f)
         (##unchecked-structure-set!
-         __obj30694
-         (cons (cons 'id |gerbil/core/mop~MOP-3[1]#_g30857_|)
-               (cons (cons 'name |gerbil/core/mop~MOP-3[1]#_g30858_|)
+         __obj30728
+         (cons (cons 'id |gerbil/core/mop~MOP-3[1]#_g30891_|)
+               (cons (cons 'name |gerbil/core/mop~MOP-3[1]#_g30892_|)
                      (cons (cons 'type-descriptor
-                                 |gerbil/core/mop~MOP-3[1]#_g30859_|)
+                                 |gerbil/core/mop~MOP-3[1]#_g30893_|)
                            (cons (cons 'type-identifier
-                                       |gerbil/core/mop~MOP-3[1]#_g30860_|)
+                                       |gerbil/core/mop~MOP-3[1]#_g30894_|)
                                  '()))))
          '19
          '#f
          '#f)
         (##unchecked-structure-set!
-         __obj30694
-         (cons (cons 'id |gerbil/core/mop~MOP-3[1]#_g30861_|)
-               (cons (cons 'name |gerbil/core/mop~MOP-3[1]#_g30862_|)
+         __obj30728
+         (cons (cons 'id |gerbil/core/mop~MOP-3[1]#_g30895_|)
+               (cons (cons 'name |gerbil/core/mop~MOP-3[1]#_g30896_|)
                      (cons (cons 'type-descriptor
-                                 |gerbil/core/mop~MOP-3[1]#_g30863_|)
+                                 |gerbil/core/mop~MOP-3[1]#_g30897_|)
                            (cons (cons 'type-identifier
-                                       |gerbil/core/mop~MOP-3[1]#_g30864_|)
+                                       |gerbil/core/mop~MOP-3[1]#_g30898_|)
                                  '()))))
          '20
          '#f
          '#f)
-        __obj30694))
+        __obj30728))
     (define |gerbil/core/mop~MOP-3[:0:]#meta-object|
-      (let ((__obj30695
+      (let ((__obj30729
              (##structure
               gerbil/core/mop~MOP-2#class-type-info::t
               '#f
@@ -1129,65 +1129,65 @@
               '#f
               '#f)))
         (##unchecked-structure-set!
-         __obj30695
+         __obj30729
          'gerbil/core#meta-object::t
          '2
          '#f
          '#f)
-        (##unchecked-structure-set! __obj30695 'meta-object '3 '#f '#f)
+        (##unchecked-structure-set! __obj30729 'meta-object '3 '#f '#f)
         (##unchecked-structure-set!
-         __obj30695
-         |gerbil/core/mop~MOP-3[1]#_g30865_|
+         __obj30729
+         |gerbil/core/mop~MOP-3[1]#_g30899_|
          '5
          '#f
          '#f)
-        (##unchecked-structure-set! __obj30695 '() '6 '#f '#f)
-        (##unchecked-structure-set! __obj30695 '(methods) '7 '#f '#f)
+        (##unchecked-structure-set! __obj30729 '() '6 '#f '#f)
+        (##unchecked-structure-set! __obj30729 '(methods) '7 '#f '#f)
         (##unchecked-structure-set!
-         __obj30695
-         |gerbil/core/mop~MOP-3[1]#_g30866_|
+         __obj30729
+         |gerbil/core/mop~MOP-3[1]#_g30900_|
          '4
          '#f
          '#f)
         (##unchecked-structure-set!
-         __obj30695
-         |gerbil/core/mop~MOP-3[1]#_g30867_|
+         __obj30729
+         |gerbil/core/mop~MOP-3[1]#_g30901_|
          '15
          '#f
          '#f)
         (##unchecked-structure-set!
-         __obj30695
-         |gerbil/core/mop~MOP-3[1]#_g30868_|
+         __obj30729
+         |gerbil/core/mop~MOP-3[1]#_g30902_|
          '16
          '#f
          '#f)
         (##unchecked-structure-set!
-         __obj30695
-         (cons (cons 'methods |gerbil/core/mop~MOP-3[1]#_g30869_|) '())
+         __obj30729
+         (cons (cons 'methods |gerbil/core/mop~MOP-3[1]#_g30903_|) '())
          '17
          '#f
          '#f)
         (##unchecked-structure-set!
-         __obj30695
-         (cons (cons 'methods |gerbil/core/mop~MOP-3[1]#_g30870_|) '())
+         __obj30729
+         (cons (cons 'methods |gerbil/core/mop~MOP-3[1]#_g30904_|) '())
          '18
          '#f
          '#f)
         (##unchecked-structure-set!
-         __obj30695
-         (cons (cons 'methods |gerbil/core/mop~MOP-3[1]#_g30871_|) '())
+         __obj30729
+         (cons (cons 'methods |gerbil/core/mop~MOP-3[1]#_g30905_|) '())
          '19
          '#f
          '#f)
         (##unchecked-structure-set!
-         __obj30695
-         (cons (cons 'methods |gerbil/core/mop~MOP-3[1]#_g30872_|) '())
+         __obj30729
+         (cons (cons 'methods |gerbil/core/mop~MOP-3[1]#_g30906_|) '())
          '20
          '#f
          '#f)
-        __obj30695))
+        __obj30729))
     (define |gerbil/core/mop~MOP-3[:0:]#class-type-info|
-      (let ((__obj30696
+      (let ((__obj30730
              (##structure
               gerbil/core/mop~MOP-2#class-type-info::t
               '#f
@@ -1215,27 +1215,27 @@
               '#f
               '#f)))
         (##unchecked-structure-set!
-         __obj30696
+         __obj30730
          'gerbil/core#class-type-info::t
          '2
          '#f
          '#f)
-        (##unchecked-structure-set! __obj30696 'class-type-info '3 '#f '#f)
+        (##unchecked-structure-set! __obj30730 'class-type-info '3 '#f '#f)
         (##unchecked-structure-set!
-         __obj30696
-         |gerbil/core/mop~MOP-3[1]#_g30873_|
+         __obj30730
+         |gerbil/core/mop~MOP-3[1]#_g30907_|
          '5
          '#f
          '#f)
         (##unchecked-structure-set!
-         __obj30696
-         (cons |gerbil/core/mop~MOP-3[1]#_g30845_|
-               (cons |gerbil/core/mop~MOP-3[1]#_g30865_| '()))
+         __obj30730
+         (cons |gerbil/core/mop~MOP-3[1]#_g30879_|
+               (cons |gerbil/core/mop~MOP-3[1]#_g30899_| '()))
          '6
          '#f
          '#f)
         (##unchecked-structure-set!
-         __obj30696
+         __obj30730
          '(super slots
                  precedence-list
                  ordered-slots
@@ -1258,72 +1258,72 @@
          '#f
          '#f)
         (##unchecked-structure-set!
-         __obj30696
-         |gerbil/core/mop~MOP-3[1]#_g30874_|
+         __obj30730
+         |gerbil/core/mop~MOP-3[1]#_g30908_|
          '4
          '#f
          '#f)
         (##unchecked-structure-set!
-         __obj30696
-         |gerbil/core/mop~MOP-3[1]#_g30875_|
+         __obj30730
+         |gerbil/core/mop~MOP-3[1]#_g30909_|
          '15
          '#f
          '#f)
         (##unchecked-structure-set!
-         __obj30696
-         |gerbil/core/mop~MOP-3[1]#_g30876_|
+         __obj30730
+         |gerbil/core/mop~MOP-3[1]#_g30910_|
          '16
          '#f
          '#f)
         (##unchecked-structure-set!
-         __obj30696
-         (cons (cons 'id |gerbil/core/mop~MOP-3[1]#_g30877_|)
-               (cons (cons 'name |gerbil/core/mop~MOP-3[1]#_g30878_|)
-                     (cons (cons 'super |gerbil/core/mop~MOP-3[1]#_g30879_|)
+         __obj30730
+         (cons (cons 'id |gerbil/core/mop~MOP-3[1]#_g30911_|)
+               (cons (cons 'name |gerbil/core/mop~MOP-3[1]#_g30912_|)
+                     (cons (cons 'super |gerbil/core/mop~MOP-3[1]#_g30913_|)
                            (cons (cons 'slots
-                                       |gerbil/core/mop~MOP-3[1]#_g30880_|)
+                                       |gerbil/core/mop~MOP-3[1]#_g30914_|)
                                  (cons (cons 'precedence-list
-                                             |gerbil/core/mop~MOP-3[1]#_g30881_|)
+                                             |gerbil/core/mop~MOP-3[1]#_g30915_|)
                                        (cons (cons 'ordered-slots
-                                                   |gerbil/core/mop~MOP-3[1]#_g30882_|)
+                                                   |gerbil/core/mop~MOP-3[1]#_g30916_|)
                                              (cons (cons 'struct?
-                                                         |gerbil/core/mop~MOP-3[1]#_g30883_|)
+                                                         |gerbil/core/mop~MOP-3[1]#_g30917_|)
                                                    (cons (cons 'final?
-                                                               |gerbil/core/mop~MOP-3[1]#_g30884_|)
+                                                               |gerbil/core/mop~MOP-3[1]#_g30918_|)
                                                          (cons (cons 'system?
 ;;<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<
-                             |gerbil/core/mop~MOP-3[1]#_g30885_|)
+                             |gerbil/core/mop~MOP-3[1]#_g30919_|)
                        (cons (cons 'metaclass
-                                   |gerbil/core/mop~MOP-3[1]#_g30886_|)
+                                   |gerbil/core/mop~MOP-3[1]#_g30920_|)
                              (cons (cons 'constructor-method
-                                         |gerbil/core/mop~MOP-3[1]#_g30887_|)
+                                         |gerbil/core/mop~MOP-3[1]#_g30921_|)
                                    (cons (cons 'type-descriptor
-                                               |gerbil/core/mop~MOP-3[1]#_g30888_|)
+                                               |gerbil/core/mop~MOP-3[1]#_g30922_|)
                                          (cons (cons 'type-identifier
-                                                     |gerbil/core/mop~MOP-3[1]#_g30852_|)
+                                                     |gerbil/core/mop~MOP-3[1]#_g30886_|)
                                                (cons (cons 'constructor
-                                                           |gerbil/core/mop~MOP-3[1]#_g30889_|)
+                                                           |gerbil/core/mop~MOP-3[1]#_g30923_|)
                                                      (cons (cons 'predicate
 ;;<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<
-                         |gerbil/core/mop~MOP-3[1]#_g30890_|)
-                   (cons (cons 'accessors |gerbil/core/mop~MOP-3[1]#_g30891_|)
+                         |gerbil/core/mop~MOP-3[1]#_g30924_|)
+                   (cons (cons 'accessors |gerbil/core/mop~MOP-3[1]#_g30925_|)
                          (cons (cons 'mutators
-                                     |gerbil/core/mop~MOP-3[1]#_g30892_|)
+                                     |gerbil/core/mop~MOP-3[1]#_g30926_|)
                                (cons (cons 'unchecked-accessors
-                                           |gerbil/core/mop~MOP-3[1]#_g30893_|)
+                                           |gerbil/core/mop~MOP-3[1]#_g30927_|)
                                      (cons (cons 'unchecked-mutators
-                                                 |gerbil/core/mop~MOP-3[1]#_g30894_|)
+                                                 |gerbil/core/mop~MOP-3[1]#_g30928_|)
                                            (cons (cons 'slot-types
-                                                       |gerbil/core/mop~MOP-3[1]#_g30895_|)
+                                                       |gerbil/core/mop~MOP-3[1]#_g30929_|)
                                                  (cons (cons 'slot-defaults
-                                                             |gerbil/core/mop~MOP-3[1]#_g30896_|)
+                                                             |gerbil/core/mop~MOP-3[1]#_g30930_|)
                                                        (cons (cons 'slot-contracts
 ;;<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<
-                           |gerbil/core/mop~MOP-3[1]#_g30897_|)
+                           |gerbil/core/mop~MOP-3[1]#_g30931_|)
                      (cons (cons 'slot-offset
-                                 |gerbil/core/mop~MOP-3[1]#_g30898_|)
+                                 |gerbil/core/mop~MOP-3[1]#_g30932_|)
                            (cons (cons 'methods
-                                       |gerbil/core/mop~MOP-3[1]#_g30899_|)
+                                       |gerbil/core/mop~MOP-3[1]#_g30933_|)
                                  '()))))))))))))))))))))))))
 ;;>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
 ;;>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
@@ -1332,54 +1332,54 @@
          '#f
          '#f)
         (##unchecked-structure-set!
-         __obj30696
-         (cons (cons 'id |gerbil/core/mop~MOP-3[1]#_g30900_|)
-               (cons (cons 'name |gerbil/core/mop~MOP-3[1]#_g30901_|)
-                     (cons (cons 'super |gerbil/core/mop~MOP-3[1]#_g30902_|)
+         __obj30730
+         (cons (cons 'id |gerbil/core/mop~MOP-3[1]#_g30934_|)
+               (cons (cons 'name |gerbil/core/mop~MOP-3[1]#_g30935_|)
+                     (cons (cons 'super |gerbil/core/mop~MOP-3[1]#_g30936_|)
                            (cons (cons 'slots
-                                       |gerbil/core/mop~MOP-3[1]#_g30903_|)
+                                       |gerbil/core/mop~MOP-3[1]#_g30937_|)
                                  (cons (cons 'precedence-list
-                                             |gerbil/core/mop~MOP-3[1]#_g30904_|)
+                                             |gerbil/core/mop~MOP-3[1]#_g30938_|)
                                        (cons (cons 'ordered-slots
-                                                   |gerbil/core/mop~MOP-3[1]#_g30905_|)
+                                                   |gerbil/core/mop~MOP-3[1]#_g30939_|)
                                              (cons (cons 'struct?
-                                                         |gerbil/core/mop~MOP-3[1]#_g30906_|)
+                                                         |gerbil/core/mop~MOP-3[1]#_g30940_|)
                                                    (cons (cons 'final?
-                                                               |gerbil/core/mop~MOP-3[1]#_g30907_|)
+                                                               |gerbil/core/mop~MOP-3[1]#_g30941_|)
                                                          (cons (cons 'system?
 ;;<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<
-                             |gerbil/core/mop~MOP-3[1]#_g30908_|)
+                             |gerbil/core/mop~MOP-3[1]#_g30942_|)
                        (cons (cons 'metaclass
-                                   |gerbil/core/mop~MOP-3[1]#_g30909_|)
+                                   |gerbil/core/mop~MOP-3[1]#_g30943_|)
                              (cons (cons 'constructor-method
-                                         |gerbil/core/mop~MOP-3[1]#_g30910_|)
+                                         |gerbil/core/mop~MOP-3[1]#_g30944_|)
                                    (cons (cons 'type-descriptor
-                                               |gerbil/core/mop~MOP-3[1]#_g30911_|)
+                                               |gerbil/core/mop~MOP-3[1]#_g30945_|)
                                          (cons (cons 'type-identifier
-                                                     |gerbil/core/mop~MOP-3[1]#_g30856_|)
+                                                     |gerbil/core/mop~MOP-3[1]#_g30890_|)
                                                (cons (cons 'constructor
-                                                           |gerbil/core/mop~MOP-3[1]#_g30912_|)
+                                                           |gerbil/core/mop~MOP-3[1]#_g30946_|)
                                                      (cons (cons 'predicate
 ;;<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<
-                         |gerbil/core/mop~MOP-3[1]#_g30913_|)
-                   (cons (cons 'accessors |gerbil/core/mop~MOP-3[1]#_g30914_|)
+                         |gerbil/core/mop~MOP-3[1]#_g30947_|)
+                   (cons (cons 'accessors |gerbil/core/mop~MOP-3[1]#_g30948_|)
                          (cons (cons 'mutators
-                                     |gerbil/core/mop~MOP-3[1]#_g30915_|)
+                                     |gerbil/core/mop~MOP-3[1]#_g30949_|)
                                (cons (cons 'unchecked-accessors
-                                           |gerbil/core/mop~MOP-3[1]#_g30916_|)
+                                           |gerbil/core/mop~MOP-3[1]#_g30950_|)
                                      (cons (cons 'unchecked-mutators
-                                                 |gerbil/core/mop~MOP-3[1]#_g30917_|)
+                                                 |gerbil/core/mop~MOP-3[1]#_g30951_|)
                                            (cons (cons 'slot-types
-                                                       |gerbil/core/mop~MOP-3[1]#_g30918_|)
+                                                       |gerbil/core/mop~MOP-3[1]#_g30952_|)
                                                  (cons (cons 'slot-defaults
-                                                             |gerbil/core/mop~MOP-3[1]#_g30919_|)
+                                                             |gerbil/core/mop~MOP-3[1]#_g30953_|)
                                                        (cons (cons 'slot-contracts
 ;;<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<
-                           |gerbil/core/mop~MOP-3[1]#_g30920_|)
+                           |gerbil/core/mop~MOP-3[1]#_g30954_|)
                      (cons (cons 'slot-offset
-                                 |gerbil/core/mop~MOP-3[1]#_g30921_|)
+                                 |gerbil/core/mop~MOP-3[1]#_g30955_|)
                            (cons (cons 'methods
-                                       |gerbil/core/mop~MOP-3[1]#_g30922_|)
+                                       |gerbil/core/mop~MOP-3[1]#_g30956_|)
                                  '()))))))))))))))))))))))))
 ;;>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
 ;;>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
@@ -1388,54 +1388,54 @@
          '#f
          '#f)
         (##unchecked-structure-set!
-         __obj30696
-         (cons (cons 'id |gerbil/core/mop~MOP-3[1]#_g30923_|)
-               (cons (cons 'name |gerbil/core/mop~MOP-3[1]#_g30924_|)
-                     (cons (cons 'super |gerbil/core/mop~MOP-3[1]#_g30925_|)
+         __obj30730
+         (cons (cons 'id |gerbil/core/mop~MOP-3[1]#_g30957_|)
+               (cons (cons 'name |gerbil/core/mop~MOP-3[1]#_g30958_|)
+                     (cons (cons 'super |gerbil/core/mop~MOP-3[1]#_g30959_|)
                            (cons (cons 'slots
-                                       |gerbil/core/mop~MOP-3[1]#_g30926_|)
+                                       |gerbil/core/mop~MOP-3[1]#_g30960_|)
                                  (cons (cons 'precedence-list
-                                             |gerbil/core/mop~MOP-3[1]#_g30927_|)
+                                             |gerbil/core/mop~MOP-3[1]#_g30961_|)
                                        (cons (cons 'ordered-slots
-                                                   |gerbil/core/mop~MOP-3[1]#_g30928_|)
+                                                   |gerbil/core/mop~MOP-3[1]#_g30962_|)
                                              (cons (cons 'struct?
-                                                         |gerbil/core/mop~MOP-3[1]#_g30929_|)
+                                                         |gerbil/core/mop~MOP-3[1]#_g30963_|)
                                                    (cons (cons 'final?
-                                                               |gerbil/core/mop~MOP-3[1]#_g30930_|)
+                                                               |gerbil/core/mop~MOP-3[1]#_g30964_|)
                                                          (cons (cons 'system?
 ;;<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<
-                             |gerbil/core/mop~MOP-3[1]#_g30931_|)
+                             |gerbil/core/mop~MOP-3[1]#_g30965_|)
                        (cons (cons 'metaclass
-                                   |gerbil/core/mop~MOP-3[1]#_g30886_|)
+                                   |gerbil/core/mop~MOP-3[1]#_g30920_|)
                              (cons (cons 'constructor-method
-                                         |gerbil/core/mop~MOP-3[1]#_g30932_|)
+                                         |gerbil/core/mop~MOP-3[1]#_g30966_|)
                                    (cons (cons 'type-descriptor
-                                               |gerbil/core/mop~MOP-3[1]#_g30933_|)
+                                               |gerbil/core/mop~MOP-3[1]#_g30967_|)
                                          (cons (cons 'type-identifier
-                                                     |gerbil/core/mop~MOP-3[1]#_g30860_|)
+                                                     |gerbil/core/mop~MOP-3[1]#_g30894_|)
                                                (cons (cons 'constructor
-                                                           |gerbil/core/mop~MOP-3[1]#_g30934_|)
+                                                           |gerbil/core/mop~MOP-3[1]#_g30968_|)
                                                      (cons (cons 'predicate
 ;;<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<
-                         |gerbil/core/mop~MOP-3[1]#_g30935_|)
-                   (cons (cons 'accessors |gerbil/core/mop~MOP-3[1]#_g30936_|)
+                         |gerbil/core/mop~MOP-3[1]#_g30969_|)
+                   (cons (cons 'accessors |gerbil/core/mop~MOP-3[1]#_g30970_|)
                          (cons (cons 'mutators
-                                     |gerbil/core/mop~MOP-3[1]#_g30937_|)
+                                     |gerbil/core/mop~MOP-3[1]#_g30971_|)
                                (cons (cons 'unchecked-accessors
-                                           |gerbil/core/mop~MOP-3[1]#_g30938_|)
+                                           |gerbil/core/mop~MOP-3[1]#_g30972_|)
                                      (cons (cons 'unchecked-mutators
-                                                 |gerbil/core/mop~MOP-3[1]#_g30939_|)
+                                                 |gerbil/core/mop~MOP-3[1]#_g30973_|)
                                            (cons (cons 'slot-types
-                                                       |gerbil/core/mop~MOP-3[1]#_g30940_|)
+                                                       |gerbil/core/mop~MOP-3[1]#_g30974_|)
                                                  (cons (cons 'slot-defaults
-                                                             |gerbil/core/mop~MOP-3[1]#_g30941_|)
+                                                             |gerbil/core/mop~MOP-3[1]#_g30975_|)
                                                        (cons (cons 'slot-contracts
 ;;<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<
-                           |gerbil/core/mop~MOP-3[1]#_g30942_|)
+                           |gerbil/core/mop~MOP-3[1]#_g30976_|)
                      (cons (cons 'slot-offset
-                                 |gerbil/core/mop~MOP-3[1]#_g30943_|)
+                                 |gerbil/core/mop~MOP-3[1]#_g30977_|)
                            (cons (cons 'methods
-                                       |gerbil/core/mop~MOP-3[1]#_g30944_|)
+                                       |gerbil/core/mop~MOP-3[1]#_g30978_|)
                                  '()))))))))))))))))))))))))
 ;;>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
 ;;>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
@@ -1444,54 +1444,54 @@
          '#f
          '#f)
         (##unchecked-structure-set!
-         __obj30696
-         (cons (cons 'id |gerbil/core/mop~MOP-3[1]#_g30945_|)
-               (cons (cons 'name |gerbil/core/mop~MOP-3[1]#_g30946_|)
-                     (cons (cons 'super |gerbil/core/mop~MOP-3[1]#_g30947_|)
+         __obj30730
+         (cons (cons 'id |gerbil/core/mop~MOP-3[1]#_g30979_|)
+               (cons (cons 'name |gerbil/core/mop~MOP-3[1]#_g30980_|)
+                     (cons (cons 'super |gerbil/core/mop~MOP-3[1]#_g30981_|)
                            (cons (cons 'slots
-                                       |gerbil/core/mop~MOP-3[1]#_g30948_|)
+                                       |gerbil/core/mop~MOP-3[1]#_g30982_|)
                                  (cons (cons 'precedence-list
-                                             |gerbil/core/mop~MOP-3[1]#_g30949_|)
+                                             |gerbil/core/mop~MOP-3[1]#_g30983_|)
                                        (cons (cons 'ordered-slots
-                                                   |gerbil/core/mop~MOP-3[1]#_g30950_|)
+                                                   |gerbil/core/mop~MOP-3[1]#_g30984_|)
                                              (cons (cons 'struct?
-                                                         |gerbil/core/mop~MOP-3[1]#_g30951_|)
+                                                         |gerbil/core/mop~MOP-3[1]#_g30985_|)
                                                    (cons (cons 'final?
-                                                               |gerbil/core/mop~MOP-3[1]#_g30952_|)
+                                                               |gerbil/core/mop~MOP-3[1]#_g30986_|)
                                                          (cons (cons 'system?
 ;;<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<
-                             |gerbil/core/mop~MOP-3[1]#_g30953_|)
+                             |gerbil/core/mop~MOP-3[1]#_g30987_|)
                        (cons (cons 'metaclass
-                                   |gerbil/core/mop~MOP-3[1]#_g30954_|)
+                                   |gerbil/core/mop~MOP-3[1]#_g30988_|)
                              (cons (cons 'constructor-method
-                                         |gerbil/core/mop~MOP-3[1]#_g30955_|)
+                                         |gerbil/core/mop~MOP-3[1]#_g30989_|)
                                    (cons (cons 'type-descriptor
-                                               |gerbil/core/mop~MOP-3[1]#_g30956_|)
+                                               |gerbil/core/mop~MOP-3[1]#_g30990_|)
                                          (cons (cons 'type-identifier
-                                                     |gerbil/core/mop~MOP-3[1]#_g30864_|)
+                                                     |gerbil/core/mop~MOP-3[1]#_g30898_|)
                                                (cons (cons 'constructor
-                                                           |gerbil/core/mop~MOP-3[1]#_g30957_|)
+                                                           |gerbil/core/mop~MOP-3[1]#_g30991_|)
                                                      (cons (cons 'predicate
 ;;<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<
-                         |gerbil/core/mop~MOP-3[1]#_g30958_|)
-                   (cons (cons 'accessors |gerbil/core/mop~MOP-3[1]#_g30959_|)
+                         |gerbil/core/mop~MOP-3[1]#_g30992_|)
+                   (cons (cons 'accessors |gerbil/core/mop~MOP-3[1]#_g30993_|)
                          (cons (cons 'mutators
-                                     |gerbil/core/mop~MOP-3[1]#_g30960_|)
+                                     |gerbil/core/mop~MOP-3[1]#_g30994_|)
                                (cons (cons 'unchecked-accessors
-                                           |gerbil/core/mop~MOP-3[1]#_g30961_|)
+                                           |gerbil/core/mop~MOP-3[1]#_g30995_|)
                                      (cons (cons 'unchecked-mutators
-                                                 |gerbil/core/mop~MOP-3[1]#_g30962_|)
+                                                 |gerbil/core/mop~MOP-3[1]#_g30996_|)
                                            (cons (cons 'slot-types
-                                                       |gerbil/core/mop~MOP-3[1]#_g30963_|)
+                                                       |gerbil/core/mop~MOP-3[1]#_g30997_|)
                                                  (cons (cons 'slot-defaults
-                                                             |gerbil/core/mop~MOP-3[1]#_g30964_|)
+                                                             |gerbil/core/mop~MOP-3[1]#_g30998_|)
                                                        (cons (cons 'slot-contracts
 ;;<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<
-                           |gerbil/core/mop~MOP-3[1]#_g30965_|)
+                           |gerbil/core/mop~MOP-3[1]#_g30999_|)
                      (cons (cons 'slot-offset
-                                 |gerbil/core/mop~MOP-3[1]#_g30966_|)
+                                 |gerbil/core/mop~MOP-3[1]#_g31000_|)
                            (cons (cons 'methods
-                                       |gerbil/core/mop~MOP-3[1]#_g30967_|)
+                                       |gerbil/core/mop~MOP-3[1]#_g31001_|)
                                  '()))))))))))))))))))))))))
 ;;>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
 ;;>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
@@ -1499,4 +1499,4 @@
          '20
          '#f
          '#f)
-        __obj30696))))
+        __obj30730))))

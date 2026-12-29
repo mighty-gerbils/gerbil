@@ -11,29 +11,29 @@
   (define class-type-flag-system '8192)
   (define class-type-flag-acyclic '16384)
   (define t::t
-    (let ((_%flags201097%_
+    (let ((_%flags201287%_
            (##fxior type-flag-extensible type-flag-id class-type-flag-system))
-          (_%properties201098%_ '((direct-slots:) (system: . #t)))
-          (_%slot-table201099%_
+          (_%properties201288%_ '((direct-slots:) (system: . #t)))
+          (_%slot-table201289%_
            (let () (##fast-call make-symbolic-table__% '#f '0))))
       (##structure
        '#f
        't
        't
-       _%flags201097%_
+       _%flags201287%_
        '#f
        '#()
        '()
        '#(#f)
-       _%slot-table201099%_
-       _%properties201098%_
+       _%slot-table201289%_
+       _%properties201288%_
        '#f
        '#f
        '#f
        '#f
        '#f)))
   (define class::t
-    (let* ((_%slots201056%_
+    (let* ((_%slots201246%_
             '(id name
                  flags
                  super
@@ -47,505 +47,449 @@
                  specializer
                  interface
                  initializer))
-           (_%slot-vector201058%_ (list->vector (cons '#f _%slots201056%_)))
-           (_%slot-table201082%_
-            (let ((_%slot-table201060%_
+           (_%slot-vector201248%_ (list->vector (cons '#f _%slots201246%_)))
+           (_%slot-table201272%_
+            (let ((_%slot-table201250%_
                    (let () (##fast-call make-symbolic-table__% '#f '0))))
               (for-each
-               (lambda (_%slot201062%_ _%field201063%_)
+               (lambda (_%slot201252%_ _%field201253%_)
                  (let ()
                    (##fast-call
                     symbolic-table-set!
-                    _%slot-table201060%_
-                    _%slot201062%_
-                    _%field201063%_))
-                 (let ((__tmp202690
-                        (let* ((_%sym201065%_ _%slot201062%_)
-                               (_%sym201072%_
-                                (let ((_%val201069%_ _%sym201065%_))
-                                  (if (symbol? _%val201069%_)
-                                      _%val201069%_
+                    _%slot-table201250%_
+                    _%slot201252%_
+                    _%field201253%_))
+                 (let ((__tmp202880
+                        (let* ((_%sym201255%_ _%slot201252%_)
+                               (_%sym201262%_
+                                (let ((_%val201259%_ _%sym201255%_))
+                                  (if (symbol? _%val201259%_)
+                                      _%val201259%_
                                       (begin
                                         (let ()
                                           (declare (not safe))
-                                          (raise-contract-violation-error
-                                           '"contract violation"
-                                           'context:
+                                          (__raise-contract-violation
                                            'gerbil/runtime/mop
-                                           'contract:
                                            '(symbol? val)
-                                           'value:
-                                           _%val201069%_))
+                                           _%val201259%_))
                                         '#!void)))))
-                          (##fast-call __symbol->keyword _%sym201072%_))))
+                          (##fast-call __symbol->keyword _%sym201262%_))))
                    (##fast-call
                     symbolic-table-set!
-                    _%slot-table201060%_
-                    __tmp202690
-                    _%field201063%_)))
-               _%slots201056%_
-               (##iota (length _%slots201056%_) '1))
-              _%slot-table201060%_))
-           (_%flags201084%_
+                    _%slot-table201250%_
+                    __tmp202880
+                    _%field201253%_)))
+               _%slots201246%_
+               (##iota (length _%slots201246%_) '1))
+              _%slot-table201250%_))
+           (_%flags201274%_
             (##fxior type-flag-extensible
                      type-flag-concrete
                      type-flag-id
                      class-type-flag-struct))
-           (_%fields201090%_
+           (_%fields201280%_
             (list->vector
-             (let ((_g202679_ append)
-                   (_g202680_
-                    (map (lambda (_%$%g201085201087%_)
-                           (list _%$%g201085201087%_ '5 '#f))
-                         (drop _%slots201056%_ '5))))
-               (if (list? _g202680_)
-                   (##apply _g202679_ _g202680_)
-                   (apply _g202679_ _g202680_)))))
-           (_%properties201092%_
-            (cons (cons 'direct-slots: _%slots201056%_) '((struct: . #t))))
-           (_%t201094%_
+             (let ((_g202869_ append)
+                   (_g202870_
+                    (map (lambda (_%$%g201275201277%_)
+                           (list _%$%g201275201277%_ '5 '#f))
+                         (drop _%slots201246%_ '5))))
+               (if (list? _g202870_)
+                   (##apply _g202869_ _g202870_)
+                   (apply _g202869_ _g202870_)))))
+           (_%properties201282%_
+            (cons (cons 'direct-slots: _%slots201246%_) '((struct: . #t))))
+           (_%t201284%_
             (##structure
              '#f
              'class
              'class
-             _%flags201084%_
+             _%flags201274%_
              ##type-type
-             _%fields201090%_
+             _%fields201280%_
              (cons t::t '())
-             _%slot-vector201058%_
-             _%slot-table201082%_
-             _%properties201092%_
+             _%slot-vector201248%_
+             _%slot-table201272%_
+             _%properties201282%_
              '#f
              '#f
              '#f
              '#f
              '#f)))
-      (##structure-type-set! _%t201094%_ _%t201094%_)
-      _%t201094%_))
+      (##structure-type-set! _%t201284%_ _%t201284%_)
+      _%t201284%_))
   (##structure-type-set! t::t class::t)
   (define object::t
-    (let ((_%flags201052%_
+    (let ((_%flags201242%_
            (##fxior type-flag-extensible type-flag-id class-type-flag-system))
-          (_%properties201053%_ '((direct-slots:) (system: . #t)))
-          (_%slot-table201054%_
+          (_%properties201243%_ '((direct-slots:) (system: . #t)))
+          (_%slot-table201244%_
            (let () (##fast-call make-symbolic-table__% '#f '0))))
       (##structure
        class::t
        'object
        'object
-       _%flags201052%_
+       _%flags201242%_
        '#f
        '#()
        (cons t::t '())
        '#(#f)
-       _%slot-table201054%_
-       _%properties201053%_
+       _%slot-table201244%_
+       _%properties201243%_
        '#f
        '#f
        '#f
        '#f
        '#f)))
   (define __class-type
-    (lambda (_%klass201031%_)
-      (let ((_%klass201040%_ _%klass201031%_))
-        (##structure-type _%klass201040%_))))
+    (lambda (_%klass201221%_)
+      (let ((_%klass201230%_ _%klass201221%_))
+        (##structure-type _%klass201230%_))))
   (define class-type
-    (lambda (_%klass201007%_)
-      (let ((_%klass201019%_
-             (let ((_%val201016%_ _%klass201007%_))
-               (if (##structure-instance-of? _%val201016%_ 'class)
-                   _%val201016%_
+    (lambda (_%klass201197%_)
+      (let ((_%klass201209%_
+             (let ((_%val201206%_ _%klass201197%_))
+               (if (##structure-instance-of? _%val201206%_ 'class)
+                   _%val201206%_
                    (begin
                      (let ()
                        (declare (not safe))
-                       (raise-contract-violation-error
-                        '"contract violation"
-                        'context:
+                       (__raise-contract-violation
                         '"\"gerbil/runtime/mop.ss\"@170.19-170.24"
-                        'contract:
                         '(class-type? val)
-                        'value:
-                        _%val201016%_))
+                        _%val201206%_))
                      '#!void)))))
-        (__class-type _%klass201019%_))))
+        (__class-type _%klass201209%_))))
   (define class-type?
-    (lambda (_%obj201005%_) (##structure-instance-of? _%obj201005%_ 'class)))
+    (lambda (_%obj201195%_) (##structure-instance-of? _%obj201195%_ 'class)))
   (define __class-type=?
-    (lambda (_%x200980%_ _%y200981%_)
-      (let* ((_%x200990%_ _%x200980%_) (_%y200995%_ _%y200981%_))
-        (eq? (##unchecked-structure-ref _%x200990%_ '1 '#f '#f)
-             (##unchecked-structure-ref _%y200995%_ '1 '#f '#f)))))
+    (lambda (_%x201170%_ _%y201171%_)
+      (let* ((_%x201180%_ _%x201170%_) (_%y201185%_ _%y201171%_))
+        (eq? (##unchecked-structure-ref _%x201180%_ '1 '#f '#f)
+             (##unchecked-structure-ref _%y201185%_ '1 '#f '#f)))))
   (define class-type=?
-    (lambda (_%x200949%_ _%y200950%_)
-      (let* ((_%x200962%_
-              (let ((_%val200959%_ _%x200949%_))
-                (if (##structure-instance-of? _%val200959%_ 'class)
-                    _%val200959%_
+    (lambda (_%x201139%_ _%y201140%_)
+      (let* ((_%x201152%_
+              (let ((_%val201149%_ _%x201139%_))
+                (if (##structure-instance-of? _%val201149%_ 'class)
+                    _%val201149%_
                     (begin
                       (let ()
                         (declare (not safe))
-                        (raise-contract-violation-error
-                         '"contract violation"
-                         'context:
+                        (__raise-contract-violation
                          '"\"gerbil/runtime/mop.ss\"@179.21-179.22"
-                         'contract:
                          '(class-type? val)
-                         'value:
-                         _%val200959%_))
+                         _%val201149%_))
                       '#!void))))
-             (_%y200970%_
-              (let ((_%val200967%_ _%y200950%_))
-                (if (##structure-instance-of? _%val200967%_ 'class)
-                    _%val200967%_
+             (_%y201160%_
+              (let ((_%val201157%_ _%y201140%_))
+                (if (##structure-instance-of? _%val201157%_ 'class)
+                    _%val201157%_
                     (begin
                       (let ()
                         (declare (not safe))
-                        (raise-contract-violation-error
-                         '"contract violation"
-                         'context:
+                        (__raise-contract-violation
                          '"\"gerbil/runtime/mop.ss\"@179.34-179.35"
-                         'contract:
                          '(class-type? val)
-                         'value:
-                         _%val200967%_))
+                         _%val201157%_))
                       '#!void)))))
-        (__class-type=? _%x200962%_ _%y200970%_))))
+        (__class-type=? _%x201152%_ _%y201160%_))))
   (define @contract-type-opaque?-type-1
-    (lambda (_%type200947%_) (##type? _%type200947%_)))
+    (lambda (_%type201137%_) (##type? _%type201137%_)))
   (define __type-opaque?
-    (lambda (_%type200896%_)
-      (let ((_%type200905%_ _%type200896%_))
-        (##fx= (##fxand (##type-flags _%type200905%_) type-flag-opaque)
+    (lambda (_%type201086%_)
+      (let ((_%type201095%_ _%type201086%_))
+        (##fx= (##fxand (##type-flags _%type201095%_) type-flag-opaque)
                type-flag-opaque))))
   (define type-opaque?
-    (lambda (_%type200844%_)
-      (if (##type? _%type200844%_)
-          (let ((_%type200854%_ _%type200844%_))
-            (__type-opaque? _%type200854%_))
+    (lambda (_%type201034%_)
+      (if (##type? _%type201034%_)
+          (let ((_%type201044%_ _%type201034%_))
+            (__type-opaque? _%type201044%_))
           (begin
             (let ()
               (declare (not safe))
-              (raise-contract-violation-error
-               '"contract violation"
-               'context:
+              (__raise-contract-violation
                '"\"gerbil/runtime/mop.ss\"@193.21-193.25"
-               'contract:
                '##type?
-               'value:
-               _%type200844%_))
+               _%type201034%_))
             '#!void))))
   (define __class-type-opaque?
-    (lambda (_%klass200823%_)
-      (let ((_%klass200832%_ _%klass200823%_))
-        (##fx= (##fxand (##type-flags _%klass200832%_) type-flag-opaque)
+    (lambda (_%klass201013%_)
+      (let ((_%klass201022%_ _%klass201013%_))
+        (##fx= (##fxand (##type-flags _%klass201022%_) type-flag-opaque)
                type-flag-opaque))))
   (define class-type-opaque?
-    (lambda (_%klass200799%_)
-      (let ((_%klass200811%_
-             (let ((_%val200808%_ _%klass200799%_))
-               (if (##structure-instance-of? _%val200808%_ 'class)
-                   _%val200808%_
+    (lambda (_%klass200989%_)
+      (let ((_%klass201001%_
+             (let ((_%val200998%_ _%klass200989%_))
+               (if (##structure-instance-of? _%val200998%_ 'class)
+                   _%val200998%_
                    (begin
                      (let ()
                        (declare (not safe))
-                       (raise-contract-violation-error
-                        '"contract violation"
-                        'context:
+                       (__raise-contract-violation
                         '"\"gerbil/runtime/mop.ss\"@195.27-195.32"
-                        'contract:
                         '(class-type? val)
-                        'value:
-                        _%val200808%_))
+                        _%val200998%_))
                      '#!void)))))
-        (__class-type-opaque? _%klass200811%_))))
+        (__class-type-opaque? _%klass201001%_))))
   (define @contract-type-extensible?-type-1
-    (lambda (_%type200797%_) (##type? _%type200797%_)))
+    (lambda (_%type200987%_) (##type? _%type200987%_)))
   (define __type-extensible?
-    (lambda (_%type200746%_)
-      (let ((_%type200755%_ _%type200746%_))
-        (##fx= (##fxand (##type-flags _%type200755%_) type-flag-extensible)
+    (lambda (_%type200936%_)
+      (let ((_%type200945%_ _%type200936%_))
+        (##fx= (##fxand (##type-flags _%type200945%_) type-flag-extensible)
                type-flag-extensible))))
   (define type-extensible?
-    (lambda (_%type200694%_)
-      (if (##type? _%type200694%_)
-          (let ((_%type200704%_ _%type200694%_))
-            (__type-extensible? _%type200704%_))
+    (lambda (_%type200884%_)
+      (if (##type? _%type200884%_)
+          (let ((_%type200894%_ _%type200884%_))
+            (__type-extensible? _%type200894%_))
           (begin
             (let ()
               (declare (not safe))
-              (raise-contract-violation-error
-               '"contract violation"
-               'context:
+              (__raise-contract-violation
                '"\"gerbil/runtime/mop.ss\"@197.25-197.29"
-               'contract:
                '##type?
-               'value:
-               _%type200694%_))
+               _%type200884%_))
             '#!void))))
   (define __class-type-final?
-    (lambda (_%type200673%_)
-      (let ((_%type200682%_ _%type200673%_))
-        (##fx= (##fxand (##type-flags _%type200682%_) type-flag-extensible)
+    (lambda (_%type200863%_)
+      (let ((_%type200872%_ _%type200863%_))
+        (##fx= (##fxand (##type-flags _%type200872%_) type-flag-extensible)
                '0))))
   (define class-type-final?
-    (lambda (_%type200649%_)
-      (let ((_%type200661%_
-             (let ((_%val200658%_ _%type200649%_))
-               (if (##structure-instance-of? _%val200658%_ 'class)
-                   _%val200658%_
+    (lambda (_%type200839%_)
+      (let ((_%type200851%_
+             (let ((_%val200848%_ _%type200839%_))
+               (if (##structure-instance-of? _%val200848%_ 'class)
+                   _%val200848%_
                    (begin
                      (let ()
                        (declare (not safe))
-                       (raise-contract-violation-error
-                        '"contract violation"
-                        'context:
+                       (__raise-contract-violation
                         '"\"gerbil/runtime/mop.ss\"@199.26-199.30"
-                        'contract:
                         '(class-type? val)
-                        'value:
-                        _%val200658%_))
+                        _%val200848%_))
                      '#!void)))))
-        (__class-type-final? _%type200661%_))))
+        (__class-type-final? _%type200851%_))))
   (define __class-type-abstract?
-    (lambda (_%klass200628%_)
-      (let ((_%klass200637%_ _%klass200628%_))
-        (##fx= (##fxand (##type-flags _%klass200637%_) type-flag-concrete)
+    (lambda (_%klass200818%_)
+      (let ((_%klass200827%_ _%klass200818%_))
+        (##fx= (##fxand (##type-flags _%klass200827%_) type-flag-concrete)
                '0))))
   (define class-type-abstract?
-    (lambda (_%klass200604%_)
-      (let ((_%klass200616%_
-             (let ((_%val200613%_ _%klass200604%_))
-               (if (##structure-instance-of? _%val200613%_ 'class)
-                   _%val200613%_
+    (lambda (_%klass200794%_)
+      (let ((_%klass200806%_
+             (let ((_%val200803%_ _%klass200794%_))
+               (if (##structure-instance-of? _%val200803%_ 'class)
+                   _%val200803%_
                    (begin
                      (let ()
                        (declare (not safe))
-                       (raise-contract-violation-error
-                        '"contract violation"
-                        'context:
+                       (__raise-contract-violation
                         '"\"gerbil/runtime/mop.ss\"@201.35-201.40"
-                        'contract:
                         '(class-type? val)
-                        'value:
-                        _%val200613%_))
+                        _%val200803%_))
                      '#!void)))))
-        (__class-type-abstract? _%klass200616%_))))
+        (__class-type-abstract? _%klass200806%_))))
   (define __class-type-struct?
-    (lambda (_%klass200583%_)
-      (let ((_%klass200592%_ _%klass200583%_))
-        (##fx= (##fxand (##type-flags _%klass200592%_) class-type-flag-struct)
+    (lambda (_%klass200773%_)
+      (let ((_%klass200782%_ _%klass200773%_))
+        (##fx= (##fxand (##type-flags _%klass200782%_) class-type-flag-struct)
                class-type-flag-struct))))
   (define class-type-struct?
-    (lambda (_%klass200559%_)
-      (let ((_%klass200571%_
-             (let ((_%val200568%_ _%klass200559%_))
-               (if (##structure-instance-of? _%val200568%_ 'class)
-                   _%val200568%_
+    (lambda (_%klass200749%_)
+      (let ((_%klass200761%_
+             (let ((_%val200758%_ _%klass200749%_))
+               (if (##structure-instance-of? _%val200758%_ 'class)
+                   _%val200758%_
                    (begin
                      (let ()
                        (declare (not safe))
-                       (raise-contract-violation-error
-                        '"contract violation"
-                        'context:
+                       (__raise-contract-violation
                         '"\"gerbil/runtime/mop.ss\"@203.27-203.32"
-                        'contract:
                         '(class-type? val)
-                        'value:
-                        _%val200568%_))
+                        _%val200758%_))
                      '#!void)))))
-        (__class-type-struct? _%klass200571%_))))
+        (__class-type-struct? _%klass200761%_))))
   (define __class-type-sealed?
-    (lambda (_%klass200538%_)
-      (let ((_%klass200547%_ _%klass200538%_))
-        (##fx= (##fxand (##type-flags _%klass200547%_) class-type-flag-sealed)
+    (lambda (_%klass200728%_)
+      (let ((_%klass200737%_ _%klass200728%_))
+        (##fx= (##fxand (##type-flags _%klass200737%_) class-type-flag-sealed)
                class-type-flag-sealed))))
   (define class-type-sealed?
-    (lambda (_%klass200514%_)
-      (let ((_%klass200526%_
-             (let ((_%val200523%_ _%klass200514%_))
-               (if (##structure-instance-of? _%val200523%_ 'class)
-                   _%val200523%_
+    (lambda (_%klass200704%_)
+      (let ((_%klass200716%_
+             (let ((_%val200713%_ _%klass200704%_))
+               (if (##structure-instance-of? _%val200713%_ 'class)
+                   _%val200713%_
                    (begin
                      (let ()
                        (declare (not safe))
-                       (raise-contract-violation-error
-                        '"contract violation"
-                        'context:
+                       (__raise-contract-violation
                         '"\"gerbil/runtime/mop.ss\"@205.27-205.32"
-                        'contract:
                         '(class-type? val)
-                        'value:
-                        _%val200523%_))
+                        _%val200713%_))
                      '#!void)))))
-        (__class-type-sealed? _%klass200526%_))))
+        (__class-type-sealed? _%klass200716%_))))
   (define __class-type-metaclass?
-    (lambda (_%klass200493%_)
-      (let ((_%klass200502%_ _%klass200493%_))
-        (##fx= (##fxand (##type-flags _%klass200502%_)
+    (lambda (_%klass200683%_)
+      (let ((_%klass200692%_ _%klass200683%_))
+        (##fx= (##fxand (##type-flags _%klass200692%_)
                         class-type-flag-metaclass)
                class-type-flag-metaclass))))
   (define class-type-metaclass?
-    (lambda (_%klass200469%_)
-      (let ((_%klass200481%_
-             (let ((_%val200478%_ _%klass200469%_))
-               (if (##structure-instance-of? _%val200478%_ 'class)
-                   _%val200478%_
+    (lambda (_%klass200659%_)
+      (let ((_%klass200671%_
+             (let ((_%val200668%_ _%klass200659%_))
+               (if (##structure-instance-of? _%val200668%_ 'class)
+                   _%val200668%_
                    (begin
                      (let ()
                        (declare (not safe))
-                       (raise-contract-violation-error
-                        '"contract violation"
-                        'context:
+                       (__raise-contract-violation
                         '"\"gerbil/runtime/mop.ss\"@207.30-207.35"
-                        'contract:
                         '(class-type? val)
-                        'value:
-                        _%val200478%_))
+                        _%val200668%_))
                      '#!void)))))
-        (__class-type-metaclass? _%klass200481%_))))
+        (__class-type-metaclass? _%klass200671%_))))
   (define __class-type-system?
-    (lambda (_%klass200448%_)
-      (let ((_%klass200457%_ _%klass200448%_))
-        (##fx= (##fxand (##type-flags _%klass200457%_) class-type-flag-system)
+    (lambda (_%klass200638%_)
+      (let ((_%klass200647%_ _%klass200638%_))
+        (##fx= (##fxand (##type-flags _%klass200647%_) class-type-flag-system)
                class-type-flag-system))))
   (define class-type-system?
-    (lambda (_%klass200424%_)
-      (let ((_%klass200436%_
-             (let ((_%val200433%_ _%klass200424%_))
-               (if (##structure-instance-of? _%val200433%_ 'class)
-                   _%val200433%_
+    (lambda (_%klass200614%_)
+      (let ((_%klass200626%_
+             (let ((_%val200623%_ _%klass200614%_))
+               (if (##structure-instance-of? _%val200623%_ 'class)
+                   _%val200623%_
                    (begin
                      (let ()
                        (declare (not safe))
-                       (raise-contract-violation-error
-                        '"contract violation"
-                        'context:
+                       (__raise-contract-violation
                         '"\"gerbil/runtime/mop.ss\"@209.27-209.32"
-                        'contract:
                         '(class-type? val)
-                        'value:
-                        _%val200433%_))
+                        _%val200623%_))
                      '#!void)))))
-        (__class-type-system? _%klass200436%_))))
+        (__class-type-system? _%klass200626%_))))
   (define __class-type-acyclic?
-    (lambda (_%klass200403%_)
-      (let ((_%klass200412%_ _%klass200403%_))
-        (##fx= (##fxand (##type-flags _%klass200412%_) class-type-flag-acyclic)
+    (lambda (_%klass200593%_)
+      (let ((_%klass200602%_ _%klass200593%_))
+        (##fx= (##fxand (##type-flags _%klass200602%_) class-type-flag-acyclic)
                class-type-flag-acyclic))))
   (define class-type-acyclic?
-    (lambda (_%klass200379%_)
-      (let ((_%klass200391%_
-             (let ((_%val200388%_ _%klass200379%_))
-               (if (##structure-instance-of? _%val200388%_ 'class)
-                   _%val200388%_
+    (lambda (_%klass200569%_)
+      (let ((_%klass200581%_
+             (let ((_%val200578%_ _%klass200569%_))
+               (if (##structure-instance-of? _%val200578%_ 'class)
+                   _%val200578%_
                    (begin
                      (let ()
                        (declare (not safe))
-                       (raise-contract-violation-error
-                        '"contract violation"
-                        'context:
+                       (__raise-contract-violation
                         '"\"gerbil/runtime/mop.ss\"@211.28-211.33"
-                        'contract:
                         '(class-type? val)
-                        'value:
-                        _%val200388%_))
+                        _%val200578%_))
                      '#!void)))))
-        (__class-type-acyclic? _%klass200391%_))))
+        (__class-type-acyclic? _%klass200581%_))))
   (define make-class-type-descriptor
-    (lambda (_%type-id200134%_
-             _%type-name200135%_
-             _%type-super200136%_
-             _%precedence-list200137%_
-             _%slot-vector200138%_
-             _%properties200139%_
-             _%constructor200140%_
-             _%slot-table200141%_
-             _%methods200142%_)
-      (letrec ((_%make-props!200145%_
-                (lambda (_%key200304%_ _%transparent?200305%_)
-                  (letrec* ((_%ht200307%_
+    (lambda (_%type-id200324%_
+             _%type-name200325%_
+             _%type-super200326%_
+             _%precedence-list200327%_
+             _%slot-vector200328%_
+             _%properties200329%_
+             _%constructor200330%_
+             _%slot-table200331%_
+             _%methods200332%_)
+      (letrec ((_%make-props!200335%_
+                (lambda (_%key200494%_ _%transparent?200495%_)
+                  (letrec* ((_%ht200497%_
                              (let ()
                                (##fast-call make-symbolic-table__% '#f '0)))
-                            (_%put-slots!200310%_
-                             (lambda (_%ht200372%_ _%slots200373%_)
+                            (_%put-slots!200500%_
+                             (lambda (_%ht200562%_ _%slots200563%_)
                                (for-each
-                                (lambda (_%$%g200374200376%_)
+                                (lambda (_%$%g200564200566%_)
                                   (let ()
                                     (##fast-call
                                      symbolic-table-set!
-                                     _%ht200372%_
-                                     _%$%g200374200376%_
+                                     _%ht200562%_
+                                     _%$%g200564200566%_
                                      '#t)))
-                                _%slots200373%_)))
-                            (_%put-all-new-slots!200311%_
-                             (lambda (_%ht200342%_)
-                               (let ((_%first200344%_
+                                _%slots200563%_)))
+                            (_%put-all-new-slots!200501%_
+                             (lambda (_%ht200532%_)
+                               (let ((_%first200534%_
                                       (if (##structure-instance-of?
-                                           _%type-super200136%_
+                                           _%type-super200326%_
                                            'class)
                                           (##vector-length
                                            (##unchecked-structure-ref
-                                            _%type-super200136%_
+                                            _%type-super200326%_
                                             '7
                                             '#f
                                             '#f))
                                           '1)))
-                                 (let _%lp200346%_ ((_%i200348%_
-                                                     _%first200344%_))
-                                   (let ((_%i200360%_ _%i200348%_))
-                                     (if (##fx< _%i200360%_
+                                 (let _%lp200536%_ ((_%i200538%_
+                                                     _%first200534%_))
+                                   (let ((_%i200550%_ _%i200538%_))
+                                     (if (##fx< _%i200550%_
                                                 (##vector-length
-                                                 _%slot-vector200138%_))
+                                                 _%slot-vector200328%_))
                                          (begin
-                                           (let ((__tmp202691
+                                           (let ((__tmp202881
                                                   (##vector-ref
-                                                   _%slot-vector200138%_
-                                                   _%i200360%_)))
+                                                   _%slot-vector200328%_
+                                                   _%i200550%_)))
                                              (##fast-call
                                               symbolic-table-set!
-                                              _%ht200342%_
-                                              __tmp202691
+                                              _%ht200532%_
+                                              __tmp202881
                                               '#t))
-                                           (let ((__tmp202692
-                                                  (##fx+ _%i200360%_ '1)))
+                                           (let ((__tmp202882
+                                                  (##fx+ _%i200550%_ '1)))
                                              (declare (not safe))
-                                             (_%lp200346%_ __tmp202692)))
+                                             (_%lp200536%_ __tmp202882)))
                                          '#!void))))))
-                            (_%put-alist!200312%_
-                             (lambda (_%ht200333%_
-                                      _%key200334%_
-                                      _%alist200335%_)
-                               (let ((_%$e200337%_
+                            (_%put-alist!200502%_
+                             (lambda (_%ht200523%_
+                                      _%key200524%_
+                                      _%alist200525%_)
+                               (let ((_%$e200527%_
                                       (let ()
                                         (##fast-call
                                          agetq__case1
-                                         _%key200334%_
-                                         _%alist200335%_
-                                         _%transparent?200305%_))))
-                                 (if _%$e200337%_
-                                     (let ((_%v200340%_ _%$e200337%_))
-                                       (if (eq? _%v200340%_ '#t)
+                                         _%key200524%_
+                                         _%alist200525%_
+                                         _%transparent?200495%_))))
+                                 (if _%$e200527%_
+                                     (let ((_%v200530%_ _%$e200527%_))
+                                       (if (eq? _%v200530%_ '#t)
                                            (let ()
                                              (declare (not safe))
-                                             (_%put-all-new-slots!200311%_
-                                              _%ht200333%_))
+                                             (_%put-all-new-slots!200501%_
+                                              _%ht200523%_))
                                            (let ()
                                              (declare (not safe))
-                                             (_%put-slots!200310%_
-                                              _%ht200333%_
-                                              _%v200340%_))))
+                                             (_%put-slots!200500%_
+                                              _%ht200523%_
+                                              _%v200530%_))))
                                      '#!void)))))
                     (let ()
                       (declare (not safe))
-                      (_%put-alist!200312%_
-                       _%ht200307%_
-                       _%key200304%_
-                       _%properties200139%_))
+                      (_%put-alist!200502%_
+                       _%ht200497%_
+                       _%key200494%_
+                       _%properties200329%_))
                     (for-each
-                     (lambda (_%mixin200314%_)
-                       (let ((_%alist200316%_
+                     (lambda (_%mixin200504%_)
+                       (let ((_%alist200506%_
                               (##structure-ref
-                               _%mixin200314%_
+                               _%mixin200504%_
                                '9
                                class::t
                                '#f)))
@@ -553,329 +497,317 @@
                                   (let ()
                                     (##fast-call
                                      agetq__case1
-                                     _%key200304%_
-                                     _%alist200316%_
-                                     _%transparent?200305%_)))
-                             (let ((__tmp202693
-                                    (let* ((_%klass200318%_ _%mixin200314%_)
-                                           (_%klass200325%_
-                                            (let ((_%val200322%_
-                                                   _%klass200318%_))
+                                     _%key200494%_
+                                     _%alist200506%_
+                                     _%transparent?200495%_)))
+                             (let ((__tmp202883
+                                    (let* ((_%klass200508%_ _%mixin200504%_)
+                                           (_%klass200515%_
+                                            (let ((_%val200512%_
+                                                   _%klass200508%_))
                                               (if (##structure-instance-of?
-                                                   _%val200322%_
+                                                   _%val200512%_
                                                    'class)
-                                                  _%val200322%_
+                                                  _%val200512%_
                                                   (begin
                                                     (let ()
                                                       (declare (not safe))
-                                                      (raise-contract-violation-error
-                                                       '"contract violation"
-                                                       'context:
+                                                      (__raise-contract-violation
                                                        'gerbil/runtime/mop
-                                                       'contract:
                                                        '(class-type? val)
-                                                       'value:
-                                                       _%val200322%_))
+                                                       _%val200512%_))
                                                     '#!void)))))
                                       (__class-type-slot-list
-                                       _%klass200325%_))))
+                                       _%klass200515%_))))
                                (declare (not safe))
-                               (_%put-slots!200310%_ _%ht200307%_ __tmp202693))
+                               (_%put-slots!200500%_ _%ht200497%_ __tmp202883))
                              (let ()
                                (declare (not safe))
-                               (_%put-alist!200312%_
-                                _%ht200307%_
-                                _%key200304%_
-                                _%alist200316%_)))))
-                     _%precedence-list200137%_)
-                    _%ht200307%_)))
-               (_%all-slots-property?200146%_
-                (lambda (_%key200299%_ _%transparent?200300%_)
-                  (let ((_%entry200302%_
-                         (assq _%key200299%_ _%properties200139%_)))
-                    (if _%entry200302%_
-                        (eq? (##cdr _%entry200302%_) '#t)
-                        _%transparent?200300%_)))))
-        (let* ((_%transparent?200163%_
-                (let ((__tmp202694
-                       (if _%type-super200136%_
-                           (not (let ((_%type200148%_ _%type-super200136%_))
-                                  (if (##type? _%type200148%_)
-                                      (let ((_%type200153%_ _%type200148%_))
-                                        (__type-opaque? _%type200153%_))
+                               (_%put-alist!200502%_
+                                _%ht200497%_
+                                _%key200494%_
+                                _%alist200506%_)))))
+                     _%precedence-list200327%_)
+                    _%ht200497%_)))
+               (_%all-slots-property?200336%_
+                (lambda (_%key200489%_ _%transparent?200490%_)
+                  (let ((_%entry200492%_
+                         (assq _%key200489%_ _%properties200329%_)))
+                    (if _%entry200492%_
+                        (eq? (##cdr _%entry200492%_) '#t)
+                        _%transparent?200490%_)))))
+        (let* ((_%transparent?200353%_
+                (let ((__tmp202884
+                       (if _%type-super200326%_
+                           (not (let ((_%type200338%_ _%type-super200326%_))
+                                  (if (##type? _%type200338%_)
+                                      (let ((_%type200343%_ _%type200338%_))
+                                        (__type-opaque? _%type200343%_))
                                       (begin
                                         (let ()
                                           (declare (not safe))
-                                          (raise-contract-violation-error
-                                           '"contract violation"
-                                           'context:
+                                          (__raise-contract-violation
                                            'gerbil/runtime/mop
-                                           'contract:
                                            '##type?
-                                           'value:
-                                           _%type200148%_))
+                                           _%type200338%_))
                                         '#!void))))
                            '#t)))
                   (##fast-call
                    agetq__case1
                    'transparent:
-                   _%properties200139%_
-                   __tmp202694)))
-               (_%all-slots-printable?200165%_
+                   _%properties200329%_
+                   __tmp202884)))
+               (_%all-slots-printable?200355%_
                 (let ()
                   (declare (not safe))
-                  (_%all-slots-property?200146%_
+                  (_%all-slots-property?200336%_
                    'print:
-                   _%transparent?200163%_)))
-               (_%printable200167%_
-                (if _%all-slots-printable?200165%_
+                   _%transparent?200353%_)))
+               (_%printable200357%_
+                (if _%all-slots-printable?200355%_
                     '#f
                     (let ()
                       (declare (not safe))
-                      (_%make-props!200145%_ 'print: _%transparent?200163%_))))
-               (_%all-slots-equalable?200169%_
+                      (_%make-props!200335%_ 'print: _%transparent?200353%_))))
+               (_%all-slots-equalable?200359%_
                 (let ()
                   (declare (not safe))
-                  (_%all-slots-property?200146%_
+                  (_%all-slots-property?200336%_
                    'equal:
-                   _%transparent?200163%_)))
-               (_%equalable200171%_
-                (if _%all-slots-equalable?200169%_
+                   _%transparent?200353%_)))
+               (_%equalable200361%_
+                (if _%all-slots-equalable?200359%_
                     '#f
                     (let ()
                       (declare (not safe))
-                      (_%make-props!200145%_ 'equal: _%transparent?200163%_))))
-               (_%first-new-field200173%_
-                (if (##structure-instance-of? _%type-super200136%_ 'class)
+                      (_%make-props!200335%_ 'equal: _%transparent?200353%_))))
+               (_%first-new-field200363%_
+                (if (##structure-instance-of? _%type-super200326%_ 'class)
                     (##vector-length
                      (##unchecked-structure-ref
-                      _%type-super200136%_
+                      _%type-super200326%_
                       '7
                       '#f
                       '#f))
                     '1))
-               (_%field-info-length200175%_
+               (_%field-info-length200365%_
                 (##fx* '3
-                       (##fx- (##vector-length _%slot-vector200138%_)
-                              _%first-new-field200173%_)))
-               (_%field-info200177%_
-                (##make-vector _%field-info-length200175%_ '#f))
-               (_%_200226%_
-                (let _%loop200179%_ ((_%i200181%_ _%first-new-field200173%_)
-                                     (_%j200182%_ '0))
-                  (let* ((_%i200200%_ _%i200181%_) (_%j200205%_ _%j200182%_))
-                    (if (##fx< _%j200205%_ _%field-info-length200175%_)
-                        (let* ((_%slot200215%_
+                       (##fx- (##vector-length _%slot-vector200328%_)
+                              _%first-new-field200363%_)))
+               (_%field-info200367%_
+                (##make-vector _%field-info-length200365%_ '#f))
+               (_%_200416%_
+                (let _%loop200369%_ ((_%i200371%_ _%first-new-field200363%_)
+                                     (_%j200372%_ '0))
+                  (let* ((_%i200390%_ _%i200371%_) (_%j200395%_ _%j200372%_))
+                    (if (##fx< _%j200395%_ _%field-info-length200365%_)
+                        (let* ((_%slot200405%_
                                 (##vector-ref
-                                 _%slot-vector200138%_
-                                 _%i200200%_))
-                               (_%flags200223%_
-                                (##fxior (if (or _%all-slots-printable?200165%_
+                                 _%slot-vector200328%_
+                                 _%i200390%_))
+                               (_%flags200413%_
+                                (##fxior (if (or _%all-slots-printable?200355%_
                                                  (let ()
                                                    (##fast-call
                                                     symbolic-table-ref
-                                                    _%printable200167%_
-                                                    _%slot200215%_
+                                                    _%printable200357%_
+                                                    _%slot200405%_
                                                     '#f)))
                                              '0
                                              '1)
-                                         (if (or _%all-slots-equalable?200169%_
+                                         (if (or _%all-slots-equalable?200359%_
                                                  (let ()
                                                    (##fast-call
                                                     symbolic-table-ref
-                                                    _%equalable200171%_
-                                                    _%slot200215%_
+                                                    _%equalable200361%_
+                                                    _%slot200405%_
                                                     '#f)))
                                              '0
                                              '4))))
                           (vector-set!
-                           _%field-info200177%_
-                           _%j200205%_
-                           _%slot200215%_)
+                           _%field-info200367%_
+                           _%j200395%_
+                           _%slot200405%_)
                           (vector-set!
-                           _%field-info200177%_
-                           (##fx+ _%j200205%_ '1)
-                           _%flags200223%_)
-                          (let ((__tmp202696 (##fx+ _%i200200%_ '1))
-                                (__tmp202695 (##fx+ _%j200205%_ '3)))
+                           _%field-info200367%_
+                           (##fx+ _%j200395%_ '1)
+                           _%flags200413%_)
+                          (let ((__tmp202886 (##fx+ _%i200390%_ '1))
+                                (__tmp202885 (##fx+ _%j200395%_ '3)))
                             (declare (not safe))
-                            (_%loop200179%_ __tmp202696 __tmp202695)))
+                            (_%loop200369%_ __tmp202886 __tmp202885)))
                         '#!void))))
-               (_%struct?200228%_
-                (let () (##fast-call agetq__0 'struct: _%properties200139%_)))
-               (_%final?200230%_
-                (let () (##fast-call agetq__0 'final: _%properties200139%_)))
-               (_%metaclass200237%_
-                (let ((_%$%metaclass200231200233%_
+               (_%struct?200418%_
+                (let () (##fast-call agetq__0 'struct: _%properties200329%_)))
+               (_%final?200420%_
+                (let () (##fast-call agetq__0 'final: _%properties200329%_)))
+               (_%metaclass200427%_
+                (let ((_%$%metaclass200421200423%_
                        (let ()
                          (##fast-call
                           agetq__0
                           'metaclass:
-                          _%properties200139%_))))
-                  (if _%$%metaclass200231200233%_
-                      (let ((_%metaclass200235%_ _%$%metaclass200231200233%_))
+                          _%properties200329%_))))
+                  (if _%$%metaclass200421200423%_
+                      (let ((_%metaclass200425%_ _%$%metaclass200421200423%_))
                         (if (##structure-instance-of?
-                             _%metaclass200235%_
+                             _%metaclass200425%_
                              'class)
                             '#!void
                             (error '"metaclass is not a class type"
                                    'class:
-                                   _%type-id200134%_
+                                   _%type-id200324%_
                                    'metaclass:
-                                   _%metaclass200235%_))
-                        _%metaclass200235%_)
+                                   _%metaclass200425%_))
+                        _%metaclass200425%_)
                       '#f)))
-               (_%system?200239%_
-                (let () (##fast-call agetq__0 'system: _%properties200139%_)))
-               (_%opaque?200274%_
-                (let ((_%$e200245%_
-                       (let ((_%eq-entry200241%_
-                              (assq 'equal: _%properties200139%_)))
-                         (if _%eq-entry200241%_
-                             (not (##cdr _%eq-entry200241%_))
-                             (let ((_%tr-entry200243%_
-                                    (assq 'transparent: _%properties200139%_)))
-                               (if _%tr-entry200243%_
-                                   (not (##cdr _%tr-entry200243%_))
+               (_%system?200429%_
+                (let () (##fast-call agetq__0 'system: _%properties200329%_)))
+               (_%opaque?200464%_
+                (let ((_%$e200435%_
+                       (let ((_%eq-entry200431%_
+                              (assq 'equal: _%properties200329%_)))
+                         (if _%eq-entry200431%_
+                             (not (##cdr _%eq-entry200431%_))
+                             (let ((_%tr-entry200433%_
+                                    (assq 'transparent: _%properties200329%_)))
+                               (if _%tr-entry200433%_
+                                   (not (##cdr _%tr-entry200433%_))
                                    '#f))))))
-                  (if _%$e200245%_
-                      _%$e200245%_
-                      (let* ((_%f200265%_ type-opaque?)
-                             (_%lst200268%_
+                  (if _%$e200435%_
+                      _%$e200435%_
+                      (let* ((_%f200455%_ type-opaque?)
+                             (_%lst200458%_
                               (let ()
                                 (##fast-call
                                  agetq__case1
                                  'direct-supers:
-                                 _%properties200139%_
+                                 _%properties200329%_
                                  '()))))
                         (##fast-call
                          __ormap__case0
-                         _%f200265%_
-                         _%lst200268%_)))))
-               (_%acyclic?200276%_
-                (let () (##fast-call agetq__0 'acyclic: _%properties200139%_)))
-               (_%type-flags200281%_
+                         _%f200455%_
+                         _%lst200458%_)))))
+               (_%acyclic?200466%_
+                (let () (##fast-call agetq__0 'acyclic: _%properties200329%_)))
+               (_%type-flags200471%_
                 (##fxior type-flag-id
-                         (if (or _%system?200239%_
+                         (if (or _%system?200429%_
                                  (let ()
                                    (##fast-call
                                     agetq__0
                                     'abstract:
-                                    _%properties200139%_)))
+                                    _%properties200329%_)))
                              '0
                              type-flag-concrete)
-                         (if _%final?200230%_ '0 type-flag-extensible)
-                         (if _%opaque?200274%_ type-flag-opaque '0)
-                         (if _%struct?200228%_ class-type-flag-struct '0)
-                         (if _%metaclass200237%_ class-type-flag-metaclass '0)
-                         (if _%system?200239%_ class-type-flag-system '0)
-                         (if _%acyclic?200276%_ class-type-flag-acyclic '0)))
-               (_%precedence-list200289%_
-                (let ((_%$e200283%_ (memq t::t _%precedence-list200137%_)))
-                  (if _%$e200283%_
-                      (let ((_%tail200286%_ _%$e200283%_))
-                        (if (null? (cdr _%tail200286%_))
-                            _%precedence-list200137%_
+                         (if _%final?200420%_ '0 type-flag-extensible)
+                         (if _%opaque?200464%_ type-flag-opaque '0)
+                         (if _%struct?200418%_ class-type-flag-struct '0)
+                         (if _%metaclass200427%_ class-type-flag-metaclass '0)
+                         (if _%system?200429%_ class-type-flag-system '0)
+                         (if _%acyclic?200466%_ class-type-flag-acyclic '0)))
+               (_%precedence-list200479%_
+                (let ((_%$e200473%_ (memq t::t _%precedence-list200327%_)))
+                  (if _%$e200473%_
+                      (let ((_%tail200476%_ _%$e200473%_))
+                        (if (null? (cdr _%tail200476%_))
+                            _%precedence-list200327%_
                             (error '"BUG: t::t is not last in the precedence list"
                                    'precedence-list:
-                                   _%precedence-list200137%_)))
-                      (append _%precedence-list200137%_ (cons t::t '())))))
-               (_%klass200294%_
-                (if _%metaclass200237%_
-                    (let ((_%val200291%_
+                                   _%precedence-list200327%_)))
+                      (append _%precedence-list200327%_ (cons t::t '())))))
+               (_%klass200484%_
+                (if _%metaclass200427%_
+                    (let ((_%val200481%_
                            (make-instance
-                            _%metaclass200237%_
-                            _%type-id200134%_
-                            _%type-name200135%_
-                            _%type-flags200281%_
-                            _%type-super200136%_
-                            _%field-info200177%_
-                            _%precedence-list200289%_
-                            _%slot-vector200138%_
-                            _%slot-table200141%_
-                            _%properties200139%_
-                            _%constructor200140%_
-                            _%methods200142%_
+                            _%metaclass200427%_
+                            _%type-id200324%_
+                            _%type-name200325%_
+                            _%type-flags200471%_
+                            _%type-super200326%_
+                            _%field-info200367%_
+                            _%precedence-list200479%_
+                            _%slot-vector200328%_
+                            _%slot-table200331%_
+                            _%properties200329%_
+                            _%constructor200330%_
+                            _%methods200332%_
                             '#f
                             '#f
                             '#f)))
-                      (if (##structure-instance-of? _%val200291%_ 'class)
-                          _%val200291%_
+                      (if (##structure-instance-of? _%val200481%_ 'class)
+                          _%val200481%_
                           (begin
                             (let ()
                               (declare (not safe))
-                              (raise-contract-violation-error
-                               '"contract violation"
-                               'context:
+                              (__raise-contract-violation
                                '"\"gerbil/runtime/mop.ss\"@332.16-335.40"
-                               'contract:
                                '(class-type? val)
-                               'value:
-                               _%val200291%_))
+                               _%val200481%_))
                             '#!void)))
                     (##structure
                      class::t
-                     _%type-id200134%_
-                     _%type-name200135%_
-                     _%type-flags200281%_
-                     _%type-super200136%_
-                     _%field-info200177%_
-                     _%precedence-list200289%_
-                     _%slot-vector200138%_
-                     _%slot-table200141%_
-                     _%properties200139%_
-                     _%constructor200140%_
-                     _%methods200142%_
+                     _%type-id200324%_
+                     _%type-name200325%_
+                     _%type-flags200471%_
+                     _%type-super200326%_
+                     _%field-info200367%_
+                     _%precedence-list200479%_
+                     _%slot-vector200328%_
+                     _%slot-table200331%_
+                     _%properties200329%_
+                     _%constructor200330%_
+                     _%methods200332%_
                      '#f
                      '#f
                      '#f))))
           (for-each
-           (lambda (_%super200297%_)
-             (__register-subclass! _%super200297%_ _%klass200294%_))
+           (lambda (_%super200487%_)
+             (__register-subclass! _%super200487%_ _%klass200484%_))
            (let ()
              (##fast-call
               agetq__case1
               'direct-supers:
-              _%properties200139%_
+              _%properties200329%_
               '())))
-          _%klass200294%_))))
+          _%klass200484%_))))
   (define __register-subclass!
-    (lambda (_%parent200101%_ _%klass200102%_)
+    (lambda (_%parent200291%_ _%klass200292%_)
       (let ()
         (declare (not interrupts-enabled))
-        (let _%again200106%_ ((_%spin200109%_ '0))
+        (let _%again200296%_ ((_%spin200299%_ '0))
           (if (##fx= (##vector-cas! __class-type-properties-lock '0 '1 '0) '0)
               (##vector-set! __class-type-properties-lock '1 (current-thread))
-              (if (##fx< _%spin200109%_ '10)
+              (if (##fx< _%spin200299%_ '10)
                   (let ()
                     (##thread-yield!)
-                    (let ((__tmp202697 (##fx+ _%spin200109%_ '1)))
+                    (let ((__tmp202887 (##fx+ _%spin200299%_ '1)))
                       (declare (not safe))
-                      (_%again200106%_ __tmp202697)))
-                  (let ((_%owner200115%_
+                      (_%again200296%_ __tmp202887)))
+                  (let ((_%owner200305%_
                          (##vector-ref __class-type-properties-lock '1)))
-                    (if (eq? _%owner200115%_ (macro-current-thread))
+                    (if (eq? _%owner200305%_ (macro-current-thread))
                         (##thread-deadlock-action!)
-                        (if (macro-thread-end-condvar _%owner200115%_)
+                        (if (macro-thread-end-condvar _%owner200305%_)
                             (let ()
                               (##thread-yield!)
                               (let ()
                                 (declare (not safe))
-                                (_%again200106%_ '0)))
+                                (_%again200296%_ '0)))
                             (##thread-deadlock-action!))))))))
-      (let ((_%$r200129%_
-             (let* ((_%props200121%_
-                     (##unchecked-structure-ref _%parent200101%_ '9 '#f '#f))
-                    (_%$e200123%_ (assq 'subclasses: _%props200121%_)))
-               (if _%$e200123%_
-                   (let ((_%entry200126%_ _%$e200123%_))
+      (let ((_%$r200319%_
+             (let* ((_%props200311%_
+                     (##unchecked-structure-ref _%parent200291%_ '9 '#f '#f))
+                    (_%$e200313%_ (assq 'subclasses: _%props200311%_)))
+               (if _%$e200313%_
+                   (let ((_%entry200316%_ _%$e200313%_))
                      (##set-cdr!
-                      _%entry200126%_
-                      (cons _%klass200102%_ (##cdr _%entry200126%_))))
+                      _%entry200316%_
+                      (cons _%klass200292%_ (##cdr _%entry200316%_))))
                    (##unchecked-structure-set!
-                    _%parent200101%_
-                    (cons (cons 'subclasses: (cons _%klass200102%_ '()))
-                          _%props200121%_)
+                    _%parent200291%_
+                    (cons (cons 'subclasses: (cons _%klass200292%_ '()))
+                          _%props200311%_)
                     '9
                     '#f
                     '#f)))))
@@ -884,479 +816,467 @@
           (begin
             (##vector-set! __class-type-properties-lock '1 '#f)
             (##vector-cas! __class-type-properties-lock '0 '0 '1)))
-        _%$r200129%_)))
+        _%$r200319%_)))
   (define class-type-id
-    (lambda (_%klass200099%_)
-      (##structure-ref _%klass200099%_ '1 class::t 'id)))
+    (lambda (_%klass200289%_)
+      (##structure-ref _%klass200289%_ '1 class::t 'id)))
   (define &class-type-id
-    (lambda (_%klass200097%_)
-      (##unchecked-structure-ref _%klass200097%_ '1 class::t 'id)))
+    (lambda (_%klass200287%_)
+      (##unchecked-structure-ref _%klass200287%_ '1 class::t 'id)))
   (define class-type-id-set!
-    (lambda (_%klass200094%_ _%val200095%_)
-      (##structure-set! _%klass200094%_ _%val200095%_ '1 class::t 'id)))
+    (lambda (_%klass200284%_ _%val200285%_)
+      (##structure-set! _%klass200284%_ _%val200285%_ '1 class::t 'id)))
   (define &class-type-id-set!
-    (lambda (_%klass200089%_ _%val200091%_)
+    (lambda (_%klass200279%_ _%val200281%_)
       (##unchecked-structure-set!
-       _%klass200089%_
-       _%val200091%_
+       _%klass200279%_
+       _%val200281%_
        '1
        class::t
        'id)))
   (define class-type-name
-    (lambda (_%klass200087%_)
-      (##structure-ref _%klass200087%_ '2 class::t 'name)))
+    (lambda (_%klass200277%_)
+      (##structure-ref _%klass200277%_ '2 class::t 'name)))
   (define &class-type-name
-    (lambda (_%klass200085%_)
-      (##unchecked-structure-ref _%klass200085%_ '2 class::t 'name)))
+    (lambda (_%klass200275%_)
+      (##unchecked-structure-ref _%klass200275%_ '2 class::t 'name)))
   (define class-type-name-set!
-    (lambda (_%klass200082%_ _%val200083%_)
-      (##structure-set! _%klass200082%_ _%val200083%_ '2 class::t 'name)))
+    (lambda (_%klass200272%_ _%val200273%_)
+      (##structure-set! _%klass200272%_ _%val200273%_ '2 class::t 'name)))
   (define &class-type-name-set!
-    (lambda (_%klass200077%_ _%val200079%_)
+    (lambda (_%klass200267%_ _%val200269%_)
       (##unchecked-structure-set!
-       _%klass200077%_
-       _%val200079%_
+       _%klass200267%_
+       _%val200269%_
        '2
        class::t
        'name)))
   (define class-type-flags
-    (lambda (_%klass200075%_)
-      (##structure-ref _%klass200075%_ '3 class::t 'flags)))
+    (lambda (_%klass200265%_)
+      (##structure-ref _%klass200265%_ '3 class::t 'flags)))
   (define &class-type-flags
-    (lambda (_%klass200073%_)
-      (##unchecked-structure-ref _%klass200073%_ '3 class::t 'flags)))
+    (lambda (_%klass200263%_)
+      (##unchecked-structure-ref _%klass200263%_ '3 class::t 'flags)))
   (define class-type-flags-set!
-    (lambda (_%klass200070%_ _%val200071%_)
-      (##structure-set! _%klass200070%_ _%val200071%_ '3 class::t 'flags)))
+    (lambda (_%klass200260%_ _%val200261%_)
+      (##structure-set! _%klass200260%_ _%val200261%_ '3 class::t 'flags)))
   (define &class-type-flags-set!
-    (lambda (_%klass200065%_ _%val200067%_)
+    (lambda (_%klass200255%_ _%val200257%_)
       (##unchecked-structure-set!
-       _%klass200065%_
-       _%val200067%_
+       _%klass200255%_
+       _%val200257%_
        '3
        class::t
        'flags)))
   (define class-type-super
-    (lambda (_%klass200063%_)
-      (##structure-ref _%klass200063%_ '4 class::t 'super)))
+    (lambda (_%klass200253%_)
+      (##structure-ref _%klass200253%_ '4 class::t 'super)))
   (define &class-type-super
-    (lambda (_%klass200061%_)
-      (##unchecked-structure-ref _%klass200061%_ '4 class::t 'super)))
+    (lambda (_%klass200251%_)
+      (##unchecked-structure-ref _%klass200251%_ '4 class::t 'super)))
   (define class-type-super-set!
-    (lambda (_%klass200058%_ _%val200059%_)
-      (##structure-set! _%klass200058%_ _%val200059%_ '4 class::t 'super)))
+    (lambda (_%klass200248%_ _%val200249%_)
+      (##structure-set! _%klass200248%_ _%val200249%_ '4 class::t 'super)))
   (define &class-type-super-set!
-    (lambda (_%klass200053%_ _%val200055%_)
+    (lambda (_%klass200243%_ _%val200245%_)
       (##unchecked-structure-set!
-       _%klass200053%_
-       _%val200055%_
+       _%klass200243%_
+       _%val200245%_
        '4
        class::t
        'super)))
   (define class-type-fields
-    (lambda (_%klass200051%_)
-      (##structure-ref _%klass200051%_ '5 class::t 'fields)))
+    (lambda (_%klass200241%_)
+      (##structure-ref _%klass200241%_ '5 class::t 'fields)))
   (define &class-type-fields
-    (lambda (_%klass200049%_)
-      (##unchecked-structure-ref _%klass200049%_ '5 class::t 'fields)))
+    (lambda (_%klass200239%_)
+      (##unchecked-structure-ref _%klass200239%_ '5 class::t 'fields)))
   (define class-type-fields-set!
-    (lambda (_%klass200046%_ _%val200047%_)
-      (##structure-set! _%klass200046%_ _%val200047%_ '5 class::t 'fields)))
+    (lambda (_%klass200236%_ _%val200237%_)
+      (##structure-set! _%klass200236%_ _%val200237%_ '5 class::t 'fields)))
   (define &class-type-fields-set!
-    (lambda (_%klass200041%_ _%val200043%_)
+    (lambda (_%klass200231%_ _%val200233%_)
       (##unchecked-structure-set!
-       _%klass200041%_
-       _%val200043%_
+       _%klass200231%_
+       _%val200233%_
        '5
        class::t
        'fields)))
   (define class-type-precedence-list
-    (lambda (_%klass200039%_)
-      (##structure-ref _%klass200039%_ '6 class::t 'precedence-list)))
+    (lambda (_%klass200229%_)
+      (##structure-ref _%klass200229%_ '6 class::t 'precedence-list)))
   (define &class-type-precedence-list
-    (lambda (_%klass200037%_)
+    (lambda (_%klass200227%_)
       (##unchecked-structure-ref
-       _%klass200037%_
+       _%klass200227%_
        '6
        class::t
        'precedence-list)))
   (define class-type-precedence-list-set!
-    (lambda (_%klass200034%_ _%val200035%_)
+    (lambda (_%klass200224%_ _%val200225%_)
       (##structure-set!
-       _%klass200034%_
-       _%val200035%_
+       _%klass200224%_
+       _%val200225%_
        '6
        class::t
        'precedence-list)))
   (define &class-type-precedence-list-set!
-    (lambda (_%klass200029%_ _%val200031%_)
+    (lambda (_%klass200219%_ _%val200221%_)
       (##unchecked-structure-set!
-       _%klass200029%_
-       _%val200031%_
+       _%klass200219%_
+       _%val200221%_
        '6
        class::t
        'precedence-list)))
   (define class-type-slot-vector
-    (lambda (_%klass200027%_)
-      (##structure-ref _%klass200027%_ '7 class::t 'slot-vector)))
+    (lambda (_%klass200217%_)
+      (##structure-ref _%klass200217%_ '7 class::t 'slot-vector)))
   (define &class-type-slot-vector
-    (lambda (_%klass200025%_)
-      (##unchecked-structure-ref _%klass200025%_ '7 class::t 'slot-vector)))
+    (lambda (_%klass200215%_)
+      (##unchecked-structure-ref _%klass200215%_ '7 class::t 'slot-vector)))
   (define class-type-slot-vector-set!
-    (lambda (_%klass200022%_ _%val200023%_)
+    (lambda (_%klass200212%_ _%val200213%_)
       (##structure-set!
-       _%klass200022%_
-       _%val200023%_
+       _%klass200212%_
+       _%val200213%_
        '7
        class::t
        'slot-vector)))
   (define &class-type-slot-vector-set!
-    (lambda (_%klass200017%_ _%val200019%_)
+    (lambda (_%klass200207%_ _%val200209%_)
       (##unchecked-structure-set!
-       _%klass200017%_
-       _%val200019%_
+       _%klass200207%_
+       _%val200209%_
        '7
        class::t
        'slot-vector)))
   (define class-type-slot-table
-    (lambda (_%klass200015%_)
-      (##structure-ref _%klass200015%_ '8 class::t 'slot-table)))
+    (lambda (_%klass200205%_)
+      (##structure-ref _%klass200205%_ '8 class::t 'slot-table)))
   (define &class-type-slot-table
-    (lambda (_%klass200013%_)
-      (##unchecked-structure-ref _%klass200013%_ '8 class::t 'slot-table)))
+    (lambda (_%klass200203%_)
+      (##unchecked-structure-ref _%klass200203%_ '8 class::t 'slot-table)))
   (define class-type-slot-table-set!
-    (lambda (_%klass200010%_ _%val200011%_)
+    (lambda (_%klass200200%_ _%val200201%_)
       (##structure-set!
-       _%klass200010%_
-       _%val200011%_
+       _%klass200200%_
+       _%val200201%_
        '8
        class::t
        'slot-table)))
   (define &class-type-slot-table-set!
-    (lambda (_%klass200005%_ _%val200007%_)
+    (lambda (_%klass200195%_ _%val200197%_)
       (##unchecked-structure-set!
-       _%klass200005%_
-       _%val200007%_
+       _%klass200195%_
+       _%val200197%_
        '8
        class::t
        'slot-table)))
   (define class-type-properties
-    (lambda (_%klass200003%_)
-      (##structure-ref _%klass200003%_ '9 class::t 'properties)))
+    (lambda (_%klass200193%_)
+      (##structure-ref _%klass200193%_ '9 class::t 'properties)))
   (define &class-type-properties
-    (lambda (_%klass200001%_)
-      (##unchecked-structure-ref _%klass200001%_ '9 class::t 'properties)))
+    (lambda (_%klass200191%_)
+      (##unchecked-structure-ref _%klass200191%_ '9 class::t 'properties)))
   (define class-type-properties-set!
-    (lambda (_%klass199998%_ _%val199999%_)
+    (lambda (_%klass200188%_ _%val200189%_)
       (##structure-set!
-       _%klass199998%_
-       _%val199999%_
+       _%klass200188%_
+       _%val200189%_
        '9
        class::t
        'properties)))
   (define &class-type-properties-set!
-    (lambda (_%klass199993%_ _%val199995%_)
+    (lambda (_%klass200183%_ _%val200185%_)
       (##unchecked-structure-set!
-       _%klass199993%_
-       _%val199995%_
+       _%klass200183%_
+       _%val200185%_
        '9
        class::t
        'properties)))
   (define class-type-constructor
-    (lambda (_%klass199991%_)
-      (##structure-ref _%klass199991%_ '10 class::t 'constructor)))
+    (lambda (_%klass200181%_)
+      (##structure-ref _%klass200181%_ '10 class::t 'constructor)))
   (define &class-type-constructor
-    (lambda (_%klass199989%_)
-      (##unchecked-structure-ref _%klass199989%_ '10 class::t 'constructor)))
+    (lambda (_%klass200179%_)
+      (##unchecked-structure-ref _%klass200179%_ '10 class::t 'constructor)))
   (define class-type-constructor-set!
-    (lambda (_%klass199986%_ _%val199987%_)
+    (lambda (_%klass200176%_ _%val200177%_)
       (##structure-set!
-       _%klass199986%_
-       _%val199987%_
+       _%klass200176%_
+       _%val200177%_
        '10
        class::t
        'constructor)))
   (define &class-type-constructor-set!
-    (lambda (_%klass199981%_ _%val199983%_)
+    (lambda (_%klass200171%_ _%val200173%_)
       (##unchecked-structure-set!
-       _%klass199981%_
-       _%val199983%_
+       _%klass200171%_
+       _%val200173%_
        '10
        class::t
        'constructor)))
   (define class-type-methods
-    (lambda (_%klass199979%_)
-      (##structure-ref _%klass199979%_ '11 class::t 'methods)))
+    (lambda (_%klass200169%_)
+      (##structure-ref _%klass200169%_ '11 class::t 'methods)))
   (define &class-type-methods
-    (lambda (_%klass199977%_)
-      (##unchecked-structure-ref _%klass199977%_ '11 class::t 'methods)))
+    (lambda (_%klass200167%_)
+      (##unchecked-structure-ref _%klass200167%_ '11 class::t 'methods)))
   (define class-type-methods-set!
-    (lambda (_%klass199974%_ _%val199975%_)
-      (##structure-set! _%klass199974%_ _%val199975%_ '11 class::t 'methods)))
+    (lambda (_%klass200164%_ _%val200165%_)
+      (##structure-set! _%klass200164%_ _%val200165%_ '11 class::t 'methods)))
   (define &class-type-methods-set!
-    (lambda (_%klass199969%_ _%val199971%_)
+    (lambda (_%klass200159%_ _%val200161%_)
       (##unchecked-structure-set!
-       _%klass199969%_
-       _%val199971%_
+       _%klass200159%_
+       _%val200161%_
        '11
        class::t
        'methods)))
   (define class-type-specializer
-    (lambda (_%klass199967%_)
-      (##structure-ref _%klass199967%_ '12 class::t 'specializer)))
+    (lambda (_%klass200157%_)
+      (##structure-ref _%klass200157%_ '12 class::t 'specializer)))
   (define &class-type-specializer
-    (lambda (_%klass199965%_)
-      (##unchecked-structure-ref _%klass199965%_ '12 class::t 'specializer)))
+    (lambda (_%klass200155%_)
+      (##unchecked-structure-ref _%klass200155%_ '12 class::t 'specializer)))
   (define class-type-specializer-set!
-    (lambda (_%klass199962%_ _%val199963%_)
+    (lambda (_%klass200152%_ _%val200153%_)
       (##structure-set!
-       _%klass199962%_
-       _%val199963%_
+       _%klass200152%_
+       _%val200153%_
        '12
        class::t
        'specializer)))
   (define &class-type-specializer-set!
-    (lambda (_%klass199957%_ _%val199959%_)
+    (lambda (_%klass200147%_ _%val200149%_)
       (##unchecked-structure-set!
-       _%klass199957%_
-       _%val199959%_
+       _%klass200147%_
+       _%val200149%_
        '12
        class::t
        'specializer)))
   (define class-type-interface
-    (lambda (_%klass199955%_)
-      (##structure-ref _%klass199955%_ '13 class::t 'interface)))
+    (lambda (_%klass200145%_)
+      (##structure-ref _%klass200145%_ '13 class::t 'interface)))
   (define &class-type-interface
-    (lambda (_%klass199953%_)
-      (##unchecked-structure-ref _%klass199953%_ '13 class::t 'interface)))
+    (lambda (_%klass200143%_)
+      (##unchecked-structure-ref _%klass200143%_ '13 class::t 'interface)))
   (define class-type-interface-set!
-    (lambda (_%klass199950%_ _%val199951%_)
+    (lambda (_%klass200140%_ _%val200141%_)
       (##structure-set!
-       _%klass199950%_
-       _%val199951%_
+       _%klass200140%_
+       _%val200141%_
        '13
        class::t
        'interface)))
   (define &class-type-interface-set!
-    (lambda (_%klass199945%_ _%val199947%_)
+    (lambda (_%klass200135%_ _%val200137%_)
       (##unchecked-structure-set!
-       _%klass199945%_
-       _%val199947%_
+       _%klass200135%_
+       _%val200137%_
        '13
        class::t
        'interface)))
   (define class-type-initializer
-    (lambda (_%klass199943%_)
-      (##structure-ref _%klass199943%_ '14 class::t 'initializer)))
+    (lambda (_%klass200133%_)
+      (##structure-ref _%klass200133%_ '14 class::t 'initializer)))
   (define &class-type-initializer
-    (lambda (_%klass199941%_)
-      (##unchecked-structure-ref _%klass199941%_ '14 class::t 'initializer)))
+    (lambda (_%klass200131%_)
+      (##unchecked-structure-ref _%klass200131%_ '14 class::t 'initializer)))
   (define class-type-initializer-set!
-    (lambda (_%klass199938%_ _%val199939%_)
+    (lambda (_%klass200128%_ _%val200129%_)
       (##structure-set!
-       _%klass199938%_
-       _%val199939%_
+       _%klass200128%_
+       _%val200129%_
        '14
        class::t
        'initializer)))
   (define &class-type-initializer-set!
-    (lambda (_%klass199933%_ _%val199935%_)
+    (lambda (_%klass200123%_ _%val200125%_)
       (##unchecked-structure-set!
-       _%klass199933%_
-       _%val199935%_
+       _%klass200123%_
+       _%val200125%_
        '14
        class::t
        'initializer)))
   (define type-field-list
-    (lambda (_%type199813%_)
-      (letrec ((_%__fields->list199820%_
-                (lambda (_%fields199883%_)
-                  (let* ((_%fields199892%_ _%fields199883%_)
-                         (_%fields-len199904%_
-                          (##vector-length _%fields199892%_)))
-                    (let _%loop199906%_ ((_%i199908%_ '0) (_%r199909%_ '()))
-                      (let ((_%i199921%_ _%i199908%_))
-                        (if (##fx< _%i199921%_ _%fields-len199904%_)
-                            (let ((__tmp202699 (##fx+ _%i199921%_ '3))
-                                  (__tmp202698
+    (lambda (_%type200003%_)
+      (letrec ((_%__fields->list200010%_
+                (lambda (_%fields200073%_)
+                  (let* ((_%fields200082%_ _%fields200073%_)
+                         (_%fields-len200094%_
+                          (##vector-length _%fields200082%_)))
+                    (let _%loop200096%_ ((_%i200098%_ '0) (_%r200099%_ '()))
+                      (let ((_%i200111%_ _%i200098%_))
+                        (if (##fx< _%i200111%_ _%fields-len200094%_)
+                            (let ((__tmp202889 (##fx+ _%i200111%_ '3))
+                                  (__tmp202888
                                    (cons (vector-ref
-                                          _%fields199892%_
-                                          _%i199921%_)
-                                         _%r199909%_)))
+                                          _%fields200082%_
+                                          _%i200111%_)
+                                         _%r200099%_)))
                               (declare (not safe))
-                              (_%loop199906%_ __tmp202699 __tmp202698))
-                            (reverse! _%r199909%_)))))))
-               (_%fields->list199821%_
-                (lambda (_%fields199862%_)
-                  (let ((_%fields199871%_ _%fields199862%_))
+                              (_%loop200096%_ __tmp202889 __tmp202888))
+                            (reverse! _%r200099%_)))))))
+               (_%fields->list200011%_
+                (lambda (_%fields200052%_)
+                  (let ((_%fields200061%_ _%fields200052%_))
                     (declare (not safe))
-                    (_%__fields->list199820%_ _%fields199871%_)))))
-        (let _%loop199823%_ ((_%type199825%_ _%type199813%_))
-          (if (##type? _%type199825%_)
-              (if (eq? _%type199825%_ ##type-type)
+                    (_%__fields->list200010%_ _%fields200061%_)))))
+        (let _%loop200013%_ ((_%type200015%_ _%type200003%_))
+          (if (##type? _%type200015%_)
+              (if (eq? _%type200015%_ ##type-type)
                   '()
-                  (let ((_%$e199829%_ (##type-super _%type199825%_)))
-                    (if _%$e199829%_
-                        (let ((_%super199832%_ _%$e199829%_))
+                  (let ((_%$e200019%_ (##type-super _%type200015%_)))
+                    (if _%$e200019%_
+                        (let ((_%super200022%_ _%$e200019%_))
                           (append (let ()
                                     (declare (not safe))
-                                    (_%loop199823%_ _%super199832%_))
-                                  (let* ((_%fields199834%_
-                                          (##type-fields _%type199825%_))
-                                         (_%fields199838%_ _%fields199834%_))
+                                    (_%loop200013%_ _%super200022%_))
+                                  (let* ((_%fields200024%_
+                                          (##type-fields _%type200015%_))
+                                         (_%fields200028%_ _%fields200024%_))
                                     (declare (not safe))
-                                    (_%__fields->list199820%_
-                                     _%fields199838%_))))
-                        (let* ((_%fields199850%_
-                                (##type-fields _%type199825%_))
-                               (_%fields199854%_ _%fields199850%_))
+                                    (_%__fields->list200010%_
+                                     _%fields200028%_))))
+                        (let* ((_%fields200040%_
+                                (##type-fields _%type200015%_))
+                               (_%fields200044%_ _%fields200040%_))
                           (declare (not safe))
-                          (_%__fields->list199820%_ _%fields199854%_)))))
+                          (_%__fields->list200010%_ _%fields200044%_)))))
               '())))))
   (define __class-type-field-list
-    (lambda (_%klass199768%_)
-      (let ((_%klass199777%_ _%klass199768%_))
-        (letrec ((_%get-fields!199789%_
-                  (lambda (_%klass199804%_ _%type199805%_)
-                    (let ((_%fields199807%_ (type-field-list _%type199805%_)))
+    (lambda (_%klass199958%_)
+      (let ((_%klass199967%_ _%klass199958%_))
+        (letrec ((_%get-fields!199979%_
+                  (lambda (_%klass199994%_ _%type199995%_)
+                    (let ((_%fields199997%_ (type-field-list _%type199995%_)))
                       (##structure-set!
-                       _%klass199804%_
-                       (cons (cons 'fields: _%fields199807%_)
-                             (##structure-ref _%klass199804%_ '9 class::t '#f))
+                       _%klass199994%_
+                       (cons (cons 'fields: _%fields199997%_)
+                             (##structure-ref _%klass199994%_ '9 class::t '#f))
                        '9
                        class::t
                        '#f)
-                      _%fields199807%_))))
-          (let* ((_%props199791%_
-                  (##unchecked-structure-ref _%klass199777%_ '9 '#f '#f))
-                 (_%$e199793%_
-                  (let () (##fast-call agetq__0 'fields: _%props199791%_))))
-            (if _%$e199793%_
-                _%$e199793%_
-                (let ((_%$e199796%_
+                      _%fields199997%_))))
+          (let* ((_%props199981%_
+                  (##unchecked-structure-ref _%klass199967%_ '9 '#f '#f))
+                 (_%$e199983%_
+                  (let () (##fast-call agetq__0 'fields: _%props199981%_))))
+            (if _%$e199983%_
+                _%$e199983%_
+                (let ((_%$e199986%_
                        (let ()
                          (##fast-call
                           agetq__0
                           'system-type:
-                          _%props199791%_))))
-                  (if _%$e199796%_
+                          _%props199981%_))))
+                  (if _%$e199986%_
                       (let ()
                         (declare (not safe))
-                        (_%get-fields!199789%_ _%klass199777%_ _%$e199796%_))
+                        (_%get-fields!199979%_ _%klass199967%_ _%$e199986%_))
                       (let ()
                         (declare (not safe))
-                        (_%get-fields!199789%_
-                         _%klass199777%_
-                         _%klass199777%_))))))))))
+                        (_%get-fields!199979%_
+                         _%klass199967%_
+                         _%klass199967%_))))))))))
   (define class-type-field-list
-    (lambda (_%klass199744%_)
-      (let ((_%klass199756%_
-             (let ((_%val199753%_ _%klass199744%_))
-               (if (##structure-instance-of? _%val199753%_ 'class)
-                   _%val199753%_
+    (lambda (_%klass199934%_)
+      (let ((_%klass199946%_
+             (let ((_%val199943%_ _%klass199934%_))
+               (if (##structure-instance-of? _%val199943%_ 'class)
+                   _%val199943%_
                    (begin
                      (let ()
                        (declare (not safe))
-                       (raise-contract-violation-error
-                        '"contract violation"
-                        'context:
+                       (__raise-contract-violation
                         '"\"gerbil/runtime/mop.ss\"@429.30-429.35"
-                        'contract:
                         '(class-type? val)
-                        'value:
-                        _%val199753%_))
+                        _%val199943%_))
                      '#!void)))))
-        (__class-type-field-list _%klass199756%_))))
+        (__class-type-field-list _%klass199946%_))))
   (define __class-type-slot-list
-    (lambda (_%klass199723%_)
-      (let ((_%klass199732%_ _%klass199723%_))
+    (lambda (_%klass199913%_)
+      (let ((_%klass199922%_ _%klass199913%_))
         (vector->list
-         (##unchecked-structure-ref _%klass199732%_ '7 '#f '#f)
+         (##unchecked-structure-ref _%klass199922%_ '7 '#f '#f)
          '1))))
   (define class-type-slot-list
-    (lambda (_%klass199699%_)
-      (let ((_%klass199711%_
-             (let ((_%val199708%_ _%klass199699%_))
-               (if (##structure-instance-of? _%val199708%_ 'class)
-                   _%val199708%_
+    (lambda (_%klass199889%_)
+      (let ((_%klass199901%_
+             (let ((_%val199898%_ _%klass199889%_))
+               (if (##structure-instance-of? _%val199898%_ 'class)
+                   _%val199898%_
                    (begin
                      (let ()
                        (declare (not safe))
-                       (raise-contract-violation-error
-                        '"contract violation"
-                        'context:
+                       (__raise-contract-violation
                         '"\"gerbil/runtime/mop.ss\"@445.29-445.34"
-                        'contract:
                         '(class-type? val)
-                        'value:
-                        _%val199708%_))
+                        _%val199898%_))
                      '#!void)))))
-        (__class-type-slot-list _%klass199711%_))))
+        (__class-type-slot-list _%klass199901%_))))
   (define __class-type-field-count
-    (lambda (_%klass199678%_)
-      (let ((_%klass199687%_ _%klass199678%_))
+    (lambda (_%klass199868%_)
+      (let ((_%klass199877%_ _%klass199868%_))
         (##fx- (##vector-length
-                (##unchecked-structure-ref _%klass199687%_ '7 '#f '#f))
+                (##unchecked-structure-ref _%klass199877%_ '7 '#f '#f))
                '1))))
   (define class-type-field-count
-    (lambda (_%klass199654%_)
-      (let ((_%klass199666%_
-             (let ((_%val199663%_ _%klass199654%_))
-               (if (##structure-instance-of? _%val199663%_ 'class)
-                   _%val199663%_
+    (lambda (_%klass199844%_)
+      (let ((_%klass199856%_
+             (let ((_%val199853%_ _%klass199844%_))
+               (if (##structure-instance-of? _%val199853%_ 'class)
+                   _%val199853%_
                    (begin
                      (let ()
                        (declare (not safe))
-                       (raise-contract-violation-error
-                        '"contract violation"
-                        'context:
+                       (__raise-contract-violation
                         '"\"gerbil/runtime/mop.ss\"@448.31-448.36"
-                        'contract:
                         '(class-type? val)
-                        'value:
-                        _%val199663%_))
+                        _%val199853%_))
                      '#!void)))))
-        (__class-type-field-count _%klass199666%_))))
+        (__class-type-field-count _%klass199856%_))))
   (define __class-type-seal!
-    (lambda (_%klass199611%_)
-      (let ((_%klass199620%_ _%klass199611%_))
+    (lambda (_%klass199801%_)
+      (let ((_%klass199810%_ _%klass199801%_))
         (let ()
           (declare (not interrupts-enabled))
-          (let _%again199634%_ ((_%spin199637%_ '0))
+          (let _%again199824%_ ((_%spin199827%_ '0))
             (if (##fx= (##vector-cas! __class-type-properties-lock '0 '1 '0)
                        '0)
                 (##vector-set!
                  __class-type-properties-lock
                  '1
                  (current-thread))
-                (if (##fx< _%spin199637%_ '10)
+                (if (##fx< _%spin199827%_ '10)
                     (let ()
                       (##thread-yield!)
-                      (let ((__tmp202700 (##fx+ _%spin199637%_ '1)))
+                      (let ((__tmp202890 (##fx+ _%spin199827%_ '1)))
                         (declare (not safe))
-                        (_%again199634%_ __tmp202700)))
-                    (let ((_%owner199643%_
+                        (_%again199824%_ __tmp202890)))
+                    (let ((_%owner199833%_
                            (##vector-ref __class-type-properties-lock '1)))
-                      (if (eq? _%owner199643%_ (macro-current-thread))
+                      (if (eq? _%owner199833%_ (macro-current-thread))
                           (##thread-deadlock-action!)
-                          (if (macro-thread-end-condvar _%owner199643%_)
+                          (if (macro-thread-end-condvar _%owner199833%_)
                               (let ()
                                 (##thread-yield!)
                                 (let ()
                                   (declare (not safe))
-                                  (_%again199634%_ '0)))
+                                  (_%again199824%_ '0)))
                               (##thread-deadlock-action!))))))))
-        (let ((_%$r199649%_
+        (let ((_%$r199839%_
                (begin
                  (##unchecked-structure-set!
-                  _%klass199620%_
+                  _%klass199810%_
                   (##fxior class-type-flag-sealed
-                           (##type-flags _%klass199620%_))
+                           (##type-flags _%klass199810%_))
                   '3
                   class::t
                   class-type-seal!)
                  (##unchecked-structure-set!
-                  _%klass199620%_
+                  _%klass199810%_
                   '#f
                   '14
                   '#f
@@ -1366,65 +1286,61 @@
             (begin
               (##vector-set! __class-type-properties-lock '1 '#f)
               (##vector-cas! __class-type-properties-lock '0 '0 '1)))
-          _%$r199649%_)
+          _%$r199839%_)
         '#!void)))
   (define class-type-seal!
-    (lambda (_%klass199587%_)
-      (let ((_%klass199599%_
-             (let ((_%val199596%_ _%klass199587%_))
-               (if (##structure-instance-of? _%val199596%_ 'class)
-                   _%val199596%_
+    (lambda (_%klass199777%_)
+      (let ((_%klass199789%_
+             (let ((_%val199786%_ _%klass199777%_))
+               (if (##structure-instance-of? _%val199786%_ 'class)
+                   _%val199786%_
                    (begin
                      (let ()
                        (declare (not safe))
-                       (raise-contract-violation-error
-                        '"contract violation"
-                        'context:
+                       (__raise-contract-violation
                         '"\"gerbil/runtime/mop.ss\"@450.25-450.30"
-                        'contract:
                         '(class-type? val)
-                        'value:
-                        _%val199596%_))
+                        _%val199786%_))
                      '#!void)))))
-        (__class-type-seal! _%klass199599%_))))
+        (__class-type-seal! _%klass199789%_))))
   (define __class-type-properties-lock (vector '0 '#f))
   (define __class-type-properties-put!
-    (lambda (_%klass199537%_ _%key199538%_ _%val199539%_)
-      (let* ((_%klass199548%_ _%klass199537%_) (_%key199553%_ _%key199538%_))
+    (lambda (_%klass199727%_ _%key199728%_ _%val199729%_)
+      (let* ((_%klass199738%_ _%klass199727%_) (_%key199743%_ _%key199728%_))
         (let ()
           (declare (not interrupts-enabled))
-          (let _%again199565%_ ((_%spin199568%_ '0))
+          (let _%again199755%_ ((_%spin199758%_ '0))
             (if (##fx= (##vector-cas! __class-type-properties-lock '0 '1 '0)
                        '0)
                 (##vector-set!
                  __class-type-properties-lock
                  '1
                  (current-thread))
-                (if (##fx< _%spin199568%_ '10)
+                (if (##fx< _%spin199758%_ '10)
                     (let ()
                       (##thread-yield!)
-                      (let ((__tmp202701 (##fx+ _%spin199568%_ '1)))
+                      (let ((__tmp202891 (##fx+ _%spin199758%_ '1)))
                         (declare (not safe))
-                        (_%again199565%_ __tmp202701)))
-                    (let ((_%owner199574%_
+                        (_%again199755%_ __tmp202891)))
+                    (let ((_%owner199764%_
                            (##vector-ref __class-type-properties-lock '1)))
-                      (if (eq? _%owner199574%_ (macro-current-thread))
+                      (if (eq? _%owner199764%_ (macro-current-thread))
                           (##thread-deadlock-action!)
-                          (if (macro-thread-end-condvar _%owner199574%_)
+                          (if (macro-thread-end-condvar _%owner199764%_)
                               (let ()
                                 (##thread-yield!)
                                 (let ()
                                   (declare (not safe))
-                                  (_%again199565%_ '0)))
+                                  (_%again199755%_ '0)))
                               (##thread-deadlock-action!))))))))
-        (let ((_%$r199582%_
-               (let ((_%props199580%_
-                      (##unchecked-structure-ref _%klass199548%_ '9 '#f '#f)))
-                 (if (assq _%key199553%_ _%props199580%_)
+        (let ((_%$r199772%_
+               (let ((_%props199770%_
+                      (##unchecked-structure-ref _%klass199738%_ '9 '#f '#f)))
+                 (if (assq _%key199743%_ _%props199770%_)
                      '#!void
                      (##unchecked-structure-set!
-                      _%klass199548%_
-                      (cons (cons _%key199553%_ _%val199539%_) _%props199580%_)
+                      _%klass199738%_
+                      (cons (cons _%key199743%_ _%val199729%_) _%props199770%_)
                       '9
                       '#f
                       '#f)))))
@@ -1433,750 +1349,691 @@
             (begin
               (##vector-set! __class-type-properties-lock '1 '#f)
               (##vector-cas! __class-type-properties-lock '0 '0 '1)))
-          _%$r199582%_))))
+          _%$r199772%_))))
   (define class-type-properties-put!
-    (lambda (_%klass199505%_ _%key199506%_ _%val199507%_)
-      (let* ((_%klass199519%_
-              (let ((_%val199516%_ _%klass199505%_))
-                (if (##structure-instance-of? _%val199516%_ 'class)
-                    _%val199516%_
+    (lambda (_%klass199695%_ _%key199696%_ _%val199697%_)
+      (let* ((_%klass199709%_
+              (let ((_%val199706%_ _%klass199695%_))
+                (if (##structure-instance-of? _%val199706%_ 'class)
+                    _%val199706%_
                     (begin
                       (let ()
                         (declare (not safe))
-                        (raise-contract-violation-error
-                         '"contract violation"
-                         'context:
+                        (__raise-contract-violation
                          '"\"gerbil/runtime/mop.ss\"@462.35-462.40"
-                         'contract:
                          '(class-type? val)
-                         'value:
-                         _%val199516%_))
+                         _%val199706%_))
                       '#!void))))
-             (_%key199527%_
-              (let ((_%val199524%_ _%key199506%_))
-                (if (keyword? _%val199524%_)
-                    _%val199524%_
+             (_%key199717%_
+              (let ((_%val199714%_ _%key199696%_))
+                (if (keyword? _%val199714%_)
+                    _%val199714%_
                     (begin
                       (let ()
                         (declare (not safe))
-                        (raise-contract-violation-error
-                         '"contract violation"
-                         'context:
+                        (__raise-contract-violation
                          '"\"gerbil/runtime/mop.ss\"@462.52-462.55"
-                         'contract:
                          '(keyword? val)
-                         'value:
-                         _%val199524%_))
+                         _%val199714%_))
                       '#!void)))))
         (__class-type-properties-put!
-         _%klass199519%_
-         _%key199527%_
-         _%val199507%_))))
+         _%klass199709%_
+         _%key199717%_
+         _%val199697%_))))
   (define __class-type-printable-slots
-    (lambda (_%klass199369%_)
-      (let ((_%klass199378%_ _%klass199369%_))
-        (letrec ((_%get-field-vector199390%_
-                  (lambda (_%type199489%_)
-                    (let _%loop199491%_ ((_%type199493%_ _%type199489%_))
-                      (let* ((_%fields199495%_ (##type-fields _%type199493%_))
-                             (_%$e199497%_ (##type-super _%type199493%_)))
-                        (if _%$e199497%_
-                            (let* ((_%super199500%_ _%$e199497%_)
-                                   (_%super-fields199502%_
+    (lambda (_%klass199559%_)
+      (let ((_%klass199568%_ _%klass199559%_))
+        (letrec ((_%get-field-vector199580%_
+                  (lambda (_%type199679%_)
+                    (let _%loop199681%_ ((_%type199683%_ _%type199679%_))
+                      (let* ((_%fields199685%_ (##type-fields _%type199683%_))
+                             (_%$e199687%_ (##type-super _%type199683%_)))
+                        (if _%$e199687%_
+                            (let* ((_%super199690%_ _%$e199687%_)
+                                   (_%super-fields199692%_
                                     (let ()
                                       (declare (not safe))
-                                      (_%loop199491%_ _%super199500%_))))
+                                      (_%loop199681%_ _%super199690%_))))
                               (vector-append
-                               _%super-fields199502%_
-                               _%fields199495%_))
-                            _%fields199495%_)))))
-                 (_%get-printable-slot-alist199391%_
-                  (lambda (_%type199443%_)
-                    (let* ((_%fields199445%_
+                               _%super-fields199692%_
+                               _%fields199685%_))
+                            _%fields199685%_)))))
+                 (_%get-printable-slot-alist199581%_
+                  (lambda (_%type199633%_)
+                    (let* ((_%fields199635%_
                             (let ()
                               (declare (not safe))
-                              (_%get-field-vector199390%_ _%type199443%_)))
-                           (_%count199447%_ (vector-length _%fields199445%_)))
-                      (let _%loop199450%_ ((_%i199452%_ '0)
-                                           (_%offset199453%_ '1)
-                                           (_%r199454%_ '()))
-                        (let* ((_%i199468%_ _%i199452%_)
-                               (_%offset199473%_ _%offset199453%_))
-                          (if (##fx< _%i199468%_ _%count199447%_)
-                              (let ((_%slot-name199483%_
-                                     (vector-ref _%fields199445%_ _%i199468%_))
-                                    (_%slot-flags199484%_
+                              (_%get-field-vector199580%_ _%type199633%_)))
+                           (_%count199637%_ (vector-length _%fields199635%_)))
+                      (let _%loop199640%_ ((_%i199642%_ '0)
+                                           (_%offset199643%_ '1)
+                                           (_%r199644%_ '()))
+                        (let* ((_%i199658%_ _%i199642%_)
+                               (_%offset199663%_ _%offset199643%_))
+                          (if (##fx< _%i199658%_ _%count199637%_)
+                              (let ((_%slot-name199673%_
+                                     (vector-ref _%fields199635%_ _%i199658%_))
+                                    (_%slot-flags199674%_
                                      (vector-ref
-                                      _%fields199445%_
-                                      (##fx+ _%i199468%_ '1)))
-                                    (_%next-i199485%_ (##fx+ _%i199468%_ '3)))
-                                (if (##fx= (fxand _%slot-flags199484%_ '1) '0)
-                                    (let ((__tmp202703
-                                           (##fx+ _%offset199473%_ '1))
-                                          (__tmp202702
-                                           (cons (cons _%slot-name199483%_
-                                                       _%offset199473%_)
-                                                 _%r199454%_)))
+                                      _%fields199635%_
+                                      (##fx+ _%i199658%_ '1)))
+                                    (_%next-i199675%_ (##fx+ _%i199658%_ '3)))
+                                (if (##fx= (fxand _%slot-flags199674%_ '1) '0)
+                                    (let ((__tmp202893
+                                           (##fx+ _%offset199663%_ '1))
+                                          (__tmp202892
+                                           (cons (cons _%slot-name199673%_
+                                                       _%offset199663%_)
+                                                 _%r199644%_)))
                                       (declare (not safe))
-                                      (_%loop199450%_
-                                       _%next-i199485%_
-                                       __tmp202703
-                                       __tmp202702))
-                                    (let ((__tmp202704
-                                           (##fx+ _%offset199473%_ '1)))
+                                      (_%loop199640%_
+                                       _%next-i199675%_
+                                       __tmp202893
+                                       __tmp202892))
+                                    (let ((__tmp202894
+                                           (##fx+ _%offset199663%_ '1)))
                                       (declare (not safe))
-                                      (_%loop199450%_
-                                       _%next-i199485%_
-                                       __tmp202704
-                                       _%r199454%_))))
-                              (reverse! _%r199454%_)))))))
-                 (_%get-printable-slots!199392%_
-                  (lambda (_%klass199407%_ _%type199408%_)
-                    (let ((_%printable199410%_
+                                      (_%loop199640%_
+                                       _%next-i199675%_
+                                       __tmp202894
+                                       _%r199644%_))))
+                              (reverse! _%r199644%_)))))))
+                 (_%get-printable-slots!199582%_
+                  (lambda (_%klass199597%_ _%type199598%_)
+                    (let ((_%printable199600%_
                            (let ()
                              (declare (not safe))
-                             (_%get-printable-slot-alist199391%_
-                              _%type199408%_))))
-                      (let* ((_%klass199412%_ _%klass199407%_)
-                             (_%key199415%_ 'printable-slots:)
-                             (_%val199418%_ _%printable199410%_)
-                             (_%klass199425%_
-                              (let ((_%val199422%_ _%klass199412%_))
+                             (_%get-printable-slot-alist199581%_
+                              _%type199598%_))))
+                      (let* ((_%klass199602%_ _%klass199597%_)
+                             (_%key199605%_ 'printable-slots:)
+                             (_%val199608%_ _%printable199600%_)
+                             (_%klass199615%_
+                              (let ((_%val199612%_ _%klass199602%_))
                                 (if (##structure-instance-of?
-                                     _%val199422%_
+                                     _%val199612%_
                                      'class)
-                                    _%val199422%_
+                                    _%val199612%_
                                     (begin
                                       (let ()
                                         (declare (not safe))
-                                        (raise-contract-violation-error
-                                         '"contract violation"
-                                         'context:
+                                        (__raise-contract-violation
                                          'gerbil/runtime/mop
-                                         'contract:
                                          '(class-type? val)
-                                         'value:
-                                         _%val199422%_))
+                                         _%val199612%_))
                                       '#!void))))
-                             (_%key199439%_
-                              (let ((_%val199436%_ _%key199415%_))
-                                _%val199436%_)))
+                             (_%key199629%_
+                              (let ((_%val199626%_ _%key199605%_))
+                                _%val199626%_)))
                         (__class-type-properties-put!
-                         _%klass199425%_
-                         _%key199439%_
-                         _%val199418%_))
-                      _%printable199410%_))))
-          (let* ((_%props199394%_
-                  (##unchecked-structure-ref _%klass199378%_ '9 '#f '#f))
-                 (_%$e199396%_
+                         _%klass199615%_
+                         _%key199629%_
+                         _%val199608%_))
+                      _%printable199600%_))))
+          (let* ((_%props199584%_
+                  (##unchecked-structure-ref _%klass199568%_ '9 '#f '#f))
+                 (_%$e199586%_
                   (let ()
-                    (##fast-call agetq__0 'printable-slots: _%props199394%_))))
-            (if _%$e199396%_
-                _%$e199396%_
-                (let ((_%$e199399%_
+                    (##fast-call agetq__0 'printable-slots: _%props199584%_))))
+            (if _%$e199586%_
+                _%$e199586%_
+                (let ((_%$e199589%_
                        (let ()
                          (##fast-call
                           agetq__0
                           'system-type:
-                          _%props199394%_))))
-                  (if _%$e199399%_
+                          _%props199584%_))))
+                  (if _%$e199589%_
                       (let ()
                         (declare (not safe))
-                        (_%get-printable-slots!199392%_
-                         _%klass199378%_
-                         _%$e199399%_))
+                        (_%get-printable-slots!199582%_
+                         _%klass199568%_
+                         _%$e199589%_))
                       (let ()
                         (declare (not safe))
-                        (_%get-printable-slots!199392%_
-                         _%klass199378%_
-                         _%klass199378%_))))))))))
+                        (_%get-printable-slots!199582%_
+                         _%klass199568%_
+                         _%klass199568%_))))))))))
   (define class-type-printable-slots
-    (lambda (_%klass199345%_)
-      (let ((_%klass199357%_
-             (let ((_%val199354%_ _%klass199345%_))
-               (if (##structure-instance-of? _%val199354%_ 'class)
-                   _%val199354%_
+    (lambda (_%klass199535%_)
+      (let ((_%klass199547%_
+             (let ((_%val199544%_ _%klass199535%_))
+               (if (##structure-instance-of? _%val199544%_ 'class)
+                   _%val199544%_
                    (begin
                      (let ()
                        (declare (not safe))
-                       (raise-contract-violation-error
-                        '"contract violation"
-                        'context:
+                       (__raise-contract-violation
                         '"\"gerbil/runtime/mop.ss\"@471.35-471.40"
-                        'contract:
                         '(class-type? val)
-                        'value:
-                        _%val199354%_))
+                        _%val199544%_))
                      '#!void)))))
-        (__class-type-printable-slots _%klass199357%_))))
+        (__class-type-printable-slots _%klass199547%_))))
   (define __substruct?
-    (lambda (_%maybe-sub-struct199310%_ _%maybe-super-struct199311%_)
-      (let* ((_%maybe-sub-struct199320%_ _%maybe-sub-struct199310%_)
-             (_%maybe-super-struct199325%_ _%maybe-super-struct199311%_)
-             (_%maybe-super-struct-id199335%_
-              (##type-id _%maybe-super-struct199325%_)))
-        (let _%lp199337%_ ((_%super-struct199339%_ _%maybe-sub-struct199320%_))
-          (if _%super-struct199339%_
-              (if (eq? _%maybe-super-struct-id199335%_
-                       (##type-id _%super-struct199339%_))
+    (lambda (_%maybe-sub-struct199500%_ _%maybe-super-struct199501%_)
+      (let* ((_%maybe-sub-struct199510%_ _%maybe-sub-struct199500%_)
+             (_%maybe-super-struct199515%_ _%maybe-super-struct199501%_)
+             (_%maybe-super-struct-id199525%_
+              (##type-id _%maybe-super-struct199515%_)))
+        (let _%lp199527%_ ((_%super-struct199529%_ _%maybe-sub-struct199510%_))
+          (if _%super-struct199529%_
+              (if (eq? _%maybe-super-struct-id199525%_
+                       (##type-id _%super-struct199529%_))
                   '#t
-                  (let ((__tmp202705 (##type-super _%super-struct199339%_)))
+                  (let ((__tmp202895 (##type-super _%super-struct199529%_)))
                     (declare (not safe))
-                    (_%lp199337%_ __tmp202705)))
+                    (_%lp199527%_ __tmp202895)))
               '#f)))))
   (define substruct?
-    (lambda (_%maybe-sub-struct199279%_ _%maybe-super-struct199280%_)
-      (let* ((_%maybe-sub-struct199292%_
-              (let ((_%val199289%_ _%maybe-sub-struct199279%_))
-                (if (##structure-instance-of? _%val199289%_ 'class)
-                    _%val199289%_
+    (lambda (_%maybe-sub-struct199469%_ _%maybe-super-struct199470%_)
+      (let* ((_%maybe-sub-struct199482%_
+              (let ((_%val199479%_ _%maybe-sub-struct199469%_))
+                (if (##structure-instance-of? _%val199479%_ 'class)
+                    _%val199479%_
                     (begin
                       (let ()
                         (declare (not safe))
-                        (raise-contract-violation-error
-                         '"contract violation"
-                         'context:
+                        (__raise-contract-violation
                          '"\"gerbil/runtime/mop.ss\"@517.19-517.35"
-                         'contract:
                          '(class-type? val)
-                         'value:
-                         _%val199289%_))
+                         _%val199479%_))
                       '#!void))))
-             (_%maybe-super-struct199300%_
-              (let ((_%val199297%_ _%maybe-super-struct199280%_))
-                (if (##structure-instance-of? _%val199297%_ 'class)
-                    _%val199297%_
+             (_%maybe-super-struct199490%_
+              (let ((_%val199487%_ _%maybe-super-struct199470%_))
+                (if (##structure-instance-of? _%val199487%_ 'class)
+                    _%val199487%_
                     (begin
                       (let ()
                         (declare (not safe))
-                        (raise-contract-violation-error
-                         '"contract violation"
-                         'context:
+                        (__raise-contract-violation
                          '"\"gerbil/runtime/mop.ss\"@517.47-517.65"
-                         'contract:
                          '(class-type? val)
-                         'value:
-                         _%val199297%_))
+                         _%val199487%_))
                       '#!void)))))
         (__substruct?
-         _%maybe-sub-struct199292%_
-         _%maybe-super-struct199300%_))))
+         _%maybe-sub-struct199482%_
+         _%maybe-super-struct199490%_))))
   (define base-struct/1
-    (lambda (_%klass199259%_)
-      (if (##structure-instance-of? _%klass199259%_ 'class)
-          (if (let* ((_%klass199262%_ _%klass199259%_)
-                     (_%klass199269%_
-                      (let ((_%val199266%_ _%klass199262%_)) _%val199266%_)))
-                (__class-type-struct? _%klass199269%_))
-              _%klass199259%_
-              (##type-super _%klass199259%_))
-          (if _%klass199259%_
-              (error '"not a class or false" _%klass199259%_)
+    (lambda (_%klass199449%_)
+      (if (##structure-instance-of? _%klass199449%_ 'class)
+          (if (let* ((_%klass199452%_ _%klass199449%_)
+                     (_%klass199459%_
+                      (let ((_%val199456%_ _%klass199452%_)) _%val199456%_)))
+                (__class-type-struct? _%klass199459%_))
+              _%klass199449%_
+              (##type-super _%klass199449%_))
+          (if _%klass199449%_
+              (error '"not a class or false" _%klass199449%_)
               '#f))))
   (define base-struct/2
-    (lambda (_%klass1199194%_ _%klass2199195%_)
-      (let ((_%s1199197%_ (base-struct/1 _%klass1199194%_))
-            (_%s2199198%_ (base-struct/1 _%klass2199195%_)))
-        (if (or (not _%s1199197%_)
-                (and _%s2199198%_
-                     (let* ((_%maybe-sub-struct199203%_ _%s1199197%_)
-                            (_%maybe-super-struct199206%_ _%s2199198%_)
-                            (_%maybe-sub-struct199213%_
-                             (let ((_%val199210%_ _%maybe-sub-struct199203%_))
+    (lambda (_%klass1199384%_ _%klass2199385%_)
+      (let ((_%s1199387%_ (base-struct/1 _%klass1199384%_))
+            (_%s2199388%_ (base-struct/1 _%klass2199385%_)))
+        (if (or (not _%s1199387%_)
+                (and _%s2199388%_
+                     (let* ((_%maybe-sub-struct199393%_ _%s1199387%_)
+                            (_%maybe-super-struct199396%_ _%s2199388%_)
+                            (_%maybe-sub-struct199403%_
+                             (let ((_%val199400%_ _%maybe-sub-struct199393%_))
                                (if (##structure-instance-of?
-                                    _%val199210%_
+                                    _%val199400%_
                                     'class)
-                                   _%val199210%_
+                                   _%val199400%_
                                    (begin
                                      (let ()
                                        (declare (not safe))
-                                       (raise-contract-violation-error
-                                        '"contract violation"
-                                        'context:
+                                       (__raise-contract-violation
                                         'gerbil/runtime/mop
-                                        'contract:
                                         '(class-type? val)
-                                        'value:
-                                        _%val199210%_))
+                                        _%val199400%_))
                                      '#!void))))
-                            (_%maybe-super-struct199225%_
-                             (let ((_%val199222%_
-                                    _%maybe-super-struct199206%_))
+                            (_%maybe-super-struct199415%_
+                             (let ((_%val199412%_
+                                    _%maybe-super-struct199396%_))
                                (if (##structure-instance-of?
-                                    _%val199222%_
+                                    _%val199412%_
                                     'class)
-                                   _%val199222%_
+                                   _%val199412%_
                                    (begin
                                      (let ()
                                        (declare (not safe))
-                                       (raise-contract-violation-error
-                                        '"contract violation"
-                                        'context:
+                                       (__raise-contract-violation
                                         'gerbil/runtime/mop
-                                        'contract:
                                         '(class-type? val)
-                                        'value:
-                                        _%val199222%_))
+                                        _%val199412%_))
                                      '#!void)))))
                        (__substruct?
-                        _%maybe-sub-struct199213%_
-                        _%maybe-super-struct199225%_))))
-            _%s2199198%_
-            (if (or (not _%s2199198%_)
-                    (and _%s1199197%_
-                         (let* ((_%maybe-sub-struct199233%_ _%s2199198%_)
-                                (_%maybe-super-struct199236%_ _%s1199197%_)
-                                (_%maybe-sub-struct199243%_
-                                 (let ((_%val199240%_
-                                        _%maybe-sub-struct199233%_))
+                        _%maybe-sub-struct199403%_
+                        _%maybe-super-struct199415%_))))
+            _%s2199388%_
+            (if (or (not _%s2199388%_)
+                    (and _%s1199387%_
+                         (let* ((_%maybe-sub-struct199423%_ _%s2199388%_)
+                                (_%maybe-super-struct199426%_ _%s1199387%_)
+                                (_%maybe-sub-struct199433%_
+                                 (let ((_%val199430%_
+                                        _%maybe-sub-struct199423%_))
                                    (if (##structure-instance-of?
-                                        _%val199240%_
+                                        _%val199430%_
                                         'class)
-                                       _%val199240%_
+                                       _%val199430%_
                                        (begin
                                          (let ()
                                            (declare (not safe))
-                                           (raise-contract-violation-error
-                                            '"contract violation"
-                                            'context:
+                                           (__raise-contract-violation
                                             'gerbil/runtime/mop
-                                            'contract:
                                             '(class-type? val)
-                                            'value:
-                                            _%val199240%_))
+                                            _%val199430%_))
                                          '#!void))))
-                                (_%maybe-super-struct199253%_
-                                 (let ((_%val199250%_
-                                        _%maybe-super-struct199236%_))
+                                (_%maybe-super-struct199443%_
+                                 (let ((_%val199440%_
+                                        _%maybe-super-struct199426%_))
                                    (if (##structure-instance-of?
-                                        _%val199250%_
+                                        _%val199440%_
                                         'class)
-                                       _%val199250%_
+                                       _%val199440%_
                                        (begin
                                          (let ()
                                            (declare (not safe))
-                                           (raise-contract-violation-error
-                                            '"contract violation"
-                                            'context:
+                                           (__raise-contract-violation
                                             'gerbil/runtime/mop
-                                            'contract:
                                             '(class-type? val)
-                                            'value:
-                                            _%val199250%_))
+                                            _%val199440%_))
                                          '#!void)))))
                            (__substruct?
-                            _%maybe-sub-struct199243%_
-                            _%maybe-super-struct199253%_))))
-                _%s1199197%_
+                            _%maybe-sub-struct199433%_
+                            _%maybe-super-struct199443%_))))
+                _%s1199387%_
                 (error '"bad mixin: incompatible struct bases"
-                       _%klass1199194%_
-                       _%klass2199195%_
-                       _%s1199197%_
-                       _%s2199198%_))))))
+                       _%klass1199384%_
+                       _%klass2199385%_
+                       _%s1199387%_
+                       _%s2199388%_))))))
   (define base-struct/list
-    (lambda (_%all-supers199049%_)
-      (let* ((_%$%all-supers199050199075%_ _%all-supers199049%_)
-             (_%$%E199055199079%_
+    (lambda (_%all-supers199239%_)
+      (let* ((_%$%all-supers199240199265%_ _%all-supers199239%_)
+             (_%$%E199245199269%_
               (lambda ()
                 (error '"No clause matching"
-                       _%$%all-supers199050199075%_
+                       _%$%all-supers199240199265%_
                        '([])
                        '([x])
                        '([x y])
                        '([x y ...]))
                 '#!void)))
-        (let ((_%$%K199073199191%_ (lambda () '#f))
-              (_%$%K199070199177%_
-               (lambda (_%x199175%_) (base-struct/1 _%x199175%_)))
-              (_%$%K199065199154%_
-               (lambda (_%y199151%_ _%x199152%_)
-                 (base-struct/2 _%x199152%_ _%y199151%_)))
-              (_%$%K199056199116%_
-               (lambda (_%y199083%_ _%x199084%_)
-                 (let* ((_%f199104%_ base-struct/2)
-                        (_%iv199107%_ _%x199084%_)
-                        (_%lst199110%_ _%y199083%_))
+        (let ((_%$%K199263199381%_ (lambda () '#f))
+              (_%$%K199260199367%_
+               (lambda (_%x199365%_) (base-struct/1 _%x199365%_)))
+              (_%$%K199255199344%_
+               (lambda (_%y199341%_ _%x199342%_)
+                 (base-struct/2 _%x199342%_ _%y199341%_)))
+              (_%$%K199246199306%_
+               (lambda (_%y199273%_ _%x199274%_)
+                 (let* ((_%f199294%_ base-struct/2)
+                        (_%iv199297%_ _%x199274%_)
+                        (_%lst199300%_ _%y199273%_))
                    (##fast-call
                     __foldr__case0
-                    _%f199104%_
-                    _%iv199107%_
-                    _%lst199110%_)))))
-          (let* ((_%__match202533202534%_
-                  (lambda (_%$%hd199057199119%_ _%$%tl199058199121%_)
-                    (let ((_%x199124%_ _%$%hd199057199119%_))
-                      (letrec ((_%$%splice-rest199060199126%_
-                                (lambda (_%$%rest199064199133%_ _%y199135%_)
-                                  (if (null? _%$%rest199064199133%_)
+                    _%f199294%_
+                    _%iv199297%_
+                    _%lst199300%_)))))
+          (let* ((_%__match202723202724%_
+                  (lambda (_%$%hd199247199309%_ _%$%tl199248199311%_)
+                    (let ((_%x199314%_ _%$%hd199247199309%_))
+                      (letrec ((_%$%splice-rest199250199316%_
+                                (lambda (_%$%rest199254199323%_ _%y199325%_)
+                                  (if (null? _%$%rest199254199323%_)
                                       (let ()
                                         (declare (not safe))
-                                        (_%$%K199056199116%_
-                                         _%y199135%_
-                                         _%x199124%_))
+                                        (_%$%K199246199306%_
+                                         _%y199325%_
+                                         _%x199314%_))
                                       (let ()
                                         (declare (not safe))
-                                        (_%$%E199055199079%_)))))
-                               (_%$%splice-try199062199128%_
-                                (lambda (_%$%hd199063199137%_
-                                         _%$%rest199064199139%_
-                                         _%$%y199059199140%_)
-                                  (let ((_%y199142%_ _%$%hd199063199137%_))
-                                    (let ((__tmp202707
-                                           (##cdr _%$%rest199064199139%_))
-                                          (__tmp202706
-                                           (cons _%y199142%_
-                                                 _%$%y199059199140%_)))
+                                        (_%$%E199245199269%_)))))
+                               (_%$%splice-try199252199318%_
+                                (lambda (_%$%hd199253199327%_
+                                         _%$%rest199254199329%_
+                                         _%$%y199249199330%_)
+                                  (let ((_%y199332%_ _%$%hd199253199327%_))
+                                    (let ((__tmp202897
+                                           (##cdr _%$%rest199254199329%_))
+                                          (__tmp202896
+                                           (cons _%y199332%_
+                                                 _%$%y199249199330%_)))
                                       (declare (not safe))
-                                      (_%$%splice-loop199061199130%_
-                                       __tmp202707
-                                       __tmp202706)))))
-                               (_%$%splice-loop199061199130%_
-                                (lambda (_%$%rest199064199144%_
-                                         _%$%y199059199145%_)
-                                  (if (pair? _%$%rest199064199144%_)
-                                      (let ((__tmp202708
-                                             (##car _%$%rest199064199144%_)))
+                                      (_%$%splice-loop199251199320%_
+                                       __tmp202897
+                                       __tmp202896)))))
+                               (_%$%splice-loop199251199320%_
+                                (lambda (_%$%rest199254199334%_
+                                         _%$%y199249199335%_)
+                                  (if (pair? _%$%rest199254199334%_)
+                                      (let ((__tmp202898
+                                             (##car _%$%rest199254199334%_)))
                                         (declare (not safe))
-                                        (_%$%splice-try199062199128%_
-                                         __tmp202708
-                                         _%$%rest199064199144%_
-                                         _%$%y199059199145%_))
-                                      (let ((__tmp202709
-                                             (reverse _%$%y199059199145%_)))
+                                        (_%$%splice-try199252199318%_
+                                         __tmp202898
+                                         _%$%rest199254199334%_
+                                         _%$%y199249199335%_))
+                                      (let ((__tmp202899
+                                             (reverse _%$%y199249199335%_)))
                                         (declare (not safe))
-                                        (_%$%splice-rest199060199126%_
-                                         _%$%rest199064199144%_
-                                         __tmp202709))))))
+                                        (_%$%splice-rest199250199316%_
+                                         _%$%rest199254199334%_
+                                         __tmp202899))))))
                         (let ()
                           (declare (not safe))
-                          (_%$%splice-loop199061199130%_
-                           _%$%tl199058199121%_
+                          (_%$%splice-loop199251199320%_
+                           _%$%tl199248199311%_
                            '()))))))
-                 (_%$%try-match199052199187%_
+                 (_%$%try-match199242199377%_
                   (lambda ()
-                    (if (pair? _%$%all-supers199050199075%_)
-                        (let ((_%$%tl199072199182%_
-                               (##cdr _%$%all-supers199050199075%_))
-                              (_%$%hd199071199180%_
-                               (##car _%$%all-supers199050199075%_)))
-                          (if (null? _%$%tl199072199182%_)
-                              (let ((_%x199185%_ _%$%hd199071199180%_))
-                                (base-struct/1 _%x199185%_))
-                              (if (pair? _%$%tl199072199182%_)
-                                  (let ((_%$%tl199069199166%_
-                                         (##cdr _%$%tl199072199182%_))
-                                        (_%$%hd199068199164%_
-                                         (##car _%$%tl199072199182%_)))
-                                    (if (null? _%$%tl199069199166%_)
-                                        (let ((_%x199162%_
-                                               _%$%hd199071199180%_)
-                                              (_%y199169%_
-                                               _%$%hd199068199164%_))
+                    (if (pair? _%$%all-supers199240199265%_)
+                        (let ((_%$%tl199262199372%_
+                               (##cdr _%$%all-supers199240199265%_))
+                              (_%$%hd199261199370%_
+                               (##car _%$%all-supers199240199265%_)))
+                          (if (null? _%$%tl199262199372%_)
+                              (let ((_%x199375%_ _%$%hd199261199370%_))
+                                (base-struct/1 _%x199375%_))
+                              (if (pair? _%$%tl199262199372%_)
+                                  (let ((_%$%tl199259199356%_
+                                         (##cdr _%$%tl199262199372%_))
+                                        (_%$%hd199258199354%_
+                                         (##car _%$%tl199262199372%_)))
+                                    (if (null? _%$%tl199259199356%_)
+                                        (let ((_%x199352%_
+                                               _%$%hd199261199370%_)
+                                              (_%y199359%_
+                                               _%$%hd199258199354%_))
                                           (let ()
                                             (declare (not safe))
-                                            (_%$%K199065199154%_
-                                             _%y199169%_
-                                             _%x199162%_)))
-                                        (_%__match202533202534%_
-                                         _%$%hd199071199180%_
-                                         _%$%tl199072199182%_)))
-                                  (_%__match202533202534%_
-                                   _%$%hd199071199180%_
-                                   _%$%tl199072199182%_))))
-                        (let () (declare (not safe)) (_%$%E199055199079%_))))))
-            (if (null? _%$%all-supers199050199075%_)
-                (let () (declare (not safe)) (_%$%K199073199191%_))
+                                            (_%$%K199255199344%_
+                                             _%y199359%_
+                                             _%x199352%_)))
+                                        (_%__match202723202724%_
+                                         _%$%hd199261199370%_
+                                         _%$%tl199262199372%_)))
+                                  (_%__match202723202724%_
+                                   _%$%hd199261199370%_
+                                   _%$%tl199262199372%_))))
+                        (let () (declare (not safe)) (_%$%E199245199269%_))))))
+            (if (null? _%$%all-supers199240199265%_)
+                (let () (declare (not safe)) (_%$%K199263199381%_))
                 (let ()
                   (declare (not safe))
-                  (_%$%try-match199052199187%_))))))))
+                  (_%$%try-match199242199377%_))))))))
   (define base-struct
-    (lambda _%all-supers199047%_ (base-struct/list _%all-supers199047%_)))
+    (lambda _%all-supers199237%_ (base-struct/list _%all-supers199237%_)))
   (define find-super-constructor
-    (lambda (_%super198998%_)
-      (let _%lp199000%_ ((_%rest199002%_ _%super198998%_)
-                         (_%constructor199003%_ '#f))
-        (let* ((_%$%rest199004199012%_ _%rest199002%_)
-               (_%$%else199006199020%_ (lambda () _%constructor199003%_))
-               (_%$%K199008199035%_
-                (lambda (_%rest199023%_ _%hd199024%_)
-                  (let ((_%$e199026%_
-                         (##unchecked-structure-ref _%hd199024%_ '10 '#f '#f)))
-                    (if _%$e199026%_
-                        (let ((_%xconstructor199029%_ _%$e199026%_))
-                          (if (or (not _%constructor199003%_)
-                                  (eq? _%constructor199003%_
-                                       _%xconstructor199029%_))
+    (lambda (_%super199188%_)
+      (let _%lp199190%_ ((_%rest199192%_ _%super199188%_)
+                         (_%constructor199193%_ '#f))
+        (let* ((_%$%rest199194199202%_ _%rest199192%_)
+               (_%$%else199196199210%_ (lambda () _%constructor199193%_))
+               (_%$%K199198199225%_
+                (lambda (_%rest199213%_ _%hd199214%_)
+                  (let ((_%$e199216%_
+                         (##unchecked-structure-ref _%hd199214%_ '10 '#f '#f)))
+                    (if _%$e199216%_
+                        (let ((_%xconstructor199219%_ _%$e199216%_))
+                          (if (or (not _%constructor199193%_)
+                                  (eq? _%constructor199193%_
+                                       _%xconstructor199219%_))
                               (let ()
                                 (declare (not safe))
-                                (_%lp199000%_
-                                 _%rest199023%_
-                                 _%xconstructor199029%_))
+                                (_%lp199190%_
+                                 _%rest199213%_
+                                 _%xconstructor199219%_))
                               (error '"conflicting implicit constructors"
-                                     _%constructor199003%_
-                                     _%xconstructor199029%_)))
+                                     _%constructor199193%_
+                                     _%xconstructor199219%_)))
                         (let ()
                           (declare (not safe))
-                          (_%lp199000%_
-                           _%rest199023%_
-                           _%constructor199003%_)))))))
-          (if (pair? _%$%rest199004199012%_)
-              (let ((_%$%hd199009199038%_ (##car _%$%rest199004199012%_))
-                    (_%$%tl199010199040%_ (##cdr _%$%rest199004199012%_)))
-                (let* ((_%hd199043%_ _%$%hd199009199038%_)
-                       (_%rest199045%_ _%$%tl199010199040%_))
+                          (_%lp199190%_
+                           _%rest199213%_
+                           _%constructor199193%_)))))))
+          (if (pair? _%$%rest199194199202%_)
+              (let ((_%$%hd199199199228%_ (##car _%$%rest199194199202%_))
+                    (_%$%tl199200199230%_ (##cdr _%$%rest199194199202%_)))
+                (let* ((_%hd199233%_ _%$%hd199199199228%_)
+                       (_%rest199235%_ _%$%tl199200199230%_))
                   (declare (not safe))
-                  (_%$%K199008199035%_ _%rest199045%_ _%hd199043%_)))
-              (let () (declare (not safe)) (_%$%else199006199020%_)))))))
+                  (_%$%K199198199225%_ _%rest199235%_ _%hd199233%_)))
+              (let () (declare (not safe)) (_%$%else199196199210%_)))))))
   (define compute-class-slots
-    (lambda (_%class-precedence-list198990%_ _%direct-slots198991%_)
-      (let ((__tmp202711
-             (lambda (_%mixin198993%_)
-               (let ((__tmp202712
-                      (##unchecked-structure-ref _%mixin198993%_ '9 '#f '#f)))
-                 (##fast-call agetq__case1 'direct-slots: __tmp202712 '()))))
-            (__tmp202710
-             (lambda (_%slot-list198995%_ _%slot-table198996%_)
-               (values (list->vector _%slot-list198995%_)
-                       _%slot-table198996%_))))
+    (lambda (_%class-precedence-list199180%_ _%direct-slots199181%_)
+      (let ((__tmp202901
+             (lambda (_%mixin199183%_)
+               (let ((__tmp202902
+                      (##unchecked-structure-ref _%mixin199183%_ '9 '#f '#f)))
+                 (##fast-call agetq__case1 'direct-slots: __tmp202902 '()))))
+            (__tmp202900
+             (lambda (_%slot-list199185%_ _%slot-table199186%_)
+               (values (list->vector _%slot-list199185%_)
+                       _%slot-table199186%_))))
         (##fast-call
          c4-compute-class-slots
-         _%class-precedence-list198990%_
-         _%direct-slots198991%_
-         __tmp202711
-         __tmp202710))))
+         _%class-precedence-list199180%_
+         _%direct-slots199181%_
+         __tmp202901
+         __tmp202900))))
   (define @contract-make-class-type-constructor-1
-    (lambda (_%id198960%_
-             _%name198961%_
-             _%direct-supers198962%_
-             _%direct-slots198963%_
-             _%properties198964%_
-             _%constructor198965%_)
-      (let* ((_%id198967%_ _%id198960%_)
-             (_%name198971%_ _%name198961%_)
-             (_%direct-supers198974%_ _%direct-supers198962%_)
-             (_%direct-slots198977%_ _%direct-slots198963%_)
-             (_%properties198980%_ _%properties198964%_)
-             (_%$e198987%_ (not _%constructor198965%_)))
-        (if _%$e198987%_ _%$e198987%_ (symbol? _%constructor198965%_)))))
+    (lambda (_%id199150%_
+             _%name199151%_
+             _%direct-supers199152%_
+             _%direct-slots199153%_
+             _%properties199154%_
+             _%constructor199155%_)
+      (let* ((_%id199157%_ _%id199150%_)
+             (_%name199161%_ _%name199151%_)
+             (_%direct-supers199164%_ _%direct-supers199152%_)
+             (_%direct-slots199167%_ _%direct-slots199153%_)
+             (_%properties199170%_ _%properties199154%_)
+             (_%$e199177%_ (not _%constructor199155%_)))
+        (if _%$e199177%_ _%$e199177%_ (symbol? _%constructor199155%_)))))
   (define __make-class-type
-    (lambda (_%id198727%_
-             _%name198728%_
-             _%direct-supers198729%_
-             _%direct-slots198730%_
-             _%properties198731%_
-             _%constructor198732%_)
-      (let* ((_%id198741%_ _%id198727%_)
-             (_%name198746%_ _%name198728%_)
-             (_%direct-supers198749%_ _%direct-supers198729%_)
-             (_%direct-slots198752%_ _%direct-slots198730%_)
-             (_%properties198755%_ _%properties198731%_)
-             (_%constructor198758%_ _%constructor198732%_))
-        (let ((_%$e198815%_
-               (let* ((_%pred198806%_ (lambda (_%$obj198803%_) (not '#t)))
-                      (_%lst198809%_ _%direct-supers198749%_))
-                 (##fast-call __find _%pred198806%_ _%lst198809%_))))
-          (if _%$e198815%_
+    (lambda (_%id198917%_
+             _%name198918%_
+             _%direct-supers198919%_
+             _%direct-slots198920%_
+             _%properties198921%_
+             _%constructor198922%_)
+      (let* ((_%id198931%_ _%id198917%_)
+             (_%name198936%_ _%name198918%_)
+             (_%direct-supers198939%_ _%direct-supers198919%_)
+             (_%direct-slots198942%_ _%direct-slots198920%_)
+             (_%properties198945%_ _%properties198921%_)
+             (_%constructor198948%_ _%constructor198922%_))
+        (let ((_%$e199005%_
+               (let* ((_%pred198996%_ (lambda (_%$obj198993%_) (not '#t)))
+                      (_%lst198999%_ _%direct-supers198939%_))
+                 (##fast-call __find _%pred198996%_ _%lst198999%_))))
+          (if _%$e199005%_
               (error '"Illegal super class; not a class descriptor"
-                     _%$e198815%_)
-              (let ((_%$e198835%_
-                     (let* ((_%pred198826%_ __class-type-final?)
-                            (_%lst198829%_ _%direct-supers198749%_))
-                       (##fast-call __find _%pred198826%_ _%lst198829%_))))
-                (if _%$e198835%_
-                    (error '"Cannot extend final class" _%$e198835%_)
+                     _%$e199005%_)
+              (let ((_%$e199025%_
+                     (let* ((_%pred199016%_ __class-type-final?)
+                            (_%lst199019%_ _%direct-supers198939%_))
+                       (##fast-call __find _%pred199016%_ _%lst199019%_))))
+                (if _%$e199025%_
+                    (error '"Cannot extend final class" _%$e199025%_)
                     '#!void))))
-        (let ((_g202713_ (compute-precedence-list _%direct-supers198749%_)))
+        (let ((_g202903_ (compute-precedence-list _%direct-supers198939%_)))
           (begin
             #!void
-            (let ((_%precedence-list198842%_ (##values-ref _g202713_ 0))
-                  (_%struct-super198843%_ (##values-ref _g202713_ 1)))
-              (let ((_g202714_
+            (let ((_%precedence-list199032%_ (##values-ref _g202903_ 0))
+                  (_%struct-super199033%_ (##values-ref _g202903_ 1)))
+              (let ((_g202904_
                      (compute-class-slots
-                      _%precedence-list198842%_
-                      _%direct-slots198752%_)))
+                      _%precedence-list199032%_
+                      _%direct-slots198942%_)))
                 (begin
-                  (let ((_g202715_
-                         (if (##values? _g202714_)
-                             (##values-length _g202714_)
+                  (let ((_g202905_
+                         (if (##values? _g202904_)
+                             (##values-length _g202904_)
                              1)))
-                    (if (not (##fx= _g202715_ 2))
-                        (error "Context expects 2 values" _g202715_)))
-                  (let ((_%slot-vector198845%_ (##values-ref _g202714_ 0))
-                        (_%slot-table198846%_ (##values-ref _g202714_ 1)))
-                    (let* ((_%properties198848%_
-                            (cons (cons 'direct-slots: _%direct-slots198752%_)
+                    (if (not (##fx= _g202905_ 2))
+                        (error "Context expects 2 values" _g202905_)))
+                  (let ((_%slot-vector199035%_ (##values-ref _g202904_ 0))
+                        (_%slot-table199036%_ (##values-ref _g202904_ 1)))
+                    (let* ((_%properties199038%_
+                            (cons (cons 'direct-slots: _%direct-slots198942%_)
                                   (cons (cons 'direct-supers:
-                                              _%direct-supers198749%_)
-                                        _%properties198755%_)))
-                           (_%constructor*198853%_
-                            (let ((_%$e198850%_ _%constructor198758%_))
-                              (if _%$e198850%_
-                                  _%$e198850%_
+                                              _%direct-supers198939%_)
+                                        _%properties198945%_)))
+                           (_%constructor*199043%_
+                            (let ((_%$e199040%_ _%constructor198948%_))
+                              (if _%$e199040%_
+                                  _%$e199040%_
                                   (find-super-constructor
-                                   _%direct-supers198749%_))))
-                           (_%precedence-list198957%_
+                                   _%direct-supers198939%_))))
+                           (_%precedence-list199147%_
                             (if (or (let ()
                                       (##fast-call
                                        agetq__0
                                        'system:
-                                       _%properties198848%_))
-                                    (memq object::t _%precedence-list198842%_))
-                                _%precedence-list198842%_
-                                (let _%loop198858%_ ((_%tail198860%_
-                                                      _%precedence-list198842%_)
-                                                     (_%head198861%_ '()))
-                                  (let* ((_%$%tail198862198870%_
-                                          _%tail198860%_)
-                                         (_%$%else198864198912%_
+                                       _%properties199038%_))
+                                    (memq object::t _%precedence-list199032%_))
+                                _%precedence-list199032%_
+                                (let _%loop199048%_ ((_%tail199050%_
+                                                      _%precedence-list199032%_)
+                                                     (_%head199051%_ '()))
+                                  (let* ((_%$%tail199052199060%_
+                                          _%tail199050%_)
+                                         (_%$%else199054199102%_
                                           (lambda ()
-                                            (let* ((_%f198900%_ cons)
-                                                   (_%iv198903%_
+                                            (let* ((_%f199090%_ cons)
+                                                   (_%iv199093%_
                                                     (cons object::t
                                                           (cons t::t '())))
-                                                   (_%lst198906%_
-                                                    _%head198861%_))
+                                                   (_%lst199096%_
+                                                    _%head199051%_))
                                               (##fast-call
                                                __foldl__case0
-                                               _%f198900%_
-                                               _%iv198903%_
-                                               _%lst198906%_))))
-                                         (_%$%K198866198945%_
-                                          (lambda (_%rest198915%_ _%hd198916%_)
-                                            (if (eq? _%hd198916%_ t::t)
-                                                (let* ((_%f198933%_ cons)
-                                                       (_%iv198936%_
+                                               _%f199090%_
+                                               _%iv199093%_
+                                               _%lst199096%_))))
+                                         (_%$%K199056199135%_
+                                          (lambda (_%rest199105%_ _%hd199106%_)
+                                            (if (eq? _%hd199106%_ t::t)
+                                                (let* ((_%f199123%_ cons)
+                                                       (_%iv199126%_
                                                         (cons object::t
-                                                              _%tail198860%_))
-                                                       (_%lst198939%_
-                                                        _%head198861%_))
+                                                              _%tail199050%_))
+                                                       (_%lst199129%_
+                                                        _%head199051%_))
                                                   (##fast-call
                                                    __foldl__case0
-                                                   _%f198933%_
-                                                   _%iv198936%_
-                                                   _%lst198939%_))
-                                                (let ((__tmp202716
-                                                       (cons _%hd198916%_
-                                                             _%head198861%_)))
+                                                   _%f199123%_
+                                                   _%iv199126%_
+                                                   _%lst199129%_))
+                                                (let ((__tmp202906
+                                                       (cons _%hd199106%_
+                                                             _%head199051%_)))
                                                   (declare (not safe))
-                                                  (_%loop198858%_
-                                                   _%rest198915%_
-                                                   __tmp202716))))))
-                                    (if (pair? _%$%tail198862198870%_)
-                                        (let ((_%$%hd198867198948%_
-                                               (##car _%$%tail198862198870%_))
-                                              (_%$%tl198868198950%_
-                                               (##cdr _%$%tail198862198870%_)))
-                                          (let* ((_%hd198953%_
-                                                  _%$%hd198867198948%_)
-                                                 (_%rest198955%_
-                                                  _%$%tl198868198950%_))
+                                                  (_%loop199048%_
+                                                   _%rest199105%_
+                                                   __tmp202906))))))
+                                    (if (pair? _%$%tail199052199060%_)
+                                        (let ((_%$%hd199057199138%_
+                                               (##car _%$%tail199052199060%_))
+                                              (_%$%tl199058199140%_
+                                               (##cdr _%$%tail199052199060%_)))
+                                          (let* ((_%hd199143%_
+                                                  _%$%hd199057199138%_)
+                                                 (_%rest199145%_
+                                                  _%$%tl199058199140%_))
                                             (declare (not safe))
-                                            (_%$%K198866198945%_
-                                             _%rest198955%_
-                                             _%hd198953%_)))
+                                            (_%$%K199056199135%_
+                                             _%rest199145%_
+                                             _%hd199143%_)))
                                         (let ()
                                           (declare (not safe))
-                                          (_%$%else198864198912%_))))))))
+                                          (_%$%else199054199102%_))))))))
                       (make-class-type-descriptor
-                       _%id198741%_
-                       _%name198746%_
-                       _%struct-super198843%_
-                       _%precedence-list198957%_
-                       _%slot-vector198845%_
-                       _%properties198848%_
-                       _%constructor*198853%_
-                       _%slot-table198846%_
+                       _%id198931%_
+                       _%name198936%_
+                       _%struct-super199033%_
+                       _%precedence-list199147%_
+                       _%slot-vector199035%_
+                       _%properties199038%_
+                       _%constructor*199043%_
+                       _%slot-table199036%_
                        '#f)))))))))))
   (define make-class-type
-    (lambda (_%id198626%_
-             _%name198627%_
-             _%direct-supers198628%_
-             _%direct-slots198629%_
-             _%properties198630%_
-             _%constructor198631%_)
-      (let* ((_%id198643%_
-              (let ((_%val198640%_ _%id198626%_))
-                (if (symbol? _%val198640%_)
-                    _%val198640%_
+    (lambda (_%id198816%_
+             _%name198817%_
+             _%direct-supers198818%_
+             _%direct-slots198819%_
+             _%properties198820%_
+             _%constructor198821%_)
+      (let* ((_%id198833%_
+              (let ((_%val198830%_ _%id198816%_))
+                (if (symbol? _%val198830%_)
+                    _%val198830%_
                     (begin
                       (let ()
                         (declare (not safe))
-                        (raise-contract-violation-error
-                         '"contract violation"
-                         'context:
+                        (__raise-contract-violation
                          '"\"gerbil/runtime/mop.ss\"@593.24-593.26"
-                         'contract:
                          '(symbol? val)
-                         'value:
-                         _%val198640%_))
+                         _%val198830%_))
                       '#!void))))
-             (_%name198651%_
-              (let ((_%val198648%_ _%name198627%_))
-                (if (symbol? _%val198648%_)
-                    _%val198648%_
+             (_%name198841%_
+              (let ((_%val198838%_ _%name198817%_))
+                (if (symbol? _%val198838%_)
+                    _%val198838%_
                     (begin
                       (let ()
                         (declare (not safe))
-                        (raise-contract-violation-error
-                         '"contract violation"
-                         'context:
+                        (__raise-contract-violation
                          '"\"gerbil/runtime/mop.ss\"@594.24-594.28"
-                         'contract:
                          '(symbol? val)
-                         'value:
-                         _%val198648%_))
+                         _%val198838%_))
                       '#!void))))
-             (_%direct-supers198659%_
-              (let ((_%val198654%_ _%direct-supers198628%_))
+             (_%direct-supers198849%_
+              (let ((_%val198844%_ _%direct-supers198818%_))
                 (if (let ()
-                      (##fast-call list-of?__1 class-type? _%val198654%_))
-                    _%val198654%_
+                      (##fast-call list-of?__1 class-type? _%val198844%_))
+                    _%val198844%_
                     (begin
                       (let ()
                         (declare (not safe))
-                        (raise-contract-violation-error
-                         '"contract violation"
-                         'context:
+                        (__raise-contract-violation
                          '"\"gerbil/runtime/mop.ss\"@595.24-595.37"
-                         'contract:
                          '((lambda (val)
                              (and (true val) (list-of? class-type? val)))
                            val)
-                         'value:
-                         _%val198654%_))
+                         _%val198844%_))
                       '#!void))))
-             (_%direct-slots198667%_
-              (let ((_%val198662%_ _%direct-slots198629%_))
-                (if (let () (##fast-call list-of?__1 symbol? _%val198662%_))
-                    _%val198662%_
+             (_%direct-slots198857%_
+              (let ((_%val198852%_ _%direct-slots198819%_))
+                (if (let () (##fast-call list-of?__1 symbol? _%val198852%_))
+                    _%val198852%_
                     (begin
                       (let ()
                         (declare (not safe))
-                        (raise-contract-violation-error
-                         '"contract violation"
-                         'context:
+                        (__raise-contract-violation
                          '"\"gerbil/runtime/mop.ss\"@596.24-596.36"
-                         'contract:
                          '((lambda (val)
                              (and (true val) (list-of? symbol? val)))
                            val)
-                         'value:
-                         _%val198662%_))
+                         _%val198852%_))
                       '#!void))))
-             (_%properties198677%_
-              (let ((_%val198670%_ _%properties198630%_))
-                (if (let ((__tmp202717
-                           (lambda (_%val198675%_)
-                             (and (pair? _%val198675%_) '#t))))
-                      (##fast-call list-of?__1 __tmp202717 _%val198670%_))
-                    _%val198670%_
+             (_%properties198867%_
+              (let ((_%val198860%_ _%properties198820%_))
+                (if (let ((__tmp202907
+                           (lambda (_%val198865%_)
+                             (and (pair? _%val198865%_) '#t))))
+                      (##fast-call list-of?__1 __tmp202907 _%val198860%_))
+                    _%val198860%_
                     (begin
                       (let ()
                         (declare (not safe))
-                        (raise-contract-violation-error
-                         '"contract violation"
-                         'context:
+                        (__raise-contract-violation
                          '"\"gerbil/runtime/mop.ss\"@597.24-597.34"
-                         'contract:
                          '((lambda (val)
                              (and (true val)
                                   (list-of?
@@ -2185,56 +2042,47 @@
                                           (pair-fields? true true val)))
                                    val)))
                            val)
-                         'value:
-                         _%val198670%_))
+                         _%val198860%_))
                       '#!void)))))
-        (if (or (not _%constructor198631%_) (symbol? _%constructor198631%_))
-            (let ((_%constructor198687%_ _%constructor198631%_))
+        (if (or (not _%constructor198821%_) (symbol? _%constructor198821%_))
+            (let ((_%constructor198877%_ _%constructor198821%_))
               (__make-class-type
-               _%id198643%_
-               _%name198651%_
-               _%direct-supers198659%_
-               _%direct-slots198667%_
-               _%properties198677%_
-               _%constructor198687%_))
+               _%id198833%_
+               _%name198841%_
+               _%direct-supers198849%_
+               _%direct-slots198857%_
+               _%properties198867%_
+               _%constructor198877%_))
             (begin
               (let ()
                 (declare (not safe))
-                (raise-contract-violation-error
-                 '"contract violation"
-                 'context:
+                (__raise-contract-violation
                  '"\"gerbil/runtime/mop.ss\"@598.24-598.35"
-                 'contract:
                  '(? (or not symbol?))
-                 'value:
-                 _%constructor198631%_))
+                 _%constructor198821%_))
               '#!void)))))
   (define __class-precedence-list
-    (lambda (_%klass198605%_)
-      (let ((_%klass198614%_ _%klass198605%_))
-        (cons _%klass198614%_
-              (##unchecked-structure-ref _%klass198614%_ '6 '#f '#f)))))
+    (lambda (_%klass198795%_)
+      (let ((_%klass198804%_ _%klass198795%_))
+        (cons _%klass198804%_
+              (##unchecked-structure-ref _%klass198804%_ '6 '#f '#f)))))
   (define class-precedence-list
-    (lambda (_%klass198581%_)
-      (let ((_%klass198593%_
-             (let ((_%val198590%_ _%klass198581%_))
-               (if (##structure-instance-of? _%val198590%_ 'class)
-                   _%val198590%_
+    (lambda (_%klass198771%_)
+      (let ((_%klass198783%_
+             (let ((_%val198780%_ _%klass198771%_))
+               (if (##structure-instance-of? _%val198780%_ 'class)
+                   _%val198780%_
                    (begin
                      (let ()
                        (declare (not safe))
-                       (raise-contract-violation-error
-                        '"contract violation"
-                        'context:
+                       (__raise-contract-violation
                         '"\"gerbil/runtime/mop.ss\"@631.30-631.35"
-                        'contract:
                         '(class-type? val)
-                        'value:
-                        _%val198590%_))
+                        _%val198780%_))
                      '#!void)))))
-        (__class-precedence-list _%klass198593%_))))
+        (__class-precedence-list _%klass198783%_))))
   (define compute-precedence-list
-    (lambda (_%direct-supers198579%_)
+    (lambda (_%direct-supers198769%_)
       (let ()
         (##fast-call
          c4-linearize__%
@@ -2244,61 +2092,225 @@
          eq?
          ##type-name
          '()
-         _%direct-supers198579%_))))
+         _%direct-supers198769%_))))
   (define __make-class-predicate
-    (lambda (_%klass198494%_)
-      (let* ((_%klass198503%_ _%klass198494%_)
-             (_%tid198515%_ (##type-id _%klass198503%_)))
-        (if (let* ((_%type198517%_ _%klass198503%_)
-                   (_%type198524%_
-                    (let ((_%val198521%_ _%type198517%_)) _%val198521%_)))
-              (__class-type-final? _%type198524%_))
-            (lambda (_%$%g198532198534%_)
+    (lambda (_%klass198684%_)
+      (let* ((_%klass198693%_ _%klass198684%_)
+             (_%tid198705%_ (##type-id _%klass198693%_)))
+        (if (let* ((_%type198707%_ _%klass198693%_)
+                   (_%type198714%_
+                    (let ((_%val198711%_ _%type198707%_)) _%val198711%_)))
+              (__class-type-final? _%type198714%_))
+            (lambda (_%$%g198722198724%_)
               (##structure-direct-instance-of?
-               _%$%g198532198534%_
-               _%tid198515%_))
-            (if (let* ((_%klass198537%_ _%klass198503%_)
-                       (_%klass198544%_
-                        (let ((_%val198541%_ _%klass198537%_)) _%val198541%_)))
-                  (__class-type-struct? _%klass198544%_))
-                (lambda (_%$%g198550198552%_)
-                  (##structure-instance-of? _%$%g198550198552%_ _%tid198515%_))
-                (lambda (_%$%g198555198557%_)
-                  (let* ((_%klass198560%_ _%klass198503%_)
-                         (_%obj198563%_ _%$%g198555198557%_)
-                         (_%klass198570%_
-                          (let ((_%val198567%_ _%klass198560%_))
-                            _%val198567%_)))
-                    (__class-instance? _%klass198570%_ _%obj198563%_))))))))
+               _%$%g198722198724%_
+               _%tid198705%_))
+            (if (let* ((_%klass198727%_ _%klass198693%_)
+                       (_%klass198734%_
+                        (let ((_%val198731%_ _%klass198727%_)) _%val198731%_)))
+                  (__class-type-struct? _%klass198734%_))
+                (lambda (_%$%g198740198742%_)
+                  (##structure-instance-of? _%$%g198740198742%_ _%tid198705%_))
+                (lambda (_%$%g198745198747%_)
+                  (let* ((_%klass198750%_ _%klass198693%_)
+                         (_%obj198753%_ _%$%g198745198747%_)
+                         (_%klass198760%_
+                          (let ((_%val198757%_ _%klass198750%_))
+                            _%val198757%_)))
+                    (__class-instance? _%klass198760%_ _%obj198753%_))))))))
   (define make-class-predicate
-    (lambda (_%klass198470%_)
-      (let ((_%klass198482%_
-             (let ((_%val198479%_ _%klass198470%_))
-               (if (##structure-instance-of? _%val198479%_ 'class)
-                   _%val198479%_
+    (lambda (_%klass198660%_)
+      (let ((_%klass198672%_
+             (let ((_%val198669%_ _%klass198660%_))
+               (if (##structure-instance-of? _%val198669%_ 'class)
+                   _%val198669%_
                    (begin
                      (let ()
                        (declare (not safe))
-                       (raise-contract-violation-error
-                        '"contract violation"
-                        'context:
+                       (__raise-contract-violation
                         '"\"gerbil/runtime/mop.ss\"@644.29-644.34"
-                        'contract:
                         '(class-type? val)
-                        'value:
-                        _%val198479%_))
+                        _%val198669%_))
                      '#!void)))))
-        (__make-class-predicate _%klass198482%_))))
+        (__make-class-predicate _%klass198672%_))))
   (define __make-class-slot-accessor
+    (lambda (_%klass198596%_ _%slot198597%_)
+      (let* ((_%klass198606%_ _%klass198596%_)
+             (_%slot198611%_ _%slot198597%_)
+             (_%field198621%_
+              (let ((__tmp202908
+                     (##unchecked-structure-ref _%klass198606%_ '8 '#f '#f)))
+                (##fast-call
+                 symbolic-table-ref
+                 __tmp202908
+                 _%slot198611%_
+                 '#f))))
+        (if _%field198621%_
+            (if (let* ((_%type198625%_ _%klass198606%_)
+                       (_%type198632%_
+                        (let ((_%val198629%_ _%type198625%_)) _%val198629%_)))
+                  (__class-type-final? _%type198632%_))
+                (make-final-slot-accessor
+                 _%klass198606%_
+                 _%slot198611%_
+                 _%field198621%_)
+                (if (let* ((_%klass198641%_ _%klass198606%_)
+                           (_%klass198648%_
+                            (let ((_%val198645%_ _%klass198641%_))
+                              _%val198645%_)))
+                      (__class-type-struct? _%klass198648%_))
+                    (make-struct-slot-accessor
+                     _%klass198606%_
+                     _%slot198611%_
+                     _%field198621%_)
+                    (if (let ((_%strukt198655%_
+                               (base-struct/1 _%klass198606%_)))
+                          (and (##structure-instance-of?
+                                _%strukt198655%_
+                                'class)
+                               (##fx< _%field198621%_
+                                      (##vector-length
+                                       (##unchecked-structure-ref
+                                        _%strukt198655%_
+                                        '7
+                                        '#f
+                                        '#f)))))
+                        (make-struct-subclass-slot-accessor
+                         _%klass198606%_
+                         _%slot198611%_
+                         _%field198621%_)
+                        (make-class-cached-slot-accessor
+                         _%klass198606%_
+                         _%slot198611%_
+                         _%field198621%_))))
+            (let ()
+              (error '"unknown slot"
+                     'class:
+                     _%klass198606%_
+                     'slot:
+                     _%slot198611%_)
+              '#!void)))))
+  (define make-class-slot-accessor
+    (lambda (_%klass198565%_ _%slot198566%_)
+      (let* ((_%klass198578%_
+              (let ((_%val198575%_ _%klass198565%_))
+                (if (##structure-instance-of? _%val198575%_ 'class)
+                    _%val198575%_
+                    (begin
+                      (let ()
+                        (declare (not safe))
+                        (__raise-contract-violation
+                         '"\"gerbil/runtime/mop.ss\"@675.33-675.38"
+                         '(class-type? val)
+                         _%val198575%_))
+                      '#!void))))
+             (_%slot198586%_
+              (let ((_%val198583%_ _%slot198566%_))
+                (if (symbol? _%val198583%_)
+                    _%val198583%_
+                    (begin
+                      (let ()
+                        (declare (not safe))
+                        (__raise-contract-violation
+                         '"\"gerbil/runtime/mop.ss\"@675.50-675.54"
+                         '(symbol? val)
+                         _%val198583%_))
+                      '#!void)))))
+        (__make-class-slot-accessor _%klass198578%_ _%slot198586%_))))
+  (define __make-class-slot-mutator
+    (lambda (_%klass198501%_ _%slot198502%_)
+      (let* ((_%klass198511%_ _%klass198501%_)
+             (_%slot198516%_ _%slot198502%_)
+             (_%field198526%_
+              (let ((__tmp202909
+                     (##unchecked-structure-ref _%klass198511%_ '8 '#f '#f)))
+                (##fast-call
+                 symbolic-table-ref
+                 __tmp202909
+                 _%slot198516%_
+                 '#f))))
+        (if _%field198526%_
+            (if (let* ((_%type198530%_ _%klass198511%_)
+                       (_%type198537%_
+                        (let ((_%val198534%_ _%type198530%_)) _%val198534%_)))
+                  (__class-type-final? _%type198537%_))
+                (make-final-slot-mutator
+                 _%klass198511%_
+                 _%slot198516%_
+                 _%field198526%_)
+                (if (let* ((_%klass198546%_ _%klass198511%_)
+                           (_%klass198553%_
+                            (let ((_%val198550%_ _%klass198546%_))
+                              _%val198550%_)))
+                      (__class-type-struct? _%klass198553%_))
+                    (make-struct-slot-mutator
+                     _%klass198511%_
+                     _%slot198516%_
+                     _%field198526%_)
+                    (if (let ((_%strukt198560%_
+                               (base-struct/1 _%klass198511%_)))
+                          (and (##structure-instance-of?
+                                _%strukt198560%_
+                                'class)
+                               (##fx< _%field198526%_
+                                      (##vector-length
+                                       (##unchecked-structure-ref
+                                        _%strukt198560%_
+                                        '7
+                                        '#f
+                                        '#f)))))
+                        (make-struct-subclass-slot-mutator
+                         _%klass198511%_
+                         _%slot198516%_
+                         _%field198526%_)
+                        (make-class-cached-slot-mutator
+                         _%klass198511%_
+                         _%slot198516%_
+                         _%field198526%_))))
+            (let ()
+              (error '"unknown slot"
+                     'class:
+                     _%klass198511%_
+                     'slot:
+                     _%slot198516%_)
+              '#!void)))))
+  (define make-class-slot-mutator
+    (lambda (_%klass198470%_ _%slot198471%_)
+      (let* ((_%klass198483%_
+              (let ((_%val198480%_ _%klass198470%_))
+                (if (##structure-instance-of? _%val198480%_ 'class)
+                    _%val198480%_
+                    (begin
+                      (let ()
+                        (declare (not safe))
+                        (__raise-contract-violation
+                         '"\"gerbil/runtime/mop.ss\"@683.32-683.37"
+                         '(class-type? val)
+                         _%val198480%_))
+                      '#!void))))
+             (_%slot198491%_
+              (let ((_%val198488%_ _%slot198471%_))
+                (if (symbol? _%val198488%_)
+                    _%val198488%_
+                    (begin
+                      (let ()
+                        (declare (not safe))
+                        (__raise-contract-violation
+                         '"\"gerbil/runtime/mop.ss\"@683.49-683.53"
+                         '(symbol? val)
+                         _%val198488%_))
+                      '#!void)))))
+        (__make-class-slot-mutator _%klass198483%_ _%slot198491%_))))
+  (define __make-class-slot-unchecked-accessor
     (lambda (_%klass198406%_ _%slot198407%_)
       (let* ((_%klass198416%_ _%klass198406%_)
              (_%slot198421%_ _%slot198407%_)
              (_%field198431%_
-              (let ((__tmp202718
+              (let ((__tmp202910
                      (##unchecked-structure-ref _%klass198416%_ '8 '#f '#f)))
                 (##fast-call
                  symbolic-table-ref
-                 __tmp202718
+                 __tmp202910
                  _%slot198421%_
                  '#f))))
         (if _%field198431%_
@@ -2306,7 +2318,7 @@
                        (_%type198442%_
                         (let ((_%val198439%_ _%type198435%_)) _%val198439%_)))
                   (__class-type-final? _%type198442%_))
-                (make-final-slot-accessor
+                (make-struct-slot-unchecked-accessor
                  _%klass198416%_
                  _%slot198421%_
                  _%field198431%_)
@@ -2315,7 +2327,7 @@
                             (let ((_%val198455%_ _%klass198451%_))
                               _%val198455%_)))
                       (__class-type-struct? _%klass198458%_))
-                    (make-struct-slot-accessor
+                    (make-struct-slot-unchecked-accessor
                      _%klass198416%_
                      _%slot198421%_
                      _%field198431%_)
@@ -2331,11 +2343,11 @@
                                         '7
                                         '#f
                                         '#f)))))
-                        (make-struct-subclass-slot-accessor
+                        (make-struct-slot-unchecked-accessor
                          _%klass198416%_
                          _%slot198421%_
                          _%field198431%_)
-                        (make-class-cached-slot-accessor
+                        (make-class-cached-slot-unchecked-accessor
                          _%klass198416%_
                          _%slot198421%_
                          _%field198431%_))))
@@ -2346,7 +2358,7 @@
                      'slot:
                      _%slot198421%_)
               '#!void)))))
-  (define make-class-slot-accessor
+  (define make-class-slot-unchecked-accessor
     (lambda (_%klass198375%_ _%slot198376%_)
       (let* ((_%klass198388%_
               (let ((_%val198385%_ _%klass198375%_))
@@ -2355,13 +2367,9 @@
                     (begin
                       (let ()
                         (declare (not safe))
-                        (raise-contract-violation-error
-                         '"contract violation"
-                         'context:
-                         '"\"gerbil/runtime/mop.ss\"@675.33-675.38"
-                         'contract:
+                        (__raise-contract-violation
+                         '"\"gerbil/runtime/mop.ss\"@691.43-691.48"
                          '(class-type? val)
-                         'value:
                          _%val198385%_))
                       '#!void))))
              (_%slot198396%_
@@ -2371,26 +2379,24 @@
                     (begin
                       (let ()
                         (declare (not safe))
-                        (raise-contract-violation-error
-                         '"contract violation"
-                         'context:
-                         '"\"gerbil/runtime/mop.ss\"@675.50-675.54"
-                         'contract:
+                        (__raise-contract-violation
+                         '"\"gerbil/runtime/mop.ss\"@691.60-691.64"
                          '(symbol? val)
-                         'value:
                          _%val198393%_))
                       '#!void)))))
-        (__make-class-slot-accessor _%klass198388%_ _%slot198396%_))))
-  (define __make-class-slot-mutator
+        (__make-class-slot-unchecked-accessor
+         _%klass198388%_
+         _%slot198396%_))))
+  (define __make-class-slot-unchecked-mutator
     (lambda (_%klass198311%_ _%slot198312%_)
       (let* ((_%klass198321%_ _%klass198311%_)
              (_%slot198326%_ _%slot198312%_)
              (_%field198336%_
-              (let ((__tmp202719
+              (let ((__tmp202911
                      (##unchecked-structure-ref _%klass198321%_ '8 '#f '#f)))
                 (##fast-call
                  symbolic-table-ref
-                 __tmp202719
+                 __tmp202911
                  _%slot198326%_
                  '#f))))
         (if _%field198336%_
@@ -2398,7 +2404,7 @@
                        (_%type198347%_
                         (let ((_%val198344%_ _%type198340%_)) _%val198344%_)))
                   (__class-type-final? _%type198347%_))
-                (make-final-slot-mutator
+                (make-struct-slot-unchecked-mutator
                  _%klass198321%_
                  _%slot198326%_
                  _%field198336%_)
@@ -2407,7 +2413,7 @@
                             (let ((_%val198360%_ _%klass198356%_))
                               _%val198360%_)))
                       (__class-type-struct? _%klass198363%_))
-                    (make-struct-slot-mutator
+                    (make-struct-slot-unchecked-mutator
                      _%klass198321%_
                      _%slot198326%_
                      _%field198336%_)
@@ -2423,11 +2429,11 @@
                                         '7
                                         '#f
                                         '#f)))))
-                        (make-struct-subclass-slot-mutator
+                        (make-struct-slot-unchecked-mutator
                          _%klass198321%_
                          _%slot198326%_
                          _%field198336%_)
-                        (make-class-cached-slot-mutator
+                        (make-class-cached-slot-unchecked-mutator
                          _%klass198321%_
                          _%slot198326%_
                          _%field198336%_))))
@@ -2438,7 +2444,7 @@
                      'slot:
                      _%slot198326%_)
               '#!void)))))
-  (define make-class-slot-mutator
+  (define make-class-slot-unchecked-mutator
     (lambda (_%klass198280%_ _%slot198281%_)
       (let* ((_%klass198293%_
               (let ((_%val198290%_ _%klass198280%_))
@@ -2447,13 +2453,9 @@
                     (begin
                       (let ()
                         (declare (not safe))
-                        (raise-contract-violation-error
-                         '"contract violation"
-                         'context:
-                         '"\"gerbil/runtime/mop.ss\"@683.32-683.37"
-                         'contract:
+                        (__raise-contract-violation
+                         '"\"gerbil/runtime/mop.ss\"@699.42-699.47"
                          '(class-type? val)
-                         'value:
                          _%val198290%_))
                       '#!void))))
              (_%slot198301%_
@@ -2463,1908 +2465,1522 @@
                     (begin
                       (let ()
                         (declare (not safe))
-                        (raise-contract-violation-error
-                         '"contract violation"
-                         'context:
-                         '"\"gerbil/runtime/mop.ss\"@683.49-683.53"
-                         'contract:
+                        (__raise-contract-violation
+                         '"\"gerbil/runtime/mop.ss\"@699.59-699.63"
                          '(symbol? val)
-                         'value:
                          _%val198298%_))
                       '#!void)))))
-        (__make-class-slot-mutator _%klass198293%_ _%slot198301%_))))
-  (define __make-class-slot-unchecked-accessor
-    (lambda (_%klass198216%_ _%slot198217%_)
-      (let* ((_%klass198226%_ _%klass198216%_)
-             (_%slot198231%_ _%slot198217%_)
-             (_%field198241%_
-              (let ((__tmp202720
-                     (##unchecked-structure-ref _%klass198226%_ '8 '#f '#f)))
-                (##fast-call
-                 symbolic-table-ref
-                 __tmp202720
-                 _%slot198231%_
-                 '#f))))
-        (if _%field198241%_
-            (if (let* ((_%type198245%_ _%klass198226%_)
-                       (_%type198252%_
-                        (let ((_%val198249%_ _%type198245%_)) _%val198249%_)))
-                  (__class-type-final? _%type198252%_))
-                (make-struct-slot-unchecked-accessor
-                 _%klass198226%_
-                 _%slot198231%_
-                 _%field198241%_)
-                (if (let* ((_%klass198261%_ _%klass198226%_)
-                           (_%klass198268%_
-                            (let ((_%val198265%_ _%klass198261%_))
-                              _%val198265%_)))
-                      (__class-type-struct? _%klass198268%_))
-                    (make-struct-slot-unchecked-accessor
-                     _%klass198226%_
-                     _%slot198231%_
-                     _%field198241%_)
-                    (if (let ((_%strukt198275%_
-                               (base-struct/1 _%klass198226%_)))
-                          (and (##structure-instance-of?
-                                _%strukt198275%_
-                                'class)
-                               (##fx< _%field198241%_
-                                      (##vector-length
-                                       (##unchecked-structure-ref
-                                        _%strukt198275%_
-                                        '7
-                                        '#f
-                                        '#f)))))
-                        (make-struct-slot-unchecked-accessor
-                         _%klass198226%_
-                         _%slot198231%_
-                         _%field198241%_)
-                        (make-class-cached-slot-unchecked-accessor
-                         _%klass198226%_
-                         _%slot198231%_
-                         _%field198241%_))))
-            (let ()
-              (error '"unknown slot"
-                     'class:
-                     _%klass198226%_
-                     'slot:
-                     _%slot198231%_)
-              '#!void)))))
-  (define make-class-slot-unchecked-accessor
-    (lambda (_%klass198185%_ _%slot198186%_)
-      (let* ((_%klass198198%_
-              (let ((_%val198195%_ _%klass198185%_))
-                (if (##structure-instance-of? _%val198195%_ 'class)
-                    _%val198195%_
-                    (begin
-                      (let ()
-                        (declare (not safe))
-                        (raise-contract-violation-error
-                         '"contract violation"
-                         'context:
-                         '"\"gerbil/runtime/mop.ss\"@691.43-691.48"
-                         'contract:
-                         '(class-type? val)
-                         'value:
-                         _%val198195%_))
-                      '#!void))))
-             (_%slot198206%_
-              (let ((_%val198203%_ _%slot198186%_))
-                (if (symbol? _%val198203%_)
-                    _%val198203%_
-                    (begin
-                      (let ()
-                        (declare (not safe))
-                        (raise-contract-violation-error
-                         '"contract violation"
-                         'context:
-                         '"\"gerbil/runtime/mop.ss\"@691.60-691.64"
-                         'contract:
-                         '(symbol? val)
-                         'value:
-                         _%val198203%_))
-                      '#!void)))))
-        (__make-class-slot-unchecked-accessor
-         _%klass198198%_
-         _%slot198206%_))))
-  (define __make-class-slot-unchecked-mutator
-    (lambda (_%klass198121%_ _%slot198122%_)
-      (let* ((_%klass198131%_ _%klass198121%_)
-             (_%slot198136%_ _%slot198122%_)
-             (_%field198146%_
-              (let ((__tmp202721
-                     (##unchecked-structure-ref _%klass198131%_ '8 '#f '#f)))
-                (##fast-call
-                 symbolic-table-ref
-                 __tmp202721
-                 _%slot198136%_
-                 '#f))))
-        (if _%field198146%_
-            (if (let* ((_%type198150%_ _%klass198131%_)
-                       (_%type198157%_
-                        (let ((_%val198154%_ _%type198150%_)) _%val198154%_)))
-                  (__class-type-final? _%type198157%_))
-                (make-struct-slot-unchecked-mutator
-                 _%klass198131%_
-                 _%slot198136%_
-                 _%field198146%_)
-                (if (let* ((_%klass198166%_ _%klass198131%_)
-                           (_%klass198173%_
-                            (let ((_%val198170%_ _%klass198166%_))
-                              _%val198170%_)))
-                      (__class-type-struct? _%klass198173%_))
-                    (make-struct-slot-unchecked-mutator
-                     _%klass198131%_
-                     _%slot198136%_
-                     _%field198146%_)
-                    (if (let ((_%strukt198180%_
-                               (base-struct/1 _%klass198131%_)))
-                          (and (##structure-instance-of?
-                                _%strukt198180%_
-                                'class)
-                               (##fx< _%field198146%_
-                                      (##vector-length
-                                       (##unchecked-structure-ref
-                                        _%strukt198180%_
-                                        '7
-                                        '#f
-                                        '#f)))))
-                        (make-struct-slot-unchecked-mutator
-                         _%klass198131%_
-                         _%slot198136%_
-                         _%field198146%_)
-                        (make-class-cached-slot-unchecked-mutator
-                         _%klass198131%_
-                         _%slot198136%_
-                         _%field198146%_))))
-            (let ()
-              (error '"unknown slot"
-                     'class:
-                     _%klass198131%_
-                     'slot:
-                     _%slot198136%_)
-              '#!void)))))
-  (define make-class-slot-unchecked-mutator
-    (lambda (_%klass198090%_ _%slot198091%_)
-      (let* ((_%klass198103%_
-              (let ((_%val198100%_ _%klass198090%_))
-                (if (##structure-instance-of? _%val198100%_ 'class)
-                    _%val198100%_
-                    (begin
-                      (let ()
-                        (declare (not safe))
-                        (raise-contract-violation-error
-                         '"contract violation"
-                         'context:
-                         '"\"gerbil/runtime/mop.ss\"@699.42-699.47"
-                         'contract:
-                         '(class-type? val)
-                         'value:
-                         _%val198100%_))
-                      '#!void))))
-             (_%slot198111%_
-              (let ((_%val198108%_ _%slot198091%_))
-                (if (symbol? _%val198108%_)
-                    _%val198108%_
-                    (begin
-                      (let ()
-                        (declare (not safe))
-                        (raise-contract-violation-error
-                         '"contract violation"
-                         'context:
-                         '"\"gerbil/runtime/mop.ss\"@699.59-699.63"
-                         'contract:
-                         '(symbol? val)
-                         'value:
-                         _%val198108%_))
-                      '#!void)))))
-        (__make-class-slot-unchecked-mutator _%klass198103%_ _%slot198111%_))))
+        (__make-class-slot-unchecked-mutator _%klass198293%_ _%slot198301%_))))
   (define not-an-instance__%
-    (lambda (_%object198074%_ _%class198075%_ _%slot198076%_)
+    (lambda (_%object198264%_ _%class198265%_ _%slot198266%_)
       (apply error
              '"not an instance"
              'object:
-             _%object198074%_
+             _%object198264%_
              'class:
-             _%class198075%_
-             (if _%slot198076%_ (cons 'slot: (cons _%slot198076%_ '())) '()))))
+             _%class198265%_
+             (if _%slot198266%_ (cons 'slot: (cons _%slot198266%_ '())) '()))))
   (define not-an-instance__0
-    (lambda (_%object198081%_ _%class198082%_)
-      (let ((_%slot198084%_ '#f))
-        (not-an-instance__% _%object198081%_ _%class198082%_ _%slot198084%_))))
+    (lambda (_%object198271%_ _%class198272%_)
+      (let ((_%slot198274%_ '#f))
+        (not-an-instance__% _%object198271%_ _%class198272%_ _%slot198274%_))))
   (define not-an-instance
-    (lambda (_g202722_ _g202723_ #!optional (_g202724_ '#!missing-argument))
-      (cond ((##eq? _g202724_ '#!missing-argument)
-             (not-an-instance__0 _g202722_ _g202723_))
-            (else (not-an-instance__% _g202722_ _g202723_ _g202724_)))))
+    (lambda (_g202912_ _g202913_ #!optional (_g202914_ '#!missing-argument))
+      (cond ((##eq? _g202914_ '#!missing-argument)
+             (not-an-instance__0 _g202912_ _g202913_))
+            (else (not-an-instance__% _g202912_ _g202913_ _g202914_)))))
   (define make-final-slot-accessor
-    (lambda (_%klass198067%_ _%slot198068%_ _%field198069%_)
-      (lambda (_%obj198071%_)
+    (lambda (_%klass198257%_ _%slot198258%_ _%field198259%_)
+      (lambda (_%obj198261%_)
         (##direct-structure-ref
-         _%obj198071%_
-         _%field198069%_
-         _%klass198067%_
-         _%slot198068%_))))
+         _%obj198261%_
+         _%field198259%_
+         _%klass198257%_
+         _%slot198258%_))))
   (define make-final-slot-mutator
-    (lambda (_%klass198060%_ _%slot198061%_ _%field198062%_)
-      (lambda (_%obj198064%_ _%val198065%_)
+    (lambda (_%klass198250%_ _%slot198251%_ _%field198252%_)
+      (lambda (_%obj198254%_ _%val198255%_)
         (##direct-structure-set!
-         _%obj198064%_
-         _%val198065%_
-         _%field198062%_
-         _%klass198060%_
-         _%slot198061%_))))
+         _%obj198254%_
+         _%val198255%_
+         _%field198252%_
+         _%klass198250%_
+         _%slot198251%_))))
   (define make-struct-slot-accessor
-    (lambda (_%klass198054%_ _%slot198055%_ _%field198056%_)
-      (lambda (_%obj198058%_)
+    (lambda (_%klass198244%_ _%slot198245%_ _%field198246%_)
+      (lambda (_%obj198248%_)
         (##structure-ref
-         _%obj198058%_
-         _%field198056%_
-         _%klass198054%_
-         _%slot198055%_))))
+         _%obj198248%_
+         _%field198246%_
+         _%klass198244%_
+         _%slot198245%_))))
   (define make-struct-slot-mutator
-    (lambda (_%klass198047%_ _%slot198048%_ _%field198049%_)
-      (lambda (_%obj198051%_ _%val198052%_)
+    (lambda (_%klass198237%_ _%slot198238%_ _%field198239%_)
+      (lambda (_%obj198241%_ _%val198242%_)
         (##structure-set!
-         _%obj198051%_
-         _%val198052%_
-         _%field198049%_
-         _%klass198047%_
-         _%slot198048%_))))
+         _%obj198241%_
+         _%val198242%_
+         _%field198239%_
+         _%klass198237%_
+         _%slot198238%_))))
   (define make-struct-slot-unchecked-accessor
-    (lambda (_%klass198041%_ _%slot198042%_ _%field198043%_)
-      (lambda (_%obj198045%_)
+    (lambda (_%klass198231%_ _%slot198232%_ _%field198233%_)
+      (lambda (_%obj198235%_)
         (##unchecked-structure-ref
-         _%obj198045%_
-         _%field198043%_
-         _%klass198041%_
-         _%slot198042%_))))
+         _%obj198235%_
+         _%field198233%_
+         _%klass198231%_
+         _%slot198232%_))))
   (define make-struct-slot-unchecked-mutator
-    (lambda (_%klass198034%_ _%slot198035%_ _%field198036%_)
-      (lambda (_%obj198038%_ _%val198039%_)
+    (lambda (_%klass198224%_ _%slot198225%_ _%field198226%_)
+      (lambda (_%obj198228%_ _%val198229%_)
         (##unchecked-structure-set!
-         _%obj198038%_
-         _%val198039%_
-         _%field198036%_
-         _%klass198034%_
-         _%slot198035%_))))
+         _%obj198228%_
+         _%val198229%_
+         _%field198226%_
+         _%klass198224%_
+         _%slot198225%_))))
   (define make-struct-subclass-slot-accessor
-    (lambda (_%klass198009%_ _%slot198010%_ _%field198011%_)
-      (lambda (_%obj198013%_)
-        (if (let* ((_%klass198015%_ _%klass198009%_)
-                   (_%obj198018%_ _%obj198013%_)
-                   (_%klass198025%_
-                    (let ((_%val198022%_ _%klass198015%_))
-                      (if (##structure-instance-of? _%val198022%_ 'class)
-                          _%val198022%_
+    (lambda (_%klass198199%_ _%slot198200%_ _%field198201%_)
+      (lambda (_%obj198203%_)
+        (if (let* ((_%klass198205%_ _%klass198199%_)
+                   (_%obj198208%_ _%obj198203%_)
+                   (_%klass198215%_
+                    (let ((_%val198212%_ _%klass198205%_))
+                      (if (##structure-instance-of? _%val198212%_ 'class)
+                          _%val198212%_
                           (begin
                             (let ()
                               (declare (not safe))
-                              (raise-contract-violation-error
-                               '"contract violation"
-                               'context:
+                              (__raise-contract-violation
                                'gerbil/runtime/mop
-                               'contract:
                                '(class-type? val)
-                               'value:
-                               _%val198022%_))
+                               _%val198212%_))
                             '#!void)))))
-              (__class-instance? _%klass198025%_ _%obj198018%_))
-            (unchecked-field-ref _%obj198013%_ _%field198011%_)
+              (__class-instance? _%klass198215%_ _%obj198208%_))
+            (unchecked-field-ref _%obj198203%_ _%field198201%_)
             (not-an-instance__%
-             _%obj198013%_
-             _%klass198009%_
-             _%slot198010%_)))))
+             _%obj198203%_
+             _%klass198199%_
+             _%slot198200%_)))))
   (define make-struct-subclass-slot-mutator
-    (lambda (_%klass197983%_ _%slot197984%_ _%field197985%_)
-      (lambda (_%obj197987%_ _%val197988%_)
-        (if (let* ((_%klass197990%_ _%klass197983%_)
-                   (_%obj197993%_ _%obj197987%_)
-                   (_%klass198000%_
-                    (let ((_%val197997%_ _%klass197990%_))
-                      (if (##structure-instance-of? _%val197997%_ 'class)
-                          _%val197997%_
+    (lambda (_%klass198173%_ _%slot198174%_ _%field198175%_)
+      (lambda (_%obj198177%_ _%val198178%_)
+        (if (let* ((_%klass198180%_ _%klass198173%_)
+                   (_%obj198183%_ _%obj198177%_)
+                   (_%klass198190%_
+                    (let ((_%val198187%_ _%klass198180%_))
+                      (if (##structure-instance-of? _%val198187%_ 'class)
+                          _%val198187%_
                           (begin
                             (let ()
                               (declare (not safe))
-                              (raise-contract-violation-error
-                               '"contract violation"
-                               'context:
+                              (__raise-contract-violation
                                'gerbil/runtime/mop
-                               'contract:
                                '(class-type? val)
-                               'value:
-                               _%val197997%_))
+                               _%val198187%_))
                             '#!void)))))
-              (__class-instance? _%klass198000%_ _%obj197993%_))
-            (unchecked-field-set! _%obj197987%_ _%field197985%_ _%val197988%_)
+              (__class-instance? _%klass198190%_ _%obj198183%_))
+            (unchecked-field-set! _%obj198177%_ _%field198175%_ _%val198178%_)
             (not-an-instance__%
-             _%obj197987%_
-             _%klass197983%_
-             _%slot197984%_)))))
+             _%obj198177%_
+             _%klass198173%_
+             _%slot198174%_)))))
   (define make-class-cached-slot-accessor
-    (lambda (_%klass197938%_ _%slot197939%_ _%field197940%_)
-      (lambda (_%obj197942%_)
-        (if (let* ((_%klass197944%_ _%klass197938%_)
-                   (_%obj197947%_ _%obj197942%_)
-                   (_%klass197954%_
-                    (let ((_%val197951%_ _%klass197944%_))
-                      (if (##structure-instance-of? _%val197951%_ 'class)
-                          _%val197951%_
+    (lambda (_%klass198128%_ _%slot198129%_ _%field198130%_)
+      (lambda (_%obj198132%_)
+        (if (let* ((_%klass198134%_ _%klass198128%_)
+                   (_%obj198137%_ _%obj198132%_)
+                   (_%klass198144%_
+                    (let ((_%val198141%_ _%klass198134%_))
+                      (if (##structure-instance-of? _%val198141%_ 'class)
+                          _%val198141%_
                           (begin
                             (let ()
                               (declare (not safe))
-                              (raise-contract-violation-error
-                               '"contract violation"
-                               'context:
+                              (__raise-contract-violation
                                'gerbil/runtime/mop
-                               'contract:
                                '(class-type? val)
-                               'value:
-                               _%val197951%_))
+                               _%val198141%_))
                             '#!void)))))
-              (__direct-instance? _%klass197954%_ _%obj197947%_))
-            (unchecked-field-ref _%obj197942%_ _%field197940%_)
-            (if (let* ((_%klass197964%_ _%klass197938%_)
-                       (_%obj197967%_ _%obj197942%_)
-                       (_%klass197974%_
-                        (let ((_%val197971%_ _%klass197964%_))
-                          (if (##structure-instance-of? _%val197971%_ 'class)
-                              _%val197971%_
+              (__direct-instance? _%klass198144%_ _%obj198137%_))
+            (unchecked-field-ref _%obj198132%_ _%field198130%_)
+            (if (let* ((_%klass198154%_ _%klass198128%_)
+                       (_%obj198157%_ _%obj198132%_)
+                       (_%klass198164%_
+                        (let ((_%val198161%_ _%klass198154%_))
+                          (if (##structure-instance-of? _%val198161%_ 'class)
+                              _%val198161%_
                               (begin
                                 (let ()
                                   (declare (not safe))
-                                  (raise-contract-violation-error
-                                   '"contract violation"
-                                   'context:
+                                  (__raise-contract-violation
                                    'gerbil/runtime/mop
-                                   'contract:
                                    '(class-type? val)
-                                   'value:
-                                   _%val197971%_))
+                                   _%val198161%_))
                                 '#!void)))))
-                  (__class-instance? _%klass197974%_ _%obj197967%_))
-                (unchecked-slot-ref _%obj197942%_ _%slot197939%_)
+                  (__class-instance? _%klass198164%_ _%obj198157%_))
+                (unchecked-slot-ref _%obj198132%_ _%slot198129%_)
                 (not-an-instance__%
-                 _%obj197942%_
-                 _%klass197938%_
-                 _%slot197939%_))))))
+                 _%obj198132%_
+                 _%klass198128%_
+                 _%slot198129%_))))))
   (define make-class-cached-slot-mutator
-    (lambda (_%klass197892%_ _%slot197893%_ _%field197894%_)
-      (lambda (_%obj197896%_ _%val197897%_)
-        (if (let* ((_%klass197899%_ _%klass197892%_)
-                   (_%obj197902%_ _%obj197896%_)
-                   (_%klass197909%_
-                    (let ((_%val197906%_ _%klass197899%_))
-                      (if (##structure-instance-of? _%val197906%_ 'class)
-                          _%val197906%_
+    (lambda (_%klass198082%_ _%slot198083%_ _%field198084%_)
+      (lambda (_%obj198086%_ _%val198087%_)
+        (if (let* ((_%klass198089%_ _%klass198082%_)
+                   (_%obj198092%_ _%obj198086%_)
+                   (_%klass198099%_
+                    (let ((_%val198096%_ _%klass198089%_))
+                      (if (##structure-instance-of? _%val198096%_ 'class)
+                          _%val198096%_
                           (begin
                             (let ()
                               (declare (not safe))
-                              (raise-contract-violation-error
-                               '"contract violation"
-                               'context:
+                              (__raise-contract-violation
                                'gerbil/runtime/mop
-                               'contract:
                                '(class-type? val)
-                               'value:
-                               _%val197906%_))
+                               _%val198096%_))
                             '#!void)))))
-              (__direct-instance? _%klass197909%_ _%obj197902%_))
-            (unchecked-field-set! _%obj197896%_ _%field197894%_ _%val197897%_)
-            (if (let* ((_%klass197919%_ _%klass197892%_)
-                       (_%obj197922%_ _%obj197896%_)
-                       (_%klass197929%_
-                        (let ((_%val197926%_ _%klass197919%_))
-                          (if (##structure-instance-of? _%val197926%_ 'class)
-                              _%val197926%_
+              (__direct-instance? _%klass198099%_ _%obj198092%_))
+            (unchecked-field-set! _%obj198086%_ _%field198084%_ _%val198087%_)
+            (if (let* ((_%klass198109%_ _%klass198082%_)
+                       (_%obj198112%_ _%obj198086%_)
+                       (_%klass198119%_
+                        (let ((_%val198116%_ _%klass198109%_))
+                          (if (##structure-instance-of? _%val198116%_ 'class)
+                              _%val198116%_
                               (begin
                                 (let ()
                                   (declare (not safe))
-                                  (raise-contract-violation-error
-                                   '"contract violation"
-                                   'context:
+                                  (__raise-contract-violation
                                    'gerbil/runtime/mop
-                                   'contract:
                                    '(class-type? val)
-                                   'value:
-                                   _%val197926%_))
+                                   _%val198116%_))
                                 '#!void)))))
-                  (__class-instance? _%klass197929%_ _%obj197922%_))
+                  (__class-instance? _%klass198119%_ _%obj198112%_))
                 (unchecked-slot-set!
-                 _%obj197896%_
-                 _%slot197893%_
-                 _%val197897%_)
+                 _%obj198086%_
+                 _%slot198083%_
+                 _%val198087%_)
                 (not-an-instance__%
-                 _%obj197896%_
-                 _%klass197892%_
-                 _%slot197893%_))))))
+                 _%obj198086%_
+                 _%klass198082%_
+                 _%slot198083%_))))))
   (define make-class-cached-slot-unchecked-accessor
-    (lambda (_%klass197867%_ _%slot197868%_ _%field197869%_)
-      (lambda (_%obj197871%_)
-        (if (let* ((_%klass197873%_ _%klass197867%_)
-                   (_%obj197876%_ _%obj197871%_)
-                   (_%klass197883%_
-                    (let ((_%val197880%_ _%klass197873%_))
-                      (if (##structure-instance-of? _%val197880%_ 'class)
-                          _%val197880%_
+    (lambda (_%klass198057%_ _%slot198058%_ _%field198059%_)
+      (lambda (_%obj198061%_)
+        (if (let* ((_%klass198063%_ _%klass198057%_)
+                   (_%obj198066%_ _%obj198061%_)
+                   (_%klass198073%_
+                    (let ((_%val198070%_ _%klass198063%_))
+                      (if (##structure-instance-of? _%val198070%_ 'class)
+                          _%val198070%_
                           (begin
                             (let ()
                               (declare (not safe))
-                              (raise-contract-violation-error
-                               '"contract violation"
-                               'context:
+                              (__raise-contract-violation
                                'gerbil/runtime/mop
-                               'contract:
                                '(class-type? val)
-                               'value:
-                               _%val197880%_))
+                               _%val198070%_))
                             '#!void)))))
-              (__direct-instance? _%klass197883%_ _%obj197876%_))
-            (unchecked-field-ref _%obj197871%_ _%field197869%_)
-            (unchecked-slot-ref _%obj197871%_ _%slot197868%_)))))
+              (__direct-instance? _%klass198073%_ _%obj198066%_))
+            (unchecked-field-ref _%obj198061%_ _%field198059%_)
+            (unchecked-slot-ref _%obj198061%_ _%slot198058%_)))))
   (define make-class-cached-slot-unchecked-mutator
-    (lambda (_%klass197841%_ _%slot197842%_ _%field197843%_)
-      (lambda (_%obj197845%_ _%val197846%_)
-        (if (let* ((_%klass197848%_ _%klass197841%_)
-                   (_%obj197851%_ _%obj197845%_)
-                   (_%klass197858%_
-                    (let ((_%val197855%_ _%klass197848%_))
-                      (if (##structure-instance-of? _%val197855%_ 'class)
-                          _%val197855%_
+    (lambda (_%klass198031%_ _%slot198032%_ _%field198033%_)
+      (lambda (_%obj198035%_ _%val198036%_)
+        (if (let* ((_%klass198038%_ _%klass198031%_)
+                   (_%obj198041%_ _%obj198035%_)
+                   (_%klass198048%_
+                    (let ((_%val198045%_ _%klass198038%_))
+                      (if (##structure-instance-of? _%val198045%_ 'class)
+                          _%val198045%_
                           (begin
                             (let ()
                               (declare (not safe))
-                              (raise-contract-violation-error
-                               '"contract violation"
-                               'context:
+                              (__raise-contract-violation
                                'gerbil/runtime/mop
-                               'contract:
                                '(class-type? val)
-                               'value:
-                               _%val197855%_))
+                               _%val198045%_))
                             '#!void)))))
-              (__direct-instance? _%klass197858%_ _%obj197851%_))
-            (unchecked-field-set! _%obj197845%_ _%field197843%_ _%val197846%_)
+              (__direct-instance? _%klass198048%_ _%obj198041%_))
+            (unchecked-field-set! _%obj198035%_ _%field198033%_ _%val198036%_)
             (unchecked-slot-set!
-             _%obj197845%_
-             _%slot197842%_
-             _%val197846%_)))))
+             _%obj198035%_
+             _%slot198032%_
+             _%val198036%_)))))
   (define __class-slot-offset
-    (lambda (_%klass197816%_ _%slot197817%_)
-      (let* ((_%klass197826%_ _%klass197816%_)
-             (_%slot197831%_ _%slot197817%_)
-             (__tmp202725
-              (##unchecked-structure-ref _%klass197826%_ '8 '#f '#f)))
-        (##fast-call symbolic-table-ref __tmp202725 _%slot197831%_ '#f))))
+    (lambda (_%klass198006%_ _%slot198007%_)
+      (let* ((_%klass198016%_ _%klass198006%_)
+             (_%slot198021%_ _%slot198007%_)
+             (__tmp202915
+              (##unchecked-structure-ref _%klass198016%_ '8 '#f '#f)))
+        (##fast-call symbolic-table-ref __tmp202915 _%slot198021%_ '#f))))
   (define class-slot-offset
-    (lambda (_%klass197785%_ _%slot197786%_)
-      (let* ((_%klass197798%_
-              (let ((_%val197795%_ _%klass197785%_))
-                (if (##structure-instance-of? _%val197795%_ 'class)
-                    _%val197795%_
+    (lambda (_%klass197975%_ _%slot197976%_)
+      (let* ((_%klass197988%_
+              (let ((_%val197985%_ _%klass197975%_))
+                (if (##structure-instance-of? _%val197985%_ 'class)
+                    _%val197985%_
                     (begin
                       (let ()
                         (declare (not safe))
-                        (raise-contract-violation-error
-                         '"contract violation"
-                         'context:
+                        (__raise-contract-violation
                          '"\"gerbil/runtime/mop.ss\"@761.26-761.31"
-                         'contract:
                          '(class-type? val)
-                         'value:
-                         _%val197795%_))
+                         _%val197985%_))
                       '#!void))))
-             (_%slot197806%_
-              (let ((_%val197803%_ _%slot197786%_))
-                (if (let () (##fast-call symbolic? _%val197803%_))
-                    _%val197803%_
+             (_%slot197996%_
+              (let ((_%val197993%_ _%slot197976%_))
+                (if (let () (##fast-call symbolic? _%val197993%_))
+                    _%val197993%_
                     (begin
                       (let ()
                         (declare (not safe))
-                        (raise-contract-violation-error
-                         '"contract violation"
-                         'context:
+                        (__raise-contract-violation
                          '"\"gerbil/runtime/mop.ss\"@761.43-761.47"
-                         'contract:
                          '(symbolic? val)
-                         'value:
-                         _%val197803%_))
+                         _%val197993%_))
                       '#!void)))))
-        (__class-slot-offset _%klass197798%_ _%slot197806%_))))
+        (__class-slot-offset _%klass197988%_ _%slot197996%_))))
   (define __class-slot-ref
-    (lambda (_%klass197703%_ _%obj197704%_ _%slot197705%_)
-      (let* ((_%klass197714%_ _%klass197703%_)
-             (_%slot197719%_ _%slot197705%_)
-             (_%off197783%_
-              (let ((_%actual197729%_
-                     (if (##structure? _%obj197704%_)
-                         (##structure-type _%obj197704%_)
+    (lambda (_%klass197893%_ _%obj197894%_ _%slot197895%_)
+      (let* ((_%klass197904%_ _%klass197893%_)
+             (_%slot197909%_ _%slot197895%_)
+             (_%off197973%_
+              (let ((_%actual197919%_
+                     (if (##structure? _%obj197894%_)
+                         (##structure-type _%obj197894%_)
                          '#f)))
-                (if (and (##structure-instance-of? _%actual197729%_ 'class)
-                         (let* ((_%maybe-sub-class197732%_ _%actual197729%_)
-                                (_%maybe-super-class197735%_ _%klass197714%_)
-                                (_%maybe-sub-class197742%_
-                                 (let ((_%val197739%_
-                                        _%maybe-sub-class197732%_))
-                                   _%val197739%_))
-                                (_%maybe-super-class197753%_
-                                 (let ((_%val197750%_
-                                        _%maybe-super-class197735%_))
-                                   _%val197750%_)))
+                (if (and (##structure-instance-of? _%actual197919%_ 'class)
+                         (let* ((_%maybe-sub-class197922%_ _%actual197919%_)
+                                (_%maybe-super-class197925%_ _%klass197904%_)
+                                (_%maybe-sub-class197932%_
+                                 (let ((_%val197929%_
+                                        _%maybe-sub-class197922%_))
+                                   _%val197929%_))
+                                (_%maybe-super-class197943%_
+                                 (let ((_%val197940%_
+                                        _%maybe-super-class197925%_))
+                                   _%val197940%_)))
                            (__subclass?
-                            _%maybe-sub-class197742%_
-                            _%maybe-super-class197753%_)))
-                    (let ((_%$e197780%_
-                           (let* ((_%klass197757%_ _%actual197729%_)
-                                  (_%slot197760%_ _%slot197719%_)
-                                  (_%klass197767%_
-                                   (let ((_%val197764%_ _%klass197757%_))
-                                     _%val197764%_))
-                                  (_%slot197776%_
-                                   (let ((_%val197773%_ _%slot197760%_))
+                            _%maybe-sub-class197932%_
+                            _%maybe-super-class197943%_)))
+                    (let ((_%$e197970%_
+                           (let* ((_%klass197947%_ _%actual197919%_)
+                                  (_%slot197950%_ _%slot197909%_)
+                                  (_%klass197957%_
+                                   (let ((_%val197954%_ _%klass197947%_))
+                                     _%val197954%_))
+                                  (_%slot197966%_
+                                   (let ((_%val197963%_ _%slot197950%_))
                                      (if (let ()
                                            (##fast-call
                                             symbolic?
-                                            _%val197773%_))
-                                         _%val197773%_
+                                            _%val197963%_))
+                                         _%val197963%_
                                          (begin
                                            (let ()
                                              (declare (not safe))
-                                             (raise-contract-violation-error
-                                              '"contract violation"
-                                              'context:
+                                             (__raise-contract-violation
                                               'gerbil/runtime/mop
-                                              'contract:
                                               '(symbolic? val)
-                                              'value:
-                                              _%val197773%_))
+                                              _%val197963%_))
                                            '#!void)))))
                              (__class-slot-offset
-                              _%klass197767%_
-                              _%slot197776%_))))
-                      (if _%$e197780%_
-                          _%$e197780%_
-                          (__slot-error _%obj197704%_ _%slot197719%_)))
-                    (not-an-instance__0 _%obj197704%_ _%klass197714%_)))))
+                              _%klass197957%_
+                              _%slot197966%_))))
+                      (if _%$e197970%_
+                          _%$e197970%_
+                          (__slot-error _%obj197894%_ _%slot197909%_)))
+                    (not-an-instance__0 _%obj197894%_ _%klass197904%_)))))
         (##unchecked-structure-ref
-         _%obj197704%_
-         _%off197783%_
-         _%klass197714%_
-         _%slot197719%_))))
+         _%obj197894%_
+         _%off197973%_
+         _%klass197904%_
+         _%slot197909%_))))
   (define class-slot-ref
-    (lambda (_%klass197671%_ _%obj197672%_ _%slot197673%_)
-      (let* ((_%klass197685%_
-              (let ((_%val197682%_ _%klass197671%_))
-                (if (##structure-instance-of? _%val197682%_ 'class)
-                    _%val197682%_
+    (lambda (_%klass197861%_ _%obj197862%_ _%slot197863%_)
+      (let* ((_%klass197875%_
+              (let ((_%val197872%_ _%klass197861%_))
+                (if (##structure-instance-of? _%val197872%_ 'class)
+                    _%val197872%_
                     (begin
                       (let ()
                         (declare (not safe))
-                        (raise-contract-violation-error
-                         '"contract violation"
-                         'context:
+                        (__raise-contract-violation
                          '"\"gerbil/runtime/mop.ss\"@770.23-770.28"
-                         'contract:
                          '(class-type? val)
-                         'value:
-                         _%val197682%_))
+                         _%val197872%_))
                       '#!void))))
-             (_%slot197693%_
-              (let ((_%val197690%_ _%slot197673%_))
-                (if (let () (##fast-call symbolic? _%val197690%_))
-                    _%val197690%_
+             (_%slot197883%_
+              (let ((_%val197880%_ _%slot197863%_))
+                (if (let () (##fast-call symbolic? _%val197880%_))
+                    _%val197880%_
                     (begin
                       (let ()
                         (declare (not safe))
-                        (raise-contract-violation-error
-                         '"contract violation"
-                         'context:
+                        (__raise-contract-violation
                          '"\"gerbil/runtime/mop.ss\"@770.44-770.48"
-                         'contract:
                          '(symbolic? val)
-                         'value:
-                         _%val197690%_))
+                         _%val197880%_))
                       '#!void)))))
-        (__class-slot-ref _%klass197685%_ _%obj197672%_ _%slot197693%_))))
+        (__class-slot-ref _%klass197875%_ _%obj197862%_ _%slot197883%_))))
   (define __class-slot-set!
-    (lambda (_%klass197588%_ _%obj197589%_ _%slot197590%_ _%val197591%_)
-      (let* ((_%klass197600%_ _%klass197588%_)
-             (_%slot197605%_ _%slot197590%_)
-             (_%off197669%_
-              (let ((_%actual197615%_
-                     (if (##structure? _%obj197589%_)
-                         (##structure-type _%obj197589%_)
+    (lambda (_%klass197778%_ _%obj197779%_ _%slot197780%_ _%val197781%_)
+      (let* ((_%klass197790%_ _%klass197778%_)
+             (_%slot197795%_ _%slot197780%_)
+             (_%off197859%_
+              (let ((_%actual197805%_
+                     (if (##structure? _%obj197779%_)
+                         (##structure-type _%obj197779%_)
                          '#f)))
-                (if (and (##structure-instance-of? _%actual197615%_ 'class)
-                         (let* ((_%maybe-sub-class197618%_ _%actual197615%_)
-                                (_%maybe-super-class197621%_ _%klass197600%_)
-                                (_%maybe-sub-class197628%_
-                                 (let ((_%val197625%_
-                                        _%maybe-sub-class197618%_))
-                                   _%val197625%_))
-                                (_%maybe-super-class197639%_
-                                 (let ((_%val197636%_
-                                        _%maybe-super-class197621%_))
-                                   _%val197636%_)))
+                (if (and (##structure-instance-of? _%actual197805%_ 'class)
+                         (let* ((_%maybe-sub-class197808%_ _%actual197805%_)
+                                (_%maybe-super-class197811%_ _%klass197790%_)
+                                (_%maybe-sub-class197818%_
+                                 (let ((_%val197815%_
+                                        _%maybe-sub-class197808%_))
+                                   _%val197815%_))
+                                (_%maybe-super-class197829%_
+                                 (let ((_%val197826%_
+                                        _%maybe-super-class197811%_))
+                                   _%val197826%_)))
                            (__subclass?
-                            _%maybe-sub-class197628%_
-                            _%maybe-super-class197639%_)))
-                    (let ((_%$e197666%_
-                           (let* ((_%klass197643%_ _%actual197615%_)
-                                  (_%slot197646%_ _%slot197605%_)
-                                  (_%klass197653%_
-                                   (let ((_%val197650%_ _%klass197643%_))
-                                     _%val197650%_))
-                                  (_%slot197662%_
-                                   (let ((_%val197659%_ _%slot197646%_))
+                            _%maybe-sub-class197818%_
+                            _%maybe-super-class197829%_)))
+                    (let ((_%$e197856%_
+                           (let* ((_%klass197833%_ _%actual197805%_)
+                                  (_%slot197836%_ _%slot197795%_)
+                                  (_%klass197843%_
+                                   (let ((_%val197840%_ _%klass197833%_))
+                                     _%val197840%_))
+                                  (_%slot197852%_
+                                   (let ((_%val197849%_ _%slot197836%_))
                                      (if (let ()
                                            (##fast-call
                                             symbolic?
-                                            _%val197659%_))
-                                         _%val197659%_
+                                            _%val197849%_))
+                                         _%val197849%_
                                          (begin
                                            (let ()
                                              (declare (not safe))
-                                             (raise-contract-violation-error
-                                              '"contract violation"
-                                              'context:
+                                             (__raise-contract-violation
                                               'gerbil/runtime/mop
-                                              'contract:
                                               '(symbolic? val)
-                                              'value:
-                                              _%val197659%_))
+                                              _%val197849%_))
                                            '#!void)))))
                              (__class-slot-offset
-                              _%klass197653%_
-                              _%slot197662%_))))
-                      (if _%$e197666%_
-                          _%$e197666%_
-                          (__slot-error _%obj197589%_ _%slot197605%_)))
-                    (not-an-instance__0 _%obj197589%_ _%klass197600%_)))))
+                              _%klass197843%_
+                              _%slot197852%_))))
+                      (if _%$e197856%_
+                          _%$e197856%_
+                          (__slot-error _%obj197779%_ _%slot197795%_)))
+                    (not-an-instance__0 _%obj197779%_ _%klass197790%_)))))
         (##unchecked-structure-set!
-         _%obj197589%_
-         _%val197591%_
-         _%off197669%_
-         _%klass197600%_
-         _%slot197605%_))))
+         _%obj197779%_
+         _%val197781%_
+         _%off197859%_
+         _%klass197790%_
+         _%slot197795%_))))
   (define class-slot-set!
-    (lambda (_%klass197555%_ _%obj197556%_ _%slot197557%_ _%val197558%_)
-      (let* ((_%klass197570%_
-              (let ((_%val197567%_ _%klass197555%_))
-                (if (##structure-instance-of? _%val197567%_ 'class)
-                    _%val197567%_
+    (lambda (_%klass197745%_ _%obj197746%_ _%slot197747%_ _%val197748%_)
+      (let* ((_%klass197760%_
+              (let ((_%val197757%_ _%klass197745%_))
+                (if (##structure-instance-of? _%val197757%_ 'class)
+                    _%val197757%_
                     (begin
                       (let ()
                         (declare (not safe))
-                        (raise-contract-violation-error
-                         '"contract violation"
-                         'context:
+                        (__raise-contract-violation
                          '"\"gerbil/runtime/mop.ss\"@774.24-774.29"
-                         'contract:
                          '(class-type? val)
-                         'value:
-                         _%val197567%_))
+                         _%val197757%_))
                       '#!void))))
-             (_%slot197578%_
-              (let ((_%val197575%_ _%slot197557%_))
-                (if (let () (##fast-call symbolic? _%val197575%_))
-                    _%val197575%_
+             (_%slot197768%_
+              (let ((_%val197765%_ _%slot197747%_))
+                (if (let () (##fast-call symbolic? _%val197765%_))
+                    _%val197765%_
                     (begin
                       (let ()
                         (declare (not safe))
-                        (raise-contract-violation-error
-                         '"contract violation"
-                         'context:
+                        (__raise-contract-violation
                          '"\"gerbil/runtime/mop.ss\"@774.45-774.49"
-                         'contract:
                          '(symbolic? val)
-                         'value:
-                         _%val197575%_))
+                         _%val197765%_))
                       '#!void)))))
         (__class-slot-set!
-         _%klass197570%_
-         _%obj197556%_
-         _%slot197578%_
-         _%val197558%_))))
+         _%klass197760%_
+         _%obj197746%_
+         _%slot197768%_
+         _%val197748%_))))
   (define unchecked-field-ref
-    (lambda (_%obj197552%_ _%off197553%_)
-      (##unchecked-structure-ref _%obj197552%_ _%off197553%_ '#f '#f)))
+    (lambda (_%obj197742%_ _%off197743%_)
+      (##unchecked-structure-ref _%obj197742%_ _%off197743%_ '#f '#f)))
   (define unchecked-field-set!
-    (lambda (_%obj197548%_ _%off197549%_ _%val197550%_)
+    (lambda (_%obj197738%_ _%off197739%_ _%val197740%_)
       (##unchecked-structure-set!
-       _%obj197548%_
-       _%val197550%_
-       _%off197549%_
+       _%obj197738%_
+       _%val197740%_
+       _%off197739%_
        '#f
        '#f)))
   (define unchecked-slot-ref
-    (lambda (_%obj197545%_ _%slot197546%_)
+    (lambda (_%obj197735%_ _%slot197736%_)
       (unchecked-field-ref
-       _%obj197545%_
-       (__class-slot-offset (##structure-type _%obj197545%_) _%slot197546%_))))
+       _%obj197735%_
+       (__class-slot-offset (##structure-type _%obj197735%_) _%slot197736%_))))
   (define unchecked-slot-set!
-    (lambda (_%obj197541%_ _%slot197542%_ _%val197543%_)
+    (lambda (_%obj197731%_ _%slot197732%_ _%val197733%_)
       (unchecked-field-set!
-       _%obj197541%_
-       (__class-slot-offset (##structure-type _%obj197541%_) _%slot197542%_)
-       _%val197543%_)))
+       _%obj197731%_
+       (__class-slot-offset (##structure-type _%obj197731%_) _%slot197732%_)
+       _%val197733%_)))
   (define __slot-error
-    (lambda (_%obj197538%_ _%slot197539%_)
+    (lambda (_%obj197728%_ _%slot197729%_)
       (error '"Cannot find slot"
              'object:
-             _%obj197538%_
+             _%obj197728%_
              'slot:
-             _%slot197539%_)))
+             _%slot197729%_)))
   (define __slot-ref__%
-    (lambda (_%obj197466%_ _%slot197467%_ _%E197468%_)
-      (let* ((_%slot197477%_ _%slot197467%_)
-             (_%E197482%_ _%E197468%_)
-             (_%klass197492%_ (class-of _%obj197466%_))
-             (_%$e197520%_
-              (let* ((_%klass197497%_ _%klass197492%_)
-                     (_%slot197500%_ _%slot197477%_)
-                     (_%klass197507%_
-                      (let ((_%val197504%_ _%klass197497%_)) _%val197504%_))
-                     (_%slot197516%_
-                      (let ((_%val197513%_ _%slot197500%_))
-                        (if (let () (##fast-call symbolic? _%val197513%_))
-                            _%val197513%_
+    (lambda (_%obj197656%_ _%slot197657%_ _%E197658%_)
+      (let* ((_%slot197667%_ _%slot197657%_)
+             (_%E197672%_ _%E197658%_)
+             (_%klass197682%_ (class-of _%obj197656%_))
+             (_%$e197710%_
+              (let* ((_%klass197687%_ _%klass197682%_)
+                     (_%slot197690%_ _%slot197667%_)
+                     (_%klass197697%_
+                      (let ((_%val197694%_ _%klass197687%_)) _%val197694%_))
+                     (_%slot197706%_
+                      (let ((_%val197703%_ _%slot197690%_))
+                        (if (let () (##fast-call symbolic? _%val197703%_))
+                            _%val197703%_
                             (begin
                               (let ()
                                 (declare (not safe))
-                                (raise-contract-violation-error
-                                 '"contract violation"
-                                 'context:
+                                (__raise-contract-violation
                                  'gerbil/runtime/mop
-                                 'contract:
                                  '(symbolic? val)
-                                 'value:
-                                 _%val197513%_))
+                                 _%val197703%_))
                               '#!void)))))
-                (__class-slot-offset _%klass197507%_ _%slot197516%_))))
-        (if _%$e197520%_
-            (let ((_%off197523%_ _%$e197520%_))
-              (unchecked-field-ref _%obj197466%_ _%off197523%_))
+                (__class-slot-offset _%klass197697%_ _%slot197706%_))))
+        (if _%$e197710%_
+            (let ((_%off197713%_ _%$e197710%_))
+              (unchecked-field-ref _%obj197656%_ _%off197713%_))
             (let ()
               (declare (not safe))
-              (_%E197482%_ _%obj197466%_ _%slot197477%_))))))
+              (_%E197672%_ _%obj197656%_ _%slot197667%_))))))
   (define __slot-ref__0
-    (lambda (_%obj197529%_ _%slot197530%_)
-      (let ((_%E197532%_ __slot-error))
-        (__slot-ref__% _%obj197529%_ _%slot197530%_ _%E197532%_))))
+    (lambda (_%obj197719%_ _%slot197720%_)
+      (let ((_%E197722%_ __slot-error))
+        (__slot-ref__% _%obj197719%_ _%slot197720%_ _%E197722%_))))
   (define __slot-ref
-    (lambda (_g202726_ _g202727_ #!optional (_g202728_ '#!missing-argument))
-      (cond ((##eq? _g202728_ '#!missing-argument)
-             (__slot-ref__0 _g202726_ _g202727_))
-            (else (__slot-ref__% _g202726_ _g202727_ _g202728_)))))
+    (lambda (_g202916_ _g202917_ #!optional (_g202918_ '#!missing-argument))
+      (cond ((##eq? _g202918_ '#!missing-argument)
+             (__slot-ref__0 _g202916_ _g202917_))
+            (else (__slot-ref__% _g202916_ _g202917_ _g202918_)))))
   (define slot-ref__%
-    (lambda (_%obj197421%_ _%slot197422%_ _%E197423%_)
-      (let* ((_%slot197435%_
-              (let ((_%val197432%_ _%slot197422%_))
-                (if (symbol? _%val197432%_)
-                    _%val197432%_
+    (lambda (_%obj197611%_ _%slot197612%_ _%E197613%_)
+      (let* ((_%slot197625%_
+              (let ((_%val197622%_ _%slot197612%_))
+                (if (symbol? _%val197622%_)
+                    _%val197622%_
                     (begin
                       (let ()
                         (declare (not safe))
-                        (raise-contract-violation-error
-                         '"contract violation"
-                         'context:
+                        (__raise-contract-violation
                          '"\"gerbil/runtime/mop.ss\"@798.21-798.25"
-                         'contract:
                          '(symbol? val)
-                         'value:
-                         _%val197432%_))
+                         _%val197622%_))
                       '#!void))))
-             (_%E197443%_
-              (let ((_%val197440%_ _%E197423%_))
-                (if (procedure? _%val197440%_)
-                    _%val197440%_
+             (_%E197633%_
+              (let ((_%val197630%_ _%E197613%_))
+                (if (procedure? _%val197630%_)
+                    _%val197630%_
                     (begin
                       (let ()
                         (declare (not safe))
-                        (raise-contract-violation-error
-                         '"contract violation"
-                         'context:
+                        (__raise-contract-violation
                          '"\"gerbil/runtime/mop.ss\"@798.38-798.39"
-                         'contract:
                          '(procedure? val)
-                         'value:
-                         _%val197440%_))
+                         _%val197630%_))
                       '#!void)))))
-        (__slot-ref__% _%obj197421%_ _%slot197435%_ _%E197443%_))))
+        (__slot-ref__% _%obj197611%_ _%slot197625%_ _%E197633%_))))
   (define slot-ref__0
-    (lambda (_%obj197456%_ _%slot197457%_)
-      (let ((_%E197459%_ __slot-error))
-        (slot-ref__% _%obj197456%_ _%slot197457%_ _%E197459%_))))
+    (lambda (_%obj197646%_ _%slot197647%_)
+      (let ((_%E197649%_ __slot-error))
+        (slot-ref__% _%obj197646%_ _%slot197647%_ _%E197649%_))))
   (define slot-ref
-    (lambda (_g202729_ _g202730_ #!optional (_g202731_ '#!missing-argument))
-      (cond ((##eq? _g202731_ '#!missing-argument)
-             (slot-ref__0 _g202729_ _g202730_))
-            (else (slot-ref__% _g202729_ _g202730_ _g202731_)))))
+    (lambda (_g202919_ _g202920_ #!optional (_g202921_ '#!missing-argument))
+      (cond ((##eq? _g202921_ '#!missing-argument)
+             (slot-ref__0 _g202919_ _g202920_))
+            (else (slot-ref__% _g202919_ _g202920_ _g202921_)))))
   (define __slot-set!__%
-    (lambda (_%obj197345%_ _%slot197346%_ _%val197347%_ _%E197348%_)
-      (let* ((_%slot197357%_ _%slot197346%_)
-             (_%E197362%_ _%E197348%_)
-             (_%klass197372%_ (class-of _%obj197345%_))
-             (_%$e197400%_
-              (let* ((_%klass197377%_ _%klass197372%_)
-                     (_%slot197380%_ _%slot197357%_)
-                     (_%klass197387%_
-                      (let ((_%val197384%_ _%klass197377%_)) _%val197384%_))
-                     (_%slot197396%_
-                      (let ((_%val197393%_ _%slot197380%_))
-                        (if (let () (##fast-call symbolic? _%val197393%_))
-                            _%val197393%_
+    (lambda (_%obj197535%_ _%slot197536%_ _%val197537%_ _%E197538%_)
+      (let* ((_%slot197547%_ _%slot197536%_)
+             (_%E197552%_ _%E197538%_)
+             (_%klass197562%_ (class-of _%obj197535%_))
+             (_%$e197590%_
+              (let* ((_%klass197567%_ _%klass197562%_)
+                     (_%slot197570%_ _%slot197547%_)
+                     (_%klass197577%_
+                      (let ((_%val197574%_ _%klass197567%_)) _%val197574%_))
+                     (_%slot197586%_
+                      (let ((_%val197583%_ _%slot197570%_))
+                        (if (let () (##fast-call symbolic? _%val197583%_))
+                            _%val197583%_
                             (begin
                               (let ()
                                 (declare (not safe))
-                                (raise-contract-violation-error
-                                 '"contract violation"
-                                 'context:
+                                (__raise-contract-violation
                                  'gerbil/runtime/mop
-                                 'contract:
                                  '(symbolic? val)
-                                 'value:
-                                 _%val197393%_))
+                                 _%val197583%_))
                               '#!void)))))
-                (__class-slot-offset _%klass197387%_ _%slot197396%_))))
-        (if _%$e197400%_
-            (let ((_%off197403%_ _%$e197400%_))
-              (unchecked-field-set! _%obj197345%_ _%off197403%_ _%val197347%_))
+                (__class-slot-offset _%klass197577%_ _%slot197586%_))))
+        (if _%$e197590%_
+            (let ((_%off197593%_ _%$e197590%_))
+              (unchecked-field-set! _%obj197535%_ _%off197593%_ _%val197537%_))
             (let ()
               (declare (not safe))
-              (_%E197362%_ _%obj197345%_ _%slot197357%_))))))
+              (_%E197552%_ _%obj197535%_ _%slot197547%_))))))
   (define __slot-set!__0
-    (lambda (_%obj197409%_ _%slot197410%_ _%val197411%_)
-      (let ((_%E197413%_ __slot-error))
+    (lambda (_%obj197599%_ _%slot197600%_ _%val197601%_)
+      (let ((_%E197603%_ __slot-error))
         (__slot-set!__%
-         _%obj197409%_
-         _%slot197410%_
-         _%val197411%_
-         _%E197413%_))))
+         _%obj197599%_
+         _%slot197600%_
+         _%val197601%_
+         _%E197603%_))))
   (define __slot-set!
-    (lambda (_g202732_
-             _g202733_
-             _g202734_
+    (lambda (_g202922_
+             _g202923_
+             _g202924_
              #!optional
-             (_g202735_ '#!missing-argument))
-      (cond ((##eq? _g202735_ '#!missing-argument)
-             (__slot-set!__0 _g202732_ _g202733_ _g202734_))
-            (else (__slot-set!__% _g202732_ _g202733_ _g202734_ _g202735_)))))
+             (_g202925_ '#!missing-argument))
+      (cond ((##eq? _g202925_ '#!missing-argument)
+             (__slot-set!__0 _g202922_ _g202923_ _g202924_))
+            (else (__slot-set!__% _g202922_ _g202923_ _g202924_ _g202925_)))))
   (define slot-set!__%
-    (lambda (_%obj197297%_ _%slot197298%_ _%val197299%_ _%E197300%_)
-      (let* ((_%slot197312%_
-              (let ((_%val197309%_ _%slot197298%_))
-                (if (symbol? _%val197309%_)
-                    _%val197309%_
+    (lambda (_%obj197487%_ _%slot197488%_ _%val197489%_ _%E197490%_)
+      (let* ((_%slot197502%_
+              (let ((_%val197499%_ _%slot197488%_))
+                (if (symbol? _%val197499%_)
+                    _%val197499%_
                     (begin
                       (let ()
                         (declare (not safe))
-                        (raise-contract-violation-error
-                         '"contract violation"
-                         'context:
+                        (__raise-contract-violation
                          '"\"gerbil/runtime/mop.ss\"@800.22-800.26"
-                         'contract:
                          '(symbol? val)
-                         'value:
-                         _%val197309%_))
+                         _%val197499%_))
                       '#!void))))
-             (_%E197320%_
-              (let ((_%val197317%_ _%E197300%_))
-                (if (procedure? _%val197317%_)
-                    _%val197317%_
+             (_%E197510%_
+              (let ((_%val197507%_ _%E197490%_))
+                (if (procedure? _%val197507%_)
+                    _%val197507%_
                     (begin
                       (let ()
                         (declare (not safe))
-                        (raise-contract-violation-error
-                         '"contract violation"
-                         'context:
+                        (__raise-contract-violation
                          '"\"gerbil/runtime/mop.ss\"@800.43-800.44"
-                         'contract:
                          '(procedure? val)
-                         'value:
-                         _%val197317%_))
+                         _%val197507%_))
                       '#!void)))))
         (__slot-set!__%
-         _%obj197297%_
-         _%slot197312%_
-         _%val197299%_
-         _%E197320%_))))
+         _%obj197487%_
+         _%slot197502%_
+         _%val197489%_
+         _%E197510%_))))
   (define slot-set!__0
-    (lambda (_%obj197333%_ _%slot197334%_ _%val197335%_)
-      (let ((_%E197337%_ __slot-error))
+    (lambda (_%obj197523%_ _%slot197524%_ _%val197525%_)
+      (let ((_%E197527%_ __slot-error))
         (slot-set!__%
-         _%obj197333%_
-         _%slot197334%_
-         _%val197335%_
-         _%E197337%_))))
+         _%obj197523%_
+         _%slot197524%_
+         _%val197525%_
+         _%E197527%_))))
   (define slot-set!
-    (lambda (_g202736_
-             _g202737_
-             _g202738_
+    (lambda (_g202926_
+             _g202927_
+             _g202928_
              #!optional
-             (_g202739_ '#!missing-argument))
-      (cond ((##eq? _g202739_ '#!missing-argument)
-             (slot-set!__0 _g202736_ _g202737_ _g202738_))
-            (else (slot-set!__% _g202736_ _g202737_ _g202738_ _g202739_)))))
+             (_g202929_ '#!missing-argument))
+      (cond ((##eq? _g202929_ '#!missing-argument)
+             (slot-set!__0 _g202926_ _g202927_ _g202928_))
+            (else (slot-set!__% _g202926_ _g202927_ _g202928_ _g202929_)))))
   (define __subclass?
-    (lambda (_%maybe-sub-class197241%_ _%maybe-super-class197242%_)
-      (let* ((_%maybe-sub-class197251%_ _%maybe-sub-class197241%_)
-             (_%maybe-super-class197256%_ _%maybe-super-class197242%_)
-             (_%maybe-super-class-id197266%_
-              (##type-id _%maybe-super-class197256%_))
-             (_%$e197268%_
-              (eq? _%maybe-super-class-id197266%_
-                   (##type-id _%maybe-sub-class197251%_))))
-        (if _%$e197268%_
-            _%$e197268%_
-            (let* ((_%f197287%_
-                    (lambda (_%super-class197285%_)
-                      (eq? (##type-id _%super-class197285%_)
-                           _%maybe-super-class-id197266%_)))
-                   (_%lst197290%_
+    (lambda (_%maybe-sub-class197431%_ _%maybe-super-class197432%_)
+      (let* ((_%maybe-sub-class197441%_ _%maybe-sub-class197431%_)
+             (_%maybe-super-class197446%_ _%maybe-super-class197432%_)
+             (_%maybe-super-class-id197456%_
+              (##type-id _%maybe-super-class197446%_))
+             (_%$e197458%_
+              (eq? _%maybe-super-class-id197456%_
+                   (##type-id _%maybe-sub-class197441%_))))
+        (if _%$e197458%_
+            _%$e197458%_
+            (let* ((_%f197477%_
+                    (lambda (_%super-class197475%_)
+                      (eq? (##type-id _%super-class197475%_)
+                           _%maybe-super-class-id197456%_)))
+                   (_%lst197480%_
                     (##unchecked-structure-ref
-                     _%maybe-sub-class197251%_
+                     _%maybe-sub-class197441%_
                      '6
                      '#f
                      '#f)))
-              (##fast-call __ormap__case0 _%f197287%_ _%lst197290%_))))))
+              (##fast-call __ormap__case0 _%f197477%_ _%lst197480%_))))))
   (define subclass?
-    (lambda (_%maybe-sub-class197210%_ _%maybe-super-class197211%_)
-      (let* ((_%maybe-sub-class197223%_
-              (let ((_%val197220%_ _%maybe-sub-class197210%_))
-                (if (##structure-instance-of? _%val197220%_ 'class)
-                    _%val197220%_
+    (lambda (_%maybe-sub-class197400%_ _%maybe-super-class197401%_)
+      (let* ((_%maybe-sub-class197413%_
+              (let ((_%val197410%_ _%maybe-sub-class197400%_))
+                (if (##structure-instance-of? _%val197410%_ 'class)
+                    _%val197410%_
                     (begin
                       (let ()
                         (declare (not safe))
-                        (raise-contract-violation-error
-                         '"contract violation"
-                         'context:
+                        (__raise-contract-violation
                          '"\"gerbil/runtime/mop.ss\"@806.18-806.33"
-                         'contract:
                          '(class-type? val)
-                         'value:
-                         _%val197220%_))
+                         _%val197410%_))
                       '#!void))))
-             (_%maybe-super-class197231%_
-              (let ((_%val197228%_ _%maybe-super-class197211%_))
-                (if (##structure-instance-of? _%val197228%_ 'class)
-                    _%val197228%_
+             (_%maybe-super-class197421%_
+              (let ((_%val197418%_ _%maybe-super-class197401%_))
+                (if (##structure-instance-of? _%val197418%_ 'class)
+                    _%val197418%_
                     (begin
                       (let ()
                         (declare (not safe))
-                        (raise-contract-violation-error
-                         '"contract violation"
-                         'context:
+                        (__raise-contract-violation
                          '"\"gerbil/runtime/mop.ss\"@806.45-806.62"
-                         'contract:
                          '(class-type? val)
-                         'value:
-                         _%val197228%_))
+                         _%val197418%_))
                       '#!void)))))
-        (__subclass? _%maybe-sub-class197223%_ _%maybe-super-class197231%_))))
+        (__subclass? _%maybe-sub-class197413%_ _%maybe-super-class197421%_))))
   (define object?
-    (lambda (_%o197207%_)
-      (if (##structure? _%o197207%_)
-          (##structure-instance-of? (##structure-type _%o197207%_) 'class)
+    (lambda (_%o197397%_)
+      (if (##structure? _%o197397%_)
+          (##structure-instance-of? (##structure-type _%o197397%_) 'class)
           '#f)))
   (define __direct-instance?
-    (lambda (_%klass197185%_ _%obj197186%_)
-      (let ((_%klass197195%_ _%klass197185%_))
+    (lambda (_%klass197375%_ _%obj197376%_)
+      (let ((_%klass197385%_ _%klass197375%_))
         (##structure-direct-instance-of?
-         _%obj197186%_
-         (##type-id _%klass197195%_)))))
+         _%obj197376%_
+         (##type-id _%klass197385%_)))))
   (define direct-instance?
-    (lambda (_%klass197160%_ _%obj197161%_)
-      (let ((_%klass197173%_
-             (let ((_%val197170%_ _%klass197160%_))
-               (if (##structure-instance-of? _%val197170%_ 'class)
-                   _%val197170%_
+    (lambda (_%klass197350%_ _%obj197351%_)
+      (let ((_%klass197363%_
+             (let ((_%val197360%_ _%klass197350%_))
+               (if (##structure-instance-of? _%val197360%_ 'class)
+                   _%val197360%_
                    (begin
                      (let ()
                        (declare (not safe))
-                       (raise-contract-violation-error
-                        '"contract violation"
-                        'context:
+                       (__raise-contract-violation
                         '"\"gerbil/runtime/mop.ss\"@818.25-818.30"
-                        'contract:
                         '(class-type? val)
-                        'value:
-                        _%val197170%_))
+                        _%val197360%_))
                      '#!void)))))
-        (__direct-instance? _%klass197173%_ _%obj197161%_))))
+        (__direct-instance? _%klass197363%_ _%obj197351%_))))
   (define __struct-instance?
-    (lambda (_%klass197138%_ _%obj197139%_)
-      (let ((_%klass197148%_ _%klass197138%_))
-        (##structure-instance-of? _%obj197139%_ (##type-id _%klass197148%_)))))
+    (lambda (_%klass197328%_ _%obj197329%_)
+      (let ((_%klass197338%_ _%klass197328%_))
+        (##structure-instance-of? _%obj197329%_ (##type-id _%klass197338%_)))))
   (define struct-instance?
-    (lambda (_%klass197113%_ _%obj197114%_)
-      (let ((_%klass197126%_
-             (let ((_%val197123%_ _%klass197113%_))
-               (if (##structure-instance-of? _%val197123%_ 'class)
-                   _%val197123%_
+    (lambda (_%klass197303%_ _%obj197304%_)
+      (let ((_%klass197316%_
+             (let ((_%val197313%_ _%klass197303%_))
+               (if (##structure-instance-of? _%val197313%_ 'class)
+                   _%val197313%_
                    (begin
                      (let ()
                        (declare (not safe))
-                       (raise-contract-violation-error
-                        '"contract violation"
-                        'context:
+                       (__raise-contract-violation
                         '"\"gerbil/runtime/mop.ss\"@829.25-829.30"
-                        'contract:
                         '(class-type? val)
-                        'value:
-                        _%val197123%_))
+                        _%val197313%_))
                      '#!void)))))
-        (__struct-instance? _%klass197126%_ _%obj197114%_))))
+        (__struct-instance? _%klass197316%_ _%obj197304%_))))
   (define __class-instance?
-    (lambda (_%klass197064%_ _%obj197065%_)
-      (let* ((_%klass197074%_ _%klass197064%_)
-             (_%type197086%_ (class-of _%obj197065%_))
-             (_%maybe-sub-class197090%_ _%type197086%_)
-             (_%maybe-super-class197093%_ _%klass197074%_)
-             (_%maybe-sub-class197100%_
-              (let ((_%val197097%_ _%maybe-sub-class197090%_)) _%val197097%_))
-             (_%maybe-super-class197109%_
-              (let ((_%val197106%_ _%maybe-super-class197093%_))
-                _%val197106%_)))
-        (__subclass? _%maybe-sub-class197100%_ _%maybe-super-class197109%_))))
+    (lambda (_%klass197254%_ _%obj197255%_)
+      (let* ((_%klass197264%_ _%klass197254%_)
+             (_%type197276%_ (class-of _%obj197255%_))
+             (_%maybe-sub-class197280%_ _%type197276%_)
+             (_%maybe-super-class197283%_ _%klass197264%_)
+             (_%maybe-sub-class197290%_
+              (let ((_%val197287%_ _%maybe-sub-class197280%_)) _%val197287%_))
+             (_%maybe-super-class197299%_
+              (let ((_%val197296%_ _%maybe-super-class197283%_))
+                _%val197296%_)))
+        (__subclass? _%maybe-sub-class197290%_ _%maybe-super-class197299%_))))
   (define class-instance?
-    (lambda (_%klass197039%_ _%obj197040%_)
-      (let ((_%klass197052%_
-             (let ((_%val197049%_ _%klass197039%_))
-               (if (##structure-instance-of? _%val197049%_ 'class)
-                   _%val197049%_
+    (lambda (_%klass197229%_ _%obj197230%_)
+      (let ((_%klass197242%_
+             (let ((_%val197239%_ _%klass197229%_))
+               (if (##structure-instance-of? _%val197239%_ 'class)
+                   _%val197239%_
                    (begin
                      (let ()
                        (declare (not safe))
-                       (raise-contract-violation-error
-                        '"contract violation"
-                        'context:
+                       (__raise-contract-violation
                         '"\"gerbil/runtime/mop.ss\"@840.24-840.29"
-                        'contract:
                         '(class-type? val)
-                        'value:
-                        _%val197049%_))
+                        _%val197239%_))
                      '#!void)))))
-        (__class-instance? _%klass197052%_ _%obj197040%_))))
+        (__class-instance? _%klass197242%_ _%obj197230%_))))
   (define __make-object
-    (lambda (_%klass197035%_ _%k197036%_)
-      (__object-fill! (##make-structure _%klass197035%_ _%k197036%_) '#f)))
+    (lambda (_%klass197225%_ _%k197226%_)
+      (__object-fill! (##make-structure _%klass197225%_ _%k197226%_) '#f)))
   (define __object-class
-    (lambda (_%obj197014%_)
-      (let ((_%obj197023%_ _%obj197014%_)) (##structure-type _%obj197023%_))))
+    (lambda (_%obj197204%_)
+      (let ((_%obj197213%_ _%obj197204%_)) (##structure-type _%obj197213%_))))
   (define object-class
-    (lambda (_%obj196990%_)
-      (let ((_%obj197002%_
-             (let ((_%val196999%_ _%obj196990%_))
-               (if (object? _%val196999%_)
-                   _%val196999%_
+    (lambda (_%obj197180%_)
+      (let ((_%obj197192%_
+             (let ((_%val197189%_ _%obj197180%_))
+               (if (object? _%val197189%_)
+                   _%val197189%_
                    (begin
                      (let ()
                        (declare (not safe))
-                       (raise-contract-violation-error
-                        '"contract violation"
-                        'context:
+                       (__raise-contract-violation
                         '"\"gerbil/runtime/mop.ss\"@863.21-863.24"
-                        'contract:
                         '(object? val)
-                        'value:
-                        _%val196999%_))
+                        _%val197189%_))
                      '#!void)))))
-        (__object-class _%obj197002%_))))
+        (__object-class _%obj197192%_))))
   (define __object-fill!
-    (lambda (_%obj196943%_ _%fill196944%_)
-      (let ((_%obj196953%_ _%obj196943%_))
-        (let _%loop196965%_ ((_%i196967%_
-                              (##fx- (##structure-length _%obj196953%_) '1)))
-          (let ((_%i196978%_ _%i196967%_))
-            (if (##fx> _%i196978%_ '0)
+    (lambda (_%obj197133%_ _%fill197134%_)
+      (let ((_%obj197143%_ _%obj197133%_))
+        (let _%loop197155%_ ((_%i197157%_
+                              (##fx- (##structure-length _%obj197143%_) '1)))
+          (let ((_%i197168%_ _%i197157%_))
+            (if (##fx> _%i197168%_ '0)
                 (begin
                   (##unchecked-structure-set!
-                   _%obj196953%_
-                   _%fill196944%_
-                   _%i196978%_
+                   _%obj197143%_
+                   _%fill197134%_
+                   _%i197168%_
                    '#f
                    '#f)
-                  (let ((__tmp202740 (##fx- _%i196978%_ '1)))
+                  (let ((__tmp202930 (##fx- _%i197168%_ '1)))
                     (declare (not safe))
-                    (_%loop196965%_ __tmp202740)))
-                _%obj196953%_))))))
+                    (_%loop197155%_ __tmp202930)))
+                _%obj197143%_))))))
   (define object-fill!
-    (lambda (_%obj196918%_ _%fill196919%_)
-      (let ((_%obj196931%_
-             (let ((_%val196928%_ _%obj196918%_))
-               (if (object? _%val196928%_)
-                   _%val196928%_
+    (lambda (_%obj197108%_ _%fill197109%_)
+      (let ((_%obj197121%_
+             (let ((_%val197118%_ _%obj197108%_))
+               (if (object? _%val197118%_)
+                   _%val197118%_
                    (begin
                      (let ()
                        (declare (not safe))
-                       (raise-contract-violation-error
-                        '"contract violation"
-                        'context:
+                       (__raise-contract-violation
                         '"\"gerbil/runtime/mop.ss\"@867.21-867.24"
-                        'contract:
                         '(object? val)
-                        'value:
-                        _%val196928%_))
+                        _%val197118%_))
                      '#!void)))))
-        (__object-fill! _%obj196931%_ _%fill196919%_))))
+        (__object-fill! _%obj197121%_ _%fill197109%_))))
   (define __new-instance
-    (lambda (_%klass196876%_)
-      (let ((_%klass196885%_ _%klass196876%_))
-        (let ((_%type196897%_ _%klass196885%_))
-          (if (let* ((_%klass196902%_ _%type196897%_)
-                     (_%val196915%_
-                      (let ((_%klass196909%_
-                             (let ((_%val196906%_ _%klass196902%_))
-                               _%val196906%_)))
-                        (##fx= (##fxand (##type-flags _%klass196909%_)
+    (lambda (_%klass197066%_)
+      (let ((_%klass197075%_ _%klass197066%_))
+        (let ((_%type197087%_ _%klass197075%_))
+          (if (let* ((_%klass197092%_ _%type197087%_)
+                     (_%val197105%_
+                      (let ((_%klass197099%_
+                             (let ((_%val197096%_ _%klass197092%_))
+                               _%val197096%_)))
+                        (##fx= (##fxand (##type-flags _%klass197099%_)
                                         type-flag-concrete)
                                '0))))
-                _%val196915%_)
+                _%val197105%_)
               (error '"cannot instantiate abstract class"
                      'class:
-                     _%type196897%_)
+                     _%type197087%_)
               '#!void))
-        (let ((__obj202681
+        (let ((__obj202871
                (##make-structure
-                _%klass196885%_
+                _%klass197075%_
                 (##vector-length
-                 (##unchecked-structure-ref _%klass196885%_ '7 '#f '#f)))))
-          (__object-fill! __obj202681 '#f)
-          __obj202681))))
+                 (##unchecked-structure-ref _%klass197075%_ '7 '#f '#f)))))
+          (__object-fill! __obj202871 '#f)
+          __obj202871))))
   (define new-instance
-    (lambda (_%klass196852%_)
-      (let ((_%klass196864%_
-             (let ((_%val196861%_ _%klass196852%_))
-               (if (##structure-instance-of? _%val196861%_ 'class)
+    (lambda (_%klass197042%_)
+      (let ((_%klass197054%_
+             (let ((_%val197051%_ _%klass197042%_))
+               (if (##structure-instance-of? _%val197051%_ 'class)
+                   _%val197051%_
+                   (begin
+                     (let ()
+                       (declare (not safe))
+                       (__raise-contract-violation
+                        '"\"gerbil/runtime/mop.ss\"@885.21-885.26"
+                        '(class-type? val)
+                        _%val197051%_))
+                     '#!void)))))
+        (__new-instance _%klass197054%_))))
+  (define __make-instance
+    (lambda (_%klass196923%_ . _%args196924%_)
+      (let* ((_%klass196933%_ _%klass196923%_)
+             (_%$e196945%_
+              (##unchecked-structure-ref _%klass196933%_ '10 '#f '#f)))
+        (if _%$e196945%_
+            (let* ((_%kons-id196948%_ _%$e196945%_)
+                   (_%obj196950%_ (__new-instance _%klass196933%_)))
+              (___constructor-init!
+               _%klass196933%_
+               _%kons-id196948%_
+               _%obj196950%_
+               _%args196924%_)
+              _%obj196950%_)
+            (if (let* ((_%klass196956%_ _%klass196933%_)
+                       (_%klass196963%_
+                        (let ((_%val196960%_ _%klass196956%_)) _%val196960%_)))
+                  (__class-type-metaclass? _%klass196963%_))
+                (let ((_%obj196970%_ (__new-instance _%klass196933%_)))
+                  (__metaclass-instance-init!
+                   _%klass196933%_
+                   _%obj196970%_
+                   _%args196924%_)
+                  _%obj196970%_)
+                (if (let* ((_%klass196974%_ _%klass196933%_)
+                           (_%klass196981%_
+                            (let ((_%val196978%_ _%klass196974%_))
+                              _%val196978%_)))
+                      (__class-type-struct? _%klass196981%_))
+                    (if (##fx= (let* ((_%klass196992%_ _%klass196933%_)
+                                      (_%klass196999%_
+                                       (let ((_%val196996%_ _%klass196992%_))
+                                         _%val196996%_)))
+                                 (__class-type-field-count _%klass196999%_))
+                               (length _%args196924%_))
+                        (let ()
+                          (let ((_%type197006%_ _%klass196933%_))
+                            (if (let* ((_%klass197011%_ _%type197006%_)
+                                       (_%val197024%_
+                                        (let ((_%klass197018%_
+                                               (let ((_%val197015%_
+                                                      _%klass197011%_))
+                                                 _%val197015%_)))
+                                          (##fx= (##fxand (##type-flags
+                                                           _%klass197018%_)
+                                                          type-flag-concrete)
+                                                 '0))))
+                                  _%val197024%_)
+                                (error '"cannot instantiate abstract class"
+                                       'class:
+                                       _%type197006%_)
+                                '#!void))
+                          (apply ##structure _%klass196933%_ _%args196924%_))
+                        (let ()
+                          (error '"arguments don't match object size"
+                                 'class:
+                                 _%klass196933%_
+                                 'slots:
+                                 (let* ((_%klass197028%_ _%klass196933%_)
+                                        (_%klass197035%_
+                                         (let ((_%val197032%_ _%klass197028%_))
+                                           _%val197032%_)))
+                                   (__class-type-slot-list _%klass197035%_))
+                                 'args:
+                                 _%args196924%_)
+                          '#!void))
+                    (let ((_%obj196988%_ (__new-instance _%klass196933%_)))
+                      (___class-instance-init!
+                       _%klass196933%_
+                       _%obj196988%_
+                       _%args196924%_)
+                      _%obj196988%_)))))))
+  (define make-instance
+    (lambda (_%klass196898%_ . _%args196899%_)
+      (let ((_%klass196911%_
+             (let ((_%val196908%_ _%klass196898%_))
+               (if (##structure-instance-of? _%val196908%_ 'class)
+                   _%val196908%_
+                   (begin
+                     (let ()
+                       (declare (not safe))
+                       (__raise-contract-violation
+                        '"\"gerbil/runtime/mop.ss\"@890.22-890.27"
+                        '(class-type? val)
+                        _%val196908%_))
+                     '#!void)))))
+        (##apply __make-instance _%klass196911%_ _%args196899%_))))
+  (define make-class-instance make-instance)
+  (define __struct-instance-init!
+    (lambda (_%obj196876%_ . _%args196877%_)
+      (let ((_%obj196886%_ _%obj196876%_))
+        (if (##fx< (length _%args196877%_) (##structure-length _%obj196886%_))
+            (___struct-instance-init! _%obj196886%_ _%args196877%_)
+            (error '"too many arguments for struct"
+                   'object:
+                   _%obj196886%_
+                   'args:
+                   _%args196877%_))
+        '#!void)))
+  (define struct-instance-init!
+    (lambda (_%obj196851%_ . _%args196852%_)
+      (let ((_%obj196864%_
+             (let ((_%val196861%_ _%obj196851%_))
+               (if (object? _%val196861%_)
                    _%val196861%_
                    (begin
                      (let ()
                        (declare (not safe))
-                       (raise-contract-violation-error
-                        '"contract violation"
-                        'context:
-                        '"\"gerbil/runtime/mop.ss\"@885.21-885.26"
-                        'contract:
-                        '(class-type? val)
-                        'value:
+                       (__raise-contract-violation
+                        '"\"gerbil/runtime/mop.ss\"@917.30-917.33"
+                        '(object? val)
                         _%val196861%_))
                      '#!void)))))
-        (__new-instance _%klass196864%_))))
-  (define __make-instance
-    (lambda (_%klass196733%_ . _%args196734%_)
-      (let* ((_%klass196743%_ _%klass196733%_)
-             (_%$e196755%_
-              (##unchecked-structure-ref _%klass196743%_ '10 '#f '#f)))
-        (if _%$e196755%_
-            (let* ((_%kons-id196758%_ _%$e196755%_)
-                   (_%obj196760%_ (__new-instance _%klass196743%_)))
-              (___constructor-init!
-               _%klass196743%_
-               _%kons-id196758%_
-               _%obj196760%_
-               _%args196734%_)
-              _%obj196760%_)
-            (if (let* ((_%klass196766%_ _%klass196743%_)
-                       (_%klass196773%_
-                        (let ((_%val196770%_ _%klass196766%_)) _%val196770%_)))
-                  (__class-type-metaclass? _%klass196773%_))
-                (let ((_%obj196780%_ (__new-instance _%klass196743%_)))
-                  (__metaclass-instance-init!
-                   _%klass196743%_
-                   _%obj196780%_
-                   _%args196734%_)
-                  _%obj196780%_)
-                (if (let* ((_%klass196784%_ _%klass196743%_)
-                           (_%klass196791%_
-                            (let ((_%val196788%_ _%klass196784%_))
-                              _%val196788%_)))
-                      (__class-type-struct? _%klass196791%_))
-                    (if (##fx= (let* ((_%klass196802%_ _%klass196743%_)
-                                      (_%klass196809%_
-                                       (let ((_%val196806%_ _%klass196802%_))
-                                         _%val196806%_)))
-                                 (__class-type-field-count _%klass196809%_))
-                               (length _%args196734%_))
-                        (let ()
-                          (let ((_%type196816%_ _%klass196743%_))
-                            (if (let* ((_%klass196821%_ _%type196816%_)
-                                       (_%val196834%_
-                                        (let ((_%klass196828%_
-                                               (let ((_%val196825%_
-                                                      _%klass196821%_))
-                                                 _%val196825%_)))
-                                          (##fx= (##fxand (##type-flags
-                                                           _%klass196828%_)
-                                                          type-flag-concrete)
-                                                 '0))))
-                                  _%val196834%_)
-                                (error '"cannot instantiate abstract class"
-                                       'class:
-                                       _%type196816%_)
-                                '#!void))
-                          (apply ##structure _%klass196743%_ _%args196734%_))
-                        (let ()
-                          (error '"arguments don't match object size"
-                                 'class:
-                                 _%klass196743%_
-                                 'slots:
-                                 (let* ((_%klass196838%_ _%klass196743%_)
-                                        (_%klass196845%_
-                                         (let ((_%val196842%_ _%klass196838%_))
-                                           _%val196842%_)))
-                                   (__class-type-slot-list _%klass196845%_))
-                                 'args:
-                                 _%args196734%_)
-                          '#!void))
-                    (let ((_%obj196798%_ (__new-instance _%klass196743%_)))
-                      (___class-instance-init!
-                       _%klass196743%_
-                       _%obj196798%_
-                       _%args196734%_)
-                      _%obj196798%_)))))))
-  (define make-instance
-    (lambda (_%klass196708%_ . _%args196709%_)
-      (let ((_%klass196721%_
-             (let ((_%val196718%_ _%klass196708%_))
-               (if (##structure-instance-of? _%val196718%_ 'class)
-                   _%val196718%_
-                   (begin
-                     (let ()
-                       (declare (not safe))
-                       (raise-contract-violation-error
-                        '"contract violation"
-                        'context:
-                        '"\"gerbil/runtime/mop.ss\"@890.22-890.27"
-                        'contract:
-                        '(class-type? val)
-                        'value:
-                        _%val196718%_))
-                     '#!void)))))
-        (##apply __make-instance _%klass196721%_ _%args196709%_))))
-  (define make-class-instance make-instance)
-  (define __struct-instance-init!
-    (lambda (_%obj196686%_ . _%args196687%_)
-      (let ((_%obj196696%_ _%obj196686%_))
-        (if (##fx< (length _%args196687%_) (##structure-length _%obj196696%_))
-            (___struct-instance-init! _%obj196696%_ _%args196687%_)
-            (error '"too many arguments for struct"
-                   'object:
-                   _%obj196696%_
-                   'args:
-                   _%args196687%_))
-        '#!void)))
-  (define struct-instance-init!
-    (lambda (_%obj196661%_ . _%args196662%_)
-      (let ((_%obj196674%_
-             (let ((_%val196671%_ _%obj196661%_))
-               (if (object? _%val196671%_)
-                   _%val196671%_
-                   (begin
-                     (let ()
-                       (declare (not safe))
-                       (raise-contract-violation-error
-                        '"contract violation"
-                        'context:
-                        '"\"gerbil/runtime/mop.ss\"@917.30-917.33"
-                        'contract:
-                        '(object? val)
-                        'value:
-                        _%val196671%_))
-                     '#!void)))))
-        (##apply __struct-instance-init! _%obj196674%_ _%args196662%_))))
+        (##apply __struct-instance-init! _%obj196864%_ _%args196852%_))))
   (define ___struct-instance-init!
-    (lambda (_%obj196599%_ _%args196600%_)
-      (let _%lp196602%_ ((_%k196604%_ '1) (_%rest196605%_ _%args196600%_))
-        (let* ((_%k196616%_ _%k196604%_)
-               (_%$%rest196627196635%_ _%rest196605%_)
-               (_%$%else196629196643%_ (lambda () _%obj196599%_))
-               (_%$%K196631196649%_
-                (lambda (_%rest196646%_ _%hd196647%_)
-                  (unchecked-field-set! _%obj196599%_ _%k196616%_ _%hd196647%_)
-                  (let ((__tmp202741 (##fx+ _%k196616%_ '1)))
+    (lambda (_%obj196789%_ _%args196790%_)
+      (let _%lp196792%_ ((_%k196794%_ '1) (_%rest196795%_ _%args196790%_))
+        (let* ((_%k196806%_ _%k196794%_)
+               (_%$%rest196817196825%_ _%rest196795%_)
+               (_%$%else196819196833%_ (lambda () _%obj196789%_))
+               (_%$%K196821196839%_
+                (lambda (_%rest196836%_ _%hd196837%_)
+                  (unchecked-field-set! _%obj196789%_ _%k196806%_ _%hd196837%_)
+                  (let ((__tmp202931 (##fx+ _%k196806%_ '1)))
                     (declare (not safe))
-                    (_%lp196602%_ __tmp202741 _%rest196646%_)))))
-          (if (pair? _%$%rest196627196635%_)
-              (let ((_%$%hd196632196652%_ (##car _%$%rest196627196635%_))
-                    (_%$%tl196633196654%_ (##cdr _%$%rest196627196635%_)))
-                (let* ((_%hd196657%_ _%$%hd196632196652%_)
-                       (_%rest196659%_ _%$%tl196633196654%_))
+                    (_%lp196792%_ __tmp202931 _%rest196836%_)))))
+          (if (pair? _%$%rest196817196825%_)
+              (let ((_%$%hd196822196842%_ (##car _%$%rest196817196825%_))
+                    (_%$%tl196823196844%_ (##cdr _%$%rest196817196825%_)))
+                (let* ((_%hd196847%_ _%$%hd196822196842%_)
+                       (_%rest196849%_ _%$%tl196823196844%_))
                   (declare (not safe))
-                  (_%$%K196631196649%_ _%rest196659%_ _%hd196657%_)))
-              (let () (declare (not safe)) (_%$%else196629196643%_)))))))
+                  (_%$%K196821196839%_ _%rest196849%_ _%hd196847%_)))
+              (let () (declare (not safe)) (_%$%else196819196833%_)))))))
   (define __class-instance-init!
-    (lambda (_%obj196577%_ . _%args196578%_)
-      (let ((_%obj196587%_ _%obj196577%_))
+    (lambda (_%obj196767%_ . _%args196768%_)
+      (let ((_%obj196777%_ _%obj196767%_))
         (___class-instance-init!
-         (##structure-type _%obj196587%_)
-         _%obj196587%_
-         _%args196578%_)
+         (##structure-type _%obj196777%_)
+         _%obj196777%_
+         _%args196768%_)
         '#!void)))
   (define class-instance-init!
-    (lambda (_%obj196552%_ . _%args196553%_)
-      (let ((_%obj196565%_
-             (let ((_%val196562%_ _%obj196552%_))
-               (if (object? _%val196562%_)
-                   _%val196562%_
+    (lambda (_%obj196742%_ . _%args196743%_)
+      (let ((_%obj196755%_
+             (let ((_%val196752%_ _%obj196742%_))
+               (if (object? _%val196752%_)
+                   _%val196752%_
                    (begin
                      (let ()
                        (declare (not safe))
-                       (raise-contract-violation-error
-                        '"contract violation"
-                        'context:
+                       (__raise-contract-violation
                         '"\"gerbil/runtime/mop.ss\"@957.29-957.32"
-                        'contract:
                         '(object? val)
-                        'value:
-                        _%val196562%_))
+                        _%val196752%_))
                      '#!void)))))
-        (##apply __class-instance-init! _%obj196565%_ _%args196553%_))))
+        (##apply __class-instance-init! _%obj196755%_ _%args196743%_))))
   (define ___class-instance-init!
-    (lambda (_%klass196494%_ _%obj196495%_ _%args196496%_)
-      (let _%lp196498%_ ((_%rest196500%_ _%args196496%_))
-        (let* ((_%$%rest196501196511%_ _%rest196500%_)
-               (_%$%else196503196519%_
+    (lambda (_%klass196684%_ _%obj196685%_ _%args196686%_)
+      (let _%lp196688%_ ((_%rest196690%_ _%args196686%_))
+        (let* ((_%$%rest196691196701%_ _%rest196690%_)
+               (_%$%else196693196709%_
                 (lambda ()
-                  (if (null? _%rest196500%_)
-                      _%obj196495%_
+                  (if (null? _%rest196690%_)
+                      _%obj196685%_
                       (error '"unexpected class initializer arguments"
                              'class:
-                             _%klass196494%_
+                             _%klass196684%_
                              'rest:
-                             _%rest196500%_))))
-               (_%$%K196505196533%_
-                (lambda (_%rest196522%_ _%val196523%_ _%key196524%_)
-                  (if (keyword? _%key196524%_)
-                      (let ((_%$e196527%_
+                             _%rest196690%_))))
+               (_%$%K196695196723%_
+                (lambda (_%rest196712%_ _%val196713%_ _%key196714%_)
+                  (if (keyword? _%key196714%_)
+                      (let ((_%$e196717%_
                              (__class-slot-offset
-                              _%klass196494%_
-                              _%key196524%_)))
-                        (if _%$e196527%_
-                            (let ((_%off196530%_ _%$e196527%_))
+                              _%klass196684%_
+                              _%key196714%_)))
+                        (if _%$e196717%_
+                            (let ((_%off196720%_ _%$e196717%_))
                               (unchecked-field-set!
-                               _%obj196495%_
-                               _%off196530%_
-                               _%val196523%_)
+                               _%obj196685%_
+                               _%off196720%_
+                               _%val196713%_)
                               (let ()
                                 (declare (not safe))
-                                (_%lp196498%_ _%rest196522%_)))
+                                (_%lp196688%_ _%rest196712%_)))
                             (error '"unknown slot"
                                    'class:
-                                   _%klass196494%_
+                                   _%klass196684%_
                                    'slot:
-                                   _%key196524%_)))
+                                   _%key196714%_)))
                       (error '"non keyword slot initializer"
                              'slot:
-                             _%key196524%_)))))
-          (if (pair? _%$%rest196501196511%_)
-              (let ((_%$%hd196506196536%_ (##car _%$%rest196501196511%_))
-                    (_%$%tl196507196538%_ (##cdr _%$%rest196501196511%_)))
-                (let ((_%key196541%_ _%$%hd196506196536%_))
-                  (if (pair? _%$%tl196507196538%_)
-                      (let ((_%$%hd196508196543%_ (##car _%$%tl196507196538%_))
-                            (_%$%tl196509196545%_
-                             (##cdr _%$%tl196507196538%_)))
-                        (let* ((_%val196548%_ _%$%hd196508196543%_)
-                               (_%rest196550%_ _%$%tl196509196545%_))
+                             _%key196714%_)))))
+          (if (pair? _%$%rest196691196701%_)
+              (let ((_%$%hd196696196726%_ (##car _%$%rest196691196701%_))
+                    (_%$%tl196697196728%_ (##cdr _%$%rest196691196701%_)))
+                (let ((_%key196731%_ _%$%hd196696196726%_))
+                  (if (pair? _%$%tl196697196728%_)
+                      (let ((_%$%hd196698196733%_ (##car _%$%tl196697196728%_))
+                            (_%$%tl196699196735%_
+                             (##cdr _%$%tl196697196728%_)))
+                        (let* ((_%val196738%_ _%$%hd196698196733%_)
+                               (_%rest196740%_ _%$%tl196699196735%_))
                           (declare (not safe))
-                          (_%$%K196505196533%_
-                           _%rest196550%_
-                           _%val196548%_
-                           _%key196541%_)))
-                      (let () (declare (not safe)) (_%$%else196503196519%_)))))
-              (let () (declare (not safe)) (_%$%else196503196519%_)))))))
+                          (_%$%K196695196723%_
+                           _%rest196740%_
+                           _%val196738%_
+                           _%key196731%_)))
+                      (let () (declare (not safe)) (_%$%else196693196709%_)))))
+              (let () (declare (not safe)) (_%$%else196693196709%_)))))))
   (define __metaclass-instance-init!
-    (lambda (_%klass196490%_ _%obj196491%_ _%args196492%_)
-      (let ((_g202682_ call-method)
-            (_g202683_ _%klass196490%_)
-            (_g202684_ 'instance-init!)
-            (_g202685_ _%obj196491%_)
-            (_g202686_ _%args196492%_))
-        (if (list? _g202686_)
-            (##apply _g202682_ _g202683_ _g202684_ _g202685_ _g202686_)
-            (apply _g202682_ _g202683_ _g202684_ _g202685_ _g202686_)))))
+    (lambda (_%klass196680%_ _%obj196681%_ _%args196682%_)
+      (let ((_g202872_ call-method)
+            (_g202873_ _%klass196680%_)
+            (_g202874_ 'instance-init!)
+            (_g202875_ _%obj196681%_)
+            (_g202876_ _%args196682%_))
+        (if (list? _g202876_)
+            (##apply _g202872_ _g202873_ _g202874_ _g202875_ _g202876_)
+            (apply _g202872_ _g202873_ _g202874_ _g202875_ _g202876_)))))
   (define __constructor-init!
-    (lambda (_%klass196460%_ _%kons-id196461%_ _%obj196462%_ . _%args196463%_)
-      (let* ((_%klass196472%_ _%klass196460%_)
-             (_%kons-id196477%_ _%kons-id196461%_)
-             (_%obj196480%_ _%obj196462%_))
+    (lambda (_%klass196650%_ _%kons-id196651%_ _%obj196652%_ . _%args196653%_)
+      (let* ((_%klass196662%_ _%klass196650%_)
+             (_%kons-id196667%_ _%kons-id196651%_)
+             (_%obj196670%_ _%obj196652%_))
         (___constructor-init!
-         _%klass196472%_
-         _%kons-id196477%_
-         _%obj196480%_
-         _%args196463%_)
+         _%klass196662%_
+         _%kons-id196667%_
+         _%obj196670%_
+         _%args196653%_)
         '#!void)))
   (define constructor-init!
-    (lambda (_%klass196421%_ _%kons-id196422%_ _%obj196423%_ . _%args196424%_)
-      (let* ((_%klass196436%_
-              (let ((_%val196433%_ _%klass196421%_))
-                (if (##structure-instance-of? _%val196433%_ 'class)
-                    _%val196433%_
+    (lambda (_%klass196611%_ _%kons-id196612%_ _%obj196613%_ . _%args196614%_)
+      (let* ((_%klass196626%_
+              (let ((_%val196623%_ _%klass196611%_))
+                (if (##structure-instance-of? _%val196623%_ 'class)
+                    _%val196623%_
                     (begin
                       (let ()
                         (declare (not safe))
-                        (raise-contract-violation-error
-                         '"contract violation"
-                         'context:
+                        (__raise-contract-violation
                          '"\"gerbil/runtime/mop.ss\"@981.26-981.31"
-                         'contract:
                          '(class-type? val)
-                         'value:
-                         _%val196433%_))
+                         _%val196623%_))
                       '#!void))))
-             (_%kons-id196444%_
-              (let ((_%val196441%_ _%kons-id196422%_))
-                (if (symbol? _%val196441%_)
-                    _%val196441%_
+             (_%kons-id196634%_
+              (let ((_%val196631%_ _%kons-id196612%_))
+                (if (symbol? _%val196631%_)
+                    _%val196631%_
                     (begin
                       (let ()
                         (declare (not safe))
-                        (raise-contract-violation-error
-                         '"contract violation"
-                         'context:
+                        (__raise-contract-violation
                          '"\"gerbil/runtime/mop.ss\"@981.43-981.50"
-                         'contract:
                          '(symbol? val)
-                         'value:
-                         _%val196441%_))
+                         _%val196631%_))
                       '#!void))))
-             (_%obj196450%_
-              (let ((_%val196447%_ _%obj196423%_))
-                (if (object? _%val196447%_)
-                    _%val196447%_
+             (_%obj196640%_
+              (let ((_%val196637%_ _%obj196613%_))
+                (if (object? _%val196637%_)
+                    _%val196637%_
                     (begin
                       (let ()
                         (declare (not safe))
-                        (raise-contract-violation-error
-                         '"contract violation"
-                         'context:
+                        (__raise-contract-violation
                          '"\"gerbil/runtime/mop.ss\"@981.63-981.66"
-                         'contract:
                          '(object? val)
-                         'value:
-                         _%val196447%_))
+                         _%val196637%_))
                       '#!void)))))
         (##apply __constructor-init!
-                 _%klass196436%_
-                 _%kons-id196444%_
-                 _%obj196450%_
-                 _%args196424%_))))
+                 _%klass196626%_
+                 _%kons-id196634%_
+                 _%obj196640%_
+                 _%args196614%_))))
   (define ___constructor-init!
-    (lambda (_%klass196410%_ _%kons-id196411%_ _%obj196412%_ _%args196413%_)
-      (let ((_%$e196415%_
-             (if (eq? _%kons-id196411%_
-                      (##unchecked-structure-ref _%klass196410%_ '10 '#f '#f))
-                 (__class-initializer _%klass196410%_ _%obj196412%_)
+    (lambda (_%klass196600%_ _%kons-id196601%_ _%obj196602%_ _%args196603%_)
+      (let ((_%$e196605%_
+             (if (eq? _%kons-id196601%_
+                      (##unchecked-structure-ref _%klass196600%_ '10 '#f '#f))
+                 (__class-initializer _%klass196600%_ _%obj196602%_)
                  (__find-method
-                  _%klass196410%_
-                  _%obj196412%_
-                  _%kons-id196411%_))))
-        (if _%$e196415%_
-            (let ((_%kons196418%_ _%$e196415%_))
-              (let ((_g202687_ _%kons196418%_)
-                    (_g202688_ _%obj196412%_)
-                    (_g202689_ _%args196413%_))
-                (if (list? _g202689_)
-                    (##apply _g202687_ _g202688_ _g202689_)
-                    (apply _g202687_ _g202688_ _g202689_)))
-              _%obj196412%_)
+                  _%klass196600%_
+                  _%obj196602%_
+                  _%kons-id196601%_))))
+        (if _%$e196605%_
+            (let ((_%kons196608%_ _%$e196605%_))
+              (let ((_g202877_ _%kons196608%_)
+                    (_g202878_ _%obj196602%_)
+                    (_g202879_ _%args196603%_))
+                (if (list? _g202879_)
+                    (##apply _g202877_ _g202878_ _g202879_)
+                    (apply _g202877_ _g202878_ _g202879_)))
+              _%obj196602%_)
             (error '"missing constructor"
                    'class:
-                   _%klass196410%_
+                   _%klass196600%_
                    'method:
-                   _%kons-id196411%_)))))
+                   _%kons-id196601%_)))))
   (define __struct-copy
-    (lambda (_%struct196389%_)
-      (let ((_%struct196398%_ _%struct196389%_))
-        (##structure-copy _%struct196398%_))))
+    (lambda (_%struct196579%_)
+      (let ((_%struct196588%_ _%struct196579%_))
+        (##structure-copy _%struct196588%_))))
   (define struct-copy
-    (lambda (_%struct196365%_)
-      (let ((_%struct196377%_
-             (let ((_%val196374%_ _%struct196365%_))
-               (if (object? _%val196374%_)
-                   _%val196374%_
+    (lambda (_%struct196555%_)
+      (let ((_%struct196567%_
+             (let ((_%val196564%_ _%struct196555%_))
+               (if (object? _%val196564%_)
+                   _%val196564%_
                    (begin
                      (let ()
                        (declare (not safe))
-                       (raise-contract-violation-error
-                        '"contract violation"
-                        'context:
+                       (__raise-contract-violation
                         '"\"gerbil/runtime/mop.ss\"@997.20-997.26"
-                        'contract:
                         '(object? val)
-                        'value:
-                        _%val196374%_))
+                        _%val196564%_))
                      '#!void)))))
-        (__struct-copy _%struct196377%_))))
+        (__struct-copy _%struct196567%_))))
   (define __struct->list
-    (lambda (_%obj196336%_)
-      (let* ((_%obj196345%_ _%obj196336%_)
-             (_%len196357%_ (##structure-length _%obj196345%_)))
-        (let _%recur196361%_ ((_%i196363%_ '0))
-          (if (##fx< _%i196363%_ _%len196357%_)
+    (lambda (_%obj196526%_)
+      (let* ((_%obj196535%_ _%obj196526%_)
+             (_%len196547%_ (##structure-length _%obj196535%_)))
+        (let _%recur196551%_ ((_%i196553%_ '0))
+          (if (##fx< _%i196553%_ _%len196547%_)
               (cons (##unchecked-structure-ref
-                     _%obj196345%_
-                     _%i196363%_
+                     _%obj196535%_
+                     _%i196553%_
                      '#f
                      '#f)
-                    (let ((__tmp202742 (##fx+ _%i196363%_ '1)))
+                    (let ((__tmp202932 (##fx+ _%i196553%_ '1)))
                       (declare (not safe))
-                      (_%recur196361%_ __tmp202742)))
+                      (_%recur196551%_ __tmp202932)))
               '())))))
   (define struct->list
-    (lambda (_%obj196312%_)
-      (let ((_%obj196324%_
-             (let ((_%val196321%_ _%obj196312%_))
-               (if (object? _%val196321%_)
-                   _%val196321%_
+    (lambda (_%obj196502%_)
+      (let ((_%obj196514%_
+             (let ((_%val196511%_ _%obj196502%_))
+               (if (object? _%val196511%_)
+                   _%val196511%_
                    (begin
                      (let ()
                        (declare (not safe))
-                       (raise-contract-violation-error
-                        '"contract violation"
-                        'context:
+                       (__raise-contract-violation
                         '"\"gerbil/runtime/mop.ss\"@1001.21-1001.24"
-                        'contract:
                         '(object? val)
-                        'value:
-                        _%val196321%_))
+                        _%val196511%_))
                      '#!void)))))
-        (__struct->list _%obj196324%_))))
+        (__struct->list _%obj196514%_))))
   (define __class->list
-    (lambda (_%obj196242%_)
-      (let* ((_%obj196251%_ _%obj196242%_)
-             (_%klass196263%_ (##structure-type _%obj196251%_))
-             (_%slot-vector196265%_
-              (##unchecked-structure-ref _%klass196263%_ '7 '#f '#f)))
-        (let _%loop196267%_ ((_%index196269%_
-                              (##fx- (##vector-length _%slot-vector196265%_)
+    (lambda (_%obj196432%_)
+      (let* ((_%obj196441%_ _%obj196432%_)
+             (_%klass196453%_ (##structure-type _%obj196441%_))
+             (_%slot-vector196455%_
+              (##unchecked-structure-ref _%klass196453%_ '7 '#f '#f)))
+        (let _%loop196457%_ ((_%index196459%_
+                              (##fx- (##vector-length _%slot-vector196455%_)
                                      '1))
-                             (_%plist196270%_ '()))
-          (let ((_%index196283%_ _%index196269%_))
-            (if (##fx< _%index196283%_ '1)
-                (cons _%klass196263%_ _%plist196270%_)
-                (let ((_%slot196295%_
-                       (##vector-ref _%slot-vector196265%_ _%index196283%_)))
-                  (let ((__tmp202744 (##fx- _%index196283%_ '1))
-                        (__tmp202743
-                         (cons (let* ((_%sym196297%_ _%slot196295%_)
-                                      (_%sym196304%_
-                                       (let ((_%val196301%_ _%sym196297%_))
-                                         (if (symbol? _%val196301%_)
-                                             _%val196301%_
+                             (_%plist196460%_ '()))
+          (let ((_%index196473%_ _%index196459%_))
+            (if (##fx< _%index196473%_ '1)
+                (cons _%klass196453%_ _%plist196460%_)
+                (let ((_%slot196485%_
+                       (##vector-ref _%slot-vector196455%_ _%index196473%_)))
+                  (let ((__tmp202934 (##fx- _%index196473%_ '1))
+                        (__tmp202933
+                         (cons (let* ((_%sym196487%_ _%slot196485%_)
+                                      (_%sym196494%_
+                                       (let ((_%val196491%_ _%sym196487%_))
+                                         (if (symbol? _%val196491%_)
+                                             _%val196491%_
                                              (begin
                                                (let ()
                                                  (declare (not safe))
-                                                 (raise-contract-violation-error
-                                                  '"contract violation"
-                                                  'context:
+                                                 (__raise-contract-violation
                                                   'gerbil/runtime/mop
-                                                  'contract:
                                                   '(symbol? val)
-                                                  'value:
-                                                  _%val196301%_))
+                                                  _%val196491%_))
                                                '#!void)))))
-                                 (##fast-call __symbol->keyword _%sym196304%_))
+                                 (##fast-call __symbol->keyword _%sym196494%_))
                                (cons (unchecked-field-ref
-                                      _%obj196251%_
-                                      _%index196283%_)
-                                     _%plist196270%_))))
+                                      _%obj196441%_
+                                      _%index196473%_)
+                                     _%plist196460%_))))
                     (declare (not safe))
-                    (_%loop196267%_ __tmp202744 __tmp202743)))))))))
+                    (_%loop196457%_ __tmp202934 __tmp202933)))))))))
   (define class->list
-    (lambda (_%obj196218%_)
-      (let ((_%obj196230%_
-             (let ((_%val196227%_ _%obj196218%_))
-               (if (object? _%val196227%_)
-                   _%val196227%_
+    (lambda (_%obj196408%_)
+      (let ((_%obj196420%_
+             (let ((_%val196417%_ _%obj196408%_))
+               (if (object? _%val196417%_)
+                   _%val196417%_
                    (begin
                      (let ()
                        (declare (not safe))
-                       (raise-contract-violation-error
-                        '"contract violation"
-                        'context:
+                       (__raise-contract-violation
                         '"\"gerbil/runtime/mop.ss\"@1010.20-1010.23"
-                        'contract:
                         '(object? val)
-                        'value:
-                        _%val196227%_))
+                        _%val196417%_))
                      '#!void)))))
-        (__class->list _%obj196230%_))))
+        (__class->list _%obj196420%_))))
   (define __call-method
-    (lambda (_%obj196171%_ _%id196172%_ . _%args196173%_)
-      (let* ((_%id196182%_ _%id196172%_)
-             (_%$e196212%_
-              (let* ((_%obj196194%_ _%obj196171%_)
-                     (_%id196197%_ _%id196182%_)
-                     (_%id196204%_
-                      (let ((_%val196201%_ _%id196197%_)) _%val196201%_)))
-                (__method-ref _%obj196194%_ _%id196204%_))))
-        (if _%$e196212%_
-            (let ((_%method196215%_ _%$e196212%_))
-              (##apply _%method196215%_ _%obj196171%_ _%args196173%_))
+    (lambda (_%obj196361%_ _%id196362%_ . _%args196363%_)
+      (let* ((_%id196372%_ _%id196362%_)
+             (_%$e196402%_
+              (let* ((_%obj196384%_ _%obj196361%_)
+                     (_%id196387%_ _%id196372%_)
+                     (_%id196394%_
+                      (let ((_%val196391%_ _%id196387%_)) _%val196391%_)))
+                (__method-ref _%obj196384%_ _%id196394%_))))
+        (if _%$e196402%_
+            (let ((_%method196405%_ _%$e196402%_))
+              (##apply _%method196405%_ _%obj196361%_ _%args196363%_))
             (error '"cannot find method"
                    'object:
-                   _%obj196171%_
+                   _%obj196361%_
                    'method:
-                   _%id196182%_)))))
+                   _%id196372%_)))))
   (define call-method
-    (lambda (_%obj196145%_ _%id196146%_ . _%args196147%_)
-      (let ((_%id196159%_
-             (let ((_%val196156%_ _%id196146%_))
-               (if (symbol? _%val196156%_)
-                   _%val196156%_
+    (lambda (_%obj196335%_ _%id196336%_ . _%args196337%_)
+      (let ((_%id196349%_
+             (let ((_%val196346%_ _%id196336%_))
+               (if (symbol? _%val196346%_)
+                   _%val196346%_
                    (begin
                      (let ()
                        (declare (not safe))
-                       (raise-contract-violation-error
-                        '"contract violation"
-                        'context:
+                       (__raise-contract-violation
                         '"\"gerbil/runtime/mop.ss\"@1025.24-1025.26"
-                        'contract:
                         '(symbol? val)
-                        'value:
-                        _%val196156%_))
+                        _%val196346%_))
                      '#!void)))))
-        (##apply __call-method _%obj196145%_ _%id196159%_ _%args196147%_))))
+        (##apply __call-method _%obj196335%_ _%id196349%_ _%args196337%_))))
   (define __method-ref
-    (lambda (_%obj196095%_ _%id196096%_)
-      (let* ((_%id196105%_ _%id196096%_)
-             (_%klass196117%_ (class-of _%obj196095%_))
-             (_%obj196120%_ _%obj196095%_)
-             (_%id196123%_ _%id196105%_)
-             (_%klass196130%_
-              (let ((_%val196127%_ _%klass196117%_)) _%val196127%_))
-             (_%id196141%_ (let ((_%val196138%_ _%id196123%_)) _%val196138%_)))
-        (__find-method _%klass196130%_ _%obj196120%_ _%id196141%_))))
+    (lambda (_%obj196285%_ _%id196286%_)
+      (let* ((_%id196295%_ _%id196286%_)
+             (_%klass196307%_ (class-of _%obj196285%_))
+             (_%obj196310%_ _%obj196285%_)
+             (_%id196313%_ _%id196295%_)
+             (_%klass196320%_
+              (let ((_%val196317%_ _%klass196307%_)) _%val196317%_))
+             (_%id196331%_ (let ((_%val196328%_ _%id196313%_)) _%val196328%_)))
+        (__find-method _%klass196320%_ _%obj196310%_ _%id196331%_))))
   (define method-ref
-    (lambda (_%obj196070%_ _%id196071%_)
-      (let ((_%id196083%_
-             (let ((_%val196080%_ _%id196071%_))
-               (if (symbol? _%val196080%_)
-                   _%val196080%_
+    (lambda (_%obj196260%_ _%id196261%_)
+      (let ((_%id196273%_
+             (let ((_%val196270%_ _%id196261%_))
+               (if (symbol? _%val196270%_)
+                   _%val196270%_
                    (begin
                      (let ()
                        (declare (not safe))
-                       (raise-contract-violation-error
-                        '"contract violation"
-                        'context:
+                       (__raise-contract-violation
                         '"\"gerbil/runtime/mop.ss\"@1051.23-1051.25"
-                        'contract:
                         '(symbol? val)
-                        'value:
-                        _%val196080%_))
+                        _%val196270%_))
                      '#!void)))))
-        (__method-ref _%obj196070%_ _%id196083%_))))
+        (__method-ref _%obj196260%_ _%id196273%_))))
   (define checked-method-ref
-    (lambda (_%obj196046%_ _%id196047%_)
-      (let ((_%$e196067%_
-             (let* ((_%obj196049%_ _%obj196046%_)
-                    (_%id196052%_ _%id196047%_)
-                    (_%id196059%_
-                     (let ((_%val196056%_ _%id196052%_))
-                       (if (symbol? _%val196056%_)
-                           _%val196056%_
+    (lambda (_%obj196236%_ _%id196237%_)
+      (let ((_%$e196257%_
+             (let* ((_%obj196239%_ _%obj196236%_)
+                    (_%id196242%_ _%id196237%_)
+                    (_%id196249%_
+                     (let ((_%val196246%_ _%id196242%_))
+                       (if (symbol? _%val196246%_)
+                           _%val196246%_
                            (begin
                              (let ()
                                (declare (not safe))
-                               (raise-contract-violation-error
-                                '"contract violation"
-                                'context:
+                               (__raise-contract-violation
                                 'gerbil/runtime/mop
-                                'contract:
                                 '(symbol? val)
-                                'value:
-                                _%val196056%_))
+                                _%val196246%_))
                              '#!void)))))
-               (__method-ref _%obj196049%_ _%id196059%_))))
-        (if _%$e196067%_
-            _%$e196067%_
+               (__method-ref _%obj196239%_ _%id196249%_))))
+        (if _%$e196257%_
+            _%$e196257%_
             (begin
               (error '"missing method"
                      'object:
-                     _%obj196046%_
+                     _%obj196236%_
                      'method:
-                     _%id196047%_)
+                     _%id196237%_)
               '#!void)))))
   (define __bound-method-ref
-    (lambda (_%obj195998%_ _%id195999%_)
-      (let* ((_%id196008%_ _%id195999%_)
-             (_%$e196038%_
-              (let* ((_%obj196020%_ _%obj195998%_)
-                     (_%id196023%_ _%id196008%_)
-                     (_%id196030%_
-                      (let ((_%val196027%_ _%id196023%_)) _%val196027%_)))
-                (__method-ref _%obj196020%_ _%id196030%_))))
-        (if _%$e196038%_
-            (let ((_%method196041%_ _%$e196038%_))
-              (lambda _%args196043%_
-                (##apply _%method196041%_ _%obj195998%_ _%args196043%_)))
+    (lambda (_%obj196188%_ _%id196189%_)
+      (let* ((_%id196198%_ _%id196189%_)
+             (_%$e196228%_
+              (let* ((_%obj196210%_ _%obj196188%_)
+                     (_%id196213%_ _%id196198%_)
+                     (_%id196220%_
+                      (let ((_%val196217%_ _%id196213%_)) _%val196217%_)))
+                (__method-ref _%obj196210%_ _%id196220%_))))
+        (if _%$e196228%_
+            (let ((_%method196231%_ _%$e196228%_))
+              (lambda _%args196233%_
+                (##apply _%method196231%_ _%obj196188%_ _%args196233%_)))
             '#f))))
   (define bound-method-ref
-    (lambda (_%obj195973%_ _%id195974%_)
-      (let ((_%id195986%_
-             (let ((_%val195983%_ _%id195974%_))
-               (if (symbol? _%val195983%_)
-                   _%val195983%_
+    (lambda (_%obj196163%_ _%id196164%_)
+      (let ((_%id196176%_
+             (let ((_%val196173%_ _%id196164%_))
+               (if (symbol? _%val196173%_)
+                   _%val196173%_
                    (begin
                      (let ()
                        (declare (not safe))
-                       (raise-contract-violation-error
-                        '"contract violation"
-                        'context:
+                       (__raise-contract-violation
                         '"\"gerbil/runtime/mop.ss\"@1058.29-1058.31"
-                        'contract:
                         '(symbol? val)
-                        'value:
-                        _%val195983%_))
+                        _%val196173%_))
                      '#!void)))))
-        (__bound-method-ref _%obj195973%_ _%id195986%_))))
+        (__bound-method-ref _%obj196163%_ _%id196176%_))))
   (define __checked-bound-method-ref
-    (lambda (_%obj195947%_ _%id195948%_)
-      (let* ((_%id195957%_ _%id195948%_)
-             (_%method195969%_
-              (checked-method-ref _%obj195947%_ _%id195957%_)))
-        (lambda _%args195971%_
-          (##apply _%method195969%_ _%obj195947%_ _%args195971%_)))))
+    (lambda (_%obj196137%_ _%id196138%_)
+      (let* ((_%id196147%_ _%id196138%_)
+             (_%method196159%_
+              (checked-method-ref _%obj196137%_ _%id196147%_)))
+        (lambda _%args196161%_
+          (##apply _%method196159%_ _%obj196137%_ _%args196161%_)))))
   (define checked-bound-method-ref
-    (lambda (_%obj195922%_ _%id195923%_)
-      (let ((_%id195935%_
-             (let ((_%val195932%_ _%id195923%_))
-               (if (symbol? _%val195932%_)
-                   _%val195932%_
+    (lambda (_%obj196112%_ _%id196113%_)
+      (let ((_%id196125%_
+             (let ((_%val196122%_ _%id196113%_))
+               (if (symbol? _%val196122%_)
+                   _%val196122%_
                    (begin
                      (let ()
                        (declare (not safe))
-                       (raise-contract-violation-error
-                        '"contract violation"
-                        'context:
+                       (__raise-contract-violation
                         '"\"gerbil/runtime/mop.ss\"@1066.37-1066.39"
-                        'contract:
                         '(symbol? val)
-                        'value:
-                        _%val195932%_))
+                        _%val196122%_))
                      '#!void)))))
-        (__checked-bound-method-ref _%obj195922%_ _%id195935%_))))
+        (__checked-bound-method-ref _%obj196112%_ _%id196125%_))))
   (define __find-method
-    (lambda (_%klass195805%_ _%obj195806%_ _%id195807%_)
-      (let* ((_%klass195816%_ _%klass195805%_) (_%id195821%_ _%id195807%_))
-        (if (let* ((_%klass195831%_ _%klass195816%_)
-                   (_%klass195838%_
-                    (let ((_%val195835%_ _%klass195831%_)) _%val195835%_)))
-              (__class-type-sealed? _%klass195838%_))
-            (let ((_%tab195860%_
-                   (let* ((_%klass195846%_ _%klass195816%_)
-                          (_%klass195853%_
-                           (let ((_%val195850%_ _%klass195846%_))
-                             _%val195850%_)))
-                     (__specialize-class _%klass195853%_))))
-              (##fast-call symbolic-table-ref _%tab195860%_ _%id195821%_ '#f))
-            (let ((_%$e195889%_
-                   (let* ((_%klass195862%_ _%klass195816%_)
-                          (_%obj195865%_ _%obj195806%_)
-                          (_%id195868%_ _%id195821%_)
-                          (_%klass195875%_
-                           (let ((_%val195872%_ _%klass195862%_))
-                             _%val195872%_))
-                          (_%id195885%_
-                           (let ((_%val195882%_ _%id195868%_)) _%val195882%_)))
+    (lambda (_%klass195995%_ _%obj195996%_ _%id195997%_)
+      (let* ((_%klass196006%_ _%klass195995%_) (_%id196011%_ _%id195997%_))
+        (if (let* ((_%klass196021%_ _%klass196006%_)
+                   (_%klass196028%_
+                    (let ((_%val196025%_ _%klass196021%_)) _%val196025%_)))
+              (__class-type-sealed? _%klass196028%_))
+            (let ((_%tab196050%_
+                   (let* ((_%klass196036%_ _%klass196006%_)
+                          (_%klass196043%_
+                           (let ((_%val196040%_ _%klass196036%_))
+                             _%val196040%_)))
+                     (__specialize-class _%klass196043%_))))
+              (##fast-call symbolic-table-ref _%tab196050%_ _%id196011%_ '#f))
+            (let ((_%$e196079%_
+                   (let* ((_%klass196052%_ _%klass196006%_)
+                          (_%obj196055%_ _%obj195996%_)
+                          (_%id196058%_ _%id196011%_)
+                          (_%klass196065%_
+                           (let ((_%val196062%_ _%klass196052%_))
+                             _%val196062%_))
+                          (_%id196075%_
+                           (let ((_%val196072%_ _%id196058%_)) _%val196072%_)))
                      (__direct-method-ref
-                      _%klass195875%_
-                      _%obj195865%_
-                      _%id195885%_))))
-              (if _%$e195889%_
-                  _%$e195889%_
-                  (let* ((_%klass195893%_ _%klass195816%_)
-                         (_%obj195896%_ _%obj195806%_)
-                         (_%id195899%_ _%id195821%_)
-                         (_%klass195906%_
-                          (let ((_%val195903%_ _%klass195893%_))
-                            _%val195903%_))
-                         (_%id195918%_
-                          (let ((_%val195915%_ _%id195899%_)) _%val195915%_)))
+                      _%klass196065%_
+                      _%obj196055%_
+                      _%id196075%_))))
+              (if _%$e196079%_
+                  _%$e196079%_
+                  (let* ((_%klass196083%_ _%klass196006%_)
+                         (_%obj196086%_ _%obj195996%_)
+                         (_%id196089%_ _%id196011%_)
+                         (_%klass196096%_
+                          (let ((_%val196093%_ _%klass196083%_))
+                            _%val196093%_))
+                         (_%id196108%_
+                          (let ((_%val196105%_ _%id196089%_)) _%val196105%_)))
                     (__mixin-method-ref
-                     _%klass195906%_
-                     _%obj195896%_
-                     _%id195918%_))))))))
+                     _%klass196096%_
+                     _%obj196086%_
+                     _%id196108%_))))))))
   (define find-method
-    (lambda (_%klass195773%_ _%obj195774%_ _%id195775%_)
-      (let* ((_%klass195787%_
-              (let ((_%val195784%_ _%klass195773%_))
-                (if (##structure-instance-of? _%val195784%_ 'class)
-                    _%val195784%_
+    (lambda (_%klass195963%_ _%obj195964%_ _%id195965%_)
+      (let* ((_%klass195977%_
+              (let ((_%val195974%_ _%klass195963%_))
+                (if (##structure-instance-of? _%val195974%_ 'class)
+                    _%val195974%_
                     (begin
                       (let ()
                         (declare (not safe))
-                        (raise-contract-violation-error
-                         '"contract violation"
-                         'context:
+                        (__raise-contract-violation
                          '"\"gerbil/runtime/mop.ss\"@1071.20-1071.25"
-                         'contract:
                          '(class-type? val)
-                         'value:
-                         _%val195784%_))
+                         _%val195974%_))
                       '#!void))))
-             (_%id195795%_
-              (let ((_%val195792%_ _%id195775%_))
-                (if (symbol? _%val195792%_)
-                    _%val195792%_
+             (_%id195985%_
+              (let ((_%val195982%_ _%id195965%_))
+                (if (symbol? _%val195982%_)
+                    _%val195982%_
                     (begin
                       (let ()
                         (declare (not safe))
-                        (raise-contract-violation-error
-                         '"contract violation"
-                         'context:
+                        (__raise-contract-violation
                          '"\"gerbil/runtime/mop.ss\"@1073.20-1073.22"
-                         'contract:
                          '(symbol? val)
-                         'value:
-                         _%val195792%_))
+                         _%val195982%_))
                       '#!void)))))
-        (__find-method _%klass195787%_ _%obj195774%_ _%id195795%_))))
+        (__find-method _%klass195977%_ _%obj195964%_ _%id195985%_))))
   (define __class-initializer
-    (lambda (_%klass195766%_ _%obj195767%_)
-      (let ((_%$e195770%_
-             (##unchecked-structure-ref _%klass195766%_ '14 '#f '#f)))
-        (if _%$e195770%_
-            _%$e195770%_
-            (__resolve-class-initializer _%klass195766%_ _%obj195767%_)))))
+    (lambda (_%klass195956%_ _%obj195957%_)
+      (let ((_%$e195960%_
+             (##unchecked-structure-ref _%klass195956%_ '14 '#f '#f)))
+        (if _%$e195960%_
+            _%$e195960%_
+            (__resolve-class-initializer _%klass195956%_ _%obj195957%_)))))
   (define __resolve-class-initializer
-    (lambda (_%klass195609%_ _%obj195610%_)
-      (let ((_%id195612%_
-             (##unchecked-structure-ref _%klass195609%_ '10 '#f '#f)))
-        (if (or (let* ((_%klass195614%_ _%klass195609%_)
-                       (_%klass195621%_
-                        (let ((_%val195618%_ _%klass195614%_))
-                          (if (##structure-instance-of? _%val195618%_ 'class)
-                              _%val195618%_
+    (lambda (_%klass195799%_ _%obj195800%_)
+      (let ((_%id195802%_
+             (##unchecked-structure-ref _%klass195799%_ '10 '#f '#f)))
+        (if (or (let* ((_%klass195804%_ _%klass195799%_)
+                       (_%klass195811%_
+                        (let ((_%val195808%_ _%klass195804%_))
+                          (if (##structure-instance-of? _%val195808%_ 'class)
+                              _%val195808%_
                               (begin
                                 (let ()
                                   (declare (not safe))
-                                  (raise-contract-violation-error
-                                   '"contract violation"
-                                   'context:
+                                  (__raise-contract-violation
                                    'gerbil/runtime/mop
-                                   'contract:
                                    '(class-type? val)
-                                   'value:
-                                   _%val195618%_))
+                                   _%val195808%_))
                                 '#!void)))))
-                  (__class-type-sealed? _%klass195621%_))
-                (let* ((_%klass195632%_ _%klass195609%_)
-                       (_%klass195639%_
-                        (let ((_%val195636%_ _%klass195632%_))
-                          (if (##structure-instance-of? _%val195636%_ 'class)
-                              _%val195636%_
+                  (__class-type-sealed? _%klass195811%_))
+                (let* ((_%klass195822%_ _%klass195799%_)
+                       (_%klass195829%_
+                        (let ((_%val195826%_ _%klass195822%_))
+                          (if (##structure-instance-of? _%val195826%_ 'class)
+                              _%val195826%_
                               (begin
                                 (let ()
                                   (declare (not safe))
-                                  (raise-contract-violation-error
-                                   '"contract violation"
-                                   'context:
+                                  (__raise-contract-violation
                                    'gerbil/runtime/mop
-                                   'contract:
                                    '(class-type? val)
-                                   'value:
-                                   _%val195636%_))
+                                   _%val195826%_))
                                 '#!void)))))
-                  (__class-type-metaclass? _%klass195639%_))
-                (let* ((_%f195661%_ class-type-metaclass?)
-                       (_%lst195664%_
+                  (__class-type-metaclass? _%klass195829%_))
+                (let* ((_%f195851%_ class-type-metaclass?)
+                       (_%lst195854%_
                         (##unchecked-structure-ref
-                         _%klass195609%_
+                         _%klass195799%_
                          '6
                          '#f
                          '#f)))
-                  (##fast-call __ormap__case0 _%f195661%_ _%lst195664%_)))
-            (__find-method _%klass195609%_ _%obj195610%_ _%id195612%_)
+                  (##fast-call __ormap__case0 _%f195851%_ _%lst195854%_)))
+            (__find-method _%klass195799%_ _%obj195800%_ _%id195802%_)
             (begin
               (let ()
                 (declare (not interrupts-enabled))
-                (let _%again195672%_ ((_%spin195675%_ '0))
+                (let _%again195862%_ ((_%spin195865%_ '0))
                   (if (##fx= (##vector-cas!
                               __class-type-properties-lock
                               '0
@@ -4375,413 +3991,365 @@
                        __class-type-properties-lock
                        '1
                        (current-thread))
-                      (if (##fx< _%spin195675%_ '10)
+                      (if (##fx< _%spin195865%_ '10)
                           (let ()
                             (##thread-yield!)
-                            (let ((__tmp202745 (##fx+ _%spin195675%_ '1)))
+                            (let ((__tmp202935 (##fx+ _%spin195865%_ '1)))
                               (declare (not safe))
-                              (_%again195672%_ __tmp202745)))
-                          (let ((_%owner195681%_
+                              (_%again195862%_ __tmp202935)))
+                          (let ((_%owner195871%_
                                  (##vector-ref
                                   __class-type-properties-lock
                                   '1)))
-                            (if (eq? _%owner195681%_ (macro-current-thread))
+                            (if (eq? _%owner195871%_ (macro-current-thread))
                                 (##thread-deadlock-action!)
-                                (if (macro-thread-end-condvar _%owner195681%_)
+                                (if (macro-thread-end-condvar _%owner195871%_)
                                     (let ()
                                       (##thread-yield!)
                                       (let ()
                                         (declare (not safe))
-                                        (_%again195672%_ '0)))
+                                        (_%again195862%_ '0)))
                                     (##thread-deadlock-action!))))))))
-              (let ((_%$r195761%_
-                     (let ((_%method195745%_
-                            (let ((_%$e195714%_
-                                   (let* ((_%klass195687%_ _%klass195609%_)
-                                          (_%obj195690%_ _%obj195610%_)
-                                          (_%id195693%_ _%id195612%_)
-                                          (_%klass195700%_
-                                           (let ((_%val195697%_
-                                                  _%klass195687%_))
+              (let ((_%$r195951%_
+                     (let ((_%method195935%_
+                            (let ((_%$e195904%_
+                                   (let* ((_%klass195877%_ _%klass195799%_)
+                                          (_%obj195880%_ _%obj195800%_)
+                                          (_%id195883%_ _%id195802%_)
+                                          (_%klass195890%_
+                                           (let ((_%val195887%_
+                                                  _%klass195877%_))
                                              (if (##structure-instance-of?
-                                                  _%val195697%_
+                                                  _%val195887%_
                                                   'class)
-                                                 _%val195697%_
+                                                 _%val195887%_
                                                  (begin
                                                    (let ()
                                                      (declare (not safe))
-                                                     (raise-contract-violation-error
-                                                      '"contract violation"
-                                                      'context:
+                                                     (__raise-contract-violation
                                                       'gerbil/runtime/mop
-                                                      'contract:
                                                       '(class-type? val)
-                                                      'value:
-                                                      _%val195697%_))
+                                                      _%val195887%_))
                                                    '#!void))))
-                                          (_%id195710%_
-                                           (let ((_%val195707%_ _%id195693%_))
-                                             (if (symbol? _%val195707%_)
-                                                 _%val195707%_
+                                          (_%id195900%_
+                                           (let ((_%val195897%_ _%id195883%_))
+                                             (if (symbol? _%val195897%_)
+                                                 _%val195897%_
                                                  (begin
                                                    (let ()
                                                      (declare (not safe))
-                                                     (raise-contract-violation-error
-                                                      '"contract violation"
-                                                      'context:
+                                                     (__raise-contract-violation
                                                       'gerbil/runtime/mop
-                                                      'contract:
                                                       '(symbol? val)
-                                                      'value:
-                                                      _%val195707%_))
+                                                      _%val195897%_))
                                                    '#!void)))))
                                      (__direct-method-ref
-                                      _%klass195700%_
-                                      _%obj195690%_
-                                      _%id195710%_))))
-                              (if _%$e195714%_
-                                  _%$e195714%_
-                                  (let* ((_%klass195717%_ _%klass195609%_)
-                                         (_%obj195720%_ _%obj195610%_)
-                                         (_%id195723%_ _%id195612%_)
-                                         (_%klass195730%_
-                                          (let ((_%val195727%_
-                                                 _%klass195717%_))
+                                      _%klass195890%_
+                                      _%obj195880%_
+                                      _%id195900%_))))
+                              (if _%$e195904%_
+                                  _%$e195904%_
+                                  (let* ((_%klass195907%_ _%klass195799%_)
+                                         (_%obj195910%_ _%obj195800%_)
+                                         (_%id195913%_ _%id195802%_)
+                                         (_%klass195920%_
+                                          (let ((_%val195917%_
+                                                 _%klass195907%_))
                                             (if (##structure-instance-of?
-                                                 _%val195727%_
+                                                 _%val195917%_
                                                  'class)
-                                                _%val195727%_
+                                                _%val195917%_
                                                 (begin
                                                   (let ()
                                                     (declare (not safe))
-                                                    (raise-contract-violation-error
-                                                     '"contract violation"
-                                                     'context:
+                                                    (__raise-contract-violation
                                                      'gerbil/runtime/mop
-                                                     'contract:
                                                      '(class-type? val)
-                                                     'value:
-                                                     _%val195727%_))
+                                                     _%val195917%_))
                                                   '#!void))))
-                                         (_%id195741%_
-                                          (let ((_%val195738%_ _%id195723%_))
-                                            (if (symbol? _%val195738%_)
-                                                _%val195738%_
+                                         (_%id195931%_
+                                          (let ((_%val195928%_ _%id195913%_))
+                                            (if (symbol? _%val195928%_)
+                                                _%val195928%_
                                                 (begin
                                                   (let ()
                                                     (declare (not safe))
-                                                    (raise-contract-violation-error
-                                                     '"contract violation"
-                                                     'context:
+                                                    (__raise-contract-violation
                                                      'gerbil/runtime/mop
-                                                     'contract:
                                                      '(symbol? val)
-                                                     'value:
-                                                     _%val195738%_))
+                                                     _%val195928%_))
                                                   '#!void)))))
                                     (__mixin-method-ref
-                                     _%klass195730%_
-                                     _%obj195720%_
-                                     _%id195741%_))))))
-                       (if (let* ((_%klass195747%_ _%klass195609%_)
-                                  (_%klass195754%_
-                                   (let ((_%val195751%_ _%klass195747%_))
+                                     _%klass195920%_
+                                     _%obj195910%_
+                                     _%id195931%_))))))
+                       (if (let* ((_%klass195937%_ _%klass195799%_)
+                                  (_%klass195944%_
+                                   (let ((_%val195941%_ _%klass195937%_))
                                      (if (##structure-instance-of?
-                                          _%val195751%_
+                                          _%val195941%_
                                           'class)
-                                         _%val195751%_
+                                         _%val195941%_
                                          (begin
                                            (let ()
                                              (declare (not safe))
-                                             (raise-contract-violation-error
-                                              '"contract violation"
-                                              'context:
+                                             (__raise-contract-violation
                                               'gerbil/runtime/mop
-                                              'contract:
                                               '(class-type? val)
-                                              'value:
-                                              _%val195751%_))
+                                              _%val195941%_))
                                            '#!void)))))
-                             (__class-type-sealed? _%klass195754%_))
+                             (__class-type-sealed? _%klass195944%_))
                            '#!void
                            (##unchecked-structure-set!
-                            _%klass195609%_
-                            _%method195745%_
+                            _%klass195799%_
+                            _%method195935%_
                             '14
                             '#f
                             '#f))
-                       _%method195745%_)))
+                       _%method195935%_)))
                 (let ()
                   (declare (not interrupts-enabled))
                   (begin
                     (##vector-set! __class-type-properties-lock '1 '#f)
                     (##vector-cas! __class-type-properties-lock '0 '0 '1)))
-                _%$r195761%_))))))
+                _%$r195951%_))))))
   (define __mixin-find-method
-    (lambda (_%mixins195532%_ _%obj195533%_ _%id195534%_)
-      (let* ((_%id195543%_ _%id195534%_)
-             (_%f195600%_
-              (lambda (_%$%g195566195568%_)
-                (let* ((_%klass195571%_ _%$%g195566195568%_)
-                       (_%obj195574%_ _%obj195533%_)
-                       (_%id195577%_ _%id195543%_)
-                       (_%klass195584%_
-                        (let ((_%val195581%_ _%klass195571%_))
-                          (if (##structure-instance-of? _%val195581%_ 'class)
-                              _%val195581%_
+    (lambda (_%mixins195722%_ _%obj195723%_ _%id195724%_)
+      (let* ((_%id195733%_ _%id195724%_)
+             (_%f195790%_
+              (lambda (_%$%g195756195758%_)
+                (let* ((_%klass195761%_ _%$%g195756195758%_)
+                       (_%obj195764%_ _%obj195723%_)
+                       (_%id195767%_ _%id195733%_)
+                       (_%klass195774%_
+                        (let ((_%val195771%_ _%klass195761%_))
+                          (if (##structure-instance-of? _%val195771%_ 'class)
+                              _%val195771%_
                               (begin
                                 (let ()
                                   (declare (not safe))
-                                  (raise-contract-violation-error
-                                   '"contract violation"
-                                   'context:
+                                  (__raise-contract-violation
                                    'gerbil/runtime/mop
-                                   'contract:
                                    '(class-type? val)
-                                   'value:
-                                   _%val195581%_))
+                                   _%val195771%_))
                                 '#!void))))
-                       (_%id195596%_
-                        (let ((_%val195593%_ _%id195577%_)) _%val195593%_)))
+                       (_%id195786%_
+                        (let ((_%val195783%_ _%id195767%_)) _%val195783%_)))
                   (__direct-method-ref
-                   _%klass195584%_
-                   _%obj195574%_
-                   _%id195596%_))))
-             (_%lst195603%_ _%mixins195532%_))
-        (##fast-call __ormap__case0 _%f195600%_ _%lst195603%_))))
+                   _%klass195774%_
+                   _%obj195764%_
+                   _%id195786%_))))
+             (_%lst195793%_ _%mixins195722%_))
+        (##fast-call __ormap__case0 _%f195790%_ _%lst195793%_))))
   (define mixin-find-method
-    (lambda (_%mixins195506%_ _%obj195507%_ _%id195508%_)
-      (let ((_%id195520%_
-             (let ((_%val195517%_ _%id195508%_))
-               (if (symbol? _%val195517%_)
-                   _%val195517%_
+    (lambda (_%mixins195696%_ _%obj195697%_ _%id195698%_)
+      (let ((_%id195710%_
+             (let ((_%val195707%_ _%id195698%_))
+               (if (symbol? _%val195707%_)
+                   _%val195707%_
                    (begin
                      (let ()
                        (declare (not safe))
-                       (raise-contract-violation-error
-                        '"contract violation"
-                        'context:
+                       (__raise-contract-violation
                         '"\"gerbil/runtime/mop.ss\"@1100.37-1100.39"
-                        'contract:
                         '(symbol? val)
-                        'value:
-                        _%val195517%_))
+                        _%val195707%_))
                      '#!void)))))
-        (__mixin-find-method _%mixins195506%_ _%obj195507%_ _%id195520%_))))
+        (__mixin-find-method _%mixins195696%_ _%obj195697%_ _%id195710%_))))
   (define __direct-method-ref
-    (lambda (_%klass195403%_ _%obj195404%_ _%id195405%_)
-      (let* ((_%klass195414%_ _%klass195403%_) (_%id195419%_ _%id195405%_))
-        (letrec ((_%metaclass-resolve-method195429%_
+    (lambda (_%klass195593%_ _%obj195594%_ _%id195595%_)
+      (let* ((_%klass195604%_ _%klass195593%_) (_%id195609%_ _%id195595%_))
+        (letrec ((_%metaclass-resolve-method195619%_
                   (lambda ()
-                    (let* ((_%obj195484%_ _%klass195414%_)
-                           (_%id195487%_ 'direct-method-ref)
-                           (_%args195490%_ (list _%obj195404%_ _%id195419%_))
-                           (_%id195497%_
-                            (let ((_%val195494%_ _%id195487%_))
-                              _%val195494%_)))
+                    (let* ((_%obj195674%_ _%klass195604%_)
+                           (_%id195677%_ 'direct-method-ref)
+                           (_%args195680%_ (list _%obj195594%_ _%id195609%_))
+                           (_%id195687%_
+                            (let ((_%val195684%_ _%id195677%_))
+                              _%val195684%_)))
                       (##apply __call-method
-                               _%obj195484%_
-                               _%id195497%_
-                               _%args195490%_))))
-                 (_%metaclass-resolve-method!195430%_
+                               _%obj195674%_
+                               _%id195687%_
+                               _%args195680%_))))
+                 (_%metaclass-resolve-method!195620%_
                   (lambda ()
-                    (let ((_%method195481%_
+                    (let ((_%method195671%_
                            (let ()
                              (declare (not safe))
-                             (_%metaclass-resolve-method195429%_))))
-                      (let ((__tmp202747
+                             (_%metaclass-resolve-method195619%_))))
+                      (let ((__tmp202937
                              (##unchecked-structure-ref
-                              _%klass195414%_
+                              _%klass195604%_
                               '11
                               '#f
                               '#f))
-                            (__tmp202746
-                             (if _%method195481%_ 'resolved 'unknown)))
+                            (__tmp202936
+                             (if _%method195671%_ 'resolved 'unknown)))
                         (##fast-call
                          symbolic-table-set!
-                         __tmp202747
-                         _%id195419%_
-                         __tmp202746))
-                      _%method195481%_))))
-          (let ((_%$e195432%_
-                 (##unchecked-structure-ref _%klass195414%_ '11 '#f '#f)))
-            (if _%$e195432%_
-                (let* ((_%ht195435%_ _%$e195432%_)
-                       (_%method195437%_
+                         __tmp202937
+                         _%id195609%_
+                         __tmp202936))
+                      _%method195671%_))))
+          (let ((_%$e195622%_
+                 (##unchecked-structure-ref _%klass195604%_ '11 '#f '#f)))
+            (if _%$e195622%_
+                (let* ((_%ht195625%_ _%$e195622%_)
+                       (_%method195627%_
                         (let ()
                           (##fast-call
                            symbolic-table-ref
-                           _%ht195435%_
-                           _%id195419%_
+                           _%ht195625%_
+                           _%id195609%_
                            '#f))))
-                  (if (procedure? _%method195437%_)
-                      _%method195437%_
-                      (if (let* ((_%klass195440%_ _%klass195414%_)
-                                 (_%klass195447%_
-                                  (let ((_%val195444%_ _%klass195440%_))
-                                    _%val195444%_)))
-                            (__class-type-metaclass? _%klass195447%_))
-                          (let ((_%$e195459%_ _%method195437%_))
-                            (if (eq? 'resolved _%$e195459%_)
+                  (if (procedure? _%method195627%_)
+                      _%method195627%_
+                      (if (let* ((_%klass195630%_ _%klass195604%_)
+                                 (_%klass195637%_
+                                  (let ((_%val195634%_ _%klass195630%_))
+                                    _%val195634%_)))
+                            (__class-type-metaclass? _%klass195637%_))
+                          (let ((_%$e195649%_ _%method195627%_))
+                            (if (eq? 'resolved _%$e195649%_)
                                 (let ()
                                   (declare (not safe))
-                                  (_%metaclass-resolve-method195429%_))
-                                (if (eq? 'unknown _%$e195459%_)
+                                  (_%metaclass-resolve-method195619%_))
+                                (if (eq? 'unknown _%$e195649%_)
                                     '#f
                                     (let ()
                                       (declare (not safe))
-                                      (_%metaclass-resolve-method!195430%_)))))
+                                      (_%metaclass-resolve-method!195620%_)))))
                           '#f)))
-                (if (let* ((_%klass195463%_ _%klass195414%_)
-                           (_%klass195470%_
-                            (let ((_%val195467%_ _%klass195463%_))
-                              _%val195467%_)))
-                      (__class-type-metaclass? _%klass195470%_))
-                    (let ((_%tab195477%_
+                (if (let* ((_%klass195653%_ _%klass195604%_)
+                           (_%klass195660%_
+                            (let ((_%val195657%_ _%klass195653%_))
+                              _%val195657%_)))
+                      (__class-type-metaclass? _%klass195660%_))
+                    (let ((_%tab195667%_
                            (let ()
                              (##fast-call make-symbolic-table__% '#f '0))))
                       (##unchecked-structure-set!
-                       _%klass195414%_
-                       _%tab195477%_
+                       _%klass195604%_
+                       _%tab195667%_
                        '11
                        '#f
                        '#f)
                       (let ()
                         (declare (not safe))
-                        (_%metaclass-resolve-method!195430%_)))
+                        (_%metaclass-resolve-method!195620%_)))
                     '#f)))))))
   (define direct-method-ref
-    (lambda (_%klass195371%_ _%obj195372%_ _%id195373%_)
-      (let* ((_%klass195385%_
-              (let ((_%val195382%_ _%klass195371%_))
-                (if (##structure-instance-of? _%val195382%_ 'class)
-                    _%val195382%_
+    (lambda (_%klass195561%_ _%obj195562%_ _%id195563%_)
+      (let* ((_%klass195575%_
+              (let ((_%val195572%_ _%klass195561%_))
+                (if (##structure-instance-of? _%val195572%_ 'class)
+                    _%val195572%_
                     (begin
                       (let ()
                         (declare (not safe))
-                        (raise-contract-violation-error
-                         '"contract violation"
-                         'context:
+                        (__raise-contract-violation
                          '"\"gerbil/runtime/mop.ss\"@1103.26-1103.31"
-                         'contract:
                          '(class-type? val)
-                         'value:
-                         _%val195382%_))
+                         _%val195572%_))
                       '#!void))))
-             (_%id195393%_
-              (let ((_%val195390%_ _%id195373%_))
-                (if (symbol? _%val195390%_)
-                    _%val195390%_
+             (_%id195583%_
+              (let ((_%val195580%_ _%id195563%_))
+                (if (symbol? _%val195580%_)
+                    _%val195580%_
                     (begin
                       (let ()
                         (declare (not safe))
-                        (raise-contract-violation-error
-                         '"contract violation"
-                         'context:
+                        (__raise-contract-violation
                          '"\"gerbil/runtime/mop.ss\"@1103.47-1103.49"
-                         'contract:
                          '(symbol? val)
-                         'value:
-                         _%val195390%_))
+                         _%val195580%_))
                       '#!void)))))
-        (__direct-method-ref _%klass195385%_ _%obj195372%_ _%id195393%_))))
+        (__direct-method-ref _%klass195575%_ _%obj195562%_ _%id195583%_))))
   (define __mixin-method-ref
-    (lambda (_%klass195323%_ _%obj195324%_ _%id195325%_)
-      (let* ((_%klass195334%_ _%klass195323%_)
-             (_%id195339%_ _%id195325%_)
-             (_%mixins195349%_
-              (##unchecked-structure-ref _%klass195334%_ '6 '#f '#f))
-             (_%obj195352%_ _%obj195324%_)
-             (_%id195355%_ _%id195339%_)
-             (_%id195362%_ (let ((_%val195359%_ _%id195355%_)) _%val195359%_)))
-        (__mixin-find-method _%mixins195349%_ _%obj195352%_ _%id195362%_))))
+    (lambda (_%klass195513%_ _%obj195514%_ _%id195515%_)
+      (let* ((_%klass195524%_ _%klass195513%_)
+             (_%id195529%_ _%id195515%_)
+             (_%mixins195539%_
+              (##unchecked-structure-ref _%klass195524%_ '6 '#f '#f))
+             (_%obj195542%_ _%obj195514%_)
+             (_%id195545%_ _%id195529%_)
+             (_%id195552%_ (let ((_%val195549%_ _%id195545%_)) _%val195549%_)))
+        (__mixin-find-method _%mixins195539%_ _%obj195542%_ _%id195552%_))))
   (define mixin-method-ref
-    (lambda (_%klass195291%_ _%obj195292%_ _%id195293%_)
-      (let* ((_%klass195305%_
-              (let ((_%val195302%_ _%klass195291%_))
-                (if (##structure-instance-of? _%val195302%_ 'class)
-                    _%val195302%_
+    (lambda (_%klass195481%_ _%obj195482%_ _%id195483%_)
+      (let* ((_%klass195495%_
+              (let ((_%val195492%_ _%klass195481%_))
+                (if (##structure-instance-of? _%val195492%_ 'class)
+                    _%val195492%_
                     (begin
                       (let ()
                         (declare (not safe))
-                        (raise-contract-violation-error
-                         '"contract violation"
-                         'context:
+                        (__raise-contract-violation
                          '"\"gerbil/runtime/mop.ss\"@1134.25-1134.30"
-                         'contract:
                          '(class-type? val)
-                         'value:
-                         _%val195302%_))
+                         _%val195492%_))
                       '#!void))))
-             (_%id195313%_
-              (let ((_%val195310%_ _%id195293%_))
-                (if (symbol? _%val195310%_)
-                    _%val195310%_
+             (_%id195503%_
+              (let ((_%val195500%_ _%id195483%_))
+                (if (symbol? _%val195500%_)
+                    _%val195500%_
                     (begin
                       (let ()
                         (declare (not safe))
-                        (raise-contract-violation-error
-                         '"contract violation"
-                         'context:
+                        (__raise-contract-violation
                          '"\"gerbil/runtime/mop.ss\"@1134.46-1134.48"
-                         'contract:
                          '(symbol? val)
-                         'value:
-                         _%val195310%_))
+                         _%val195500%_))
                       '#!void)))))
-        (__mixin-method-ref _%klass195305%_ _%obj195292%_ _%id195313%_))))
+        (__mixin-method-ref _%klass195495%_ _%obj195482%_ _%id195503%_))))
   (define __bind-method!__%
-    (lambda (_%klass195161%_ _%id195162%_ _%proc195163%_ _%rebind?195164%_)
-      (let* ((_%id195173%_ _%id195162%_) (_%proc195178%_ _%proc195163%_))
-        (letrec ((_%flush-caches!195188%_
-                  (lambda (_%type195234%_)
-                    (if (##unchecked-structure-ref _%type195234%_ '12 '#f '#f)
+    (lambda (_%klass195351%_ _%id195352%_ _%proc195353%_ _%rebind?195354%_)
+      (let* ((_%id195363%_ _%id195352%_) (_%proc195368%_ _%proc195353%_))
+        (letrec ((_%flush-caches!195378%_
+                  (lambda (_%type195424%_)
+                    (if (##unchecked-structure-ref _%type195424%_ '12 '#f '#f)
                         (begin
                           (##unchecked-structure-set!
-                           _%type195234%_
+                           _%type195424%_
                            '#f
                            '12
                            '#f
                            '#f)
-                          (if (let* ((_%klass195236%_ _%type195234%_)
-                                     (_%klass195243%_
-                                      (let ((_%val195240%_ _%klass195236%_))
+                          (if (let* ((_%klass195426%_ _%type195424%_)
+                                     (_%klass195433%_
+                                      (let ((_%val195430%_ _%klass195426%_))
                                         (if (##structure-instance-of?
-                                             _%val195240%_
+                                             _%val195430%_
                                              'class)
-                                            _%val195240%_
+                                            _%val195430%_
                                             (begin
                                               (let ()
                                                 (declare (not safe))
-                                                (raise-contract-violation-error
-                                                 '"contract violation"
-                                                 'context:
+                                                (__raise-contract-violation
                                                  'gerbil/runtime/mop
-                                                 'contract:
                                                  '(class-type? val)
-                                                 'value:
-                                                 _%val195240%_))
+                                                 _%val195430%_))
                                               '#!void)))))
-                                (__class-type-sealed? _%klass195243%_))
+                                (__class-type-sealed? _%klass195433%_))
                               (##unchecked-structure-set!
-                               _%type195234%_
+                               _%type195424%_
                                (##fxand (##fxnot class-type-flag-sealed)
-                                        (##type-flags _%type195234%_))
+                                        (##type-flags _%type195424%_))
                                '3
                                class::t
                                bind-method!)
                               '#!void))
                         '#!void)
-                    (if (eq? _%id195173%_
+                    (if (eq? _%id195363%_
                              (##unchecked-structure-ref
-                              _%type195234%_
+                              _%type195424%_
                               '10
                               '#f
                               '#f))
                         (begin
                           (let ()
                             (declare (not interrupts-enabled))
-                            (let _%again195252%_ ((_%spin195255%_ '0))
+                            (let _%again195442%_ ((_%spin195445%_ '0))
                               (if (##fx= (##vector-cas!
                                           __class-type-properties-lock
                                           '0
@@ -4792,33 +4360,33 @@
                                    __class-type-properties-lock
                                    '1
                                    (current-thread))
-                                  (if (##fx< _%spin195255%_ '10)
+                                  (if (##fx< _%spin195445%_ '10)
                                       (let ()
                                         (##thread-yield!)
-                                        (let ((__tmp202748
-                                               (##fx+ _%spin195255%_ '1)))
+                                        (let ((__tmp202938
+                                               (##fx+ _%spin195445%_ '1)))
                                           (declare (not safe))
-                                          (_%again195252%_ __tmp202748)))
-                                      (let ((_%owner195261%_
+                                          (_%again195442%_ __tmp202938)))
+                                      (let ((_%owner195451%_
                                              (##vector-ref
                                               __class-type-properties-lock
                                               '1)))
-                                        (if (eq? _%owner195261%_
+                                        (if (eq? _%owner195451%_
                                                  (macro-current-thread))
                                             (##thread-deadlock-action!)
                                             (if (macro-thread-end-condvar
-                                                 _%owner195261%_)
+                                                 _%owner195451%_)
                                                 (let ()
                                                   (##thread-yield!)
                                                   (let ()
                                                     (declare (not safe))
-                                                    (_%again195252%_ '0)))
+                                                    (_%again195442%_ '0)))
                                                 (##thread-deadlock-action!))))))))
-                          (let ((_%$r195267%_
+                          (let ((_%$r195457%_
                                  (##unchecked-structure-set!
-                                  _%type195234%_
-                                  (if (eq? _%type195234%_ _%klass195161%_)
-                                      _%proc195178%_
+                                  _%type195424%_
+                                  (if (eq? _%type195424%_ _%klass195351%_)
+                                      _%proc195368%_
                                       '#f)
                                   '14
                                   '#f
@@ -4835,1471 +4403,1416 @@
                                  '0
                                  '0
                                  '1)))
-                            _%$r195267%_))
+                            _%$r195457%_))
                         '#!void)
-                    (if (and _%rebind?195164%_
+                    (if (and _%rebind?195354%_
                              (##unchecked-structure-ref
-                              _%type195234%_
+                              _%type195424%_
                               '13
                               '#f
                               '#f))
                         (##unchecked-structure-set!
-                         _%type195234%_
+                         _%type195424%_
                          '#f
                          '13
                          '#f
                          '#f)
                         '#!void)
-                    (let ((_%$%props195271195273%_
+                    (let ((_%$%props195461195463%_
                            (##unchecked-structure-ref
-                            _%type195234%_
+                            _%type195424%_
                             '9
                             '#f
                             '#f)))
-                      (if _%$%props195271195273%_
-                          (let ((_%props195275%_ _%$%props195271195273%_))
+                      (if _%$%props195461195463%_
+                          (let ((_%props195465%_ _%$%props195461195463%_))
                             (for-each
-                             _%flush-caches!195188%_
+                             _%flush-caches!195378%_
                              (let ()
                                (##fast-call
                                 agetq__case1
                                 'subclasses:
-                                _%props195275%_
+                                _%props195465%_
                                 '()))))
                           '#f))))
-                 (_%bind!195189%_
-                  (lambda (_%ht195232%_)
-                    (if (if _%rebind?195164%_
+                 (_%bind!195379%_
+                  (lambda (_%ht195422%_)
+                    (if (if _%rebind?195354%_
                             '#f
                             (let ()
                               (##fast-call
                                symbolic-table-ref
-                               _%ht195232%_
-                               _%id195173%_
+                               _%ht195422%_
+                               _%id195363%_
                                '#f)))
                         (error '"method already bound"
                                'class:
-                               _%klass195161%_
+                               _%klass195351%_
                                'method:
-                               _%id195173%_)
+                               _%id195363%_)
                         (begin
                           (let ()
                             (##fast-call
                              symbolic-table-set!
-                             _%ht195232%_
-                             _%id195173%_
-                             _%proc195178%_))
+                             _%ht195422%_
+                             _%id195363%_
+                             _%proc195368%_))
                           (let ()
                             (declare (not safe))
-                            (_%flush-caches!195188%_ _%klass195161%_))
+                            (_%flush-caches!195378%_ _%klass195351%_))
                           '#!void)))))
-          (if (##structure-instance-of? _%klass195161%_ 'class)
-              (let ((_%ht195192%_
-                     (##unchecked-structure-ref _%klass195161%_ '11 '#f '#f)))
-                (if _%ht195192%_
+          (if (##structure-instance-of? _%klass195351%_ 'class)
+              (let ((_%ht195382%_
+                     (##unchecked-structure-ref _%klass195351%_ '11 '#f '#f)))
+                (if _%ht195382%_
                     (let ()
                       (declare (not safe))
-                      (_%bind!195189%_ _%ht195192%_))
-                    (let ((_%ht195194%_
+                      (_%bind!195379%_ _%ht195382%_))
+                    (let ((_%ht195384%_
                            (let ()
                              (##fast-call make-symbolic-table__% '#f '0))))
                       (##unchecked-structure-set!
-                       _%klass195161%_
-                       _%ht195194%_
+                       _%klass195351%_
+                       _%ht195384%_
                        '11
                        '#f
                        '#f)
                       (let ()
                         (declare (not safe))
-                        (_%bind!195189%_ _%ht195194%_)))))
-              (if (##type? _%klass195161%_)
-                  (let* ((_%klass195197%_ (__shadow-class__0 _%klass195161%_))
-                         (_%id195200%_ _%id195173%_)
-                         (_%proc195203%_ _%proc195178%_)
-                         (_%rebind?195206%_ _%rebind?195164%_)
-                         (_%id195213%_
-                          (let ((_%val195210%_ _%id195200%_)) _%val195210%_))
-                         (_%proc195227%_
-                          (let ((_%val195224%_ _%proc195203%_))
-                            _%val195224%_)))
+                        (_%bind!195379%_ _%ht195384%_)))))
+              (if (##type? _%klass195351%_)
+                  (let* ((_%klass195387%_ (__shadow-class__0 _%klass195351%_))
+                         (_%id195390%_ _%id195363%_)
+                         (_%proc195393%_ _%proc195368%_)
+                         (_%rebind?195396%_ _%rebind?195354%_)
+                         (_%id195403%_
+                          (let ((_%val195400%_ _%id195390%_)) _%val195400%_))
+                         (_%proc195417%_
+                          (let ((_%val195414%_ _%proc195393%_))
+                            _%val195414%_)))
                     (__bind-method!__%
-                     _%klass195197%_
-                     _%id195213%_
-                     _%proc195227%_
-                     _%rebind?195206%_))
+                     _%klass195387%_
+                     _%id195403%_
+                     _%proc195417%_
+                     _%rebind?195396%_))
                   (error '"bad class; expected class or builtin type"
-                         _%klass195161%_)))))))
+                         _%klass195351%_)))))))
   (define __bind-method!__0
-    (lambda (_%klass195280%_ _%id195281%_ _%proc195282%_)
-      (let ((_%rebind?195284%_ '#f))
+    (lambda (_%klass195470%_ _%id195471%_ _%proc195472%_)
+      (let ((_%rebind?195474%_ '#f))
         (__bind-method!__%
-         _%klass195280%_
-         _%id195281%_
-         _%proc195282%_
-         _%rebind?195284%_))))
+         _%klass195470%_
+         _%id195471%_
+         _%proc195472%_
+         _%rebind?195474%_))))
   (define __bind-method!
-    (lambda (_g202749_
-             _g202750_
-             _g202751_
+    (lambda (_g202939_
+             _g202940_
+             _g202941_
              #!optional
-             (_g202752_ '#!missing-argument))
-      (cond ((##eq? _g202752_ '#!missing-argument)
-             (__bind-method!__0 _g202749_ _g202750_ _g202751_))
+             (_g202942_ '#!missing-argument))
+      (cond ((##eq? _g202942_ '#!missing-argument)
+             (__bind-method!__0 _g202939_ _g202940_ _g202941_))
             (else
-             (__bind-method!__% _g202749_ _g202750_ _g202751_ _g202752_)))))
+             (__bind-method!__% _g202939_ _g202940_ _g202941_ _g202942_)))))
   (define bind-method!__%
-    (lambda (_%klass195113%_ _%id195114%_ _%proc195115%_ _%rebind?195116%_)
-      (let* ((_%id195128%_
-              (let ((_%val195125%_ _%id195114%_))
-                (if (symbol? _%val195125%_)
-                    _%val195125%_
+    (lambda (_%klass195303%_ _%id195304%_ _%proc195305%_ _%rebind?195306%_)
+      (let* ((_%id195318%_
+              (let ((_%val195315%_ _%id195304%_))
+                (if (symbol? _%val195315%_)
+                    _%val195315%_
                     (begin
                       (let ()
                         (declare (not safe))
-                        (raise-contract-violation-error
-                         '"contract violation"
-                         'context:
+                        (__raise-contract-violation
                          '"\"gerbil/runtime/mop.ss\"@1137.27-1137.29"
-                         'contract:
                          '(symbol? val)
-                         'value:
-                         _%val195125%_))
+                         _%val195315%_))
                       '#!void))))
-             (_%proc195136%_
-              (let ((_%val195133%_ _%proc195115%_))
-                (if (procedure? _%val195133%_)
-                    _%val195133%_
+             (_%proc195326%_
+              (let ((_%val195323%_ _%proc195305%_))
+                (if (procedure? _%val195323%_)
+                    _%val195323%_
                     (begin
                       (let ()
                         (declare (not safe))
-                        (raise-contract-violation-error
-                         '"contract violation"
-                         'context:
+                        (__raise-contract-violation
                          '"\"gerbil/runtime/mop.ss\"@1137.42-1137.46"
-                         'contract:
                          '(procedure? val)
-                         'value:
-                         _%val195133%_))
+                         _%val195323%_))
                       '#!void)))))
         (__bind-method!__%
-         _%klass195113%_
-         _%id195128%_
-         _%proc195136%_
-         _%rebind?195116%_))))
+         _%klass195303%_
+         _%id195318%_
+         _%proc195326%_
+         _%rebind?195306%_))))
   (define bind-method!__0
-    (lambda (_%klass195149%_ _%id195150%_ _%proc195151%_)
-      (let ((_%rebind?195153%_ '#f))
+    (lambda (_%klass195339%_ _%id195340%_ _%proc195341%_)
+      (let ((_%rebind?195343%_ '#f))
         (bind-method!__%
-         _%klass195149%_
-         _%id195150%_
-         _%proc195151%_
-         _%rebind?195153%_))))
+         _%klass195339%_
+         _%id195340%_
+         _%proc195341%_
+         _%rebind?195343%_))))
   (define bind-method!
-    (lambda (_g202753_
-             _g202754_
-             _g202755_
+    (lambda (_g202943_
+             _g202944_
+             _g202945_
              #!optional
-             (_g202756_ '#!missing-argument))
-      (cond ((##eq? _g202756_ '#!missing-argument)
-             (bind-method!__0 _g202753_ _g202754_ _g202755_))
-            (else (bind-method!__% _g202753_ _g202754_ _g202755_ _g202756_)))))
+             (_g202946_ '#!missing-argument))
+      (cond ((##eq? _g202946_ '#!missing-argument)
+             (bind-method!__0 _g202943_ _g202944_ _g202945_))
+            (else (bind-method!__% _g202943_ _g202944_ _g202945_ _g202946_)))))
   (define make-method-specializer-table__%
-    (lambda (_%size-hint195094%_ _%seed195095%_)
+    (lambda (_%size-hint195284%_ _%seed195285%_)
       (let ()
         (##fast-call
          make-raw-table__1
-         _%size-hint195094%_
+         _%size-hint195284%_
          procedure-hash
          eq?
-         _%seed195095%_))))
+         _%seed195285%_))))
   (define make-method-specializer-table__0
     (lambda ()
-      (let* ((_%size-hint195101%_ '#f) (_%seed195103%_ '0))
+      (let* ((_%size-hint195291%_ '#f) (_%seed195293%_ '0))
         (make-method-specializer-table__%
-         _%size-hint195101%_
-         _%seed195103%_))))
+         _%size-hint195291%_
+         _%seed195293%_))))
   (define make-method-specializer-table__1
-    (lambda (_%size-hint195105%_)
-      (let ((_%seed195107%_ '0))
+    (lambda (_%size-hint195295%_)
+      (let ((_%seed195297%_ '0))
         (make-method-specializer-table__%
-         _%size-hint195105%_
-         _%seed195107%_))))
+         _%size-hint195295%_
+         _%seed195297%_))))
   (define make-method-specializer-table
     (lambda (#!optional
-             (_g202757_ '#!missing-argument)
-             (_g202758_ '#!missing-argument))
-      (cond ((##eq? _g202757_ '#!missing-argument)
+             (_g202947_ '#!missing-argument)
+             (_g202948_ '#!missing-argument))
+      (cond ((##eq? _g202947_ '#!missing-argument)
              (make-method-specializer-table__0))
-            ((##eq? _g202758_ '#!missing-argument)
-             (make-method-specializer-table__1 _g202757_))
-            (else (make-method-specializer-table__% _g202757_ _g202758_)))))
+            ((##eq? _g202948_ '#!missing-argument)
+             (make-method-specializer-table__1 _g202947_))
+            (else (make-method-specializer-table__% _g202947_ _g202948_)))))
   (define make-method-specializer-table/lock__%
-    (lambda (_%size-hint195074%_ _%seed195076%_)
+    (lambda (_%size-hint195264%_ _%seed195266%_)
       (let ()
         (##fast-call
          make-raw-table/lock__%
-         _%size-hint195074%_
+         _%size-hint195264%_
          procedure-hash
          eq?
-         _%seed195076%_))))
+         _%seed195266%_))))
   (define make-method-specializer-table/lock__0
     (lambda ()
-      (let* ((_%size-hint195082%_ '#f) (_%seed195084%_ '0))
+      (let* ((_%size-hint195272%_ '#f) (_%seed195274%_ '0))
         (make-method-specializer-table/lock__%
-         _%size-hint195082%_
-         _%seed195084%_))))
+         _%size-hint195272%_
+         _%seed195274%_))))
   (define make-method-specializer-table/lock__1
-    (lambda (_%size-hint195086%_)
-      (let ((_%seed195088%_ '0))
+    (lambda (_%size-hint195276%_)
+      (let ((_%seed195278%_ '0))
         (make-method-specializer-table/lock__%
-         _%size-hint195086%_
-         _%seed195088%_))))
+         _%size-hint195276%_
+         _%seed195278%_))))
   (define make-method-specializer-table/lock
     (lambda (#!optional
-             (_g202759_ '#!missing-argument)
-             (_g202760_ '#!missing-argument))
-      (cond ((##eq? _g202759_ '#!missing-argument)
+             (_g202949_ '#!missing-argument)
+             (_g202950_ '#!missing-argument))
+      (cond ((##eq? _g202949_ '#!missing-argument)
              (make-method-specializer-table/lock__0))
-            ((##eq? _g202760_ '#!missing-argument)
-             (make-method-specializer-table/lock__1 _g202759_))
+            ((##eq? _g202950_ '#!missing-argument)
+             (make-method-specializer-table/lock__1 _g202949_))
             (else
-             (make-method-specializer-table/lock__% _g202759_ _g202760_)))))
+             (make-method-specializer-table/lock__% _g202949_ _g202950_)))))
   (define method-specializer-table-ref
-    (lambda (_%tab195027%_ _%key195028%_ _%default195029%_)
-      (let ((_%table195031%_
-             (let () (##fast-call &raw-table-table _%tab195027%_)))
-            (_%seed195032%_
-             (let () (##fast-call &raw-table-seed _%tab195027%_))))
-        (let* ((_%h195034%_
-                (fxxor (let () (##fast-call procedure-hash _%key195028%_))
-                       _%seed195032%_))
-               (_%size195037%_ (vector-length _%table195031%_))
-               (_%entries195040%_ (##fxquotient _%size195037%_ '2))
-               (_%start195043%_
+    (lambda (_%tab195217%_ _%key195218%_ _%default195219%_)
+      (let ((_%table195221%_
+             (let () (##fast-call &raw-table-table _%tab195217%_)))
+            (_%seed195222%_
+             (let () (##fast-call &raw-table-seed _%tab195217%_))))
+        (let* ((_%h195224%_
+                (fxxor (let () (##fast-call procedure-hash _%key195218%_))
+                       _%seed195222%_))
+               (_%size195227%_ (vector-length _%table195221%_))
+               (_%entries195230%_ (##fxquotient _%size195227%_ '2))
+               (_%start195233%_
                 (fxarithmetic-shift-left
-                 (fxmodulo _%h195034%_ _%entries195040%_)
+                 (fxmodulo _%h195224%_ _%entries195230%_)
                  '1)))
-          (let _%loop195047%_ ((_%probe195050%_ _%start195043%_)
-                               (_%i195052%_ '1)
-                               (_%deleted195054%_ '#f))
-            (let ((_%k195057%_ (vector-ref _%table195031%_ _%probe195050%_)))
-              (if (eq? _%k195057%_ (macro-unused-obj))
-                  _%default195029%_
-                  (if (eq? _%k195057%_ (macro-deleted-obj))
-                      (let ((__tmp202763
-                             (let ((_%next-probe195062%_
-                                    (fx+ _%start195043%_
-                                         _%i195052%_
-                                         (let ((_g201129_ _%i195052%_)
-                                               (_g201130_ _%i195052%_))
-                                           (let ((_g201131_
-                                                  (##fx*? _g201129_
-                                                          _g201130_)))
-                                             (if _g201131_
-                                                 _g201131_
-                                                 (fx* _g201129_
-                                                      _g201130_)))))))
-                               (fxmodulo _%next-probe195062%_ _%size195037%_)))
-                            (__tmp202762
-                             (let ((_g201132_ _%i195052%_) (_g201133_ '1))
-                               (let ((_g201134_ (##fx+? _g201132_ _g201133_)))
-                                 (if _g201134_
-                                     _g201134_
-                                     (fx+ _g201132_ _g201133_)))))
-                            (__tmp202761
-                             (let ((_%$e195065%_ _%deleted195054%_))
-                               (if _%$e195065%_
-                                   _%$e195065%_
-                                   _%probe195050%_))))
+          (let _%loop195237%_ ((_%probe195240%_ _%start195233%_)
+                               (_%i195242%_ '1)
+                               (_%deleted195244%_ '#f))
+            (let ((_%k195247%_ (vector-ref _%table195221%_ _%probe195240%_)))
+              (if (eq? _%k195247%_ (macro-unused-obj))
+                  _%default195219%_
+                  (if (eq? _%k195247%_ (macro-deleted-obj))
+                      (let ((__tmp202953
+                             (let ((_%next-probe195252%_
+                                    (fx+ _%start195233%_
+                                         _%i195242%_
+                                         (let ((_g201319_ _%i195242%_)
+                                               (_g201320_ _%i195242%_))
+                                           (let ((_g201321_
+                                                  (##fx*? _g201319_
+                                                          _g201320_)))
+                                             (if _g201321_
+                                                 _g201321_
+                                                 (fx* _g201319_
+                                                      _g201320_)))))))
+                               (fxmodulo _%next-probe195252%_ _%size195227%_)))
+                            (__tmp202952
+                             (let ((_g201322_ _%i195242%_) (_g201323_ '1))
+                               (let ((_g201324_ (##fx+? _g201322_ _g201323_)))
+                                 (if _g201324_
+                                     _g201324_
+                                     (fx+ _g201322_ _g201323_)))))
+                            (__tmp202951
+                             (let ((_%$e195255%_ _%deleted195244%_))
+                               (if _%$e195255%_
+                                   _%$e195255%_
+                                   _%probe195240%_))))
                         (declare (not safe))
-                        (_%loop195047%_ __tmp202763 __tmp202762 __tmp202761))
-                      (if (eq? _%key195028%_ _%k195057%_)
+                        (_%loop195237%_ __tmp202953 __tmp202952 __tmp202951))
+                      (if (eq? _%key195218%_ _%k195247%_)
                           (vector-ref
-                           _%table195031%_
-                           (let ((_g201135_ _%probe195050%_) (_g201136_ '1))
-                             (let ((_g201137_ (##fx+? _g201135_ _g201136_)))
-                               (if _g201137_
-                                   _g201137_
-                                   (fx+ _g201135_ _g201136_)))))
-                          (let ((__tmp202765
-                                 (let ((_%next-probe195070%_
-                                        (fx+ _%start195043%_
-                                             _%i195052%_
-                                             (let ((_g201138_ _%i195052%_)
-                                                   (_g201139_ _%i195052%_))
-                                               (let ((_g201140_
-                                                      (##fx*? _g201138_
-                                                              _g201139_)))
-                                                 (if _g201140_
-                                                     _g201140_
-                                                     (fx* _g201138_
-                                                          _g201139_)))))))
+                           _%table195221%_
+                           (let ((_g201325_ _%probe195240%_) (_g201326_ '1))
+                             (let ((_g201327_ (##fx+? _g201325_ _g201326_)))
+                               (if _g201327_
+                                   _g201327_
+                                   (fx+ _g201325_ _g201326_)))))
+                          (let ((__tmp202955
+                                 (let ((_%next-probe195260%_
+                                        (fx+ _%start195233%_
+                                             _%i195242%_
+                                             (let ((_g201328_ _%i195242%_)
+                                                   (_g201329_ _%i195242%_))
+                                               (let ((_g201330_
+                                                      (##fx*? _g201328_
+                                                              _g201329_)))
+                                                 (if _g201330_
+                                                     _g201330_
+                                                     (fx* _g201328_
+                                                          _g201329_)))))))
                                    (fxmodulo
-                                    _%next-probe195070%_
-                                    _%size195037%_)))
-                                (__tmp202764
-                                 (let ((_g201141_ _%i195052%_) (_g201142_ '1))
-                                   (let ((_g201143_
-                                          (##fx+? _g201141_ _g201142_)))
-                                     (if _g201143_
-                                         _g201143_
-                                         (fx+ _g201141_ _g201142_))))))
+                                    _%next-probe195260%_
+                                    _%size195227%_)))
+                                (__tmp202954
+                                 (let ((_g201331_ _%i195242%_) (_g201332_ '1))
+                                   (let ((_g201333_
+                                          (##fx+? _g201331_ _g201332_)))
+                                     (if _g201333_
+                                         _g201333_
+                                         (fx+ _g201331_ _g201332_))))))
                             (declare (not safe))
-                            (_%loop195047%_
-                             __tmp202765
-                             __tmp202764
-                             _%deleted195054%_)))))))))))
+                            (_%loop195237%_
+                             __tmp202955
+                             __tmp202954
+                             _%deleted195244%_)))))))))))
   (define method-specializer-table-ref/lock
-    (lambda (_%tab194998%_ _%key194999%_ _%default195000%_)
-      (let ((_%lock195002%_
-             (let () (##fast-call &raw-table-lock _%tab194998%_))))
+    (lambda (_%tab195188%_ _%key195189%_ _%default195190%_)
+      (let ((_%lock195192%_
+             (let () (##fast-call &raw-table-lock _%tab195188%_))))
         (let ()
           (declare (not interrupts-enabled))
-          (let _%again195007%_ ((_%spin195010%_ '0))
-            (if (##fx= (##vector-cas! _%lock195002%_ '0 '1 '0) '0)
-                (##vector-set! _%lock195002%_ '1 (current-thread))
-                (if (##fx< _%spin195010%_ '10)
+          (let _%again195197%_ ((_%spin195200%_ '0))
+            (if (##fx= (##vector-cas! _%lock195192%_ '0 '1 '0) '0)
+                (##vector-set! _%lock195192%_ '1 (current-thread))
+                (if (##fx< _%spin195200%_ '10)
                     (let ()
                       (##thread-yield!)
-                      (let ((__tmp202766 (##fx+ _%spin195010%_ '1)))
+                      (let ((__tmp202956 (##fx+ _%spin195200%_ '1)))
                         (declare (not safe))
-                        (_%again195007%_ __tmp202766)))
-                    (let ((_%owner195016%_ (##vector-ref _%lock195002%_ '1)))
-                      (if (eq? _%owner195016%_ (macro-current-thread))
+                        (_%again195197%_ __tmp202956)))
+                    (let ((_%owner195206%_ (##vector-ref _%lock195192%_ '1)))
+                      (if (eq? _%owner195206%_ (macro-current-thread))
                           (##thread-deadlock-action!)
-                          (if (macro-thread-end-condvar _%owner195016%_)
+                          (if (macro-thread-end-condvar _%owner195206%_)
                               (let ()
                                 (##thread-yield!)
                                 (let ()
                                   (declare (not safe))
-                                  (_%again195007%_ '0)))
+                                  (_%again195197%_ '0)))
                               (##thread-deadlock-action!))))))))
-        (let ((_%$r195022%_
+        (let ((_%$r195212%_
                (method-specializer-table-ref
-                _%tab194998%_
-                _%key194999%_
-                _%default195000%_)))
+                _%tab195188%_
+                _%key195189%_
+                _%default195190%_)))
           (let ()
             (declare (not interrupts-enabled))
             (begin
-              (##vector-set! _%lock195002%_ '1 '#f)
-              (##vector-cas! _%lock195002%_ '0 '0 '1)))
-          _%$r195022%_))))
+              (##vector-set! _%lock195192%_ '1 '#f)
+              (##vector-cas! _%lock195192%_ '0 '0 '1)))
+          _%$r195212%_))))
   (define __method-specializer-table-set!
-    (lambda (_%tab194950%_ _%key194951%_ _%value194952%_)
-      (let ((_%table194954%_
-             (let () (##fast-call &raw-table-table _%tab194950%_)))
-            (_%seed194955%_
-             (let () (##fast-call &raw-table-seed _%tab194950%_))))
-        (let* ((_%h194957%_
-                (fxxor (let () (##fast-call procedure-hash _%key194951%_))
-                       _%seed194955%_))
-               (_%size194960%_ (vector-length _%table194954%_))
-               (_%entries194963%_ (##fxquotient _%size194960%_ '2))
-               (_%start194966%_
+    (lambda (_%tab195140%_ _%key195141%_ _%value195142%_)
+      (let ((_%table195144%_
+             (let () (##fast-call &raw-table-table _%tab195140%_)))
+            (_%seed195145%_
+             (let () (##fast-call &raw-table-seed _%tab195140%_))))
+        (let* ((_%h195147%_
+                (fxxor (let () (##fast-call procedure-hash _%key195141%_))
+                       _%seed195145%_))
+               (_%size195150%_ (vector-length _%table195144%_))
+               (_%entries195153%_ (##fxquotient _%size195150%_ '2))
+               (_%start195156%_
                 (fxarithmetic-shift-left
-                 (fxmodulo _%h194957%_ _%entries194963%_)
+                 (fxmodulo _%h195147%_ _%entries195153%_)
                  '1)))
-          (let _%loop194970%_ ((_%probe194973%_ _%start194966%_)
-                               (_%i194975%_ '1)
-                               (_%deleted194977%_ '#f))
-            (let ((_%k194980%_ (vector-ref _%table194954%_ _%probe194973%_)))
-              (if (eq? _%k194980%_ (macro-unused-obj))
-                  (if _%deleted194977%_
+          (let _%loop195160%_ ((_%probe195163%_ _%start195156%_)
+                               (_%i195165%_ '1)
+                               (_%deleted195167%_ '#f))
+            (let ((_%k195170%_ (vector-ref _%table195144%_ _%probe195163%_)))
+              (if (eq? _%k195170%_ (macro-unused-obj))
+                  (if _%deleted195167%_
                       (begin
                         (vector-set!
-                         _%table194954%_
-                         _%deleted194977%_
-                         _%key194951%_)
+                         _%table195144%_
+                         _%deleted195167%_
+                         _%key195141%_)
                         (vector-set!
-                         _%table194954%_
-                         (fx+ _%deleted194977%_ '1)
-                         _%value194952%_)
-                        (let ((__tmp202767
-                               (let ((_g201146_
+                         _%table195144%_
+                         (fx+ _%deleted195167%_ '1)
+                         _%value195142%_)
+                        (let ((__tmp202957
+                               (let ((_g201336_
                                       (let ()
                                         (##fast-call
                                          &raw-table-count
-                                         _%tab194950%_)))
-                                     (_g201147_ '1))
-                                 (let ((_g201148_
-                                        (##fx+? _g201146_ _g201147_)))
-                                   (if _g201148_
-                                       _g201148_
-                                       (fx+ _g201146_ _g201147_))))))
+                                         _%tab195140%_)))
+                                     (_g201337_ '1))
+                                 (let ((_g201338_
+                                        (##fx+? _g201336_ _g201337_)))
+                                   (if _g201338_
+                                       _g201338_
+                                       (fx+ _g201336_ _g201337_))))))
                           (##fast-call
                            &raw-table-count-set!
-                           _%tab194950%_
-                           __tmp202767)))
+                           _%tab195140%_
+                           __tmp202957)))
                       (begin
                         (vector-set!
-                         _%table194954%_
-                         _%probe194973%_
-                         _%key194951%_)
+                         _%table195144%_
+                         _%probe195163%_
+                         _%key195141%_)
                         (vector-set!
-                         _%table194954%_
-                         (let ((_g201149_ _%probe194973%_) (_g201150_ '1))
-                           (let ((_g201151_ (##fx+? _g201149_ _g201150_)))
-                             (if _g201151_
-                                 _g201151_
-                                 (fx+ _g201149_ _g201150_))))
-                         _%value194952%_)
+                         _%table195144%_
+                         (let ((_g201339_ _%probe195163%_) (_g201340_ '1))
+                           (let ((_g201341_ (##fx+? _g201339_ _g201340_)))
+                             (if _g201341_
+                                 _g201341_
+                                 (fx+ _g201339_ _g201340_))))
+                         _%value195142%_)
                         (let ()
-                          (let ((__tmp202768
-                                 (let ((_g201153_
+                          (let ((__tmp202958
+                                 (let ((_g201343_
                                         (let ()
                                           (##fast-call
                                            &raw-table-free
-                                           _%tab194950%_)))
-                                       (_g201154_ '1))
-                                   (let ((_g201155_
-                                          (##fx-? _g201153_ _g201154_)))
-                                     (if _g201155_
-                                         _g201155_
-                                         (fx- _g201153_ _g201154_))))))
+                                           _%tab195140%_)))
+                                       (_g201344_ '1))
+                                   (let ((_g201345_
+                                          (##fx-? _g201343_ _g201344_)))
+                                     (if _g201345_
+                                         _g201345_
+                                         (fx- _g201343_ _g201344_))))))
                             (##fast-call
                              &raw-table-free-set!
-                             _%tab194950%_
-                             __tmp202768))
-                          (let ((__tmp202769
-                                 (let ((_g201157_
+                             _%tab195140%_
+                             __tmp202958))
+                          (let ((__tmp202959
+                                 (let ((_g201347_
                                         (let ()
                                           (##fast-call
                                            &raw-table-count
-                                           _%tab194950%_)))
-                                       (_g201158_ '1))
-                                   (let ((_g201159_
-                                          (##fx+? _g201157_ _g201158_)))
-                                     (if _g201159_
-                                         _g201159_
-                                         (fx+ _g201157_ _g201158_))))))
+                                           _%tab195140%_)))
+                                       (_g201348_ '1))
+                                   (let ((_g201349_
+                                          (##fx+? _g201347_ _g201348_)))
+                                     (if _g201349_
+                                         _g201349_
+                                         (fx+ _g201347_ _g201348_))))))
                             (##fast-call
                              &raw-table-count-set!
-                             _%tab194950%_
-                             __tmp202769)))))
-                  (if (eq? _%k194980%_ (macro-deleted-obj))
-                      (let ((__tmp202772
-                             (let ((_%next-probe194987%_
-                                    (fx+ _%start194966%_
-                                         _%i194975%_
-                                         (let ((_g201160_ _%i194975%_)
-                                               (_g201161_ _%i194975%_))
-                                           (let ((_g201162_
-                                                  (##fx*? _g201160_
-                                                          _g201161_)))
-                                             (if _g201162_
-                                                 _g201162_
-                                                 (fx* _g201160_
-                                                      _g201161_)))))))
-                               (fxmodulo _%next-probe194987%_ _%size194960%_)))
-                            (__tmp202771
-                             (let ((_g201163_ _%i194975%_) (_g201164_ '1))
-                               (let ((_g201165_ (##fx+? _g201163_ _g201164_)))
-                                 (if _g201165_
-                                     _g201165_
-                                     (fx+ _g201163_ _g201164_)))))
-                            (__tmp202770
-                             (let ((_%$e194990%_ _%deleted194977%_))
-                               (if _%$e194990%_
-                                   _%$e194990%_
-                                   _%probe194973%_))))
+                             _%tab195140%_
+                             __tmp202959)))))
+                  (if (eq? _%k195170%_ (macro-deleted-obj))
+                      (let ((__tmp202962
+                             (let ((_%next-probe195177%_
+                                    (fx+ _%start195156%_
+                                         _%i195165%_
+                                         (let ((_g201350_ _%i195165%_)
+                                               (_g201351_ _%i195165%_))
+                                           (let ((_g201352_
+                                                  (##fx*? _g201350_
+                                                          _g201351_)))
+                                             (if _g201352_
+                                                 _g201352_
+                                                 (fx* _g201350_
+                                                      _g201351_)))))))
+                               (fxmodulo _%next-probe195177%_ _%size195150%_)))
+                            (__tmp202961
+                             (let ((_g201353_ _%i195165%_) (_g201354_ '1))
+                               (let ((_g201355_ (##fx+? _g201353_ _g201354_)))
+                                 (if _g201355_
+                                     _g201355_
+                                     (fx+ _g201353_ _g201354_)))))
+                            (__tmp202960
+                             (let ((_%$e195180%_ _%deleted195167%_))
+                               (if _%$e195180%_
+                                   _%$e195180%_
+                                   _%probe195163%_))))
                         (declare (not safe))
-                        (_%loop194970%_ __tmp202772 __tmp202771 __tmp202770))
-                      (if (eq? _%key194951%_ _%k194980%_)
+                        (_%loop195160%_ __tmp202962 __tmp202961 __tmp202960))
+                      (if (eq? _%key195141%_ _%k195170%_)
                           (let ()
                             (vector-set!
-                             _%table194954%_
-                             _%probe194973%_
-                             _%key194951%_)
+                             _%table195144%_
+                             _%probe195163%_
+                             _%key195141%_)
                             (vector-set!
-                             _%table194954%_
-                             (let ((_g201166_ _%probe194973%_) (_g201167_ '1))
-                               (let ((_g201168_ (##fx+? _g201166_ _g201167_)))
-                                 (if _g201168_
-                                     _g201168_
-                                     (fx+ _g201166_ _g201167_))))
-                             _%value194952%_))
-                          (let ((__tmp202774
-                                 (let ((_%next-probe194995%_
-                                        (fx+ _%start194966%_
-                                             _%i194975%_
-                                             (let ((_g201169_ _%i194975%_)
-                                                   (_g201170_ _%i194975%_))
-                                               (let ((_g201171_
-                                                      (##fx*? _g201169_
-                                                              _g201170_)))
-                                                 (if _g201171_
-                                                     _g201171_
-                                                     (fx* _g201169_
-                                                          _g201170_)))))))
+                             _%table195144%_
+                             (let ((_g201356_ _%probe195163%_) (_g201357_ '1))
+                               (let ((_g201358_ (##fx+? _g201356_ _g201357_)))
+                                 (if _g201358_
+                                     _g201358_
+                                     (fx+ _g201356_ _g201357_))))
+                             _%value195142%_))
+                          (let ((__tmp202964
+                                 (let ((_%next-probe195185%_
+                                        (fx+ _%start195156%_
+                                             _%i195165%_
+                                             (let ((_g201359_ _%i195165%_)
+                                                   (_g201360_ _%i195165%_))
+                                               (let ((_g201361_
+                                                      (##fx*? _g201359_
+                                                              _g201360_)))
+                                                 (if _g201361_
+                                                     _g201361_
+                                                     (fx* _g201359_
+                                                          _g201360_)))))))
                                    (fxmodulo
-                                    _%next-probe194995%_
-                                    _%size194960%_)))
-                                (__tmp202773
-                                 (let ((_g201172_ _%i194975%_) (_g201173_ '1))
-                                   (let ((_g201174_
-                                          (##fx+? _g201172_ _g201173_)))
-                                     (if _g201174_
-                                         _g201174_
-                                         (fx+ _g201172_ _g201173_))))))
+                                    _%next-probe195185%_
+                                    _%size195150%_)))
+                                (__tmp202963
+                                 (let ((_g201362_ _%i195165%_) (_g201363_ '1))
+                                   (let ((_g201364_
+                                          (##fx+? _g201362_ _g201363_)))
+                                     (if _g201364_
+                                         _g201364_
+                                         (fx+ _g201362_ _g201363_))))))
                             (declare (not safe))
-                            (_%loop194970%_
-                             __tmp202774
-                             __tmp202773
-                             _%deleted194977%_)))))))))))
+                            (_%loop195160%_
+                             __tmp202964
+                             __tmp202963
+                             _%deleted195167%_)))))))))))
   (define method-specializer-table-set!
-    (lambda (_%tab194946%_ _%key194947%_ _%value194948%_)
-      (if (##fx< (let () (##fast-call &raw-table-free _%tab194946%_))
+    (lambda (_%tab195136%_ _%key195137%_ _%value195138%_)
+      (if (##fx< (let () (##fast-call &raw-table-free _%tab195136%_))
                  (##fxquotient
                   (vector-length
-                   (let () (##fast-call &raw-table-table _%tab194946%_)))
+                   (let () (##fast-call &raw-table-table _%tab195136%_)))
                   '4))
-          (let () (##fast-call __raw-table-rehash! _%tab194946%_))
+          (let () (##fast-call __raw-table-rehash! _%tab195136%_))
           '#!void)
       (__method-specializer-table-set!
-       _%tab194946%_
-       _%key194947%_
-       _%value194948%_)))
+       _%tab195136%_
+       _%key195137%_
+       _%value195138%_)))
   (define method-specializer-table-set!/lock
-    (lambda (_%tab194916%_ _%key194917%_ _%value194918%_)
-      (let ((_%lock194921%_
-             (let () (##fast-call &raw-table-lock _%tab194916%_))))
+    (lambda (_%tab195106%_ _%key195107%_ _%value195108%_)
+      (let ((_%lock195111%_
+             (let () (##fast-call &raw-table-lock _%tab195106%_))))
         (let ()
           (declare (not interrupts-enabled))
-          (let _%again194926%_ ((_%spin194929%_ '0))
-            (if (##fx= (##vector-cas! _%lock194921%_ '0 '1 '0) '0)
-                (##vector-set! _%lock194921%_ '1 (current-thread))
-                (if (##fx< _%spin194929%_ '10)
+          (let _%again195116%_ ((_%spin195119%_ '0))
+            (if (##fx= (##vector-cas! _%lock195111%_ '0 '1 '0) '0)
+                (##vector-set! _%lock195111%_ '1 (current-thread))
+                (if (##fx< _%spin195119%_ '10)
                     (let ()
                       (##thread-yield!)
-                      (let ((__tmp202775 (##fx+ _%spin194929%_ '1)))
+                      (let ((__tmp202965 (##fx+ _%spin195119%_ '1)))
                         (declare (not safe))
-                        (_%again194926%_ __tmp202775)))
-                    (let ((_%owner194935%_ (##vector-ref _%lock194921%_ '1)))
-                      (if (eq? _%owner194935%_ (macro-current-thread))
+                        (_%again195116%_ __tmp202965)))
+                    (let ((_%owner195125%_ (##vector-ref _%lock195111%_ '1)))
+                      (if (eq? _%owner195125%_ (macro-current-thread))
                           (##thread-deadlock-action!)
-                          (if (macro-thread-end-condvar _%owner194935%_)
+                          (if (macro-thread-end-condvar _%owner195125%_)
                               (let ()
                                 (##thread-yield!)
                                 (let ()
                                   (declare (not safe))
-                                  (_%again194926%_ '0)))
+                                  (_%again195116%_ '0)))
                               (##thread-deadlock-action!))))))))
-        (let ((_%$r194941%_
+        (let ((_%$r195131%_
                (method-specializer-table-set!
-                _%tab194916%_
-                _%key194917%_
-                _%value194918%_)))
+                _%tab195106%_
+                _%key195107%_
+                _%value195108%_)))
           (let ()
             (declare (not interrupts-enabled))
             (begin
-              (##vector-set! _%lock194921%_ '1 '#f)
-              (##vector-cas! _%lock194921%_ '0 '0 '1)))
-          _%$r194941%_))))
+              (##vector-set! _%lock195111%_ '1 '#f)
+              (##vector-cas! _%lock195111%_ '0 '0 '1)))
+          _%$r195131%_))))
   (define __method-specializer-table-update!
-    (lambda (_%tab194857%_
-             _%key194858%_
-             _%method-specializer-table-update!194859%_
-             _%default194860%_)
-      (let ((_%table194862%_
-             (let () (##fast-call &raw-table-table _%tab194857%_)))
-            (_%seed194863%_
-             (let () (##fast-call &raw-table-seed _%tab194857%_))))
-        (let* ((_%h194865%_
-                (fxxor (let () (##fast-call procedure-hash _%key194858%_))
-                       _%seed194863%_))
-               (_%size194868%_ (vector-length _%table194862%_))
-               (_%entries194871%_ (##fxquotient _%size194868%_ '2))
-               (_%start194874%_
+    (lambda (_%tab195047%_
+             _%key195048%_
+             _%method-specializer-table-update!195049%_
+             _%default195050%_)
+      (let ((_%table195052%_
+             (let () (##fast-call &raw-table-table _%tab195047%_)))
+            (_%seed195053%_
+             (let () (##fast-call &raw-table-seed _%tab195047%_))))
+        (let* ((_%h195055%_
+                (fxxor (let () (##fast-call procedure-hash _%key195048%_))
+                       _%seed195053%_))
+               (_%size195058%_ (vector-length _%table195052%_))
+               (_%entries195061%_ (##fxquotient _%size195058%_ '2))
+               (_%start195064%_
                 (fxarithmetic-shift-left
-                 (fxmodulo _%h194865%_ _%entries194871%_)
+                 (fxmodulo _%h195055%_ _%entries195061%_)
                  '1)))
-          (let _%loop194878%_ ((_%probe194881%_ _%start194874%_)
-                               (_%i194883%_ '1)
-                               (_%deleted194885%_ '#f))
-            (let ((_%k194888%_ (vector-ref _%table194862%_ _%probe194881%_)))
-              (if (eq? _%k194888%_ (macro-unused-obj))
-                  (let ((_%value194895%_
-                         (_%method-specializer-table-update!194859%_
-                          _%default194860%_))
-                        (_%slot194897%_
-                         (let ((_%$e194892%_ _%deleted194885%_))
-                           (if _%$e194892%_ _%$e194892%_ _%probe194881%_))))
-                    (vector-set! _%table194862%_ _%slot194897%_ _%key194858%_)
+          (let _%loop195068%_ ((_%probe195071%_ _%start195064%_)
+                               (_%i195073%_ '1)
+                               (_%deleted195075%_ '#f))
+            (let ((_%k195078%_ (vector-ref _%table195052%_ _%probe195071%_)))
+              (if (eq? _%k195078%_ (macro-unused-obj))
+                  (let ((_%value195085%_
+                         (_%method-specializer-table-update!195049%_
+                          _%default195050%_))
+                        (_%slot195087%_
+                         (let ((_%$e195082%_ _%deleted195075%_))
+                           (if _%$e195082%_ _%$e195082%_ _%probe195071%_))))
+                    (vector-set! _%table195052%_ _%slot195087%_ _%key195048%_)
                     (vector-set!
-                     _%table194862%_
-                     (fx+ _%slot194897%_ '1)
-                     _%value194895%_)
-                    (if _%deleted194885%_
-                        (let ((__tmp202776
-                               (let ((_g201178_
+                     _%table195052%_
+                     (fx+ _%slot195087%_ '1)
+                     _%value195085%_)
+                    (if _%deleted195075%_
+                        (let ((__tmp202966
+                               (let ((_g201368_
                                       (let ()
                                         (##fast-call
                                          &raw-table-count
-                                         _%tab194857%_)))
-                                     (_g201179_ '1))
-                                 (let ((_g201180_
-                                        (##fx+? _g201178_ _g201179_)))
-                                   (if _g201180_
-                                       _g201180_
-                                       (fx+ _g201178_ _g201179_))))))
+                                         _%tab195047%_)))
+                                     (_g201369_ '1))
+                                 (let ((_g201370_
+                                        (##fx+? _g201368_ _g201369_)))
+                                   (if _g201370_
+                                       _g201370_
+                                       (fx+ _g201368_ _g201369_))))))
                           (##fast-call
                            &raw-table-count-set!
-                           _%tab194857%_
-                           __tmp202776))
+                           _%tab195047%_
+                           __tmp202966))
                         (let ()
-                          (let ((__tmp202777
-                                 (let ((_g201182_
+                          (let ((__tmp202967
+                                 (let ((_g201372_
                                         (let ()
                                           (##fast-call
                                            &raw-table-free
-                                           _%tab194857%_)))
-                                       (_g201183_ '1))
-                                   (let ((_g201184_
-                                          (##fx-? _g201182_ _g201183_)))
-                                     (if _g201184_
-                                         _g201184_
-                                         (fx- _g201182_ _g201183_))))))
+                                           _%tab195047%_)))
+                                       (_g201373_ '1))
+                                   (let ((_g201374_
+                                          (##fx-? _g201372_ _g201373_)))
+                                     (if _g201374_
+                                         _g201374_
+                                         (fx- _g201372_ _g201373_))))))
                             (##fast-call
                              &raw-table-free-set!
-                             _%tab194857%_
-                             __tmp202777))
-                          (let ((__tmp202778
-                                 (let ((_g201186_
+                             _%tab195047%_
+                             __tmp202967))
+                          (let ((__tmp202968
+                                 (let ((_g201376_
                                         (let ()
                                           (##fast-call
                                            &raw-table-count
-                                           _%tab194857%_)))
-                                       (_g201187_ '1))
-                                   (let ((_g201188_
-                                          (##fx+? _g201186_ _g201187_)))
-                                     (if _g201188_
-                                         _g201188_
-                                         (fx+ _g201186_ _g201187_))))))
+                                           _%tab195047%_)))
+                                       (_g201377_ '1))
+                                   (let ((_g201378_
+                                          (##fx+? _g201376_ _g201377_)))
+                                     (if _g201378_
+                                         _g201378_
+                                         (fx+ _g201376_ _g201377_))))))
                             (##fast-call
                              &raw-table-count-set!
-                             _%tab194857%_
-                             __tmp202778)))))
-                  (if (eq? _%k194888%_ (macro-deleted-obj))
-                      (let ((__tmp202781
-                             (let ((_%next-probe194903%_
-                                    (fx+ _%start194874%_
-                                         _%i194883%_
-                                         (let ((_g201189_ _%i194883%_)
-                                               (_g201190_ _%i194883%_))
-                                           (let ((_g201191_
-                                                  (##fx*? _g201189_
-                                                          _g201190_)))
-                                             (if _g201191_
-                                                 _g201191_
-                                                 (fx* _g201189_
-                                                      _g201190_)))))))
-                               (fxmodulo _%next-probe194903%_ _%size194868%_)))
-                            (__tmp202780
-                             (let ((_g201192_ _%i194883%_) (_g201193_ '1))
-                               (let ((_g201194_ (##fx+? _g201192_ _g201193_)))
-                                 (if _g201194_
-                                     _g201194_
-                                     (fx+ _g201192_ _g201193_)))))
-                            (__tmp202779
-                             (let ((_%$e194906%_ _%deleted194885%_))
-                               (if _%$e194906%_
-                                   _%$e194906%_
-                                   _%probe194881%_))))
+                             _%tab195047%_
+                             __tmp202968)))))
+                  (if (eq? _%k195078%_ (macro-deleted-obj))
+                      (let ((__tmp202971
+                             (let ((_%next-probe195093%_
+                                    (fx+ _%start195064%_
+                                         _%i195073%_
+                                         (let ((_g201379_ _%i195073%_)
+                                               (_g201380_ _%i195073%_))
+                                           (let ((_g201381_
+                                                  (##fx*? _g201379_
+                                                          _g201380_)))
+                                             (if _g201381_
+                                                 _g201381_
+                                                 (fx* _g201379_
+                                                      _g201380_)))))))
+                               (fxmodulo _%next-probe195093%_ _%size195058%_)))
+                            (__tmp202970
+                             (let ((_g201382_ _%i195073%_) (_g201383_ '1))
+                               (let ((_g201384_ (##fx+? _g201382_ _g201383_)))
+                                 (if _g201384_
+                                     _g201384_
+                                     (fx+ _g201382_ _g201383_)))))
+                            (__tmp202969
+                             (let ((_%$e195096%_ _%deleted195075%_))
+                               (if _%$e195096%_
+                                   _%$e195096%_
+                                   _%probe195071%_))))
                         (declare (not safe))
-                        (_%loop194878%_ __tmp202781 __tmp202780 __tmp202779))
-                      (if (eq? _%key194858%_ _%k194888%_)
-                          (let ((_%value194910%_
-                                 (_%method-specializer-table-update!194859%_
+                        (_%loop195068%_ __tmp202971 __tmp202970 __tmp202969))
+                      (if (eq? _%key195048%_ _%k195078%_)
+                          (let ((_%value195100%_
+                                 (_%method-specializer-table-update!195049%_
                                   (vector-ref
-                                   _%table194862%_
-                                   (let ((_g201195_ _%probe194881%_)
-                                         (_g201196_ '1))
-                                     (let ((_g201197_
-                                            (##fx+? _g201195_ _g201196_)))
-                                       (if _g201197_
-                                           _g201197_
-                                           (fx+ _g201195_ _g201196_))))))))
+                                   _%table195052%_
+                                   (let ((_g201385_ _%probe195071%_)
+                                         (_g201386_ '1))
+                                     (let ((_g201387_
+                                            (##fx+? _g201385_ _g201386_)))
+                                       (if _g201387_
+                                           _g201387_
+                                           (fx+ _g201385_ _g201386_))))))))
                             (vector-set!
-                             _%table194862%_
-                             _%probe194881%_
-                             _%key194858%_)
+                             _%table195052%_
+                             _%probe195071%_
+                             _%key195048%_)
                             (vector-set!
-                             _%table194862%_
-                             (let ((_g201198_ _%probe194881%_) (_g201199_ '1))
-                               (let ((_g201200_ (##fx+? _g201198_ _g201199_)))
-                                 (if _g201200_
-                                     _g201200_
-                                     (fx+ _g201198_ _g201199_))))
-                             _%value194910%_))
-                          (let ((__tmp202783
-                                 (let ((_%next-probe194913%_
-                                        (fx+ _%start194874%_
-                                             _%i194883%_
-                                             (let ((_g201201_ _%i194883%_)
-                                                   (_g201202_ _%i194883%_))
-                                               (let ((_g201203_
-                                                      (##fx*? _g201201_
-                                                              _g201202_)))
-                                                 (if _g201203_
-                                                     _g201203_
-                                                     (fx* _g201201_
-                                                          _g201202_)))))))
+                             _%table195052%_
+                             (let ((_g201388_ _%probe195071%_) (_g201389_ '1))
+                               (let ((_g201390_ (##fx+? _g201388_ _g201389_)))
+                                 (if _g201390_
+                                     _g201390_
+                                     (fx+ _g201388_ _g201389_))))
+                             _%value195100%_))
+                          (let ((__tmp202973
+                                 (let ((_%next-probe195103%_
+                                        (fx+ _%start195064%_
+                                             _%i195073%_
+                                             (let ((_g201391_ _%i195073%_)
+                                                   (_g201392_ _%i195073%_))
+                                               (let ((_g201393_
+                                                      (##fx*? _g201391_
+                                                              _g201392_)))
+                                                 (if _g201393_
+                                                     _g201393_
+                                                     (fx* _g201391_
+                                                          _g201392_)))))))
                                    (fxmodulo
-                                    _%next-probe194913%_
-                                    _%size194868%_)))
-                                (__tmp202782
-                                 (let ((_g201204_ _%i194883%_) (_g201205_ '1))
-                                   (let ((_g201206_
-                                          (##fx+? _g201204_ _g201205_)))
-                                     (if _g201206_
-                                         _g201206_
-                                         (fx+ _g201204_ _g201205_))))))
+                                    _%next-probe195103%_
+                                    _%size195058%_)))
+                                (__tmp202972
+                                 (let ((_g201394_ _%i195073%_) (_g201395_ '1))
+                                   (let ((_g201396_
+                                          (##fx+? _g201394_ _g201395_)))
+                                     (if _g201396_
+                                         _g201396_
+                                         (fx+ _g201394_ _g201395_))))))
                             (declare (not safe))
-                            (_%loop194878%_
-                             __tmp202783
-                             __tmp202782
-                             _%deleted194885%_)))))))))))
+                            (_%loop195068%_
+                             __tmp202973
+                             __tmp202972
+                             _%deleted195075%_)))))))))))
   (define method-specializer-table-update!
-    (lambda (_%tab194852%_
-             _%key194853%_
-             _%method-specializer-table-update!194854%_
-             _%default194855%_)
-      (if (##fx< (let () (##fast-call &raw-table-free _%tab194852%_))
+    (lambda (_%tab195042%_
+             _%key195043%_
+             _%method-specializer-table-update!195044%_
+             _%default195045%_)
+      (if (##fx< (let () (##fast-call &raw-table-free _%tab195042%_))
                  (##fxquotient
                   (vector-length
-                   (let () (##fast-call &raw-table-table _%tab194852%_)))
+                   (let () (##fast-call &raw-table-table _%tab195042%_)))
                   '4))
-          (let () (##fast-call __raw-table-rehash! _%tab194852%_))
+          (let () (##fast-call __raw-table-rehash! _%tab195042%_))
           '#!void)
       (__method-specializer-table-update!
-       _%tab194852%_
-       _%key194853%_
-       _%method-specializer-table-update!194854%_
-       _%default194855%_)))
+       _%tab195042%_
+       _%key195043%_
+       _%method-specializer-table-update!195044%_
+       _%default195045%_)))
   (define method-specializer-table-update!/lock
-    (lambda (_%tab194821%_
-             _%key194822%_
-             _%method-specializer-table-update!194823%_
-             _%default194824%_)
-      (let ((_%lock194827%_
-             (let () (##fast-call &raw-table-lock _%tab194821%_))))
+    (lambda (_%tab195011%_
+             _%key195012%_
+             _%method-specializer-table-update!195013%_
+             _%default195014%_)
+      (let ((_%lock195017%_
+             (let () (##fast-call &raw-table-lock _%tab195011%_))))
         (let ()
           (declare (not interrupts-enabled))
-          (let _%again194832%_ ((_%spin194835%_ '0))
-            (if (##fx= (##vector-cas! _%lock194827%_ '0 '1 '0) '0)
-                (##vector-set! _%lock194827%_ '1 (current-thread))
-                (if (##fx< _%spin194835%_ '10)
+          (let _%again195022%_ ((_%spin195025%_ '0))
+            (if (##fx= (##vector-cas! _%lock195017%_ '0 '1 '0) '0)
+                (##vector-set! _%lock195017%_ '1 (current-thread))
+                (if (##fx< _%spin195025%_ '10)
                     (let ()
                       (##thread-yield!)
-                      (let ((__tmp202784 (##fx+ _%spin194835%_ '1)))
+                      (let ((__tmp202974 (##fx+ _%spin195025%_ '1)))
                         (declare (not safe))
-                        (_%again194832%_ __tmp202784)))
-                    (let ((_%owner194841%_ (##vector-ref _%lock194827%_ '1)))
-                      (if (eq? _%owner194841%_ (macro-current-thread))
+                        (_%again195022%_ __tmp202974)))
+                    (let ((_%owner195031%_ (##vector-ref _%lock195017%_ '1)))
+                      (if (eq? _%owner195031%_ (macro-current-thread))
                           (##thread-deadlock-action!)
-                          (if (macro-thread-end-condvar _%owner194841%_)
+                          (if (macro-thread-end-condvar _%owner195031%_)
                               (let ()
                                 (##thread-yield!)
                                 (let ()
                                   (declare (not safe))
-                                  (_%again194832%_ '0)))
+                                  (_%again195022%_ '0)))
                               (##thread-deadlock-action!))))))))
-        (let ((_%$r194847%_
-               (_%method-specializer-table-update!194823%_
-                _%tab194821%_
-                _%key194822%_
-                _%method-specializer-table-update!194823%_
-                _%default194824%_)))
+        (let ((_%$r195037%_
+               (_%method-specializer-table-update!195013%_
+                _%tab195011%_
+                _%key195012%_
+                _%method-specializer-table-update!195013%_
+                _%default195014%_)))
           (let ()
             (declare (not interrupts-enabled))
             (begin
-              (##vector-set! _%lock194827%_ '1 '#f)
-              (##vector-cas! _%lock194827%_ '0 '0 '1)))
-          _%$r194847%_))))
+              (##vector-set! _%lock195017%_ '1 '#f)
+              (##vector-cas! _%lock195017%_ '0 '0 '1)))
+          _%$r195037%_))))
   (define method-specializer-table-delete!
-    (lambda (_%tab194778%_ _%key194779%_)
-      (let ((_%table194781%_
-             (let () (##fast-call &raw-table-table _%tab194778%_)))
-            (_%seed194783%_
-             (let () (##fast-call &raw-table-seed _%tab194778%_))))
-        (let* ((_%h194786%_
-                (fxxor (let () (##fast-call procedure-hash _%key194779%_))
-                       _%seed194783%_))
-               (_%size194789%_ (vector-length _%table194781%_))
-               (_%entries194792%_ (##fxquotient _%size194789%_ '2))
-               (_%start194795%_
+    (lambda (_%tab194968%_ _%key194969%_)
+      (let ((_%table194971%_
+             (let () (##fast-call &raw-table-table _%tab194968%_)))
+            (_%seed194973%_
+             (let () (##fast-call &raw-table-seed _%tab194968%_))))
+        (let* ((_%h194976%_
+                (fxxor (let () (##fast-call procedure-hash _%key194969%_))
+                       _%seed194973%_))
+               (_%size194979%_ (vector-length _%table194971%_))
+               (_%entries194982%_ (##fxquotient _%size194979%_ '2))
+               (_%start194985%_
                 (fxarithmetic-shift-left
-                 (fxmodulo _%h194786%_ _%entries194792%_)
+                 (fxmodulo _%h194976%_ _%entries194982%_)
                  '1)))
-          (let _%loop194799%_ ((_%probe194802%_ _%start194795%_)
-                               (_%i194804%_ '1))
-            (let ((_%k194807%_ (vector-ref _%table194781%_ _%probe194802%_)))
-              (if (eq? _%k194807%_ (macro-unused-obj))
+          (let _%loop194989%_ ((_%probe194992%_ _%start194985%_)
+                               (_%i194994%_ '1))
+            (let ((_%k194997%_ (vector-ref _%table194971%_ _%probe194992%_)))
+              (if (eq? _%k194997%_ (macro-unused-obj))
                   '#!void
-                  (if (eq? _%k194807%_ (macro-deleted-obj))
-                      (let ((__tmp202786
-                             (let ((_%next-probe194812%_
-                                    (fx+ _%start194795%_
-                                         _%i194804%_
-                                         (let ((_g201209_ _%i194804%_)
-                                               (_g201210_ _%i194804%_))
-                                           (let ((_g201211_
-                                                  (##fx*? _g201209_
-                                                          _g201210_)))
-                                             (if _g201211_
-                                                 _g201211_
-                                                 (fx* _g201209_
-                                                      _g201210_)))))))
-                               (fxmodulo _%next-probe194812%_ _%size194789%_)))
-                            (__tmp202785
-                             (let ((_g201212_ _%i194804%_) (_g201213_ '1))
-                               (let ((_g201214_ (##fx+? _g201212_ _g201213_)))
-                                 (if _g201214_
-                                     _g201214_
-                                     (fx+ _g201212_ _g201213_))))))
+                  (if (eq? _%k194997%_ (macro-deleted-obj))
+                      (let ((__tmp202976
+                             (let ((_%next-probe195002%_
+                                    (fx+ _%start194985%_
+                                         _%i194994%_
+                                         (let ((_g201399_ _%i194994%_)
+                                               (_g201400_ _%i194994%_))
+                                           (let ((_g201401_
+                                                  (##fx*? _g201399_
+                                                          _g201400_)))
+                                             (if _g201401_
+                                                 _g201401_
+                                                 (fx* _g201399_
+                                                      _g201400_)))))))
+                               (fxmodulo _%next-probe195002%_ _%size194979%_)))
+                            (__tmp202975
+                             (let ((_g201402_ _%i194994%_) (_g201403_ '1))
+                               (let ((_g201404_ (##fx+? _g201402_ _g201403_)))
+                                 (if _g201404_
+                                     _g201404_
+                                     (fx+ _g201402_ _g201403_))))))
                         (declare (not safe))
-                        (_%loop194799%_ __tmp202786 __tmp202785))
-                      (if (eq? _%key194779%_ _%k194807%_)
+                        (_%loop194989%_ __tmp202976 __tmp202975))
+                      (if (eq? _%key194969%_ _%k194997%_)
                           (let ()
                             (vector-set!
-                             _%table194781%_
-                             _%probe194802%_
+                             _%table194971%_
+                             _%probe194992%_
                              (macro-deleted-obj))
                             (vector-set!
-                             _%table194781%_
-                             (let ((_g201215_ _%probe194802%_) (_g201216_ '1))
-                               (let ((_g201217_ (##fx+? _g201215_ _g201216_)))
-                                 (if _g201217_
-                                     _g201217_
-                                     (fx+ _g201215_ _g201216_))))
+                             _%table194971%_
+                             (let ((_g201405_ _%probe194992%_) (_g201406_ '1))
+                               (let ((_g201407_ (##fx+? _g201405_ _g201406_)))
+                                 (if _g201407_
+                                     _g201407_
+                                     (fx+ _g201405_ _g201406_))))
                              (macro-absent-obj))
-                            (let ((__tmp202787
-                                   (let ((_g201219_
+                            (let ((__tmp202977
+                                   (let ((_g201409_
                                           (let ()
                                             (##fast-call
                                              &raw-table-count
-                                             _%tab194778%_)))
-                                         (_g201220_ '1))
-                                     (let ((_g201221_
-                                            (##fx-? _g201219_ _g201220_)))
-                                       (if _g201221_
-                                           _g201221_
-                                           (fx- _g201219_ _g201220_))))))
+                                             _%tab194968%_)))
+                                         (_g201410_ '1))
+                                     (let ((_g201411_
+                                            (##fx-? _g201409_ _g201410_)))
+                                       (if _g201411_
+                                           _g201411_
+                                           (fx- _g201409_ _g201410_))))))
                               (##fast-call
                                &raw-table-count-set!
-                               _%tab194778%_
-                               __tmp202787)))
-                          (let ((__tmp202789
-                                 (let ((_%next-probe194818%_
-                                        (fx+ _%start194795%_
-                                             _%i194804%_
-                                             (let ((_g201222_ _%i194804%_)
-                                                   (_g201223_ _%i194804%_))
-                                               (let ((_g201224_
-                                                      (##fx*? _g201222_
-                                                              _g201223_)))
-                                                 (if _g201224_
-                                                     _g201224_
-                                                     (fx* _g201222_
-                                                          _g201223_)))))))
+                               _%tab194968%_
+                               __tmp202977)))
+                          (let ((__tmp202979
+                                 (let ((_%next-probe195008%_
+                                        (fx+ _%start194985%_
+                                             _%i194994%_
+                                             (let ((_g201412_ _%i194994%_)
+                                                   (_g201413_ _%i194994%_))
+                                               (let ((_g201414_
+                                                      (##fx*? _g201412_
+                                                              _g201413_)))
+                                                 (if _g201414_
+                                                     _g201414_
+                                                     (fx* _g201412_
+                                                          _g201413_)))))))
                                    (fxmodulo
-                                    _%next-probe194818%_
-                                    _%size194789%_)))
-                                (__tmp202788
-                                 (let ((_g201225_ _%i194804%_) (_g201226_ '1))
-                                   (let ((_g201227_
-                                          (##fx+? _g201225_ _g201226_)))
-                                     (if _g201227_
-                                         _g201227_
-                                         (fx+ _g201225_ _g201226_))))))
+                                    _%next-probe195008%_
+                                    _%size194979%_)))
+                                (__tmp202978
+                                 (let ((_g201415_ _%i194994%_) (_g201416_ '1))
+                                   (let ((_g201417_
+                                          (##fx+? _g201415_ _g201416_)))
+                                     (if _g201417_
+                                         _g201417_
+                                         (fx+ _g201415_ _g201416_))))))
                             (declare (not safe))
-                            (_%loop194799%_ __tmp202789 __tmp202788)))))))))))
+                            (_%loop194989%_ __tmp202979 __tmp202978)))))))))))
   (define method-specializer-table-delete!/lock
-    (lambda (_%tab194748%_ _%key194750%_)
-      (let ((_%lock194753%_
-             (let () (##fast-call &raw-table-lock _%tab194748%_))))
+    (lambda (_%tab194938%_ _%key194940%_)
+      (let ((_%lock194943%_
+             (let () (##fast-call &raw-table-lock _%tab194938%_))))
         (let ()
           (declare (not interrupts-enabled))
-          (let _%again194758%_ ((_%spin194761%_ '0))
-            (if (##fx= (##vector-cas! _%lock194753%_ '0 '1 '0) '0)
-                (##vector-set! _%lock194753%_ '1 (current-thread))
-                (if (##fx< _%spin194761%_ '10)
+          (let _%again194948%_ ((_%spin194951%_ '0))
+            (if (##fx= (##vector-cas! _%lock194943%_ '0 '1 '0) '0)
+                (##vector-set! _%lock194943%_ '1 (current-thread))
+                (if (##fx< _%spin194951%_ '10)
                     (let ()
                       (##thread-yield!)
-                      (let ((__tmp202790 (##fx+ _%spin194761%_ '1)))
+                      (let ((__tmp202980 (##fx+ _%spin194951%_ '1)))
                         (declare (not safe))
-                        (_%again194758%_ __tmp202790)))
-                    (let ((_%owner194767%_ (##vector-ref _%lock194753%_ '1)))
-                      (if (eq? _%owner194767%_ (macro-current-thread))
+                        (_%again194948%_ __tmp202980)))
+                    (let ((_%owner194957%_ (##vector-ref _%lock194943%_ '1)))
+                      (if (eq? _%owner194957%_ (macro-current-thread))
                           (##thread-deadlock-action!)
-                          (if (macro-thread-end-condvar _%owner194767%_)
+                          (if (macro-thread-end-condvar _%owner194957%_)
                               (let ()
                                 (##thread-yield!)
                                 (let ()
                                   (declare (not safe))
-                                  (_%again194758%_ '0)))
+                                  (_%again194948%_ '0)))
                               (##thread-deadlock-action!))))))))
-        (let ((_%$r194773%_
-               (method-specializer-table-delete! _%tab194748%_ _%key194750%_)))
+        (let ((_%$r194963%_
+               (method-specializer-table-delete! _%tab194938%_ _%key194940%_)))
           (let ()
             (declare (not interrupts-enabled))
             (begin
-              (##vector-set! _%lock194753%_ '1 '#f)
-              (##vector-cas! _%lock194753%_ '0 '0 '1)))
-          _%$r194773%_))))
+              (##vector-set! _%lock194943%_ '1 '#f)
+              (##vector-cas! _%lock194943%_ '0 '0 '1)))
+          _%$r194963%_))))
   (define __method-specializers (make-method-specializer-table/lock__% '#f '0))
   (define bind-specializer!
-    (lambda (_%method-proc194745%_ _%specializer194746%_)
+    (lambda (_%method-proc194935%_ _%specializer194936%_)
       (method-specializer-table-set!/lock
        __method-specializers
-       _%method-proc194745%_
-       _%specializer194746%_)))
+       _%method-proc194935%_
+       _%specializer194936%_)))
   (define __lookup-method-specializer
-    (lambda (_%proc194743%_)
+    (lambda (_%proc194933%_)
       (method-specializer-table-ref/lock
        __method-specializers
-       _%proc194743%_
+       _%proc194933%_
        '#f)))
   (define __specialize-class
-    (lambda (_%klass194716%_)
-      (let* ((_%klass194725%_ _%klass194716%_)
-             (_%$e194737%_
-              (##unchecked-structure-ref _%klass194725%_ '12 '#f '#f)))
-        (if _%$e194737%_
-            _%$e194737%_
-            (let ((_%method-table194741%_
-                   (___specialize-class _%klass194725%_)))
+    (lambda (_%klass194906%_)
+      (let* ((_%klass194915%_ _%klass194906%_)
+             (_%$e194927%_
+              (##unchecked-structure-ref _%klass194915%_ '12 '#f '#f)))
+        (if _%$e194927%_
+            _%$e194927%_
+            (let ((_%method-table194931%_
+                   (___specialize-class _%klass194915%_)))
               (##unchecked-structure-set!
-               _%klass194725%_
-               _%method-table194741%_
+               _%klass194915%_
+               _%method-table194931%_
                '12
                '#f
                '#f)
-              _%method-table194741%_)))))
+              _%method-table194931%_)))))
   (define specialize-class
-    (lambda (_%klass194692%_)
-      (let ((_%klass194704%_
-             (let ((_%val194701%_ _%klass194692%_))
-               (if (##structure-instance-of? _%val194701%_ 'class)
-                   _%val194701%_
+    (lambda (_%klass194882%_)
+      (let ((_%klass194894%_
+             (let ((_%val194891%_ _%klass194882%_))
+               (if (##structure-instance-of? _%val194891%_ 'class)
+                   _%val194891%_
                    (begin
                      (let ()
                        (declare (not safe))
-                       (raise-contract-violation-error
-                        '"contract violation"
-                        'context:
+                       (__raise-contract-violation
                         '"\"gerbil/runtime/mop.ss\"@1206.25-1206.30"
-                        'contract:
                         '(class-type? val)
-                        'value:
-                        _%val194701%_))
+                        _%val194891%_))
                      '#!void)))))
-        (__specialize-class _%klass194704%_))))
+        (__specialize-class _%klass194894%_))))
   (define __specialize-method
-    (lambda (_%klass194676%_
-             _%method-table194677%_
-             _%method194678%_
-             _%proc194679%_)
-      (let ((_%$e194681%_
+    (lambda (_%klass194866%_
+             _%method-table194867%_
+             _%method194868%_
+             _%proc194869%_)
+      (let ((_%$e194871%_
              (let ()
                (##fast-call
                 symbolic-table-ref
-                _%method-table194677%_
-                _%method194678%_
+                _%method-table194867%_
+                _%method194868%_
                 '#f))))
-        (if _%$e194681%_
-            _%$e194681%_
-            (let ((_%$e194684%_ (__lookup-method-specializer _%proc194679%_)))
-              (if _%$e194684%_
-                  (let* ((_%specialize194687%_ _%$e194684%_)
-                         (_%specialized-proc194689%_
-                          (_%specialize194687%_
-                           _%klass194676%_
-                           _%method-table194677%_)))
+        (if _%$e194871%_
+            _%$e194871%_
+            (let ((_%$e194874%_ (__lookup-method-specializer _%proc194869%_)))
+              (if _%$e194874%_
+                  (let* ((_%specialize194877%_ _%$e194874%_)
+                         (_%specialized-proc194879%_
+                          (_%specialize194877%_
+                           _%klass194866%_
+                           _%method-table194867%_)))
                     (##fast-call
                      symbolic-table-set!
-                     _%method-table194677%_
-                     _%method194678%_
-                     _%specialized-proc194689%_))
+                     _%method-table194867%_
+                     _%method194868%_
+                     _%specialized-proc194879%_))
                   (let ()
                     (##fast-call
                      symbolic-table-set!
-                     _%method-table194677%_
-                     _%method194678%_
-                     _%proc194679%_))))))))
+                     _%method-table194867%_
+                     _%method194868%_
+                     _%proc194869%_))))))))
   (define ___specialize-class
-    (lambda (_%klass194556%_)
-      (if (##structure-instance-of? _%klass194556%_ 'class)
-          (if (let* ((_%klass194559%_ _%klass194556%_)
-                     (_%klass194566%_
-                      (let ((_%val194563%_ _%klass194559%_)) _%val194563%_)))
-                (__class-type-metaclass? _%klass194566%_))
-              (let* ((_%obj194574%_ _%klass194556%_)
-                     (_%id194577%_ 'specialize-class)
-                     (_%args194580%_ '())
-                     (_%id194587%_
-                      (let ((_%val194584%_ _%id194577%_)) _%val194584%_)))
+    (lambda (_%klass194746%_)
+      (if (##structure-instance-of? _%klass194746%_ 'class)
+          (if (let* ((_%klass194749%_ _%klass194746%_)
+                     (_%klass194756%_
+                      (let ((_%val194753%_ _%klass194749%_)) _%val194753%_)))
+                (__class-type-metaclass? _%klass194756%_))
+              (let* ((_%obj194764%_ _%klass194746%_)
+                     (_%id194767%_ 'specialize-class)
+                     (_%args194770%_ '())
+                     (_%id194777%_
+                      (let ((_%val194774%_ _%id194767%_)) _%val194774%_)))
                 (##apply __call-method
-                         _%obj194574%_
-                         _%id194587%_
-                         _%args194580%_))
-              (if (let* ((_%pred194599%_ class-type-metaclass?)
-                         (_%lst194602%_
+                         _%obj194764%_
+                         _%id194777%_
+                         _%args194770%_))
+              (if (let* ((_%pred194789%_ class-type-metaclass?)
+                         (_%lst194792%_
                           (##unchecked-structure-ref
-                           _%klass194556%_
+                           _%klass194746%_
                            '6
                            '#f
                            '#f)))
-                    (##fast-call __find _%pred194599%_ _%lst194602%_))
+                    (##fast-call __find _%pred194789%_ _%lst194792%_))
                   (error '"cannot specialize class that extends metaclass without a metaclass"
-                         _%klass194556%_)
-                  (let ((_%method-table194610%_
+                         _%klass194746%_)
+                  (let ((_%method-table194800%_
                          (let () (##fast-call make-symbolic-table__% '#f '0))))
-                    (let _%loop194612%_ ((_%rest194614%_
-                                          (let* ((_%klass194661%_
-                                                  _%klass194556%_)
-                                                 (_%klass194668%_
-                                                  (let ((_%val194665%_
-                                                         _%klass194661%_))
-                                                    _%val194665%_)))
+                    (let _%loop194802%_ ((_%rest194804%_
+                                          (let* ((_%klass194851%_
+                                                  _%klass194746%_)
+                                                 (_%klass194858%_
+                                                  (let ((_%val194855%_
+                                                         _%klass194851%_))
+                                                    _%val194855%_)))
                                             (__class-precedence-list
-                                             _%klass194668%_))))
-                      (let* ((_%$%rest194615194623%_ _%rest194614%_)
-                             (_%$%else194617194631%_
-                              (lambda () _%method-table194610%_))
-                             (_%$%K194619194649%_
-                              (lambda (_%rest194634%_ _%xklass194635%_)
-                                (let ((_%$%xmethod-table194636194638%_
+                                             _%klass194858%_))))
+                      (let* ((_%$%rest194805194813%_ _%rest194804%_)
+                             (_%$%else194807194821%_
+                              (lambda () _%method-table194800%_))
+                             (_%$%K194809194839%_
+                              (lambda (_%rest194824%_ _%xklass194825%_)
+                                (let ((_%$%xmethod-table194826194828%_
                                        (##unchecked-structure-ref
-                                        _%xklass194635%_
+                                        _%xklass194825%_
                                         '11
                                         '#f
                                         '#f)))
-                                  (if _%$%xmethod-table194636194638%_
-                                      (let* ((_%xmethod-table194640%_
-                                              _%$%xmethod-table194636194638%_)
-                                             (__tmp202791
-                                              (lambda (_%$%g194641194644%_
-                                                       _%$%g194642194646%_)
+                                  (if _%$%xmethod-table194826194828%_
+                                      (let* ((_%xmethod-table194830%_
+                                              _%$%xmethod-table194826194828%_)
+                                             (__tmp202981
+                                              (lambda (_%$%g194831194834%_
+                                                       _%$%g194832194836%_)
                                                 (__specialize-method
-                                                 _%klass194556%_
-                                                 _%method-table194610%_
-                                                 _%$%g194641194644%_
-                                                 _%$%g194642194646%_))))
+                                                 _%klass194746%_
+                                                 _%method-table194800%_
+                                                 _%$%g194831194834%_
+                                                 _%$%g194832194836%_))))
                                         (##fast-call
                                          raw-table-for-each
-                                         _%xmethod-table194640%_
-                                         __tmp202791))
+                                         _%xmethod-table194830%_
+                                         __tmp202981))
                                       '#f))
                                 (let ()
                                   (declare (not safe))
-                                  (_%loop194612%_ _%rest194634%_)))))
-                        (if (pair? _%$%rest194615194623%_)
-                            (let ((_%$%hd194620194652%_
-                                   (##car _%$%rest194615194623%_))
-                                  (_%$%tl194621194654%_
-                                   (##cdr _%$%rest194615194623%_)))
-                              (let* ((_%xklass194657%_ _%$%hd194620194652%_)
-                                     (_%rest194659%_ _%$%tl194621194654%_))
+                                  (_%loop194802%_ _%rest194824%_)))))
+                        (if (pair? _%$%rest194805194813%_)
+                            (let ((_%$%hd194810194842%_
+                                   (##car _%$%rest194805194813%_))
+                                  (_%$%tl194811194844%_
+                                   (##cdr _%$%rest194805194813%_)))
+                              (let* ((_%xklass194847%_ _%$%hd194810194842%_)
+                                     (_%rest194849%_ _%$%tl194811194844%_))
                                 (declare (not safe))
-                                (_%$%K194619194649%_
-                                 _%rest194659%_
-                                 _%xklass194657%_)))
+                                (_%$%K194809194839%_
+                                 _%rest194849%_
+                                 _%xklass194847%_)))
                             (let ()
                               (declare (not safe))
-                              (_%$%else194617194631%_))))))))
-          (if (##type? _%klass194556%_)
-              (__specialize-class (__shadow-class__0 _%klass194556%_))
-              (error '"bad class; cannot specialize" _%klass194556%_)))))
+                              (_%$%else194807194821%_))))))))
+          (if (##type? _%klass194746%_)
+              (__specialize-class (__shadow-class__0 _%klass194746%_))
+              (error '"bad class; cannot specialize" _%klass194746%_)))))
   (define __seal-class!
-    (lambda (_%klass194431%_)
-      (let ((_%klass194440%_ _%klass194431%_))
-        (if (let* ((_%klass194452%_ _%klass194440%_)
-                   (_%klass194459%_
-                    (let ((_%val194456%_ _%klass194452%_)) _%val194456%_)))
-              (__class-type-sealed? _%klass194459%_))
+    (lambda (_%klass194621%_)
+      (let ((_%klass194630%_ _%klass194621%_))
+        (if (let* ((_%klass194642%_ _%klass194630%_)
+                   (_%klass194649%_
+                    (let ((_%val194646%_ _%klass194642%_)) _%val194646%_)))
+              (__class-type-sealed? _%klass194649%_))
             '#!void
             (begin
-              (if (let* ((_%klass194466%_ _%klass194440%_)
-                         (_%klass194473%_
-                          (let ((_%val194470%_ _%klass194466%_))
-                            _%val194470%_)))
-                    (__class-type-metaclass? _%klass194473%_))
+              (if (let* ((_%klass194656%_ _%klass194630%_)
+                         (_%klass194663%_
+                          (let ((_%val194660%_ _%klass194656%_))
+                            _%val194660%_)))
+                    (__class-type-metaclass? _%klass194663%_))
                   (let ()
-                    (let* ((_%obj194480%_ _%klass194440%_)
-                           (_%id194483%_ 'seal-class!)
-                           (_%args194486%_ '())
-                           (_%id194493%_
-                            (let ((_%val194490%_ _%id194483%_))
-                              _%val194490%_)))
+                    (let* ((_%obj194670%_ _%klass194630%_)
+                           (_%id194673%_ 'seal-class!)
+                           (_%args194676%_ '())
+                           (_%id194683%_
+                            (let ((_%val194680%_ _%id194673%_))
+                              _%val194680%_)))
                       (##apply __call-method
-                               _%obj194480%_
-                               _%id194493%_
-                               _%args194486%_))
-                    (let* ((_%klass194502%_ _%klass194440%_)
-                           (_%klass194509%_
-                            (let ((_%val194506%_ _%klass194502%_))
-                              _%val194506%_)))
-                      (__specialize-class _%klass194509%_)))
-                  (if (let* ((_%pred194518%_ class-type-metaclass?)
-                             (_%lst194521%_
+                               _%obj194670%_
+                               _%id194683%_
+                               _%args194676%_))
+                    (let* ((_%klass194692%_ _%klass194630%_)
+                           (_%klass194699%_
+                            (let ((_%val194696%_ _%klass194692%_))
+                              _%val194696%_)))
+                      (__specialize-class _%klass194699%_)))
+                  (if (let* ((_%pred194708%_ class-type-metaclass?)
+                             (_%lst194711%_
                               (##unchecked-structure-ref
-                               _%klass194440%_
+                               _%klass194630%_
                                '6
                                '#f
                                '#f)))
-                        (##fast-call __find _%pred194518%_ _%lst194521%_))
+                        (##fast-call __find _%pred194708%_ _%lst194711%_))
                       (error '"cannot seal class that extends metaclass without a metaclass"
-                             _%klass194440%_)
-                      (let* ((_%klass194529%_ _%klass194440%_)
-                             (_%klass194536%_
-                              (let ((_%val194533%_ _%klass194529%_))
-                                _%val194533%_)))
-                        (__specialize-class _%klass194536%_))))
-              (let* ((_%klass194543%_ _%klass194440%_)
-                     (_%klass194550%_
-                      (let ((_%val194547%_ _%klass194543%_)) _%val194547%_)))
-                (__class-type-seal! _%klass194550%_)))))))
+                             _%klass194630%_)
+                      (let* ((_%klass194719%_ _%klass194630%_)
+                             (_%klass194726%_
+                              (let ((_%val194723%_ _%klass194719%_))
+                                _%val194723%_)))
+                        (__specialize-class _%klass194726%_))))
+              (let* ((_%klass194733%_ _%klass194630%_)
+                     (_%klass194740%_
+                      (let ((_%val194737%_ _%klass194733%_)) _%val194737%_)))
+                (__class-type-seal! _%klass194740%_)))))))
   (define seal-class!
-    (lambda (_%klass194407%_)
-      (let ((_%klass194419%_
-             (let ((_%val194416%_ _%klass194407%_))
-               (if (##structure-instance-of? _%val194416%_ 'class)
-                   _%val194416%_
+    (lambda (_%klass194597%_)
+      (let ((_%klass194609%_
+             (let ((_%val194606%_ _%klass194597%_))
+               (if (##structure-instance-of? _%val194606%_ 'class)
+                   _%val194606%_
                    (begin
                      (let ()
                        (declare (not safe))
-                       (raise-contract-violation-error
-                        '"contract violation"
-                        'context:
+                       (__raise-contract-violation
                         '"\"gerbil/runtime/mop.ss\"@1252.20-1252.25"
-                        'contract:
                         '(class-type? val)
-                        'value:
-                        _%val194416%_))
+                        _%val194606%_))
                      '#!void)))))
-        (__seal-class! _%klass194419%_))))
+        (__seal-class! _%klass194609%_))))
   (define __next-method
-    (lambda (_%subklass194265%_ _%obj194266%_ _%id194267%_)
-      (let* ((_%subklass194276%_ _%subklass194265%_)
-             (_%id194281%_ _%id194267%_))
-        (letrec ((_%find-next-method194291%_
-                  (lambda (_%klass194293%_)
-                    (let _%lp194295%_ ((_%rest194297%_
-                                        (let* ((_%klass194394%_
-                                                _%klass194293%_)
-                                               (_%klass194401%_
-                                                (let ((_%val194398%_
-                                                       _%klass194394%_))
+    (lambda (_%subklass194455%_ _%obj194456%_ _%id194457%_)
+      (let* ((_%subklass194466%_ _%subklass194455%_)
+             (_%id194471%_ _%id194457%_))
+        (letrec ((_%find-next-method194481%_
+                  (lambda (_%klass194483%_)
+                    (let _%lp194485%_ ((_%rest194487%_
+                                        (let* ((_%klass194584%_
+                                                _%klass194483%_)
+                                               (_%klass194591%_
+                                                (let ((_%val194588%_
+                                                       _%klass194584%_))
                                                   (if (##structure-instance-of?
-                                                       _%val194398%_
+                                                       _%val194588%_
                                                        'class)
-                                                      _%val194398%_
+                                                      _%val194588%_
                                                       (begin
                                                         (let ()
                                                           (declare (not safe))
-                                                          (raise-contract-violation-error
-                                                           '"contract violation"
-                                                           'context:
+                                                          (__raise-contract-violation
                                                            'gerbil/runtime/mop
-                                                           'contract:
                                                            '(class-type? val)
-                                                           'value:
-                                                           _%val194398%_))
+                                                           _%val194588%_))
                                                         '#!void)))))
                                           (__class-precedence-list
-                                           _%klass194401%_))))
-                      (let* ((_%$%rest194298194306%_ _%rest194297%_)
-                             (_%$%else194300194314%_ (lambda () '#f))
-                             (_%$%K194302194382%_
-                              (lambda (_%rest194317%_ _%klass194318%_)
-                                (if (eq? (##type-id _%subklass194276%_)
-                                         (##type-id _%klass194318%_))
-                                    (let* ((_%f194373%_
-                                            (lambda (_%$%g194339194341%_)
-                                              (let* ((_%klass194344%_
-                                                      _%$%g194339194341%_)
-                                                     (_%obj194347%_
-                                                      _%obj194266%_)
-                                                     (_%id194350%_
-                                                      _%id194281%_)
-                                                     (_%klass194357%_
-                                                      (let ((_%val194354%_
-                                                             _%klass194344%_))
+                                           _%klass194591%_))))
+                      (let* ((_%$%rest194488194496%_ _%rest194487%_)
+                             (_%$%else194490194504%_ (lambda () '#f))
+                             (_%$%K194492194572%_
+                              (lambda (_%rest194507%_ _%klass194508%_)
+                                (if (eq? (##type-id _%subklass194466%_)
+                                         (##type-id _%klass194508%_))
+                                    (let* ((_%f194563%_
+                                            (lambda (_%$%g194529194531%_)
+                                              (let* ((_%klass194534%_
+                                                      _%$%g194529194531%_)
+                                                     (_%obj194537%_
+                                                      _%obj194456%_)
+                                                     (_%id194540%_
+                                                      _%id194471%_)
+                                                     (_%klass194547%_
+                                                      (let ((_%val194544%_
+                                                             _%klass194534%_))
                                                         (if (##structure-instance-of?
-                                                             _%val194354%_
+                                                             _%val194544%_
                                                              'class)
-                                                            _%val194354%_
+                                                            _%val194544%_
                                                             (begin
                                                               (let ()
                                                                 (declare
 ;;<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<
                           (not safe))
-                        (raise-contract-violation-error
-                         '"contract violation"
-                         'context:
+                        (__raise-contract-violation
                          'gerbil/runtime/mop
-                         'contract:
                          '(class-type? val)
-                         'value:
-                         _%val194354%_))
+                         _%val194544%_))
                       '#!void))))
 ;;>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
-                                                     (_%id194369%_
-                                                      (let ((_%val194366%_
-                                                             _%id194350%_))
-                                                        _%val194366%_)))
+                                                     (_%id194559%_
+                                                      (let ((_%val194556%_
+                                                             _%id194540%_))
+                                                        _%val194556%_)))
                                                 (__direct-method-ref
-                                                 _%klass194357%_
-                                                 _%obj194347%_
-                                                 _%id194369%_))))
-                                           (_%lst194376%_ _%rest194317%_))
+                                                 _%klass194547%_
+                                                 _%obj194537%_
+                                                 _%id194559%_))))
+                                           (_%lst194566%_ _%rest194507%_))
                                       (##fast-call
                                        __ormap__case0
-                                       _%f194373%_
-                                       _%lst194376%_))
+                                       _%f194563%_
+                                       _%lst194566%_))
                                     (let ()
                                       (declare (not safe))
-                                      (_%lp194295%_ _%rest194317%_))))))
-                        (if (pair? _%$%rest194298194306%_)
-                            (let ((_%$%hd194303194385%_
-                                   (##car _%$%rest194298194306%_))
-                                  (_%$%tl194304194387%_
-                                   (##cdr _%$%rest194298194306%_)))
-                              (let* ((_%klass194390%_ _%$%hd194303194385%_)
-                                     (_%rest194392%_ _%$%tl194304194387%_))
+                                      (_%lp194485%_ _%rest194507%_))))))
+                        (if (pair? _%$%rest194488194496%_)
+                            (let ((_%$%hd194493194575%_
+                                   (##car _%$%rest194488194496%_))
+                                  (_%$%tl194494194577%_
+                                   (##cdr _%$%rest194488194496%_)))
+                              (let* ((_%klass194580%_ _%$%hd194493194575%_)
+                                     (_%rest194582%_ _%$%tl194494194577%_))
                                 (declare (not safe))
-                                (_%$%K194302194382%_
-                                 _%rest194392%_
-                                 _%klass194390%_)))
+                                (_%$%K194492194572%_
+                                 _%rest194582%_
+                                 _%klass194580%_)))
                             (let ()
                               (declare (not safe))
-                              (_%$%else194300194314%_))))))))
-          (let ((__tmp202792 (class-of _%obj194266%_)))
+                              (_%$%else194490194504%_))))))))
+          (let ((__tmp202982 (class-of _%obj194456%_)))
             (declare (not safe))
-            (_%find-next-method194291%_ __tmp202792))))))
+            (_%find-next-method194481%_ __tmp202982))))))
   (define next-method
-    (lambda (_%subklass194233%_ _%obj194234%_ _%id194235%_)
-      (let* ((_%subklass194247%_
-              (let ((_%val194244%_ _%subklass194233%_))
-                (if (##structure-instance-of? _%val194244%_ 'class)
-                    _%val194244%_
+    (lambda (_%subklass194423%_ _%obj194424%_ _%id194425%_)
+      (let* ((_%subklass194437%_
+              (let ((_%val194434%_ _%subklass194423%_))
+                (if (##structure-instance-of? _%val194434%_ 'class)
+                    _%val194434%_
                     (begin
                       (let ()
                         (declare (not safe))
-                        (raise-contract-violation-error
-                         '"contract violation"
-                         'context:
+                        (__raise-contract-violation
                          '"\"gerbil/runtime/mop.ss\"@1275.20-1275.28"
-                         'contract:
                          '(class-type? val)
-                         'value:
-                         _%val194244%_))
+                         _%val194434%_))
                       '#!void))))
-             (_%id194255%_
-              (let ((_%val194252%_ _%id194235%_))
-                (if (symbol? _%val194252%_)
-                    _%val194252%_
+             (_%id194445%_
+              (let ((_%val194442%_ _%id194425%_))
+                (if (symbol? _%val194442%_)
+                    _%val194442%_
                     (begin
                       (let ()
                         (declare (not safe))
-                        (raise-contract-violation-error
-                         '"contract violation"
-                         'context:
+                        (__raise-contract-violation
                          '"\"gerbil/runtime/mop.ss\"@1275.44-1275.46"
-                         'contract:
                          '(symbol? val)
-                         'value:
-                         _%val194252%_))
+                         _%val194442%_))
                       '#!void)))))
-        (__next-method _%subklass194247%_ _%obj194234%_ _%id194255%_))))
+        (__next-method _%subklass194437%_ _%obj194424%_ _%id194445%_))))
   (define __call-next-method
-    (lambda (_%subklass194172%_ _%obj194173%_ _%id194174%_ . _%args194175%_)
-      (let* ((_%subklass194184%_ _%subklass194172%_)
-             (_%id194189%_ _%id194174%_)
-             (_%$e194227%_
-              (let* ((_%subklass194199%_ _%subklass194184%_)
-                     (_%obj194202%_ _%obj194173%_)
-                     (_%id194205%_ _%id194189%_)
-                     (_%subklass194212%_
-                      (let ((_%val194209%_ _%subklass194199%_)) _%val194209%_))
-                     (_%id194223%_
-                      (let ((_%val194220%_ _%id194205%_)) _%val194220%_)))
+    (lambda (_%subklass194362%_ _%obj194363%_ _%id194364%_ . _%args194365%_)
+      (let* ((_%subklass194374%_ _%subklass194362%_)
+             (_%id194379%_ _%id194364%_)
+             (_%$e194417%_
+              (let* ((_%subklass194389%_ _%subklass194374%_)
+                     (_%obj194392%_ _%obj194363%_)
+                     (_%id194395%_ _%id194379%_)
+                     (_%subklass194402%_
+                      (let ((_%val194399%_ _%subklass194389%_)) _%val194399%_))
+                     (_%id194413%_
+                      (let ((_%val194410%_ _%id194395%_)) _%val194410%_)))
                 (__next-method
-                 _%subklass194212%_
-                 _%obj194202%_
-                 _%id194223%_))))
-        (if _%$e194227%_
-            (let ((_%methodf194230%_ _%$e194227%_))
-              (##apply _%methodf194230%_ _%obj194173%_ _%args194175%_))
+                 _%subklass194402%_
+                 _%obj194392%_
+                 _%id194413%_))))
+        (if _%$e194417%_
+            (let ((_%methodf194420%_ _%$e194417%_))
+              (##apply _%methodf194420%_ _%obj194363%_ _%args194365%_))
             (error '"cannot find next method"
                    'object:
-                   _%obj194173%_
+                   _%obj194363%_
                    'method:
-                   _%id194189%_)))))
+                   _%id194379%_)))))
   (define call-next-method
-    (lambda (_%subklass194139%_ _%obj194140%_ _%id194141%_ . _%args194142%_)
-      (let* ((_%subklass194154%_
-              (let ((_%val194151%_ _%subklass194139%_))
-                (if (##structure-instance-of? _%val194151%_ 'class)
-                    _%val194151%_
+    (lambda (_%subklass194329%_ _%obj194330%_ _%id194331%_ . _%args194332%_)
+      (let* ((_%subklass194344%_
+              (let ((_%val194341%_ _%subklass194329%_))
+                (if (##structure-instance-of? _%val194341%_ 'class)
+                    _%val194341%_
                     (begin
                       (let ()
                         (declare (not safe))
-                        (raise-contract-violation-error
-                         '"contract violation"
-                         'context:
+                        (__raise-contract-violation
                          '"\"gerbil/runtime/mop.ss\"@1286.25-1286.33"
-                         'contract:
                          '(class-type? val)
-                         'value:
-                         _%val194151%_))
+                         _%val194341%_))
                       '#!void))))
-             (_%id194162%_
-              (let ((_%val194159%_ _%id194141%_))
-                (if (symbol? _%val194159%_)
-                    _%val194159%_
+             (_%id194352%_
+              (let ((_%val194349%_ _%id194331%_))
+                (if (symbol? _%val194349%_)
+                    _%val194349%_
                     (begin
                       (let ()
                         (declare (not safe))
-                        (raise-contract-violation-error
-                         '"contract violation"
-                         'context:
+                        (__raise-contract-violation
                          '"\"gerbil/runtime/mop.ss\"@1286.49-1286.51"
-                         'contract:
                          '(symbol? val)
-                         'value:
-                         _%val194159%_))
+                         _%val194349%_))
                       '#!void)))))
         (##apply __call-next-method
-                 _%subklass194154%_
-                 _%obj194140%_
-                 _%id194162%_
-                 _%args194142%_))))
+                 _%subklass194344%_
+                 _%obj194330%_
+                 _%id194352%_
+                 _%args194332%_))))
   (define __shadow-classes
     (let () (##fast-call make-symbolic-table__% '#f '0)))
   (define __shadow-classes-lock (vector '0 '#f))
   (define __shadow-class__%
-    (lambda (_%type193935%_ _%properties193936%_)
-      (letrec ((_%shadow-type-id193938%_
-                (lambda (_%type194127%_)
-                  (let ((__tmp202793 (##type-name _%type194127%_)))
+    (lambda (_%type194125%_ _%properties194126%_)
+      (letrec ((_%shadow-type-id194128%_
+                (lambda (_%type194317%_)
+                  (let ((__tmp202983 (##type-name _%type194317%_)))
                     (declare (not safe))
-                    (make-symbol__1 __tmp202793 '"::t"))))
-               (_%shadow-type-name193939%_
-                (lambda (_%type194125%_) (##type-name _%type194125%_)))
-               (_%make-shadow-class193940%_
-                (lambda (_%type194024%_ _%precedence-list194025%_)
-                  (let* ((_%super194027%_
-                          (if (pair? _%precedence-list194025%_)
-                              (cons (##car _%precedence-list194025%_) '())
+                    (make-symbol__1 __tmp202983 '"::t"))))
+               (_%shadow-type-name194129%_
+                (lambda (_%type194315%_) (##type-name _%type194315%_)))
+               (_%make-shadow-class194130%_
+                (lambda (_%type194214%_ _%precedence-list194215%_)
+                  (let* ((_%super194217%_
+                          (if (pair? _%precedence-list194215%_)
+                              (cons (##car _%precedence-list194215%_) '())
                               '()))
-                         (_%klass194121%_
-                          (let* ((_%id194029%_
+                         (_%klass194311%_
+                          (let* ((_%id194219%_
                                   (let ()
                                     (declare (not safe))
-                                    (_%shadow-type-id193938%_ _%type194024%_)))
-                                 (_%name194032%_
+                                    (_%shadow-type-id194128%_ _%type194214%_)))
+                                 (_%name194222%_
                                   (let ()
                                     (declare (not safe))
-                                    (##type-name _%type194024%_)))
-                                 (_%direct-supers194035%_ _%super194027%_)
-                                 (_%direct-slots194038%_ '())
-                                 (_%properties194061%_
+                                    (##type-name _%type194214%_)))
+                                 (_%direct-supers194225%_ _%super194217%_)
+                                 (_%direct-slots194228%_ '())
+                                 (_%properties194251%_
                                   (cons (cons 'struct: '#t)
                                         (cons (cons 'system: '#t)
                                               (cons (cons 'system-type:
-                                                          _%type194024%_)
-                                                    (append (if (let ((_%type194041%_
+                                                          _%type194214%_)
+                                                    (append (if (let ((_%type194231%_
 ;;<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<
-                               _%type194024%_))
-                          (if (##type? _%type194041%_)
-                              (let ((_%type194046%_ _%type194041%_))
-                                (__type-extensible? _%type194046%_))
+                               _%type194214%_))
+                          (if (##type? _%type194231%_)
+                              (let ((_%type194236%_ _%type194231%_))
+                                (__type-extensible? _%type194236%_))
                               (begin
                                 (let ()
                                   (declare (not safe))
-                                  (raise-contract-violation-error
-                                   '"contract violation"
-                                   'context:
+                                  (__raise-contract-violation
                                    'gerbil/runtime/mop
-                                   'contract:
                                    '##type?
-                                   'value:
-                                   _%type194041%_))
+                                   _%type194231%_))
                                 '#!void)))
                         '()
                         (cons (cons 'final: '#t) '()))
-                    _%properties193936%_)))))
+                    _%properties194126%_)))))
 ;;>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
-                                 (_%constructor194064%_ '#f)
-                                 (_%id194071%_
-                                  (let ((_%val194068%_ _%id194029%_))
-                                    _%val194068%_))
-                                 (_%name194080%_
-                                  (let ((_%val194077%_ _%name194032%_))
-                                    (if (symbol? _%val194077%_)
-                                        _%val194077%_
+                                 (_%constructor194254%_ '#f)
+                                 (_%id194261%_
+                                  (let ((_%val194258%_ _%id194219%_))
+                                    _%val194258%_))
+                                 (_%name194270%_
+                                  (let ((_%val194267%_ _%name194222%_))
+                                    (if (symbol? _%val194267%_)
+                                        _%val194267%_
                                         (begin
                                           (let ()
                                             (declare (not safe))
-                                            (raise-contract-violation-error
-                                             '"contract violation"
-                                             'context:
+                                            (__raise-contract-violation
                                              'gerbil/runtime/mop
-                                             'contract:
                                              '(symbol? val)
-                                             'value:
-                                             _%val194077%_))
+                                             _%val194267%_))
                                           '#!void))))
-                                 (_%direct-supers194088%_
-                                  (let ((_%val194083%_
-                                         _%direct-supers194035%_))
+                                 (_%direct-supers194278%_
+                                  (let ((_%val194273%_
+                                         _%direct-supers194225%_))
                                     (if (let ()
                                           (##fast-call
                                            list-of?__1
                                            class-type?
-                                           _%val194083%_))
-                                        _%val194083%_
+                                           _%val194273%_))
+                                        _%val194273%_
                                         (begin
                                           (let ()
                                             (declare (not safe))
-                                            (raise-contract-violation-error
-                                             '"contract violation"
-                                             'context:
+                                            (__raise-contract-violation
                                              'gerbil/runtime/mop
-                                             'contract:
                                              '((lambda (val)
                                                  (and (true val)
                                                       (list-of?
                                                        class-type?
                                                        val)))
                                                val)
-                                             'value:
-                                             _%val194083%_))
+                                             _%val194273%_))
                                           '#!void))))
-                                 (_%direct-slots194096%_
-                                  _%direct-slots194038%_)
-                                 (_%properties194106%_
-                                  (let ((_%val194099%_ _%properties194061%_))
-                                    (if (let ((__tmp202794
-                                               (lambda (_%val194104%_)
-                                                 (and (pair? _%val194104%_)
+                                 (_%direct-slots194286%_
+                                  _%direct-slots194228%_)
+                                 (_%properties194296%_
+                                  (let ((_%val194289%_ _%properties194251%_))
+                                    (if (let ((__tmp202984
+                                               (lambda (_%val194294%_)
+                                                 (and (pair? _%val194294%_)
                                                       '#t))))
                                           (##fast-call
                                            list-of?__1
-                                           __tmp202794
-                                           _%val194099%_))
-                                        _%val194099%_
+                                           __tmp202984
+                                           _%val194289%_))
+                                        _%val194289%_
                                         (begin
                                           (let ()
                                             (declare (not safe))
-                                            (raise-contract-violation-error
-                                             '"contract violation"
-                                             'context:
+                                            (__raise-contract-violation
                                              'gerbil/runtime/mop
-                                             'contract:
                                              '((lambda (val)
                                                  (and (true val)
                                                       (list-of?
@@ -6311,96 +5824,91 @@
                                                                val)))
                                                        val)))
                                                val)
-                                             'value:
-                                             _%val194099%_))
+                                             _%val194289%_))
                                           '#!void)))))
-                            (if (let ((_%$e194112%_ '#t))
-                                  (and _%$e194112%_ _%$e194112%_))
-                                (let ((_%constructor194116%_
-                                       _%constructor194064%_))
+                            (if (let ((_%$e194302%_ '#t))
+                                  (and _%$e194302%_ _%$e194302%_))
+                                (let ((_%constructor194306%_
+                                       _%constructor194254%_))
                                   (__make-class-type
-                                   _%id194071%_
-                                   _%name194080%_
-                                   _%direct-supers194088%_
-                                   _%direct-slots194096%_
-                                   _%properties194106%_
-                                   _%constructor194116%_))
+                                   _%id194261%_
+                                   _%name194270%_
+                                   _%direct-supers194278%_
+                                   _%direct-slots194286%_
+                                   _%properties194296%_
+                                   _%constructor194306%_))
                                 (begin
                                   (let ()
                                     (declare (not safe))
-                                    (raise-contract-violation-error
-                                     '"contract violation"
-                                     'context:
+                                    (__raise-contract-violation
                                      'gerbil/runtime/mop
-                                     'contract:
                                      '(? (or not symbol?))
-                                     'value:
-                                     _%constructor194064%_))
+                                     _%constructor194254%_))
                                   '#!void)))))
-                    (let ((__tmp202795 (##type-id _%type194024%_)))
+                    (let ((__tmp202985 (##type-id _%type194214%_)))
                       (##fast-call
                        symbolic-table-set!
                        __shadow-classes
-                       __tmp202795
-                       _%klass194121%_))
-                    _%klass194121%_))))
+                       __tmp202985
+                       _%klass194311%_))
+                    _%klass194311%_))))
         (let ()
           (declare (not interrupts-enabled))
-          (let _%again193944%_ ((_%spin193947%_ '0))
+          (let _%again194134%_ ((_%spin194137%_ '0))
             (if (##fx= (##vector-cas! __shadow-classes-lock '0 '1 '0) '0)
                 (##vector-set! __shadow-classes-lock '1 (current-thread))
-                (if (##fx< _%spin193947%_ '10)
+                (if (##fx< _%spin194137%_ '10)
                     (let ()
                       (##thread-yield!)
-                      (let ((__tmp202796 (##fx+ _%spin193947%_ '1)))
+                      (let ((__tmp202986 (##fx+ _%spin194137%_ '1)))
                         (declare (not safe))
-                        (_%again193944%_ __tmp202796)))
-                    (let ((_%owner193953%_
+                        (_%again194134%_ __tmp202986)))
+                    (let ((_%owner194143%_
                            (##vector-ref __shadow-classes-lock '1)))
-                      (if (eq? _%owner193953%_ (macro-current-thread))
+                      (if (eq? _%owner194143%_ (macro-current-thread))
                           (##thread-deadlock-action!)
-                          (if (macro-thread-end-condvar _%owner193953%_)
+                          (if (macro-thread-end-condvar _%owner194143%_)
                               (let ()
                                 (##thread-yield!)
                                 (let ()
                                   (declare (not safe))
-                                  (_%again193944%_ '0)))
+                                  (_%again194134%_ '0)))
                               (##thread-deadlock-action!))))))))
-        (let ((_%$e193959%_
-               (let ((__tmp202797 (##type-id _%type193935%_)))
+        (let ((_%$e194149%_
+               (let ((__tmp202987 (##type-id _%type194125%_)))
                  (##fast-call
                   symbolic-table-ref
                   __shadow-classes
-                  __tmp202797
+                  __tmp202987
                   '#f))))
-          (if _%$e193959%_
-              (let ((_%klass193962%_ _%$e193959%_))
+          (if _%$e194149%_
+              (let ((_%klass194152%_ _%$e194149%_))
                 (let ()
                   (declare (not interrupts-enabled))
                   (begin
                     (##vector-set! __shadow-classes-lock '1 '#f)
                     (##vector-cas! __shadow-classes-lock '0 '0 '1)))
-                _%klass193962%_)
-              (let _%loop193967%_ ((_%super193969%_
-                                    (##type-super _%type193935%_))
-                                   (_%hierarchy193970%_ '()))
-                (if _%super193969%_
-                    (let ((__tmp202799 (##type-super _%super193969%_))
-                          (__tmp202798
-                           (cons _%super193969%_ _%hierarchy193970%_)))
+                _%klass194152%_)
+              (let _%loop194157%_ ((_%super194159%_
+                                    (##type-super _%type194125%_))
+                                   (_%hierarchy194160%_ '()))
+                (if _%super194159%_
+                    (let ((__tmp202989 (##type-super _%super194159%_))
+                          (__tmp202988
+                           (cons _%super194159%_ _%hierarchy194160%_)))
                       (declare (not safe))
-                      (_%loop193967%_ __tmp202799 __tmp202798))
-                    (let _%loop193973%_ ((_%rest193975%_ _%hierarchy193970%_)
-                                         (_%precedence-list193976%_ '()))
-                      (let* ((_%$%rest193977193985%_ _%rest193975%_)
-                             (_%$%else193979193997%_
+                      (_%loop194157%_ __tmp202989 __tmp202988))
+                    (let _%loop194163%_ ((_%rest194165%_ _%hierarchy194160%_)
+                                         (_%precedence-list194166%_ '()))
+                      (let* ((_%$%rest194167194175%_ _%rest194165%_)
+                             (_%$%else194169194187%_
                               (lambda ()
-                                (let ((_%klass193993%_
+                                (let ((_%klass194183%_
                                        (let ()
                                          (declare (not safe))
-                                         (_%make-shadow-class193940%_
-                                          _%type193935%_
-                                          _%precedence-list193976%_))))
+                                         (_%make-shadow-class194130%_
+                                          _%type194125%_
+                                          _%precedence-list194166%_))))
                                   (let ()
                                     (declare (not interrupts-enabled))
                                     (begin
@@ -6413,103 +5921,103 @@
                                        '0
                                        '0
                                        '1)))
-                                  _%klass193993%_)))
-                             (_%$%K193981194011%_
-                              (lambda (_%rest194000%_ _%type194001%_)
-                                (let ((_%$e194003%_
-                                       (let ((__tmp202800
-                                              (##type-id _%type194001%_)))
+                                  _%klass194183%_)))
+                             (_%$%K194171194201%_
+                              (lambda (_%rest194190%_ _%type194191%_)
+                                (let ((_%$e194193%_
+                                       (let ((__tmp202990
+                                              (##type-id _%type194191%_)))
                                          (##fast-call
                                           symbolic-table-ref
                                           __shadow-classes
-                                          __tmp202800
+                                          __tmp202990
                                           '#f))))
-                                  (if _%$e194003%_
-                                      (let* ((_%klass194006%_ _%$e194003%_)
-                                             (__tmp202801
-                                              (cons _%klass194006%_
-                                                    _%precedence-list193976%_)))
+                                  (if _%$e194193%_
+                                      (let* ((_%klass194196%_ _%$e194193%_)
+                                             (__tmp202991
+                                              (cons _%klass194196%_
+                                                    _%precedence-list194166%_)))
                                         (declare (not safe))
-                                        (_%loop193973%_
-                                         _%rest194000%_
-                                         __tmp202801))
-                                      (let* ((_%klass194009%_
+                                        (_%loop194163%_
+                                         _%rest194190%_
+                                         __tmp202991))
+                                      (let* ((_%klass194199%_
                                               (let ()
                                                 (declare (not safe))
-                                                (_%make-shadow-class193940%_
-                                                 _%type194001%_
-                                                 _%precedence-list193976%_)))
-                                             (__tmp202802
-                                              (cons _%klass194009%_
-                                                    _%precedence-list193976%_)))
+                                                (_%make-shadow-class194130%_
+                                                 _%type194191%_
+                                                 _%precedence-list194166%_)))
+                                             (__tmp202992
+                                              (cons _%klass194199%_
+                                                    _%precedence-list194166%_)))
                                         (declare (not safe))
-                                        (_%loop193973%_
-                                         _%rest194000%_
-                                         __tmp202802)))))))
-                        (if (pair? _%$%rest193977193985%_)
-                            (let ((_%$%hd193982194014%_
-                                   (##car _%$%rest193977193985%_))
-                                  (_%$%tl193983194016%_
-                                   (##cdr _%$%rest193977193985%_)))
-                              (let* ((_%type194019%_ _%$%hd193982194014%_)
-                                     (_%rest194021%_ _%$%tl193983194016%_))
+                                        (_%loop194163%_
+                                         _%rest194190%_
+                                         __tmp202992)))))))
+                        (if (pair? _%$%rest194167194175%_)
+                            (let ((_%$%hd194172194204%_
+                                   (##car _%$%rest194167194175%_))
+                                  (_%$%tl194173194206%_
+                                   (##cdr _%$%rest194167194175%_)))
+                              (let* ((_%type194209%_ _%$%hd194172194204%_)
+                                     (_%rest194211%_ _%$%tl194173194206%_))
                                 (declare (not safe))
-                                (_%$%K193981194011%_
-                                 _%rest194021%_
-                                 _%type194019%_)))
+                                (_%$%K194171194201%_
+                                 _%rest194211%_
+                                 _%type194209%_)))
                             (let ()
                               (declare (not safe))
-                              (_%$%else193979193997%_))))))))))))
+                              (_%$%else194169194187%_))))))))))))
   (define __shadow-class__0
-    (lambda (_%type194132%_)
-      (let ((_%properties194134%_ '()))
-        (__shadow-class__% _%type194132%_ _%properties194134%_))))
+    (lambda (_%type194322%_)
+      (let ((_%properties194324%_ '()))
+        (__shadow-class__% _%type194322%_ _%properties194324%_))))
   (define __shadow-class
-    (lambda (_g202803_ #!optional (_g202804_ '#!missing-argument))
-      (cond ((##eq? _g202804_ '#!missing-argument)
-             (__shadow-class__0 _g202803_))
-            (else (__shadow-class__% _g202803_ _g202804_)))))
+    (lambda (_g202993_ #!optional (_g202994_ '#!missing-argument))
+      (cond ((##eq? _g202994_ '#!missing-argument)
+             (__shadow-class__0 _g202993_))
+            (else (__shadow-class__% _g202993_ _g202994_)))))
   (define __type
-    (let* ((_%tb193917%_ (##c-code '"___RESULT = ___FIX(___TB);"))
-           (_%$e193919%_ _%tb193917%_))
-      (if (eq? '2 _%$e193919%_)
+    (let* ((_%tb194107%_ (##c-code '"___RESULT = ___FIX(___TB);"))
+           (_%$e194109%_ _%tb194107%_))
+      (if (eq? '2 _%$e194109%_)
           '#(fixnum subtyped special pair)
-          (if (eq? '3 _%$e193919%_)
-              (let ((_%flonum-self-tagging-tags193922%_
+          (if (eq? '3 _%$e194109%_)
+              (let ((_%flonum-self-tagging-tags194112%_
                      (##c-code
                       '"___RESULT = ___FIX(___FLONUM_SELF_TAGGING_TAGS);"))
-                    (_%fixnum-tag-bits193923%_
+                    (_%fixnum-tag-bits194113%_
                      (##c-code
                       '"#ifdef ___USE_2_TAG_BITS_FOR_FIXNUMS\n___RESULT = ___FIX(2) ;\n#else\n___RESULT = ___FIX(3) ;\n#endif")))
-                (let ((_%$e193925%_ _%flonum-self-tagging-tags193922%_))
-                  (if (or (eq? '0 _%$e193925%_) (eq? '1 _%$e193925%_))
-                      (let ((_%aggregate193931%_
+                (let ((_%$e194115%_ _%flonum-self-tagging-tags194112%_))
+                  (if (or (eq? '0 _%$e194115%_) (eq? '1 _%$e194115%_))
+                      (let ((_%aggregate194121%_
                              (if (##c-code
                                   '"___RESULT = ___BOOLEAN(___tSTRUCTURE != ___tSUBTYPED);")
                                  'structure
                                  'vector))
-                            (_%immediate193932%_
-                             (if (##fx= _%flonum-self-tagging-tags193922%_ '1)
+                            (_%immediate194122%_
+                             (if (##fx= _%flonum-self-tagging-tags194112%_ '1)
                                  'stflonum
                                  'undefined)))
-                        (if (##fx= _%fixnum-tag-bits193923%_ '2)
+                        (if (##fx= _%fixnum-tag-bits194113%_ '2)
                             (vector 'fixnum
                                     'subtyped
                                     'special
-                                    _%aggregate193931%_
+                                    _%aggregate194121%_
                                     'fixnum
                                     'pair
-                                    _%immediate193932%_
+                                    _%immediate194122%_
                                     'haflonum)
                             (vector 'fixnum
                                     'subtyped
                                     'undefined
-                                    _%aggregate193931%_
+                                    _%aggregate194121%_
                                     'special
                                     'pair
-                                    _%immediate193932%_
+                                    _%immediate194122%_
                                     'haflonum)))
-                      (if (eq? '2 _%$e193925%_)
+                      (if (eq? '2 _%$e194115%_)
                           '#(fixnum
                              subtyped
                              stflonum
@@ -6518,7 +6026,7 @@
                              pair
                              stflonum
                              undefined)
-                          (if (eq? '3 _%$e193925%_)
+                          (if (eq? '3 _%$e194115%_)
                               '#(fixnum
                                  subtyped
                                  haflonum
@@ -6527,7 +6035,7 @@
                                  pair
                                  stflonum
                                  stflonum)
-                              (if (eq? '4 _%$e193925%_)
+                              (if (eq? '4 _%$e194115%_)
                                   '#(fixnum
                                      subtyped
                                      stflonum
@@ -6537,209 +6045,209 @@
                                      stflonum
                                      stflonum)
                                   (error '"unexpected flonum self tagging tags"
-                                         _%flonum-self-tagging-tags193922%_)))))))
-              (error '"unexpected tag width" _%tb193917%_)))))
+                                         _%flonum-self-tagging-tags194112%_)))))))
+              (error '"unexpected tag width" _%tb194107%_)))))
   (define __primitive-class (##make-vector (vector-length __type) '#f))
   (define __boxvalues-class (##make-vector '2 '#f))
   (define __subtype-class (##make-vector '32 '#f))
   (define __char-class '#f)
   (define __special-class (##make-vector '16 '#f))
   (define __class-of
-    (let* ((_%len193801%_ (vector-length __type))
-           (_%cv193803%_ (##make-vector _%len193801%_ '#f)))
-      (letrec ((_%structure-class193806%_
-                (lambda (_%obj193912%_)
+    (let* ((_%len193991%_ (vector-length __type))
+           (_%cv193993%_ (##make-vector _%len193991%_ '#f)))
+      (letrec ((_%structure-class193996%_
+                (lambda (_%obj194102%_)
                   (declare (not interrupts-enabled) (not safe))
-                  (let ((_%klass193915%_ (##structure-type _%obj193912%_)))
-                    (if (##structure-instance-of? _%klass193915%_ 'class)
-                        _%klass193915%_
-                        (__shadow-class__0 _%klass193915%_))))))
-        (let _%loop193808%_ ((_%i193810%_ '0))
-          (if (##fx< _%i193810%_ _%len193801%_)
-              (let* ((_%t193812%_ (##vector-ref __type _%i193810%_))
-                     (_%f193909%_
-                      (if (eq? _%t193812%_ 'undefined)
-                          (lambda (_%obj193815%_)
-                            (error '"object type is undefined" _%obj193815%_))
-                          (if (memq _%t193812%_
+                  (let ((_%klass194105%_ (##structure-type _%obj194102%_)))
+                    (if (##structure-instance-of? _%klass194105%_ 'class)
+                        _%klass194105%_
+                        (__shadow-class__0 _%klass194105%_))))))
+        (let _%loop193998%_ ((_%i194000%_ '0))
+          (if (##fx< _%i194000%_ _%len193991%_)
+              (let* ((_%t194002%_ (##vector-ref __type _%i194000%_))
+                     (_%f194099%_
+                      (if (eq? _%t194002%_ 'undefined)
+                          (lambda (_%obj194005%_)
+                            (error '"object type is undefined" _%obj194005%_))
+                          (if (memq _%t194002%_
                                     '(fixnum flonum
                                              stflonum
                                              haflonum
                                              pair
                                              vector))
-                              (lambda (_%obj193818%_)
+                              (lambda (_%obj194008%_)
                                 (declare (not interrupts-enabled) (not safe))
-                                (let ((_%$e193821%_
+                                (let ((_%$e194011%_
                                        (##vector-ref
                                         __primitive-class
-                                        _%i193810%_)))
-                                  (if _%$e193821%_
-                                      _%$e193821%_
-                                      (let ((_%klass193825%_
-                                             (__system-class _%t193812%_)))
+                                        _%i194000%_)))
+                                  (if _%$e194011%_
+                                      _%$e194011%_
+                                      (let ((_%klass194015%_
+                                             (__system-class _%t194002%_)))
                                         (##vector-set!
                                          __primitive-class
-                                         _%i193810%_
-                                         _%klass193825%_)
-                                        _%klass193825%_))))
-                              (if (eq? _%t193812%_ 'structure)
-                                  _%structure-class193806%_
-                                  (if (eq? _%t193812%_ 'subtyped)
-                                      (lambda (_%obj193830%_)
+                                         _%i194000%_
+                                         _%klass194015%_)
+                                        _%klass194015%_))))
+                              (if (eq? _%t194002%_ 'structure)
+                                  _%structure-class193996%_
+                                  (if (eq? _%t194002%_ 'subtyped)
+                                      (lambda (_%obj194020%_)
                                         (declare
                                           (not interrupts-enabled)
                                           (not safe))
-                                        (let ((_%st193833%_
-                                               (##subtype _%obj193830%_)))
-                                          (if (##fx= _%st193833%_
+                                        (let ((_%st194023%_
+                                               (##subtype _%obj194020%_)))
+                                          (if (##fx= _%st194023%_
                                                      (macro-subtype-structure))
-                                              (_%structure-class193806%_
-                                               _%obj193830%_)
-                                              (if (##fx= _%st193833%_
+                                              (_%structure-class193996%_
+                                               _%obj194020%_)
+                                              (if (##fx= _%st194023%_
                                                          (macro-subtype-boxvalues))
                                                   (if (fx= (##values-length
-                                                            _%obj193830%_)
+                                                            _%obj194020%_)
                                                            '1)
-                                                      (let ((_%$e193837%_
+                                                      (let ((_%$e194027%_
                                                              (##vector-ref
                                                               __boxvalues-class
                                                               '0)))
-                                                        (if _%$e193837%_
-                                                            _%$e193837%_
-                                                            (let ((_%klass193841%_
+                                                        (if _%$e194027%_
+                                                            _%$e194027%_
+                                                            (let ((_%klass194031%_
 ;;<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<
                            (__system-class 'box)))
-                      (##vector-set! __boxvalues-class '0 _%klass193841%_)
-                      _%klass193841%_)))
-              (let ((_%$e193844%_ (##vector-ref __boxvalues-class '1)))
-                (if _%$e193844%_
-                    _%$e193844%_
-                    (let ((_%klass193848%_ (__system-class 'values)))
-                      (##vector-set! __boxvalues-class '1 _%klass193848%_)
-                      _%klass193848%_))))
+                      (##vector-set! __boxvalues-class '0 _%klass194031%_)
+                      _%klass194031%_)))
+              (let ((_%$e194034%_ (##vector-ref __boxvalues-class '1)))
+                (if _%$e194034%_
+                    _%$e194034%_
+                    (let ((_%klass194038%_ (__system-class 'values)))
+                      (##vector-set! __boxvalues-class '1 _%klass194038%_)
+                      _%klass194038%_))))
 ;;>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
-                                                  (let ((_%$e193851%_
+                                                  (let ((_%$e194041%_
                                                          (##vector-ref
                                                           __subtype-class
-                                                          _%st193833%_)))
-                                                    (if _%$e193851%_
-                                                        _%$e193851%_
-                                                        (let ((_%klass193868%_
-                                                               (let ((_%$e193855%_
+                                                          _%st194023%_)))
+                                                    (if _%$e194041%_
+                                                        _%$e194041%_
+                                                        (let ((_%klass194058%_
+                                                               (let ((_%$e194045%_
 ;;<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<
-                              (##vector-ref __subtype-id _%st193833%_)))
-                         (if _%$e193855%_
-                             (let* ((_%subtype-t193858%_ _%$e193855%_)
-                                    (_%$e193860%_
+                              (##vector-ref __subtype-id _%st194023%_)))
+                         (if _%$e194045%_
+                             (let* ((_%subtype-t194048%_ _%$e194045%_)
+                                    (_%$e194050%_
                                      (##vector-ref
                                       __subtype-class
-                                      _%st193833%_)))
-                               (if _%$e193860%_
-                                   _%$e193860%_
-                                   (let ((_%klass193864%_
+                                      _%st194023%_)))
+                               (if _%$e194050%_
+                                   _%$e194050%_
+                                   (let ((_%klass194054%_
                                           (__system-class
-                                           _%subtype-t193858%_)))
+                                           _%subtype-t194048%_)))
                                      (##vector-set!
                                       __subtype-class
-                                      _%st193833%_
-                                      _%klass193864%_)
-                                     _%klass193864%_)))
+                                      _%st194023%_
+                                      _%klass194054%_)
+                                     _%klass194054%_)))
                              (error '"unknown class"
                                     'object:
-                                    _%obj193830%_
+                                    _%obj194020%_
                                     'subtype:
-                                    _%st193833%_)))))
-                  (##vector-set! __subtype-class _%st193833%_ _%klass193868%_)
-                  _%klass193868%_)))))))
+                                    _%st194023%_)))))
+                  (##vector-set! __subtype-class _%st194023%_ _%klass194058%_)
+                  _%klass194058%_)))))))
 ;;>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
-                                      (if (eq? _%t193812%_ 'special)
-                                          (lambda (_%obj193872%_)
+                                      (if (eq? _%t194002%_ 'special)
+                                          (lambda (_%obj194062%_)
                                             (declare
                                               (not interrupts-enabled)
                                               (not safe))
-                                            (let ((_%x193875%_
+                                            (let ((_%x194065%_
                                                    (##type-cast
-                                                    _%obj193872%_
+                                                    _%obj194062%_
                                                     '0)))
-                                              (if (fx> _%x193875%_ '0)
-                                                  (let ((_%$e193878%_
+                                              (if (fx> _%x194065%_ '0)
+                                                  (let ((_%$e194068%_
                                                          __char-class))
-                                                    (if _%$e193878%_
-                                                        _%$e193878%_
-                                                        (let ((_%klass193882%_
+                                                    (if _%$e194068%_
+                                                        _%$e194068%_
+                                                        (let ((_%klass194072%_
                                                                (__system-class
                                                                 'char)))
                                                           (set! __char-class
-                                                                _%klass193882%_)
-                                                          _%klass193882%_)))
-                                                  (let* ((_%t193885%_
-                                                          (fx- _%x193875%_))
-                                                         (_%$e193888%_
+                                                                _%klass194072%_)
+                                                          _%klass194072%_)))
+                                                  (let* ((_%t194075%_
+                                                          (fx- _%x194065%_))
+                                                         (_%$e194078%_
                                                           (##vector-ref
                                                            __special-class
-                                                           _%t193885%_)))
-                                                    (if _%$e193888%_
-                                                        _%$e193888%_
-                                                        (let ((_%klass193906%_
-                                                               (if (eq? _%obj193872%_
+                                                           _%t194075%_)))
+                                                    (if _%$e194078%_
+                                                        _%$e194078%_
+                                                        (let ((_%klass194096%_
+                                                               (if (eq? _%obj194062%_
 ;;<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<
                                 '())
                            (__system-class 'null)
-                           (if (eq? _%obj193872%_ '#f)
+                           (if (eq? _%obj194062%_ '#f)
                                (__system-class 'false)
-                               (if (eq? _%obj193872%_ '#t)
+                               (if (eq? _%obj194062%_ '#t)
                                    (__system-class 'true)
-                                   (if (eq? _%obj193872%_ '#!void)
+                                   (if (eq? _%obj194062%_ '#!void)
                                        (__system-class 'void)
-                                       (if (eq? _%obj193872%_ '#!eof)
+                                       (if (eq? _%obj194062%_ '#!eof)
                                            (__system-class 'eof)
-                                           (if (eq? _%obj193872%_ '#!unbound)
+                                           (if (eq? _%obj194062%_ '#!unbound)
                                                (__system-class 'unbound)
-                                               (if (eq? _%obj193872%_
+                                               (if (eq? _%obj194062%_
                                                         '#!unbound2)
                                                    (__system-class 'unbound2)
-                                                   (if (eq? _%obj193872%_
+                                                   (if (eq? _%obj194062%_
                                                             '#!optional)
                                                        (__system-class
                                                         'optional)
-                                                       (if (eq? _%obj193872%_
+                                                       (if (eq? _%obj194062%_
                                                                 '#!rest)
                                                            (__system-class
                                                             'rest)
-                                                           (if (eq? _%obj193872%_
+                                                           (if (eq? _%obj194062%_
 ;;<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<
                             '#!key)
                        (__system-class 'key)
-                       (if (eq? _%obj193872%_ (macro-unused-obj))
+                       (if (eq? _%obj194062%_ (macro-unused-obj))
                            (__system-class 'unused)
-                           (if (eq? _%obj193872%_ (macro-deleted-obj))
+                           (if (eq? _%obj194062%_ (macro-deleted-obj))
                                (__system-class 'deleted)
-                               (if (eq? _%obj193872%_ (macro-absent-obj))
+                               (if (eq? _%obj194062%_ (macro-absent-obj))
                                    (__system-class 'absent)
                                    (__system-class 'unknown))))))))))))))))
 ;;>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
-                  (##vector-set! __special-class _%t193885%_ _%klass193906%_)
-                  _%klass193906%_))))))
+                  (##vector-set! __special-class _%t194075%_ _%klass194096%_)
+                  _%klass194096%_))))))
 ;;>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
                                           (error '"unexpected object type"
-                                                 _%t193812%_))))))))
-                (##vector-set! _%cv193803%_ _%i193810%_ _%f193909%_)
-                (let ((__tmp202805 (##fx+ _%i193810%_ '1)))
+                                                 _%t194002%_))))))))
+                (##vector-set! _%cv193993%_ _%i194000%_ _%f194099%_)
+                (let ((__tmp202995 (##fx+ _%i194000%_ '1)))
                   (declare (not safe))
-                  (_%loop193808%_ __tmp202805)))
-              _%cv193803%_)))))
+                  (_%loop193998%_ __tmp202995)))
+              _%cv193993%_)))))
   (define type-of
-    (lambda (_%obj193797%_)
+    (lambda (_%obj193987%_)
       (let ()
         (declare (not safe) (not interrupts-enabled))
-        (##vector-ref __type (##type _%obj193797%_)))))
+        (##vector-ref __type (##type _%obj193987%_)))))
   (define class-of
-    (lambda (_%obj193788%_)
+    (lambda (_%obj193978%_)
       (let ()
         (declare (not safe) (not interrupts-enabled))
-        (let* ((_%t193792%_ (##type _%obj193788%_))
-               (_%f193794%_ (##vector-ref __class-of _%t193792%_)))
-          (_%f193794%_ _%obj193788%_)))))
+        (let* ((_%t193982%_ (##type _%obj193978%_))
+               (_%f193984%_ (##vector-ref __class-of _%t193982%_)))
+          (_%f193984%_ _%obj193978%_)))))
   (define __subtype-id (##make-vector '32 '#f))
   (vector-set! __subtype-id (macro-subtype-vector) 'vector)
   (vector-set! __subtype-id (macro-subtype-pair) 'pair)
@@ -6770,101 +6278,86 @@
   (define __system-classes
     (let () (##fast-call make-symbolic-table__% '#f '0)))
   (define __system-class
-    (lambda (_%id193782%_)
-      (let ((_%$e193784%_
+    (lambda (_%id193972%_)
+      (let ((_%$e193974%_
              (let ()
                (##fast-call
                 symbolic-table-ref
                 __system-classes
-                _%id193782%_
+                _%id193972%_
                 '#f))))
-        (if _%$e193784%_
-            _%$e193784%_
-            (error '"unknown system class" _%id193782%_)))))
+        (if _%$e193974%_
+            _%$e193974%_
+            (error '"unknown system class" _%id193972%_)))))
   (define __make-system-class
-    (lambda (_%id193698%_ _%super193699%_ _%properties193700%_)
-      (let ((_%klass193779%_
-             (let* ((_%id193702%_ _%id193698%_)
-                    (_%name193705%_ _%id193698%_)
-                    (_%direct-supers193708%_ _%super193699%_)
-                    (_%direct-slots193711%_ '())
-                    (_%properties193714%_
-                     (cons '(system: . #t) _%properties193700%_))
-                    (_%constructor193717%_ '#f)
-                    (_%id193724%_
-                     (let ((_%val193721%_ _%id193702%_))
-                       (if (symbol? _%val193721%_)
-                           _%val193721%_
+    (lambda (_%id193888%_ _%super193889%_ _%properties193890%_)
+      (let ((_%klass193969%_
+             (let* ((_%id193892%_ _%id193888%_)
+                    (_%name193895%_ _%id193888%_)
+                    (_%direct-supers193898%_ _%super193889%_)
+                    (_%direct-slots193901%_ '())
+                    (_%properties193904%_
+                     (cons '(system: . #t) _%properties193890%_))
+                    (_%constructor193907%_ '#f)
+                    (_%id193914%_
+                     (let ((_%val193911%_ _%id193892%_))
+                       (if (symbol? _%val193911%_)
+                           _%val193911%_
                            (begin
                              (let ()
                                (declare (not safe))
-                               (raise-contract-violation-error
-                                '"contract violation"
-                                'context:
+                               (__raise-contract-violation
                                 'gerbil/runtime/mop
-                                'contract:
                                 '(symbol? val)
-                                'value:
-                                _%val193721%_))
+                                _%val193911%_))
                              '#!void))))
-                    (_%name193738%_
-                     (let ((_%val193735%_ _%name193705%_))
-                       (if (symbol? _%val193735%_)
-                           _%val193735%_
+                    (_%name193928%_
+                     (let ((_%val193925%_ _%name193895%_))
+                       (if (symbol? _%val193925%_)
+                           _%val193925%_
                            (begin
                              (let ()
                                (declare (not safe))
-                               (raise-contract-violation-error
-                                '"contract violation"
-                                'context:
+                               (__raise-contract-violation
                                 'gerbil/runtime/mop
-                                'contract:
                                 '(symbol? val)
-                                'value:
-                                _%val193735%_))
+                                _%val193925%_))
                              '#!void))))
-                    (_%direct-supers193746%_
-                     (let ((_%val193741%_ _%direct-supers193708%_))
+                    (_%direct-supers193936%_
+                     (let ((_%val193931%_ _%direct-supers193898%_))
                        (if (let ()
                              (##fast-call
                               list-of?__1
                               class-type?
-                              _%val193741%_))
-                           _%val193741%_
+                              _%val193931%_))
+                           _%val193931%_
                            (begin
                              (let ()
                                (declare (not safe))
-                               (raise-contract-violation-error
-                                '"contract violation"
-                                'context:
+                               (__raise-contract-violation
                                 'gerbil/runtime/mop
-                                'contract:
                                 '((lambda (val)
                                     (and (true val)
                                          (list-of? class-type? val)))
                                   val)
-                                'value:
-                                _%val193741%_))
+                                _%val193931%_))
                              '#!void))))
-                    (_%direct-slots193754%_ _%direct-slots193711%_)
-                    (_%properties193764%_
-                     (let ((_%val193757%_ _%properties193714%_))
-                       (if (let ((__tmp202806
-                                  (lambda (_%val193762%_)
-                                    (and (pair? _%val193762%_) '#t))))
+                    (_%direct-slots193944%_ _%direct-slots193901%_)
+                    (_%properties193954%_
+                     (let ((_%val193947%_ _%properties193904%_))
+                       (if (let ((__tmp202996
+                                  (lambda (_%val193952%_)
+                                    (and (pair? _%val193952%_) '#t))))
                              (##fast-call
                               list-of?__1
-                              __tmp202806
-                              _%val193757%_))
-                           _%val193757%_
+                              __tmp202996
+                              _%val193947%_))
+                           _%val193947%_
                            (begin
                              (let ()
                                (declare (not safe))
-                               (raise-contract-violation-error
-                                '"contract violation"
-                                'context:
+                               (__raise-contract-violation
                                 'gerbil/runtime/mop
-                                'contract:
                                 '((lambda (val)
                                     (and (true val)
                                          (list-of?
@@ -6873,34 +6366,29 @@
                                                  (pair-fields? true true val)))
                                           val)))
                                   val)
-                                'value:
-                                _%val193757%_))
+                                _%val193947%_))
                              '#!void)))))
-               (if (let ((_%$e193770%_ '#t)) (and _%$e193770%_ _%$e193770%_))
-                   (let ((_%constructor193774%_ _%constructor193717%_))
+               (if (let ((_%$e193960%_ '#t)) (and _%$e193960%_ _%$e193960%_))
+                   (let ((_%constructor193964%_ _%constructor193907%_))
                      (__make-class-type
-                      _%id193724%_
-                      _%name193738%_
-                      _%direct-supers193746%_
-                      _%direct-slots193754%_
-                      _%properties193764%_
-                      _%constructor193774%_))
+                      _%id193914%_
+                      _%name193928%_
+                      _%direct-supers193936%_
+                      _%direct-slots193944%_
+                      _%properties193954%_
+                      _%constructor193964%_))
                    (begin
                      (let ()
                        (declare (not safe))
-                       (raise-contract-violation-error
-                        '"contract violation"
-                        'context:
+                       (__raise-contract-violation
                         'gerbil/runtime/mop
-                        'contract:
                         '(? (or not symbol?))
-                        'value:
-                        _%constructor193717%_))
+                        _%constructor193907%_))
                      '#!void)))))
         (let ()
           (##fast-call
            symbolic-table-set!
            __system-classes
-           _%id193698%_
-           _%klass193779%_))
-        _%klass193779%_))))
+           _%id193888%_
+           _%klass193969%_))
+        _%klass193969%_))))

@@ -1,6 +1,6 @@
 (declare (block) (standard-bindings) (extended-bindings) (inlining-limit 200))
 (begin
-  (define |gerbil/core/more-sugar[2]#_g51923_|
+  (define |gerbil/core/more-sugar[2]#_g51957_|
     (##structure
      gx#syntax-quote::t
      'setq-macro
@@ -8,7 +8,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gerbil/core/more-sugar[2]#_g51924_|
+  (define |gerbil/core/more-sugar[2]#_g51958_|
     (##structure
      gx#syntax-quote::t
      'macro-object
@@ -16,7 +16,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gerbil/core/more-sugar[2]#_g51925_|
+  (define |gerbil/core/more-sugar[2]#_g51959_|
     (##structure
      gx#syntax-quote::t
      'setq-macro::t
@@ -24,7 +24,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gerbil/core/more-sugar[2]#_g51926_|
+  (define |gerbil/core/more-sugar[2]#_g51960_|
     (##structure
      gx#syntax-quote::t
      'make-setq-macro
@@ -32,7 +32,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gerbil/core/more-sugar[2]#_g51927_|
+  (define |gerbil/core/more-sugar[2]#_g51961_|
     (##structure
      gx#syntax-quote::t
      'setq-macro?
@@ -40,7 +40,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gerbil/core/more-sugar[2]#_g51928_|
+  (define |gerbil/core/more-sugar[2]#_g51962_|
     (##structure
      gx#syntax-quote::t
      'setq-macro-macro
@@ -48,7 +48,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gerbil/core/more-sugar[2]#_g51929_|
+  (define |gerbil/core/more-sugar[2]#_g51963_|
     (##structure
      gx#syntax-quote::t
      'setq-macro-macro-set!
@@ -56,7 +56,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gerbil/core/more-sugar[2]#_g51930_|
+  (define |gerbil/core/more-sugar[2]#_g51964_|
     (##structure
      gx#syntax-quote::t
      '&setq-macro-macro
@@ -64,7 +64,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gerbil/core/more-sugar[2]#_g51931_|
+  (define |gerbil/core/more-sugar[2]#_g51965_|
     (##structure
      gx#syntax-quote::t
      '&setq-macro-macro-set!
@@ -72,7 +72,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gerbil/core/more-sugar[2]#_g51932_|
+  (define |gerbil/core/more-sugar[2]#_g51966_|
     (##structure
      gx#syntax-quote::t
      'setf-macro
@@ -80,7 +80,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gerbil/core/more-sugar[2]#_g51933_|
+  (define |gerbil/core/more-sugar[2]#_g51967_|
     (##structure
      gx#syntax-quote::t
      'setf-macro::t
@@ -88,7 +88,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gerbil/core/more-sugar[2]#_g51934_|
+  (define |gerbil/core/more-sugar[2]#_g51968_|
     (##structure
      gx#syntax-quote::t
      'make-setf-macro
@@ -96,7 +96,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gerbil/core/more-sugar[2]#_g51935_|
+  (define |gerbil/core/more-sugar[2]#_g51969_|
     (##structure
      gx#syntax-quote::t
      'setf-macro?
@@ -104,7 +104,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gerbil/core/more-sugar[2]#_g51936_|
+  (define |gerbil/core/more-sugar[2]#_g51970_|
     (##structure
      gx#syntax-quote::t
      'setf-macro-macro
@@ -112,7 +112,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gerbil/core/more-sugar[2]#_g51937_|
+  (define |gerbil/core/more-sugar[2]#_g51971_|
     (##structure
      gx#syntax-quote::t
      'setf-macro-macro-set!
@@ -120,7 +120,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gerbil/core/more-sugar[2]#_g51938_|
+  (define |gerbil/core/more-sugar[2]#_g51972_|
     (##structure
      gx#syntax-quote::t
      '&setf-macro-macro
@@ -128,7 +128,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gerbil/core/more-sugar[2]#_g51939_|
+  (define |gerbil/core/more-sugar[2]#_g51973_|
     (##structure
      gx#syntax-quote::t
      '&setf-macro-macro-set!
@@ -138,7 +138,7 @@
      #f))
   (begin
     (define |gerbil/core/more-sugar[:1:]#setq-macro|
-      (let ((__obj51780
+      (let ((__obj51814
              (##structure
               gerbil/core/mop~MOP-2#class-type-info::t
               '#f
@@ -166,74 +166,74 @@
               '#f
               '#f)))
         (##unchecked-structure-set!
-         __obj51780
+         __obj51814
          '|gerbil/core/more-sugar[1]#setq-macro::t|
          '2
          '#f
          '#f)
-        (##unchecked-structure-set! __obj51780 'setq-macro '3 '#f '#f)
+        (##unchecked-structure-set! __obj51814 'setq-macro '3 '#f '#f)
         (##unchecked-structure-set!
-         __obj51780
-         |gerbil/core/more-sugar[2]#_g51923_|
+         __obj51814
+         |gerbil/core/more-sugar[2]#_g51957_|
          '5
          '#f
          '#f)
-        (##unchecked-structure-set! __obj51780 '() '7 '#f '#f)
+        (##unchecked-structure-set! __obj51814 '() '7 '#f '#f)
         (##unchecked-structure-set!
-         __obj51780
-         (cons |gerbil/core/more-sugar[2]#_g51924_| '())
+         __obj51814
+         (cons |gerbil/core/more-sugar[2]#_g51958_| '())
          '6
          '#f
          '#f)
-        (##unchecked-structure-set! __obj51780 '#f '10 '#f '#f)
-        (##unchecked-structure-set! __obj51780 '#f '11 '#f '#f)
-        (##unchecked-structure-set! __obj51780 '#f '13 '#f '#f)
-        (##unchecked-structure-set! __obj51780 '#f '14 '#f '#f)
+        (##unchecked-structure-set! __obj51814 '#f '10 '#f '#f)
+        (##unchecked-structure-set! __obj51814 '#f '11 '#f '#f)
+        (##unchecked-structure-set! __obj51814 '#f '13 '#f '#f)
+        (##unchecked-structure-set! __obj51814 '#f '14 '#f '#f)
         (##unchecked-structure-set!
-         __obj51780
-         |gerbil/core/more-sugar[2]#_g51925_|
+         __obj51814
+         |gerbil/core/more-sugar[2]#_g51959_|
          '4
          '#f
          '#f)
         (##unchecked-structure-set!
-         __obj51780
-         |gerbil/core/more-sugar[2]#_g51926_|
+         __obj51814
+         |gerbil/core/more-sugar[2]#_g51960_|
          '15
          '#f
          '#f)
         (##unchecked-structure-set!
-         __obj51780
-         |gerbil/core/more-sugar[2]#_g51927_|
+         __obj51814
+         |gerbil/core/more-sugar[2]#_g51961_|
          '16
          '#f
          '#f)
         (##unchecked-structure-set!
-         __obj51780
-         (cons (cons 'macro |gerbil/core/more-sugar[2]#_g51928_|) '())
+         __obj51814
+         (cons (cons 'macro |gerbil/core/more-sugar[2]#_g51962_|) '())
          '17
          '#f
          '#f)
         (##unchecked-structure-set!
-         __obj51780
-         (cons (cons 'macro |gerbil/core/more-sugar[2]#_g51929_|) '())
+         __obj51814
+         (cons (cons 'macro |gerbil/core/more-sugar[2]#_g51963_|) '())
          '18
          '#f
          '#f)
         (##unchecked-structure-set!
-         __obj51780
-         (cons (cons 'macro |gerbil/core/more-sugar[2]#_g51930_|) '())
+         __obj51814
+         (cons (cons 'macro |gerbil/core/more-sugar[2]#_g51964_|) '())
          '19
          '#f
          '#f)
         (##unchecked-structure-set!
-         __obj51780
-         (cons (cons 'macro |gerbil/core/more-sugar[2]#_g51931_|) '())
+         __obj51814
+         (cons (cons 'macro |gerbil/core/more-sugar[2]#_g51965_|) '())
          '20
          '#f
          '#f)
-        __obj51780))
+        __obj51814))
     (define |gerbil/core/more-sugar[:1:]#setf-macro|
-      (let ((__obj51781
+      (let ((__obj51815
              (##structure
               gerbil/core/mop~MOP-2#class-type-info::t
               '#f
@@ -261,69 +261,69 @@
               '#f
               '#f)))
         (##unchecked-structure-set!
-         __obj51781
+         __obj51815
          '|gerbil/core/more-sugar[1]#setf-macro::t|
          '2
          '#f
          '#f)
-        (##unchecked-structure-set! __obj51781 'setf-macro '3 '#f '#f)
+        (##unchecked-structure-set! __obj51815 'setf-macro '3 '#f '#f)
         (##unchecked-structure-set!
-         __obj51781
-         |gerbil/core/more-sugar[2]#_g51932_|
+         __obj51815
+         |gerbil/core/more-sugar[2]#_g51966_|
          '5
          '#f
          '#f)
-        (##unchecked-structure-set! __obj51781 '() '7 '#f '#f)
+        (##unchecked-structure-set! __obj51815 '() '7 '#f '#f)
         (##unchecked-structure-set!
-         __obj51781
-         (cons |gerbil/core/more-sugar[2]#_g51924_| '())
+         __obj51815
+         (cons |gerbil/core/more-sugar[2]#_g51958_| '())
          '6
          '#f
          '#f)
-        (##unchecked-structure-set! __obj51781 '#f '10 '#f '#f)
-        (##unchecked-structure-set! __obj51781 '#f '11 '#f '#f)
-        (##unchecked-structure-set! __obj51781 '#f '13 '#f '#f)
-        (##unchecked-structure-set! __obj51781 '#f '14 '#f '#f)
+        (##unchecked-structure-set! __obj51815 '#f '10 '#f '#f)
+        (##unchecked-structure-set! __obj51815 '#f '11 '#f '#f)
+        (##unchecked-structure-set! __obj51815 '#f '13 '#f '#f)
+        (##unchecked-structure-set! __obj51815 '#f '14 '#f '#f)
         (##unchecked-structure-set!
-         __obj51781
-         |gerbil/core/more-sugar[2]#_g51933_|
+         __obj51815
+         |gerbil/core/more-sugar[2]#_g51967_|
          '4
          '#f
          '#f)
         (##unchecked-structure-set!
-         __obj51781
-         |gerbil/core/more-sugar[2]#_g51934_|
+         __obj51815
+         |gerbil/core/more-sugar[2]#_g51968_|
          '15
          '#f
          '#f)
         (##unchecked-structure-set!
-         __obj51781
-         |gerbil/core/more-sugar[2]#_g51935_|
+         __obj51815
+         |gerbil/core/more-sugar[2]#_g51969_|
          '16
          '#f
          '#f)
         (##unchecked-structure-set!
-         __obj51781
-         (cons (cons 'macro |gerbil/core/more-sugar[2]#_g51936_|) '())
+         __obj51815
+         (cons (cons 'macro |gerbil/core/more-sugar[2]#_g51970_|) '())
          '17
          '#f
          '#f)
         (##unchecked-structure-set!
-         __obj51781
-         (cons (cons 'macro |gerbil/core/more-sugar[2]#_g51937_|) '())
+         __obj51815
+         (cons (cons 'macro |gerbil/core/more-sugar[2]#_g51971_|) '())
          '18
          '#f
          '#f)
         (##unchecked-structure-set!
-         __obj51781
-         (cons (cons 'macro |gerbil/core/more-sugar[2]#_g51938_|) '())
+         __obj51815
+         (cons (cons 'macro |gerbil/core/more-sugar[2]#_g51972_|) '())
          '19
          '#f
          '#f)
         (##unchecked-structure-set!
-         __obj51781
-         (cons (cons 'macro |gerbil/core/more-sugar[2]#_g51939_|) '())
+         __obj51815
+         (cons (cons 'macro |gerbil/core/more-sugar[2]#_g51973_|) '())
          '20
          '#f
          '#f)
-        __obj51781))))
+        __obj51815))))

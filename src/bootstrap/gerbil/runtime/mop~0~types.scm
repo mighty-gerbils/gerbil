@@ -1,25 +1,25 @@
 (declare (block) (standard-bindings) (extended-bindings))
 (begin
-  (define |[1]#_g202807_|
+  (define |[1]#_g202997_|
     (gx#core-deserialize-mark
      '(0
-       (key . _%key194751%_)
-       (default . _%default194825%_)
-       (tab . _%tab194749%_)
-       (seed . _%seed194784%_)
-       (value . _%value194919%_)
-       (size-hint . _%size-hint195075%_)
-       (table . _%table194782%_))
+       (key . _%key194941%_)
+       (default . _%default195015%_)
+       (tab . _%tab194939%_)
+       (seed . _%seed194974%_)
+       (value . _%value195109%_)
+       (size-hint . _%size-hint195265%_)
+       (table . _%table194972%_))
      (gx#import-module ':gerbil/runtime/table)))
-  (define |[1]#_g202808_|
+  (define |[1]#_g202998_|
     (##structure
      gx#syntax-quote::t
      'size-hint
      #f
      (gx#current-expander-context)
-     (list |[1]#_g202807_|)
+     (##list |[1]#_g202997_|)
      #f))
-  (define |[1]#_g202809_|
+  (define |[1]#_g202999_|
     (##structure
      gx#syntax-quote::t
      'optional
@@ -27,13 +27,13 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |[1]#_g202810_|
+  (define |[1]#_g203000_|
     (##structure
      gx#syntax-quote::t
      'seed
      #f
      (gx#current-expander-context)
-     (list |[1]#_g202807_|)
+     (##list |[1]#_g202997_|)
      #f))
   (begin
     (define gerbil/runtime/mop~0~types#class-type
@@ -417,12 +417,12 @@
        'lambda))
     (define gerbil/runtime/mop~0~types#make-method-specializer-table
       (gerbil/core/contract~TypeInfo#restore-signature
-       (list (list (list (list (gx#datum->syntax |[1]#_g202808_| 'size-hint)
-                               |[1]#_g202809_|
+       (list (list (list (list (gx#datum->syntax |[1]#_g202998_| 'size-hint)
+                               |[1]#_g202999_|
                                '#f
                                '())
-                         (list (gx#datum->syntax |[1]#_g202810_| 'seed)
-                               |[1]#_g202809_|
+                         (list (gx#datum->syntax |[1]#_g203000_| 'seed)
+                               |[1]#_g202999_|
                                '#f
                                '()))
                    '#f))
@@ -430,12 +430,12 @@
        'lambda))
     (define gerbil/runtime/mop~0~types#make-method-specializer-table/lock
       (gerbil/core/contract~TypeInfo#restore-signature
-       (list (list (list (list (gx#datum->syntax |[1]#_g202808_| 'size-hint)
-                               |[1]#_g202809_|
+       (list (list (list (list (gx#datum->syntax |[1]#_g202998_| 'size-hint)
+                               |[1]#_g202999_|
                                '#f
                                '())
-                         (list (gx#datum->syntax |[1]#_g202810_| 'seed)
-                               |[1]#_g202809_|
+                         (list (gx#datum->syntax |[1]#_g203000_| 'seed)
+                               |[1]#_g202999_|
                                '#f
                                '()))
                    '#f))

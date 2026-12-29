@@ -23,12 +23,19 @@ namespace: gerbil/core/mop
           (%#begin (%#export
                     #t
                     (spec: 1 module-type-id module-type-id)
+                    (spec: 1 module-type-name module-type-name)
                     (spec: 1 make-class-type-id make-class-type-id))
                    (%#begin-syntax
                     (%#call (%#ref load-module) (%#quote "gerbil/core/mop~1"))
                     (%#define-runtime
                      module-type-id
                      |gerbil/core/mop~MOP-1[1]#module-type-id|)
+                    (%#define-runtime
+                     generated-type-names
+                     |gerbil/core/mop~MOP-1[1]#generated-type-names|)
+                    (%#define-runtime
+                     module-type-name
+                     |gerbil/core/mop~MOP-1[1]#module-type-name|)
                     (%#define-runtime
                      make-class-type-id
                      |gerbil/core/mop~MOP-1[1]#make-class-type-id|)

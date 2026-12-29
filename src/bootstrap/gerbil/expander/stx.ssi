@@ -316,11 +316,15 @@ namespace: gx
          (%#define-runtime stx-eqv? gx#stx-eqv?)
          (%#define-runtime stx-equal? gx#stx-equal?)
          (%#define-runtime stx-false? gx#stx-false?)
+         (%#define-runtime generated-names gx#generated-names)
+         (%#define-runtime generated-name? gx#generated-name?)
+         (%#define-runtime make-generated-name gx#make-generated-name)
          (%#define-runtime
           stx-identifier
           gx#stx-identifier
           type:
           (%#ref gerbil/expander/stx~0~types#stx-identifier))
+         (%#define-runtime generated-part? gx#generated-part?)
          (%#define-runtime stx-identifier-marks gx#stx-identifier-marks)
          (%#define-runtime stx-identifier-marks* gx#stx-identifier-marks*)
          (%#define-runtime stx-identifier-context gx#stx-identifier-context)

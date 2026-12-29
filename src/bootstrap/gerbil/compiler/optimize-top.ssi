@@ -743,6 +743,8 @@ namespace: gxc
           basic-expression-type-begin%
           gxc#basic-expression-type-begin%)
          (%#define-runtime apply-path-type-if% gxc#apply-path-type-if%)
+         (%#define-runtime verify-if% gxc#verify-if%)
+         (%#define-runtime visit-conditional gxc#visit-conditional)
          (%#define-runtime
           binding-implementation-type
           gxc#binding-implementation-type)

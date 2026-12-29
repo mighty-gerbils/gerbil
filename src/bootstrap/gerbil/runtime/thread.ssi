@@ -110,7 +110,7 @@ namespace: #f
           inferred-type:
           (%#call (%#ref gerbil/core/mop~MOP-2#declaration-type-value)
                   (%#let-values
-                   (((_g230022_)
+                   (((_g230250_)
                      (%#call (%#ref ##structure)
                              (%#ref gx#syntax-quote::t)
                              (%#quote HashTable)
@@ -119,14 +119,14 @@ namespace: #f
                                      (%#quote :gerbil/runtime/hash))
                              (%#quote ())
                              (%#quote #f))))
-                   (%#ref _g230022_))))
+                   (%#ref _g230250_))))
          (%#define-runtime
           __thread-locals
           __thread-locals
           inferred-type:
           (%#call (%#ref gerbil/core/mop~MOP-2#declaration-type-value)
                   (%#let-values
-                   (((_g230023_)
+                   (((_g230251_)
                      (%#call (%#ref ##structure)
                              (%#ref gx#syntax-quote::t)
                              (%#quote HashTable)
@@ -135,7 +135,7 @@ namespace: #f
                                      (%#quote :gerbil/runtime/hash))
                              (%#quote ())
                              (%#quote #f))))
-                   (%#ref _g230023_))))
+                   (%#ref _g230251_))))
          (%#define-runtime __thread-locals-mutex __thread-locals-mutex)
          (%#define-runtime
           __unhandled-actor-exception-hook

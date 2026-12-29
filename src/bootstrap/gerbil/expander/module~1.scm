@@ -1,6 +1,6 @@
 (declare (block) (standard-bindings) (extended-bindings) (inlining-limit 200))
 (begin
-  (define |gx[1]#_g249154_|
+  (define |gx[1]#_g249679_|
     (##structure
      gx#syntax-quote::t
      'module-import
@@ -8,7 +8,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gx[1]#_g249155_|
+  (define |gx[1]#_g249680_|
     (##structure
      gx#syntax-quote::t
      'module-import::t
@@ -16,7 +16,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gx[1]#_g249156_|
+  (define |gx[1]#_g249681_|
     (##structure
      gx#syntax-quote::t
      'make-module-import
@@ -24,7 +24,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gx[1]#_g249157_|
+  (define |gx[1]#_g249682_|
     (##structure
      gx#syntax-quote::t
      'module-import?
@@ -32,7 +32,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gx[1]#_g249158_|
+  (define |gx[1]#_g249683_|
     (##structure
      gx#syntax-quote::t
      'module-import-source
@@ -40,7 +40,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gx[1]#_g249159_|
+  (define |gx[1]#_g249684_|
     (##structure
      gx#syntax-quote::t
      'module-import-name
@@ -48,7 +48,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gx[1]#_g249160_|
+  (define |gx[1]#_g249685_|
     (##structure
      gx#syntax-quote::t
      'module-import-phi
@@ -56,7 +56,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gx[1]#_g249161_|
+  (define |gx[1]#_g249686_|
     (##structure
      gx#syntax-quote::t
      'module-import-weak?
@@ -64,7 +64,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gx[1]#_g249162_|
+  (define |gx[1]#_g249687_|
     (##structure
      gx#syntax-quote::t
      'module-import-source-set!
@@ -72,7 +72,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gx[1]#_g249163_|
+  (define |gx[1]#_g249688_|
     (##structure
      gx#syntax-quote::t
      'module-import-name-set!
@@ -80,7 +80,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gx[1]#_g249164_|
+  (define |gx[1]#_g249689_|
     (##structure
      gx#syntax-quote::t
      'module-import-phi-set!
@@ -88,7 +88,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gx[1]#_g249165_|
+  (define |gx[1]#_g249690_|
     (##structure
      gx#syntax-quote::t
      'module-import-weak?-set!
@@ -96,7 +96,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gx[1]#_g249166_|
+  (define |gx[1]#_g249691_|
     (##structure
      gx#syntax-quote::t
      '&module-import-source
@@ -104,7 +104,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gx[1]#_g249167_|
+  (define |gx[1]#_g249692_|
     (##structure
      gx#syntax-quote::t
      '&module-import-name
@@ -112,7 +112,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gx[1]#_g249168_|
+  (define |gx[1]#_g249693_|
     (##structure
      gx#syntax-quote::t
      '&module-import-phi
@@ -120,7 +120,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gx[1]#_g249169_|
+  (define |gx[1]#_g249694_|
     (##structure
      gx#syntax-quote::t
      '&module-import-weak?
@@ -128,7 +128,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gx[1]#_g249170_|
+  (define |gx[1]#_g249695_|
     (##structure
      gx#syntax-quote::t
      '&module-import-source-set!
@@ -136,7 +136,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gx[1]#_g249171_|
+  (define |gx[1]#_g249696_|
     (##structure
      gx#syntax-quote::t
      '&module-import-name-set!
@@ -144,7 +144,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gx[1]#_g249172_|
+  (define |gx[1]#_g249697_|
     (##structure
      gx#syntax-quote::t
      '&module-import-phi-set!
@@ -152,7 +152,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gx[1]#_g249173_|
+  (define |gx[1]#_g249698_|
     (##structure
      gx#syntax-quote::t
      '&module-import-weak?-set!
@@ -160,7 +160,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gx[1]#_g249174_|
+  (define |gx[1]#_g249699_|
     (##structure
      gx#syntax-quote::t
      'module-export
@@ -168,7 +168,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gx[1]#_g249175_|
+  (define |gx[1]#_g249700_|
     (##structure
      gx#syntax-quote::t
      'module-export::t
@@ -176,7 +176,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gx[1]#_g249176_|
+  (define |gx[1]#_g249701_|
     (##structure
      gx#syntax-quote::t
      'make-module-export
@@ -184,7 +184,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gx[1]#_g249177_|
+  (define |gx[1]#_g249702_|
     (##structure
      gx#syntax-quote::t
      'module-export?
@@ -192,7 +192,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gx[1]#_g249178_|
+  (define |gx[1]#_g249703_|
     (##structure
      gx#syntax-quote::t
      'module-export-context
@@ -200,7 +200,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gx[1]#_g249179_|
+  (define |gx[1]#_g249704_|
     (##structure
      gx#syntax-quote::t
      'module-export-key
@@ -208,7 +208,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gx[1]#_g249180_|
+  (define |gx[1]#_g249705_|
     (##structure
      gx#syntax-quote::t
      'module-export-phi
@@ -216,7 +216,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gx[1]#_g249181_|
+  (define |gx[1]#_g249706_|
     (##structure
      gx#syntax-quote::t
      'module-export-name
@@ -224,7 +224,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gx[1]#_g249182_|
+  (define |gx[1]#_g249707_|
     (##structure
      gx#syntax-quote::t
      'module-export-weak?
@@ -232,7 +232,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gx[1]#_g249183_|
+  (define |gx[1]#_g249708_|
     (##structure
      gx#syntax-quote::t
      'module-export-context-set!
@@ -240,7 +240,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gx[1]#_g249184_|
+  (define |gx[1]#_g249709_|
     (##structure
      gx#syntax-quote::t
      'module-export-key-set!
@@ -248,7 +248,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gx[1]#_g249185_|
+  (define |gx[1]#_g249710_|
     (##structure
      gx#syntax-quote::t
      'module-export-phi-set!
@@ -256,7 +256,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gx[1]#_g249186_|
+  (define |gx[1]#_g249711_|
     (##structure
      gx#syntax-quote::t
      'module-export-name-set!
@@ -264,7 +264,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gx[1]#_g249187_|
+  (define |gx[1]#_g249712_|
     (##structure
      gx#syntax-quote::t
      'module-export-weak?-set!
@@ -272,7 +272,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gx[1]#_g249188_|
+  (define |gx[1]#_g249713_|
     (##structure
      gx#syntax-quote::t
      '&module-export-context
@@ -280,7 +280,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gx[1]#_g249189_|
+  (define |gx[1]#_g249714_|
     (##structure
      gx#syntax-quote::t
      '&module-export-key
@@ -288,7 +288,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gx[1]#_g249190_|
+  (define |gx[1]#_g249715_|
     (##structure
      gx#syntax-quote::t
      '&module-export-phi
@@ -296,7 +296,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gx[1]#_g249191_|
+  (define |gx[1]#_g249716_|
     (##structure
      gx#syntax-quote::t
      '&module-export-name
@@ -304,7 +304,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gx[1]#_g249192_|
+  (define |gx[1]#_g249717_|
     (##structure
      gx#syntax-quote::t
      '&module-export-weak?
@@ -312,7 +312,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gx[1]#_g249193_|
+  (define |gx[1]#_g249718_|
     (##structure
      gx#syntax-quote::t
      '&module-export-context-set!
@@ -320,7 +320,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gx[1]#_g249194_|
+  (define |gx[1]#_g249719_|
     (##structure
      gx#syntax-quote::t
      '&module-export-key-set!
@@ -328,7 +328,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gx[1]#_g249195_|
+  (define |gx[1]#_g249720_|
     (##structure
      gx#syntax-quote::t
      '&module-export-phi-set!
@@ -336,7 +336,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gx[1]#_g249196_|
+  (define |gx[1]#_g249721_|
     (##structure
      gx#syntax-quote::t
      '&module-export-name-set!
@@ -344,7 +344,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gx[1]#_g249197_|
+  (define |gx[1]#_g249722_|
     (##structure
      gx#syntax-quote::t
      '&module-export-weak?-set!
@@ -352,7 +352,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gx[1]#_g249198_|
+  (define |gx[1]#_g249723_|
     (##structure
      gx#syntax-quote::t
      'import-set
@@ -360,7 +360,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gx[1]#_g249199_|
+  (define |gx[1]#_g249724_|
     (##structure
      gx#syntax-quote::t
      'import-set::t
@@ -368,7 +368,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gx[1]#_g249200_|
+  (define |gx[1]#_g249725_|
     (##structure
      gx#syntax-quote::t
      'make-import-set
@@ -376,7 +376,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gx[1]#_g249201_|
+  (define |gx[1]#_g249726_|
     (##structure
      gx#syntax-quote::t
      'import-set?
@@ -384,7 +384,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gx[1]#_g249202_|
+  (define |gx[1]#_g249727_|
     (##structure
      gx#syntax-quote::t
      'import-set-source
@@ -392,7 +392,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gx[1]#_g249203_|
+  (define |gx[1]#_g249728_|
     (##structure
      gx#syntax-quote::t
      'import-set-phi
@@ -400,7 +400,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gx[1]#_g249204_|
+  (define |gx[1]#_g249729_|
     (##structure
      gx#syntax-quote::t
      'import-set-imports
@@ -408,7 +408,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gx[1]#_g249205_|
+  (define |gx[1]#_g249730_|
     (##structure
      gx#syntax-quote::t
      'import-set-source-set!
@@ -416,7 +416,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gx[1]#_g249206_|
+  (define |gx[1]#_g249731_|
     (##structure
      gx#syntax-quote::t
      'import-set-phi-set!
@@ -424,7 +424,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gx[1]#_g249207_|
+  (define |gx[1]#_g249732_|
     (##structure
      gx#syntax-quote::t
      'import-set-imports-set!
@@ -432,7 +432,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gx[1]#_g249208_|
+  (define |gx[1]#_g249733_|
     (##structure
      gx#syntax-quote::t
      '&import-set-source
@@ -440,7 +440,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gx[1]#_g249209_|
+  (define |gx[1]#_g249734_|
     (##structure
      gx#syntax-quote::t
      '&import-set-phi
@@ -448,7 +448,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gx[1]#_g249210_|
+  (define |gx[1]#_g249735_|
     (##structure
      gx#syntax-quote::t
      '&import-set-imports
@@ -456,7 +456,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gx[1]#_g249211_|
+  (define |gx[1]#_g249736_|
     (##structure
      gx#syntax-quote::t
      '&import-set-source-set!
@@ -464,7 +464,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gx[1]#_g249212_|
+  (define |gx[1]#_g249737_|
     (##structure
      gx#syntax-quote::t
      '&import-set-phi-set!
@@ -472,7 +472,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gx[1]#_g249213_|
+  (define |gx[1]#_g249738_|
     (##structure
      gx#syntax-quote::t
      '&import-set-imports-set!
@@ -480,7 +480,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gx[1]#_g249214_|
+  (define |gx[1]#_g249739_|
     (##structure
      gx#syntax-quote::t
      'export-set
@@ -488,7 +488,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gx[1]#_g249215_|
+  (define |gx[1]#_g249740_|
     (##structure
      gx#syntax-quote::t
      'export-set::t
@@ -496,7 +496,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gx[1]#_g249216_|
+  (define |gx[1]#_g249741_|
     (##structure
      gx#syntax-quote::t
      'make-export-set
@@ -504,7 +504,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gx[1]#_g249217_|
+  (define |gx[1]#_g249742_|
     (##structure
      gx#syntax-quote::t
      'export-set?
@@ -512,7 +512,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gx[1]#_g249218_|
+  (define |gx[1]#_g249743_|
     (##structure
      gx#syntax-quote::t
      'export-set-source
@@ -520,7 +520,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gx[1]#_g249219_|
+  (define |gx[1]#_g249744_|
     (##structure
      gx#syntax-quote::t
      'export-set-phi
@@ -528,7 +528,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gx[1]#_g249220_|
+  (define |gx[1]#_g249745_|
     (##structure
      gx#syntax-quote::t
      'export-set-exports
@@ -536,7 +536,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gx[1]#_g249221_|
+  (define |gx[1]#_g249746_|
     (##structure
      gx#syntax-quote::t
      'export-set-source-set!
@@ -544,7 +544,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gx[1]#_g249222_|
+  (define |gx[1]#_g249747_|
     (##structure
      gx#syntax-quote::t
      'export-set-phi-set!
@@ -552,7 +552,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gx[1]#_g249223_|
+  (define |gx[1]#_g249748_|
     (##structure
      gx#syntax-quote::t
      'export-set-exports-set!
@@ -560,7 +560,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gx[1]#_g249224_|
+  (define |gx[1]#_g249749_|
     (##structure
      gx#syntax-quote::t
      '&export-set-source
@@ -568,7 +568,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gx[1]#_g249225_|
+  (define |gx[1]#_g249750_|
     (##structure
      gx#syntax-quote::t
      '&export-set-phi
@@ -576,7 +576,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gx[1]#_g249226_|
+  (define |gx[1]#_g249751_|
     (##structure
      gx#syntax-quote::t
      '&export-set-exports
@@ -584,7 +584,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gx[1]#_g249227_|
+  (define |gx[1]#_g249752_|
     (##structure
      gx#syntax-quote::t
      '&export-set-source-set!
@@ -592,7 +592,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gx[1]#_g249228_|
+  (define |gx[1]#_g249753_|
     (##structure
      gx#syntax-quote::t
      '&export-set-phi-set!
@@ -600,7 +600,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gx[1]#_g249229_|
+  (define |gx[1]#_g249754_|
     (##structure
      gx#syntax-quote::t
      '&export-set-exports-set!
@@ -608,7 +608,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gx[1]#_g249230_|
+  (define |gx[1]#_g249755_|
     (##structure
      gx#syntax-quote::t
      'import-expander
@@ -616,7 +616,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gx[1]#_g249231_|
+  (define |gx[1]#_g249756_|
     (##structure
      gx#syntax-quote::t
      'user-expander
@@ -624,7 +624,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gx[1]#_g249232_|
+  (define |gx[1]#_g249757_|
     (##structure
      gx#syntax-quote::t
      'import-expander::t
@@ -632,7 +632,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gx[1]#_g249233_|
+  (define |gx[1]#_g249758_|
     (##structure
      gx#syntax-quote::t
      'make-import-expander
@@ -640,7 +640,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gx[1]#_g249234_|
+  (define |gx[1]#_g249759_|
     (##structure
      gx#syntax-quote::t
      'import-expander?
@@ -648,7 +648,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gx[1]#_g249235_|
+  (define |gx[1]#_g249760_|
     (##structure
      gx#syntax-quote::t
      'import-expander-e
@@ -656,7 +656,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gx[1]#_g249236_|
+  (define |gx[1]#_g249761_|
     (##structure
      gx#syntax-quote::t
      'import-expander-context
@@ -664,7 +664,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gx[1]#_g249237_|
+  (define |gx[1]#_g249762_|
     (##structure
      gx#syntax-quote::t
      'import-expander-phi
@@ -672,7 +672,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gx[1]#_g249238_|
+  (define |gx[1]#_g249763_|
     (##structure
      gx#syntax-quote::t
      'import-expander-e-set!
@@ -680,7 +680,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gx[1]#_g249239_|
+  (define |gx[1]#_g249764_|
     (##structure
      gx#syntax-quote::t
      'import-expander-context-set!
@@ -688,7 +688,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gx[1]#_g249240_|
+  (define |gx[1]#_g249765_|
     (##structure
      gx#syntax-quote::t
      'import-expander-phi-set!
@@ -696,7 +696,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gx[1]#_g249241_|
+  (define |gx[1]#_g249766_|
     (##structure
      gx#syntax-quote::t
      '&import-expander-e
@@ -704,7 +704,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gx[1]#_g249242_|
+  (define |gx[1]#_g249767_|
     (##structure
      gx#syntax-quote::t
      '&import-expander-context
@@ -712,7 +712,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gx[1]#_g249243_|
+  (define |gx[1]#_g249768_|
     (##structure
      gx#syntax-quote::t
      '&import-expander-phi
@@ -720,7 +720,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gx[1]#_g249244_|
+  (define |gx[1]#_g249769_|
     (##structure
      gx#syntax-quote::t
      '&import-expander-e-set!
@@ -728,7 +728,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gx[1]#_g249245_|
+  (define |gx[1]#_g249770_|
     (##structure
      gx#syntax-quote::t
      '&import-expander-context-set!
@@ -736,7 +736,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gx[1]#_g249246_|
+  (define |gx[1]#_g249771_|
     (##structure
      gx#syntax-quote::t
      '&import-expander-phi-set!
@@ -744,7 +744,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gx[1]#_g249247_|
+  (define |gx[1]#_g249772_|
     (##structure
      gx#syntax-quote::t
      'export-expander
@@ -752,7 +752,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gx[1]#_g249248_|
+  (define |gx[1]#_g249773_|
     (##structure
      gx#syntax-quote::t
      'export-expander::t
@@ -760,7 +760,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gx[1]#_g249249_|
+  (define |gx[1]#_g249774_|
     (##structure
      gx#syntax-quote::t
      'make-export-expander
@@ -768,7 +768,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gx[1]#_g249250_|
+  (define |gx[1]#_g249775_|
     (##structure
      gx#syntax-quote::t
      'export-expander?
@@ -776,7 +776,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gx[1]#_g249251_|
+  (define |gx[1]#_g249776_|
     (##structure
      gx#syntax-quote::t
      'export-expander-e
@@ -784,7 +784,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gx[1]#_g249252_|
+  (define |gx[1]#_g249777_|
     (##structure
      gx#syntax-quote::t
      'export-expander-context
@@ -792,7 +792,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gx[1]#_g249253_|
+  (define |gx[1]#_g249778_|
     (##structure
      gx#syntax-quote::t
      'export-expander-phi
@@ -800,7 +800,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gx[1]#_g249254_|
+  (define |gx[1]#_g249779_|
     (##structure
      gx#syntax-quote::t
      'export-expander-e-set!
@@ -808,7 +808,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gx[1]#_g249255_|
+  (define |gx[1]#_g249780_|
     (##structure
      gx#syntax-quote::t
      'export-expander-context-set!
@@ -816,7 +816,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gx[1]#_g249256_|
+  (define |gx[1]#_g249781_|
     (##structure
      gx#syntax-quote::t
      'export-expander-phi-set!
@@ -824,7 +824,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gx[1]#_g249257_|
+  (define |gx[1]#_g249782_|
     (##structure
      gx#syntax-quote::t
      '&export-expander-e
@@ -832,7 +832,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gx[1]#_g249258_|
+  (define |gx[1]#_g249783_|
     (##structure
      gx#syntax-quote::t
      '&export-expander-context
@@ -840,7 +840,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gx[1]#_g249259_|
+  (define |gx[1]#_g249784_|
     (##structure
      gx#syntax-quote::t
      '&export-expander-phi
@@ -848,7 +848,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gx[1]#_g249260_|
+  (define |gx[1]#_g249785_|
     (##structure
      gx#syntax-quote::t
      '&export-expander-e-set!
@@ -856,7 +856,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gx[1]#_g249261_|
+  (define |gx[1]#_g249786_|
     (##structure
      gx#syntax-quote::t
      '&export-expander-context-set!
@@ -864,7 +864,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gx[1]#_g249262_|
+  (define |gx[1]#_g249787_|
     (##structure
      gx#syntax-quote::t
      '&export-expander-phi-set!
@@ -872,7 +872,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gx[1]#_g249263_|
+  (define |gx[1]#_g249788_|
     (##structure
      gx#syntax-quote::t
      'import-export-expander
@@ -880,7 +880,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gx[1]#_g249264_|
+  (define |gx[1]#_g249789_|
     (##structure
      gx#syntax-quote::t
      'import-export-expander::t
@@ -888,7 +888,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gx[1]#_g249265_|
+  (define |gx[1]#_g249790_|
     (##structure
      gx#syntax-quote::t
      'make-import-export-expander
@@ -896,7 +896,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gx[1]#_g249266_|
+  (define |gx[1]#_g249791_|
     (##structure
      gx#syntax-quote::t
      'import-export-expander?
@@ -904,7 +904,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gx[1]#_g249267_|
+  (define |gx[1]#_g249792_|
     (##structure
      gx#syntax-quote::t
      'import-export-expander-e
@@ -912,7 +912,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gx[1]#_g249268_|
+  (define |gx[1]#_g249793_|
     (##structure
      gx#syntax-quote::t
      'import-export-expander-context
@@ -920,7 +920,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gx[1]#_g249269_|
+  (define |gx[1]#_g249794_|
     (##structure
      gx#syntax-quote::t
      'import-export-expander-phi
@@ -928,7 +928,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gx[1]#_g249270_|
+  (define |gx[1]#_g249795_|
     (##structure
      gx#syntax-quote::t
      'import-export-expander-e-set!
@@ -936,7 +936,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gx[1]#_g249271_|
+  (define |gx[1]#_g249796_|
     (##structure
      gx#syntax-quote::t
      'import-export-expander-context-set!
@@ -944,7 +944,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gx[1]#_g249272_|
+  (define |gx[1]#_g249797_|
     (##structure
      gx#syntax-quote::t
      'import-export-expander-phi-set!
@@ -952,7 +952,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gx[1]#_g249273_|
+  (define |gx[1]#_g249798_|
     (##structure
      gx#syntax-quote::t
      '&import-export-expander-e
@@ -960,7 +960,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gx[1]#_g249274_|
+  (define |gx[1]#_g249799_|
     (##structure
      gx#syntax-quote::t
      '&import-export-expander-context
@@ -968,7 +968,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gx[1]#_g249275_|
+  (define |gx[1]#_g249800_|
     (##structure
      gx#syntax-quote::t
      '&import-export-expander-phi
@@ -976,7 +976,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gx[1]#_g249276_|
+  (define |gx[1]#_g249801_|
     (##structure
      gx#syntax-quote::t
      '&import-export-expander-e-set!
@@ -984,7 +984,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gx[1]#_g249277_|
+  (define |gx[1]#_g249802_|
     (##structure
      gx#syntax-quote::t
      '&import-export-expander-context-set!
@@ -992,7 +992,7 @@
      (gx#current-expander-context)
      '()
      #f))
-  (define |gx[1]#_g249278_|
+  (define |gx[1]#_g249803_|
     (##structure
      gx#syntax-quote::t
      '&import-export-expander-phi-set!
@@ -1000,9 +1000,73 @@
      (gx#current-expander-context)
      '()
      #f))
+  (define |gx[1]#_g249807_|
+    (##structure
+     gx#syntax-quote::t
+     'expanded-export
+     #f
+     (gx#current-expander-context)
+     '()
+     #f))
+  (define |gx[1]#_g249808_|
+    (##structure
+     gx#syntax-quote::t
+     'expanded-export::t
+     #f
+     (gx#current-expander-context)
+     '()
+     #f))
+  (define |gx[1]#_g249809_|
+    (##structure
+     gx#syntax-quote::t
+     'make-expanded-export
+     #f
+     (gx#current-expander-context)
+     '()
+     #f))
+  (define |gx[1]#_g249810_|
+    (##structure
+     gx#syntax-quote::t
+     'expanded-export?
+     #f
+     (gx#current-expander-context)
+     '()
+     #f))
+  (define |gx[1]#_g249811_|
+    (##structure
+     gx#syntax-quote::t
+     'expanded-export-e
+     #f
+     (gx#current-expander-context)
+     '()
+     #f))
+  (define |gx[1]#_g249812_|
+    (##structure
+     gx#syntax-quote::t
+     'expanded-export-e-set!
+     #f
+     (gx#current-expander-context)
+     '()
+     #f))
+  (define |gx[1]#_g249813_|
+    (##structure
+     gx#syntax-quote::t
+     '&expanded-export-e
+     #f
+     (gx#current-expander-context)
+     '()
+     #f))
+  (define |gx[1]#_g249814_|
+    (##structure
+     gx#syntax-quote::t
+     '&expanded-export-e-set!
+     #f
+     (gx#current-expander-context)
+     '()
+     #f))
   (begin
     (define |gx[:0:]#module-import|
-      (let ((__obj249092
+      (let ((__obj249610
              (##structure
               gerbil/core/mop~MOP-2#class-type-info::t
               '#f
@@ -1030,75 +1094,75 @@
               '#f
               '#f)))
         (##unchecked-structure-set!
-         __obj249092
+         __obj249610
          'gx#module-import::t
          '2
          '#f
          '#f)
-        (##unchecked-structure-set! __obj249092 'module-import '3 '#f '#f)
-        (##unchecked-structure-set! __obj249092 |gx[1]#_g249154_| '5 '#f '#f)
+        (##unchecked-structure-set! __obj249610 'module-import '3 '#f '#f)
+        (##unchecked-structure-set! __obj249610 |gx[1]#_g249679_| '5 '#f '#f)
         (##unchecked-structure-set!
-         __obj249092
+         __obj249610
          '(source name phi weak?)
          '7
          '#f
          '#f)
         (##unchecked-structure-set!
-         __obj249092
+         __obj249610
          '(source name phi weak?)
          '9
          '#f
          '#f)
-        (##unchecked-structure-set! __obj249092 '() '6 '#f '#f)
-        (##unchecked-structure-set! __obj249092 '#t '10 '#f '#f)
-        (##unchecked-structure-set! __obj249092 '#t '11 '#f '#f)
-        (##unchecked-structure-set! __obj249092 '#f '13 '#f '#f)
-        (##unchecked-structure-set! __obj249092 '#f '14 '#f '#f)
-        (##unchecked-structure-set! __obj249092 |gx[1]#_g249155_| '4 '#f '#f)
-        (##unchecked-structure-set! __obj249092 |gx[1]#_g249156_| '15 '#f '#f)
-        (##unchecked-structure-set! __obj249092 |gx[1]#_g249157_| '16 '#f '#f)
+        (##unchecked-structure-set! __obj249610 '() '6 '#f '#f)
+        (##unchecked-structure-set! __obj249610 '#t '10 '#f '#f)
+        (##unchecked-structure-set! __obj249610 '#t '11 '#f '#f)
+        (##unchecked-structure-set! __obj249610 '#f '13 '#f '#f)
+        (##unchecked-structure-set! __obj249610 '#f '14 '#f '#f)
+        (##unchecked-structure-set! __obj249610 |gx[1]#_g249680_| '4 '#f '#f)
+        (##unchecked-structure-set! __obj249610 |gx[1]#_g249681_| '15 '#f '#f)
+        (##unchecked-structure-set! __obj249610 |gx[1]#_g249682_| '16 '#f '#f)
         (##unchecked-structure-set!
-         __obj249092
-         (cons (cons 'source |gx[1]#_g249158_|)
-               (cons (cons 'name |gx[1]#_g249159_|)
-                     (cons (cons 'phi |gx[1]#_g249160_|)
-                           (cons (cons 'weak? |gx[1]#_g249161_|) '()))))
+         __obj249610
+         (cons (cons 'source |gx[1]#_g249683_|)
+               (cons (cons 'name |gx[1]#_g249684_|)
+                     (cons (cons 'phi |gx[1]#_g249685_|)
+                           (cons (cons 'weak? |gx[1]#_g249686_|) '()))))
          '17
          '#f
          '#f)
         (##unchecked-structure-set!
-         __obj249092
-         (cons (cons 'source |gx[1]#_g249162_|)
-               (cons (cons 'name |gx[1]#_g249163_|)
-                     (cons (cons 'phi |gx[1]#_g249164_|)
-                           (cons (cons 'weak? |gx[1]#_g249165_|) '()))))
+         __obj249610
+         (cons (cons 'source |gx[1]#_g249687_|)
+               (cons (cons 'name |gx[1]#_g249688_|)
+                     (cons (cons 'phi |gx[1]#_g249689_|)
+                           (cons (cons 'weak? |gx[1]#_g249690_|) '()))))
          '18
          '#f
          '#f)
         (##unchecked-structure-set!
-         __obj249092
-         (cons (cons 'source |gx[1]#_g249166_|)
-               (cons (cons 'name |gx[1]#_g249167_|)
-                     (cons (cons 'phi |gx[1]#_g249168_|)
-                           (cons (cons 'weak? |gx[1]#_g249169_|) '()))))
+         __obj249610
+         (cons (cons 'source |gx[1]#_g249691_|)
+               (cons (cons 'name |gx[1]#_g249692_|)
+                     (cons (cons 'phi |gx[1]#_g249693_|)
+                           (cons (cons 'weak? |gx[1]#_g249694_|) '()))))
          '19
          '#f
          '#f)
         (##unchecked-structure-set!
-         __obj249092
-         (cons (cons 'source |gx[1]#_g249170_|)
-               (cons (cons 'name |gx[1]#_g249171_|)
-                     (cons (cons 'phi |gx[1]#_g249172_|)
-                           (cons (cons 'weak? |gx[1]#_g249173_|) '()))))
+         __obj249610
+         (cons (cons 'source |gx[1]#_g249695_|)
+               (cons (cons 'name |gx[1]#_g249696_|)
+                     (cons (cons 'phi |gx[1]#_g249697_|)
+                           (cons (cons 'weak? |gx[1]#_g249698_|) '()))))
          '20
          '#f
          '#f)
-        (##unchecked-structure-set! __obj249092 '() '21 '#f '#f)
-        (##unchecked-structure-set! __obj249092 '() '23 '#f '#f)
-        (##unchecked-structure-set! __obj249092 '() '22 '#f '#f)
-        __obj249092))
+        (##unchecked-structure-set! __obj249610 '() '21 '#f '#f)
+        (##unchecked-structure-set! __obj249610 '() '23 '#f '#f)
+        (##unchecked-structure-set! __obj249610 '() '22 '#f '#f)
+        __obj249610))
     (define |gx[:0:]#module-export|
-      (let ((__obj249093
+      (let ((__obj249611
              (##structure
               gerbil/core/mop~MOP-2#class-type-info::t
               '#f
@@ -1126,79 +1190,79 @@
               '#f
               '#f)))
         (##unchecked-structure-set!
-         __obj249093
+         __obj249611
          'gx#module-export::t
          '2
          '#f
          '#f)
-        (##unchecked-structure-set! __obj249093 'module-export '3 '#f '#f)
-        (##unchecked-structure-set! __obj249093 |gx[1]#_g249174_| '5 '#f '#f)
+        (##unchecked-structure-set! __obj249611 'module-export '3 '#f '#f)
+        (##unchecked-structure-set! __obj249611 |gx[1]#_g249699_| '5 '#f '#f)
         (##unchecked-structure-set!
-         __obj249093
+         __obj249611
          '(context key phi name weak?)
          '7
          '#f
          '#f)
         (##unchecked-structure-set!
-         __obj249093
+         __obj249611
          '(context key phi name weak?)
          '9
          '#f
          '#f)
-        (##unchecked-structure-set! __obj249093 '() '6 '#f '#f)
-        (##unchecked-structure-set! __obj249093 '#t '10 '#f '#f)
-        (##unchecked-structure-set! __obj249093 '#t '11 '#f '#f)
-        (##unchecked-structure-set! __obj249093 '#f '13 '#f '#f)
-        (##unchecked-structure-set! __obj249093 '#f '14 '#f '#f)
-        (##unchecked-structure-set! __obj249093 |gx[1]#_g249175_| '4 '#f '#f)
-        (##unchecked-structure-set! __obj249093 |gx[1]#_g249176_| '15 '#f '#f)
-        (##unchecked-structure-set! __obj249093 |gx[1]#_g249177_| '16 '#f '#f)
+        (##unchecked-structure-set! __obj249611 '() '6 '#f '#f)
+        (##unchecked-structure-set! __obj249611 '#t '10 '#f '#f)
+        (##unchecked-structure-set! __obj249611 '#t '11 '#f '#f)
+        (##unchecked-structure-set! __obj249611 '#f '13 '#f '#f)
+        (##unchecked-structure-set! __obj249611 '#f '14 '#f '#f)
+        (##unchecked-structure-set! __obj249611 |gx[1]#_g249700_| '4 '#f '#f)
+        (##unchecked-structure-set! __obj249611 |gx[1]#_g249701_| '15 '#f '#f)
+        (##unchecked-structure-set! __obj249611 |gx[1]#_g249702_| '16 '#f '#f)
         (##unchecked-structure-set!
-         __obj249093
-         (cons (cons 'context |gx[1]#_g249178_|)
-               (cons (cons 'key |gx[1]#_g249179_|)
-                     (cons (cons 'phi |gx[1]#_g249180_|)
-                           (cons (cons 'name |gx[1]#_g249181_|)
-                                 (cons (cons 'weak? |gx[1]#_g249182_|) '())))))
+         __obj249611
+         (cons (cons 'context |gx[1]#_g249703_|)
+               (cons (cons 'key |gx[1]#_g249704_|)
+                     (cons (cons 'phi |gx[1]#_g249705_|)
+                           (cons (cons 'name |gx[1]#_g249706_|)
+                                 (cons (cons 'weak? |gx[1]#_g249707_|) '())))))
          '17
          '#f
          '#f)
         (##unchecked-structure-set!
-         __obj249093
-         (cons (cons 'context |gx[1]#_g249183_|)
-               (cons (cons 'key |gx[1]#_g249184_|)
-                     (cons (cons 'phi |gx[1]#_g249185_|)
-                           (cons (cons 'name |gx[1]#_g249186_|)
-                                 (cons (cons 'weak? |gx[1]#_g249187_|) '())))))
+         __obj249611
+         (cons (cons 'context |gx[1]#_g249708_|)
+               (cons (cons 'key |gx[1]#_g249709_|)
+                     (cons (cons 'phi |gx[1]#_g249710_|)
+                           (cons (cons 'name |gx[1]#_g249711_|)
+                                 (cons (cons 'weak? |gx[1]#_g249712_|) '())))))
          '18
          '#f
          '#f)
         (##unchecked-structure-set!
-         __obj249093
-         (cons (cons 'context |gx[1]#_g249188_|)
-               (cons (cons 'key |gx[1]#_g249189_|)
-                     (cons (cons 'phi |gx[1]#_g249190_|)
-                           (cons (cons 'name |gx[1]#_g249191_|)
-                                 (cons (cons 'weak? |gx[1]#_g249192_|) '())))))
+         __obj249611
+         (cons (cons 'context |gx[1]#_g249713_|)
+               (cons (cons 'key |gx[1]#_g249714_|)
+                     (cons (cons 'phi |gx[1]#_g249715_|)
+                           (cons (cons 'name |gx[1]#_g249716_|)
+                                 (cons (cons 'weak? |gx[1]#_g249717_|) '())))))
          '19
          '#f
          '#f)
         (##unchecked-structure-set!
-         __obj249093
-         (cons (cons 'context |gx[1]#_g249193_|)
-               (cons (cons 'key |gx[1]#_g249194_|)
-                     (cons (cons 'phi |gx[1]#_g249195_|)
-                           (cons (cons 'name |gx[1]#_g249196_|)
-                                 (cons (cons 'weak? |gx[1]#_g249197_|) '())))))
+         __obj249611
+         (cons (cons 'context |gx[1]#_g249718_|)
+               (cons (cons 'key |gx[1]#_g249719_|)
+                     (cons (cons 'phi |gx[1]#_g249720_|)
+                           (cons (cons 'name |gx[1]#_g249721_|)
+                                 (cons (cons 'weak? |gx[1]#_g249722_|) '())))))
          '20
          '#f
          '#f)
-        (##unchecked-structure-set! __obj249093 '() '21 '#f '#f)
-        (##unchecked-structure-set! __obj249093 '() '23 '#f '#f)
-        (##unchecked-structure-set! __obj249093 '() '22 '#f '#f)
-        __obj249093))
+        (##unchecked-structure-set! __obj249611 '() '21 '#f '#f)
+        (##unchecked-structure-set! __obj249611 '() '23 '#f '#f)
+        (##unchecked-structure-set! __obj249611 '() '22 '#f '#f)
+        __obj249611))
     (define |gx[:0:]#import-set|
-      (let ((__obj249094
+      (let ((__obj249612
              (##structure
               gerbil/core/mop~MOP-2#class-type-info::t
               '#f
@@ -1225,67 +1289,67 @@
               '#f
               '#f
               '#f)))
-        (##unchecked-structure-set! __obj249094 'gx#import-set::t '2 '#f '#f)
-        (##unchecked-structure-set! __obj249094 'import-set '3 '#f '#f)
-        (##unchecked-structure-set! __obj249094 |gx[1]#_g249198_| '5 '#f '#f)
+        (##unchecked-structure-set! __obj249612 'gx#import-set::t '2 '#f '#f)
+        (##unchecked-structure-set! __obj249612 'import-set '3 '#f '#f)
+        (##unchecked-structure-set! __obj249612 |gx[1]#_g249723_| '5 '#f '#f)
         (##unchecked-structure-set!
-         __obj249094
+         __obj249612
          '(source phi imports)
          '7
          '#f
          '#f)
         (##unchecked-structure-set!
-         __obj249094
+         __obj249612
          '(source phi imports)
          '9
          '#f
          '#f)
-        (##unchecked-structure-set! __obj249094 '() '6 '#f '#f)
-        (##unchecked-structure-set! __obj249094 '#t '10 '#f '#f)
-        (##unchecked-structure-set! __obj249094 '#t '11 '#f '#f)
-        (##unchecked-structure-set! __obj249094 '#f '13 '#f '#f)
-        (##unchecked-structure-set! __obj249094 '#f '14 '#f '#f)
-        (##unchecked-structure-set! __obj249094 |gx[1]#_g249199_| '4 '#f '#f)
-        (##unchecked-structure-set! __obj249094 |gx[1]#_g249200_| '15 '#f '#f)
-        (##unchecked-structure-set! __obj249094 |gx[1]#_g249201_| '16 '#f '#f)
+        (##unchecked-structure-set! __obj249612 '() '6 '#f '#f)
+        (##unchecked-structure-set! __obj249612 '#t '10 '#f '#f)
+        (##unchecked-structure-set! __obj249612 '#t '11 '#f '#f)
+        (##unchecked-structure-set! __obj249612 '#f '13 '#f '#f)
+        (##unchecked-structure-set! __obj249612 '#f '14 '#f '#f)
+        (##unchecked-structure-set! __obj249612 |gx[1]#_g249724_| '4 '#f '#f)
+        (##unchecked-structure-set! __obj249612 |gx[1]#_g249725_| '15 '#f '#f)
+        (##unchecked-structure-set! __obj249612 |gx[1]#_g249726_| '16 '#f '#f)
         (##unchecked-structure-set!
-         __obj249094
-         (cons (cons 'source |gx[1]#_g249202_|)
-               (cons (cons 'phi |gx[1]#_g249203_|)
-                     (cons (cons 'imports |gx[1]#_g249204_|) '())))
+         __obj249612
+         (cons (cons 'source |gx[1]#_g249727_|)
+               (cons (cons 'phi |gx[1]#_g249728_|)
+                     (cons (cons 'imports |gx[1]#_g249729_|) '())))
          '17
          '#f
          '#f)
         (##unchecked-structure-set!
-         __obj249094
-         (cons (cons 'source |gx[1]#_g249205_|)
-               (cons (cons 'phi |gx[1]#_g249206_|)
-                     (cons (cons 'imports |gx[1]#_g249207_|) '())))
+         __obj249612
+         (cons (cons 'source |gx[1]#_g249730_|)
+               (cons (cons 'phi |gx[1]#_g249731_|)
+                     (cons (cons 'imports |gx[1]#_g249732_|) '())))
          '18
          '#f
          '#f)
         (##unchecked-structure-set!
-         __obj249094
-         (cons (cons 'source |gx[1]#_g249208_|)
-               (cons (cons 'phi |gx[1]#_g249209_|)
-                     (cons (cons 'imports |gx[1]#_g249210_|) '())))
+         __obj249612
+         (cons (cons 'source |gx[1]#_g249733_|)
+               (cons (cons 'phi |gx[1]#_g249734_|)
+                     (cons (cons 'imports |gx[1]#_g249735_|) '())))
          '19
          '#f
          '#f)
         (##unchecked-structure-set!
-         __obj249094
-         (cons (cons 'source |gx[1]#_g249211_|)
-               (cons (cons 'phi |gx[1]#_g249212_|)
-                     (cons (cons 'imports |gx[1]#_g249213_|) '())))
+         __obj249612
+         (cons (cons 'source |gx[1]#_g249736_|)
+               (cons (cons 'phi |gx[1]#_g249737_|)
+                     (cons (cons 'imports |gx[1]#_g249738_|) '())))
          '20
          '#f
          '#f)
-        (##unchecked-structure-set! __obj249094 '() '21 '#f '#f)
-        (##unchecked-structure-set! __obj249094 '() '23 '#f '#f)
-        (##unchecked-structure-set! __obj249094 '() '22 '#f '#f)
-        __obj249094))
+        (##unchecked-structure-set! __obj249612 '() '21 '#f '#f)
+        (##unchecked-structure-set! __obj249612 '() '23 '#f '#f)
+        (##unchecked-structure-set! __obj249612 '() '22 '#f '#f)
+        __obj249612))
     (define |gx[:0:]#export-set|
-      (let ((__obj249095
+      (let ((__obj249613
              (##structure
               gerbil/core/mop~MOP-2#class-type-info::t
               '#f
@@ -1312,67 +1376,67 @@
               '#f
               '#f
               '#f)))
-        (##unchecked-structure-set! __obj249095 'gx#export-set::t '2 '#f '#f)
-        (##unchecked-structure-set! __obj249095 'export-set '3 '#f '#f)
-        (##unchecked-structure-set! __obj249095 |gx[1]#_g249214_| '5 '#f '#f)
+        (##unchecked-structure-set! __obj249613 'gx#export-set::t '2 '#f '#f)
+        (##unchecked-structure-set! __obj249613 'export-set '3 '#f '#f)
+        (##unchecked-structure-set! __obj249613 |gx[1]#_g249739_| '5 '#f '#f)
         (##unchecked-structure-set!
-         __obj249095
+         __obj249613
          '(source phi exports)
          '7
          '#f
          '#f)
         (##unchecked-structure-set!
-         __obj249095
+         __obj249613
          '(source phi exports)
          '9
          '#f
          '#f)
-        (##unchecked-structure-set! __obj249095 '() '6 '#f '#f)
-        (##unchecked-structure-set! __obj249095 '#t '10 '#f '#f)
-        (##unchecked-structure-set! __obj249095 '#t '11 '#f '#f)
-        (##unchecked-structure-set! __obj249095 '#f '13 '#f '#f)
-        (##unchecked-structure-set! __obj249095 '#f '14 '#f '#f)
-        (##unchecked-structure-set! __obj249095 |gx[1]#_g249215_| '4 '#f '#f)
-        (##unchecked-structure-set! __obj249095 |gx[1]#_g249216_| '15 '#f '#f)
-        (##unchecked-structure-set! __obj249095 |gx[1]#_g249217_| '16 '#f '#f)
+        (##unchecked-structure-set! __obj249613 '() '6 '#f '#f)
+        (##unchecked-structure-set! __obj249613 '#t '10 '#f '#f)
+        (##unchecked-structure-set! __obj249613 '#t '11 '#f '#f)
+        (##unchecked-structure-set! __obj249613 '#f '13 '#f '#f)
+        (##unchecked-structure-set! __obj249613 '#f '14 '#f '#f)
+        (##unchecked-structure-set! __obj249613 |gx[1]#_g249740_| '4 '#f '#f)
+        (##unchecked-structure-set! __obj249613 |gx[1]#_g249741_| '15 '#f '#f)
+        (##unchecked-structure-set! __obj249613 |gx[1]#_g249742_| '16 '#f '#f)
         (##unchecked-structure-set!
-         __obj249095
-         (cons (cons 'source |gx[1]#_g249218_|)
-               (cons (cons 'phi |gx[1]#_g249219_|)
-                     (cons (cons 'exports |gx[1]#_g249220_|) '())))
+         __obj249613
+         (cons (cons 'source |gx[1]#_g249743_|)
+               (cons (cons 'phi |gx[1]#_g249744_|)
+                     (cons (cons 'exports |gx[1]#_g249745_|) '())))
          '17
          '#f
          '#f)
         (##unchecked-structure-set!
-         __obj249095
-         (cons (cons 'source |gx[1]#_g249221_|)
-               (cons (cons 'phi |gx[1]#_g249222_|)
-                     (cons (cons 'exports |gx[1]#_g249223_|) '())))
+         __obj249613
+         (cons (cons 'source |gx[1]#_g249746_|)
+               (cons (cons 'phi |gx[1]#_g249747_|)
+                     (cons (cons 'exports |gx[1]#_g249748_|) '())))
          '18
          '#f
          '#f)
         (##unchecked-structure-set!
-         __obj249095
-         (cons (cons 'source |gx[1]#_g249224_|)
-               (cons (cons 'phi |gx[1]#_g249225_|)
-                     (cons (cons 'exports |gx[1]#_g249226_|) '())))
+         __obj249613
+         (cons (cons 'source |gx[1]#_g249749_|)
+               (cons (cons 'phi |gx[1]#_g249750_|)
+                     (cons (cons 'exports |gx[1]#_g249751_|) '())))
          '19
          '#f
          '#f)
         (##unchecked-structure-set!
-         __obj249095
-         (cons (cons 'source |gx[1]#_g249227_|)
-               (cons (cons 'phi |gx[1]#_g249228_|)
-                     (cons (cons 'exports |gx[1]#_g249229_|) '())))
+         __obj249613
+         (cons (cons 'source |gx[1]#_g249752_|)
+               (cons (cons 'phi |gx[1]#_g249753_|)
+                     (cons (cons 'exports |gx[1]#_g249754_|) '())))
          '20
          '#f
          '#f)
-        (##unchecked-structure-set! __obj249095 '() '21 '#f '#f)
-        (##unchecked-structure-set! __obj249095 '() '23 '#f '#f)
-        (##unchecked-structure-set! __obj249095 '() '22 '#f '#f)
-        __obj249095))
+        (##unchecked-structure-set! __obj249613 '() '21 '#f '#f)
+        (##unchecked-structure-set! __obj249613 '() '23 '#f '#f)
+        (##unchecked-structure-set! __obj249613 '() '22 '#f '#f)
+        __obj249613))
     (define |gx[:0:]#import-expander|
-      (let ((__obj249096
+      (let ((__obj249614
              (##structure
               gerbil/core/mop~MOP-2#class-type-info::t
               '#f
@@ -1400,66 +1464,66 @@
               '#f
               '#f)))
         (##unchecked-structure-set!
-         __obj249096
+         __obj249614
          'gx#import-expander::t
          '2
          '#f
          '#f)
-        (##unchecked-structure-set! __obj249096 'import-expander '3 '#f '#f)
-        (##unchecked-structure-set! __obj249096 |gx[1]#_g249230_| '5 '#f '#f)
-        (##unchecked-structure-set! __obj249096 '() '7 '#f '#f)
-        (##unchecked-structure-set! __obj249096 '(e context phi) '9 '#f '#f)
+        (##unchecked-structure-set! __obj249614 'import-expander '3 '#f '#f)
+        (##unchecked-structure-set! __obj249614 |gx[1]#_g249755_| '5 '#f '#f)
+        (##unchecked-structure-set! __obj249614 '() '7 '#f '#f)
+        (##unchecked-structure-set! __obj249614 '(e context phi) '9 '#f '#f)
         (##unchecked-structure-set!
-         __obj249096
-         (cons |gx[1]#_g249231_| '())
+         __obj249614
+         (cons |gx[1]#_g249756_| '())
          '6
          '#f
          '#f)
-        (##unchecked-structure-set! __obj249096 '#f '10 '#f '#f)
-        (##unchecked-structure-set! __obj249096 '#f '11 '#f '#f)
-        (##unchecked-structure-set! __obj249096 '#f '13 '#f '#f)
-        (##unchecked-structure-set! __obj249096 ':init! '14 '#f '#f)
-        (##unchecked-structure-set! __obj249096 |gx[1]#_g249232_| '4 '#f '#f)
-        (##unchecked-structure-set! __obj249096 |gx[1]#_g249233_| '15 '#f '#f)
-        (##unchecked-structure-set! __obj249096 |gx[1]#_g249234_| '16 '#f '#f)
+        (##unchecked-structure-set! __obj249614 '#f '10 '#f '#f)
+        (##unchecked-structure-set! __obj249614 '#f '11 '#f '#f)
+        (##unchecked-structure-set! __obj249614 '#f '13 '#f '#f)
+        (##unchecked-structure-set! __obj249614 ':init! '14 '#f '#f)
+        (##unchecked-structure-set! __obj249614 |gx[1]#_g249757_| '4 '#f '#f)
+        (##unchecked-structure-set! __obj249614 |gx[1]#_g249758_| '15 '#f '#f)
+        (##unchecked-structure-set! __obj249614 |gx[1]#_g249759_| '16 '#f '#f)
         (##unchecked-structure-set!
-         __obj249096
-         (cons (cons 'e |gx[1]#_g249235_|)
-               (cons (cons 'context |gx[1]#_g249236_|)
-                     (cons (cons 'phi |gx[1]#_g249237_|) '())))
+         __obj249614
+         (cons (cons 'e |gx[1]#_g249760_|)
+               (cons (cons 'context |gx[1]#_g249761_|)
+                     (cons (cons 'phi |gx[1]#_g249762_|) '())))
          '17
          '#f
          '#f)
         (##unchecked-structure-set!
-         __obj249096
-         (cons (cons 'e |gx[1]#_g249238_|)
-               (cons (cons 'context |gx[1]#_g249239_|)
-                     (cons (cons 'phi |gx[1]#_g249240_|) '())))
+         __obj249614
+         (cons (cons 'e |gx[1]#_g249763_|)
+               (cons (cons 'context |gx[1]#_g249764_|)
+                     (cons (cons 'phi |gx[1]#_g249765_|) '())))
          '18
          '#f
          '#f)
         (##unchecked-structure-set!
-         __obj249096
-         (cons (cons 'e |gx[1]#_g249241_|)
-               (cons (cons 'context |gx[1]#_g249242_|)
-                     (cons (cons 'phi |gx[1]#_g249243_|) '())))
+         __obj249614
+         (cons (cons 'e |gx[1]#_g249766_|)
+               (cons (cons 'context |gx[1]#_g249767_|)
+                     (cons (cons 'phi |gx[1]#_g249768_|) '())))
          '19
          '#f
          '#f)
         (##unchecked-structure-set!
-         __obj249096
-         (cons (cons 'e |gx[1]#_g249244_|)
-               (cons (cons 'context |gx[1]#_g249245_|)
-                     (cons (cons 'phi |gx[1]#_g249246_|) '())))
+         __obj249614
+         (cons (cons 'e |gx[1]#_g249769_|)
+               (cons (cons 'context |gx[1]#_g249770_|)
+                     (cons (cons 'phi |gx[1]#_g249771_|) '())))
          '20
          '#f
          '#f)
-        (##unchecked-structure-set! __obj249096 '() '21 '#f '#f)
-        (##unchecked-structure-set! __obj249096 '() '23 '#f '#f)
-        (##unchecked-structure-set! __obj249096 '() '22 '#f '#f)
-        __obj249096))
+        (##unchecked-structure-set! __obj249614 '() '21 '#f '#f)
+        (##unchecked-structure-set! __obj249614 '() '23 '#f '#f)
+        (##unchecked-structure-set! __obj249614 '() '22 '#f '#f)
+        __obj249614))
     (define |gx[:0:]#export-expander|
-      (let ((__obj249097
+      (let ((__obj249615
              (##structure
               gerbil/core/mop~MOP-2#class-type-info::t
               '#f
@@ -1487,66 +1551,66 @@
               '#f
               '#f)))
         (##unchecked-structure-set!
-         __obj249097
+         __obj249615
          'gx#export-expander::t
          '2
          '#f
          '#f)
-        (##unchecked-structure-set! __obj249097 'export-expander '3 '#f '#f)
-        (##unchecked-structure-set! __obj249097 |gx[1]#_g249247_| '5 '#f '#f)
-        (##unchecked-structure-set! __obj249097 '() '7 '#f '#f)
-        (##unchecked-structure-set! __obj249097 '(e context phi) '9 '#f '#f)
+        (##unchecked-structure-set! __obj249615 'export-expander '3 '#f '#f)
+        (##unchecked-structure-set! __obj249615 |gx[1]#_g249772_| '5 '#f '#f)
+        (##unchecked-structure-set! __obj249615 '() '7 '#f '#f)
+        (##unchecked-structure-set! __obj249615 '(e context phi) '9 '#f '#f)
         (##unchecked-structure-set!
-         __obj249097
-         (cons |gx[1]#_g249231_| '())
+         __obj249615
+         (cons |gx[1]#_g249756_| '())
          '6
          '#f
          '#f)
-        (##unchecked-structure-set! __obj249097 '#f '10 '#f '#f)
-        (##unchecked-structure-set! __obj249097 '#f '11 '#f '#f)
-        (##unchecked-structure-set! __obj249097 '#f '13 '#f '#f)
-        (##unchecked-structure-set! __obj249097 ':init! '14 '#f '#f)
-        (##unchecked-structure-set! __obj249097 |gx[1]#_g249248_| '4 '#f '#f)
-        (##unchecked-structure-set! __obj249097 |gx[1]#_g249249_| '15 '#f '#f)
-        (##unchecked-structure-set! __obj249097 |gx[1]#_g249250_| '16 '#f '#f)
+        (##unchecked-structure-set! __obj249615 '#f '10 '#f '#f)
+        (##unchecked-structure-set! __obj249615 '#f '11 '#f '#f)
+        (##unchecked-structure-set! __obj249615 '#f '13 '#f '#f)
+        (##unchecked-structure-set! __obj249615 ':init! '14 '#f '#f)
+        (##unchecked-structure-set! __obj249615 |gx[1]#_g249773_| '4 '#f '#f)
+        (##unchecked-structure-set! __obj249615 |gx[1]#_g249774_| '15 '#f '#f)
+        (##unchecked-structure-set! __obj249615 |gx[1]#_g249775_| '16 '#f '#f)
         (##unchecked-structure-set!
-         __obj249097
-         (cons (cons 'e |gx[1]#_g249251_|)
-               (cons (cons 'context |gx[1]#_g249252_|)
-                     (cons (cons 'phi |gx[1]#_g249253_|) '())))
+         __obj249615
+         (cons (cons 'e |gx[1]#_g249776_|)
+               (cons (cons 'context |gx[1]#_g249777_|)
+                     (cons (cons 'phi |gx[1]#_g249778_|) '())))
          '17
          '#f
          '#f)
         (##unchecked-structure-set!
-         __obj249097
-         (cons (cons 'e |gx[1]#_g249254_|)
-               (cons (cons 'context |gx[1]#_g249255_|)
-                     (cons (cons 'phi |gx[1]#_g249256_|) '())))
+         __obj249615
+         (cons (cons 'e |gx[1]#_g249779_|)
+               (cons (cons 'context |gx[1]#_g249780_|)
+                     (cons (cons 'phi |gx[1]#_g249781_|) '())))
          '18
          '#f
          '#f)
         (##unchecked-structure-set!
-         __obj249097
-         (cons (cons 'e |gx[1]#_g249257_|)
-               (cons (cons 'context |gx[1]#_g249258_|)
-                     (cons (cons 'phi |gx[1]#_g249259_|) '())))
+         __obj249615
+         (cons (cons 'e |gx[1]#_g249782_|)
+               (cons (cons 'context |gx[1]#_g249783_|)
+                     (cons (cons 'phi |gx[1]#_g249784_|) '())))
          '19
          '#f
          '#f)
         (##unchecked-structure-set!
-         __obj249097
-         (cons (cons 'e |gx[1]#_g249260_|)
-               (cons (cons 'context |gx[1]#_g249261_|)
-                     (cons (cons 'phi |gx[1]#_g249262_|) '())))
+         __obj249615
+         (cons (cons 'e |gx[1]#_g249785_|)
+               (cons (cons 'context |gx[1]#_g249786_|)
+                     (cons (cons 'phi |gx[1]#_g249787_|) '())))
          '20
          '#f
          '#f)
-        (##unchecked-structure-set! __obj249097 '() '21 '#f '#f)
-        (##unchecked-structure-set! __obj249097 '() '23 '#f '#f)
-        (##unchecked-structure-set! __obj249097 '() '22 '#f '#f)
-        __obj249097))
+        (##unchecked-structure-set! __obj249615 '() '21 '#f '#f)
+        (##unchecked-structure-set! __obj249615 '() '23 '#f '#f)
+        (##unchecked-structure-set! __obj249615 '() '22 '#f '#f)
+        __obj249615))
     (define |gx[:0:]#import-export-expander|
-      (let ((__obj249098
+      (let ((__obj249616
              (##structure
               gerbil/core/mop~MOP-2#class-type-info::t
               '#f
@@ -1574,79 +1638,79 @@
               '#f
               '#f)))
         (##unchecked-structure-set!
-         __obj249098
+         __obj249616
          'gx#import-export-expander::t
          '2
          '#f
          '#f)
         (##unchecked-structure-set!
-         __obj249098
+         __obj249616
          'import-export-expander
          '3
          '#f
          '#f)
-        (##unchecked-structure-set! __obj249098 |gx[1]#_g249263_| '5 '#f '#f)
-        (##unchecked-structure-set! __obj249098 '() '7 '#f '#f)
-        (##unchecked-structure-set! __obj249098 '(e context phi) '9 '#f '#f)
+        (##unchecked-structure-set! __obj249616 |gx[1]#_g249788_| '5 '#f '#f)
+        (##unchecked-structure-set! __obj249616 '() '7 '#f '#f)
+        (##unchecked-structure-set! __obj249616 '(e context phi) '9 '#f '#f)
         (##unchecked-structure-set!
-         __obj249098
-         (cons |gx[1]#_g249230_| (cons |gx[1]#_g249247_| '()))
+         __obj249616
+         (cons |gx[1]#_g249755_| (cons |gx[1]#_g249772_| '()))
          '6
          '#f
          '#f)
-        (##unchecked-structure-set! __obj249098 '#f '10 '#f '#f)
-        (##unchecked-structure-set! __obj249098 '#f '11 '#f '#f)
-        (##unchecked-structure-set! __obj249098 '#f '13 '#f '#f)
-        (##unchecked-structure-set! __obj249098 ':init! '14 '#f '#f)
-        (##unchecked-structure-set! __obj249098 |gx[1]#_g249264_| '4 '#f '#f)
-        (##unchecked-structure-set! __obj249098 |gx[1]#_g249265_| '15 '#f '#f)
-        (##unchecked-structure-set! __obj249098 |gx[1]#_g249266_| '16 '#f '#f)
+        (##unchecked-structure-set! __obj249616 '#f '10 '#f '#f)
+        (##unchecked-structure-set! __obj249616 '#f '11 '#f '#f)
+        (##unchecked-structure-set! __obj249616 '#f '13 '#f '#f)
+        (##unchecked-structure-set! __obj249616 ':init! '14 '#f '#f)
+        (##unchecked-structure-set! __obj249616 |gx[1]#_g249789_| '4 '#f '#f)
+        (##unchecked-structure-set! __obj249616 |gx[1]#_g249790_| '15 '#f '#f)
+        (##unchecked-structure-set! __obj249616 |gx[1]#_g249791_| '16 '#f '#f)
         (##unchecked-structure-set!
-         __obj249098
-         (cons (cons 'e |gx[1]#_g249267_|)
-               (cons (cons 'context |gx[1]#_g249268_|)
-                     (cons (cons 'phi |gx[1]#_g249269_|) '())))
+         __obj249616
+         (cons (cons 'e |gx[1]#_g249792_|)
+               (cons (cons 'context |gx[1]#_g249793_|)
+                     (cons (cons 'phi |gx[1]#_g249794_|) '())))
          '17
          '#f
          '#f)
         (##unchecked-structure-set!
-         __obj249098
-         (cons (cons 'e |gx[1]#_g249270_|)
-               (cons (cons 'context |gx[1]#_g249271_|)
-                     (cons (cons 'phi |gx[1]#_g249272_|) '())))
+         __obj249616
+         (cons (cons 'e |gx[1]#_g249795_|)
+               (cons (cons 'context |gx[1]#_g249796_|)
+                     (cons (cons 'phi |gx[1]#_g249797_|) '())))
          '18
          '#f
          '#f)
         (##unchecked-structure-set!
-         __obj249098
-         (cons (cons 'e |gx[1]#_g249273_|)
-               (cons (cons 'context |gx[1]#_g249274_|)
-                     (cons (cons 'phi |gx[1]#_g249275_|) '())))
+         __obj249616
+         (cons (cons 'e |gx[1]#_g249798_|)
+               (cons (cons 'context |gx[1]#_g249799_|)
+                     (cons (cons 'phi |gx[1]#_g249800_|) '())))
          '19
          '#f
          '#f)
         (##unchecked-structure-set!
-         __obj249098
-         (cons (cons 'e |gx[1]#_g249276_|)
-               (cons (cons 'context |gx[1]#_g249277_|)
-                     (cons (cons 'phi |gx[1]#_g249278_|) '())))
+         __obj249616
+         (cons (cons 'e |gx[1]#_g249801_|)
+               (cons (cons 'context |gx[1]#_g249802_|)
+                     (cons (cons 'phi |gx[1]#_g249803_|) '())))
          '20
          '#f
          '#f)
-        (##unchecked-structure-set! __obj249098 '() '21 '#f '#f)
-        (##unchecked-structure-set! __obj249098 '() '23 '#f '#f)
-        (##unchecked-structure-set! __obj249098 '() '22 '#f '#f)
-        __obj249098))
+        (##unchecked-structure-set! __obj249616 '() '21 '#f '#f)
+        (##unchecked-structure-set! __obj249616 '() '23 '#f '#f)
+        (##unchecked-structure-set! __obj249616 '() '22 '#f '#f)
+        __obj249616))
     (define |gx[:0:]#@import-export-expander-init!|
-      (let ((__tmp249281
+      (let ((__tmp249806
              (let ()
                (declare (not safe))
                (gx#datum->syntax__0 '#f 'import-export-expander-init!)))
-            (__tmp249280
+            (__tmp249805
              (let ()
                (declare (not safe))
                (gx#datum->syntax__0 '#f '__import-export-expander-init!)))
-            (__tmp249279
+            (__tmp249804
              (cons (cons (let ()
                            (declare (not safe))
                            (gx#datum->syntax__0 '#f 'self))
@@ -1665,6 +1729,80 @@
                          '()))))
         (declare (not safe))
         (|gerbil/core/contract~TypedDefinitions[1]#make-typed-call-expander__0|
-         __tmp249281
-         __tmp249280
-         __tmp249279)))))
+         __tmp249806
+         __tmp249805
+         __tmp249804)))
+    (define |gx[:0:]#expanded-export|
+      (let ((__obj249625
+             (##structure
+              gerbil/core/mop~MOP-2#class-type-info::t
+              '#f
+              '#f
+              '#f
+              '#f
+              '#f
+              '#f
+              '#f
+              '#f
+              '#f
+              '#f
+              '#f
+              '#f
+              '#f
+              '#f
+              '#f
+              '#f
+              '#f
+              '#f
+              '#f
+              '#f
+              '#f
+              '#f
+              '#f
+              '#f)))
+        (##unchecked-structure-set!
+         __obj249625
+         'gx#expanded-export::t
+         '2
+         '#f
+         '#f)
+        (##unchecked-structure-set! __obj249625 'expanded-export '3 '#f '#f)
+        (##unchecked-structure-set! __obj249625 |gx[1]#_g249807_| '5 '#f '#f)
+        (##unchecked-structure-set! __obj249625 '(e) '7 '#f '#f)
+        (##unchecked-structure-set! __obj249625 '(e) '9 '#f '#f)
+        (##unchecked-structure-set! __obj249625 '() '6 '#f '#f)
+        (##unchecked-structure-set! __obj249625 '#t '10 '#f '#f)
+        (##unchecked-structure-set! __obj249625 '#t '11 '#f '#f)
+        (##unchecked-structure-set! __obj249625 '#f '13 '#f '#f)
+        (##unchecked-structure-set! __obj249625 '#f '14 '#f '#f)
+        (##unchecked-structure-set! __obj249625 |gx[1]#_g249808_| '4 '#f '#f)
+        (##unchecked-structure-set! __obj249625 |gx[1]#_g249809_| '15 '#f '#f)
+        (##unchecked-structure-set! __obj249625 |gx[1]#_g249810_| '16 '#f '#f)
+        (##unchecked-structure-set!
+         __obj249625
+         (cons (cons 'e |gx[1]#_g249811_|) '())
+         '17
+         '#f
+         '#f)
+        (##unchecked-structure-set!
+         __obj249625
+         (cons (cons 'e |gx[1]#_g249812_|) '())
+         '18
+         '#f
+         '#f)
+        (##unchecked-structure-set!
+         __obj249625
+         (cons (cons 'e |gx[1]#_g249813_|) '())
+         '19
+         '#f
+         '#f)
+        (##unchecked-structure-set!
+         __obj249625
+         (cons (cons 'e |gx[1]#_g249814_|) '())
+         '20
+         '#f
+         '#f)
+        (##unchecked-structure-set! __obj249625 '() '21 '#f '#f)
+        (##unchecked-structure-set! __obj249625 '() '23 '#f '#f)
+        (##unchecked-structure-set! __obj249625 '() '22 '#f '#f)
+        __obj249625))))

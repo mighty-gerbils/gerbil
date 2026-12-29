@@ -51,7 +51,7 @@ package: gerbil/core
       (make-hash-table-eq weak-keys: #t))
 
     (def (module-type-name name ctx)
-      (if (generated-type-name? name)
+      (if (generated-name? name)
         (let (numbers (or (hash-get generated-type-names ctx)
                           (let (numbers (make-hash-table-eq))
                             (hash-put! generated-type-names ctx numbers)
@@ -62,13 +62,6 @@ package: gerbil/core
                              (hash-put! numbers name number)
                              number))))
         name))
-
-    ;; An older expander, which runs these macros to build this one, doesn't have the
-    ;; procedure. Then the name stays as it is.
-    (def (generated-type-name? name)
-      (let (generated-name? (##global-var-ref (##make-global-var 'gx#generated-name?)))
-        (and (procedure? generated-name?)
-             (generated-name? name))))
 
     ;; Module declarations need reproducible IDs across compilation units. A
     ;; local declaration gets a fresh name instead.

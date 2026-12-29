@@ -597,7 +597,19 @@ namespace: gxc
          (%#define-runtime
           generate-runtime-loader-import%
           gxc#generate-runtime-loader-import%)
-         (%#define-runtime generate-runtime-phi gxc#generate-runtime-phi)
+         (%#begin (%#define-runtime
+                   generate-runtime-phi__%
+                   gxc#generate-runtime-phi__%)
+                  (%#begin (%#define-runtime
+                            generate-runtime-phi__0
+                            gxc#generate-runtime-phi__0)
+                           (%#define-runtime
+                            generate-runtime-phi
+                            gxc#generate-runtime-phi
+                            type:
+                            (%#ref gerbil/compiler/compile~0~types#generate-runtime-phi))))
+         (%#define-runtime phase-code->data gxc#phase-code->data)
+         (%#define-runtime phase-value-code gxc#phase-value-code)
          (%#define-runtime
           generate-runtime-quote-syntax%
           gxc#generate-runtime-quote-syntax%)

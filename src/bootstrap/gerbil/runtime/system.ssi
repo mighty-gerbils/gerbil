@@ -110,7 +110,7 @@ namespace: #f
           type:
           (%#call (%#ref gerbil/core/mop~MOP-2#declaration-type-value)
                   (%#let-values
-                   (((_g190409_)
+                   (((_g190599_)
                      (%#call (%#ref ##structure)
                              (%#ref gx#syntax-quote::t)
                              (%#quote :string)
@@ -120,7 +120,7 @@ namespace: #f
                                                MOP-system-classes)))
                              (%#quote ())
                              (%#quote #f))))
-                   (%#ref _g190409_))))
+                   (%#ref _g190599_))))
          (%#define-runtime gerbil-greeting gerbil-greeting)
          (%#define-syntax @gerbil-greeting-set! |[:0:]#@gerbil-greeting-set!|)
          (%#define-runtime __gerbil-greeting-set! __gerbil-greeting-set!)

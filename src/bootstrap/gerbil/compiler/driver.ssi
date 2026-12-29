@@ -34,19 +34,24 @@ namespace: gxc
           (spec: 0 ModuleDependencies? ModuleDependencies?)
           (spec: 0 ModuleDependencies-id ModuleDependencies-id)
           (spec: 0 ModuleDependencies-imports ModuleDependencies-imports)
+          (spec: 0 ModuleDependencies-files ModuleDependencies-files)
           (spec: 0 ModuleDependencies-id-set! ModuleDependencies-id-set!)
           (spec:
            0
            ModuleDependencies-imports-set!
            ModuleDependencies-imports-set!)
+          (spec: 0 ModuleDependencies-files-set! ModuleDependencies-files-set!)
           (spec: 0 module-build-dependencies module-build-dependencies)
           (spec: 0 module-dependencies->datum module-dependencies->datum)
           (spec: 0 datum->module-dependencies datum->module-dependencies)
+          (spec: 0 replace-output-file replace-output-file)
+          (spec: 0 remove-output-file remove-output-file)
           (spec: 0 module-source-file? module-source-file?)
           (spec: 0 module-source-changed? module-source-changed?)
           (spec: 0 module-stale-source module-stale-source)
           (spec: 0 module-file-id module-file-id)
-          (spec: 0 gambit-c-compiler gambit-c-compiler))
+          (spec: 0 gambit-c-compiler gambit-c-compiler)
+          (spec: 0 preserve-dyld-command preserve-dyld-command))
          (%#extern (gerbil-path gerbil-path))
          (%#define-runtime default-gerbil-gsc gxc#default-gerbil-gsc)
          (%#define-runtime default-gerbil-ar gxc#default-gerbil-ar)
@@ -67,6 +72,24 @@ namespace: gxc
           current-compile-native-job-collector
           gxc#current-compile-native-job-collector)
          (%#define-runtime collect-compile-output! gxc#collect-compile-output!)
+         (%#define-syntax @remove-output-file |gxc[:0:]#@remove-output-file|)
+         (%#define-runtime __remove-output-file gxc#__remove-output-file)
+         (%#define-runtime
+          remove-output-file
+          gxc#remove-output-file
+          type:
+          (%#ref gerbil/compiler/driver~0~types#remove-output-file)
+          macro:
+          @remove-output-file)
+         (%#define-syntax @replace-output-file |gxc[:0:]#@replace-output-file|)
+         (%#define-runtime __replace-output-file gxc#__replace-output-file)
+         (%#define-runtime
+          replace-output-file
+          gxc#replace-output-file
+          type:
+          (%#ref gerbil/compiler/driver~0~types#replace-output-file)
+          macro:
+          @replace-output-file)
          (%#define-runtime
           with-output-to-scheme-file
           gxc#with-output-to-scheme-file)
@@ -94,6 +117,11 @@ namespace: gxc
           type:
           (%#ref gerbil/compiler/driver~0~types#ModuleDependencies-imports))
          (%#define-runtime
+          ModuleDependencies-files
+          gxc#ModuleDependencies-files
+          type:
+          (%#ref gerbil/compiler/driver~0~types#ModuleDependencies-files))
+         (%#define-runtime
           ModuleDependencies-id-set!
           gxc#ModuleDependencies-id-set!
           type:
@@ -103,6 +131,11 @@ namespace: gxc
           gxc#ModuleDependencies-imports-set!
           type:
           (%#ref gerbil/compiler/driver~0~types#ModuleDependencies-imports-set!))
+         (%#define-runtime
+          ModuleDependencies-files-set!
+          gxc#ModuleDependencies-files-set!
+          type:
+          (%#ref gerbil/compiler/driver~0~types#ModuleDependencies-files-set!))
          (%#define-runtime
           &ModuleDependencies-id
           gxc#&ModuleDependencies-id
@@ -114,6 +147,11 @@ namespace: gxc
           type:
           (%#ref gerbil/compiler/driver~0~types#&ModuleDependencies-imports))
          (%#define-runtime
+          &ModuleDependencies-files
+          gxc#&ModuleDependencies-files
+          type:
+          (%#ref gerbil/compiler/driver~0~types#&ModuleDependencies-files))
+         (%#define-runtime
           &ModuleDependencies-id-set!
           gxc#&ModuleDependencies-id-set!
           type:
@@ -123,6 +161,11 @@ namespace: gxc
           gxc#&ModuleDependencies-imports-set!
           type:
           (%#ref gerbil/compiler/driver~0~types#&ModuleDependencies-imports-set!))
+         (%#define-runtime
+          &ModuleDependencies-files-set!
+          gxc#&ModuleDependencies-files-set!
+          type:
+          (%#ref gerbil/compiler/driver~0~types#&ModuleDependencies-files-set!))
          (%#define-syntax ModuleDependencies |gxc[:0:]#ModuleDependencies|)
          (%#define-syntax @module-file-id |gxc[:0:]#@module-file-id|)
          (%#define-runtime __module-file-id gxc#__module-file-id)
@@ -161,6 +204,11 @@ namespace: gxc
           (%#ref gerbil/compiler/driver~0~types#module-source-changed?)
           macro:
           @module-source-changed?)
+         (%#define-runtime
+          input-files-changed?
+          gxc#input-files-changed?
+          type:
+          (%#ref gerbil/compiler/driver~0~types#input-files-changed?))
          (%#define-syntax @module-stale-source |gxc[:0:]#@module-stale-source|)
          (%#define-runtime __module-stale-source gxc#__module-stale-source)
          (%#define-runtime
@@ -354,6 +402,7 @@ namespace: gxc
           object-file-lock-command
           gxc#object-file-lock-command)
          (%#define-runtime make-atomic-temp-path gxc#make-atomic-temp-path)
+         (%#define-runtime preserve-dyld-command gxc#preserve-dyld-command)
          (%#define-runtime
           invoke-with-object-file-lock
           gxc#invoke-with-object-file-lock)
@@ -424,6 +473,7 @@ namespace: gxc
                             gxc#gsc-link-options
                             type:
                             (%#ref gerbil/compiler/driver~0~types#gsc-link-options))))
+         (%#define-runtime native-phase-section? gxc#native-phase-section?)
          (%#begin (%#begin (%#define-runtime
                             gsc-cc-options__%__%
                             gxc#gsc-cc-options__%__%)
@@ -457,6 +507,15 @@ namespace: gxc
          (%#define-runtime
           gsc-static-include-options
           gxc#gsc-static-include-options)
+         (%#define-syntax @shell-quote |gxc[:0:]#@shell-quote|)
+         (%#define-runtime __shell-quote gxc#__shell-quote)
+         (%#define-runtime
+          shell-quote
+          gxc#shell-quote
+          type:
+          (%#ref gerbil/compiler/driver~0~types#shell-quote)
+          macro:
+          @shell-quote)
          (%#define-runtime gcc-ld-options gxc#gcc-ld-options)
          (%#define-runtime not-string-empty? gxc#not-string-empty?)
          (%#define-runtime make-native-compile-job gxc#make-native-compile-job)

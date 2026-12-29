@@ -20,7 +20,7 @@ package: gerbil/core
     raise-syntax-error
     identifier? identifier-list? free-identifier=? bound-identifier=?
     datum->syntax syntax->datum syntax-e syntax->list
-    genident gentemps
+    genident gentemps generated-name?
     stx-identifier
     stx-boolean? stx-keyword? stx-char? stx-number? stx-fixnum? stx-string?
     stx-null? stx-pair? stx-pair/null? stx-list?

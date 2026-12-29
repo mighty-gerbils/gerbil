@@ -1,6 +1,6 @@
 (declare (block) (standard-bindings) (extended-bindings))
 (begin
-  (define |gxc[1]#_g479528_|
+  (define |gxc[1]#_g482251_|
     (##structure
      gx#syntax-quote::t
      'ModuleDependencies
@@ -9,67 +9,107 @@
      '()
      #f))
   (begin
+    (define gerbil/compiler/driver~0~types#remove-output-file
+      (gerbil/core/contract~TypeInfo#restore-signature
+       '((((path required #f (: :string))) :void))
+       '#t
+       'lambda))
+    (define gerbil/compiler/driver~0~types#replace-output-file
+      (gerbil/core/contract~TypeInfo#restore-signature
+       '((((path required #f (: :string))
+           (write-file required #f (: :procedure)))
+          :void))
+       '#t
+       'lambda))
     (define gerbil/compiler/driver~0~types#ModuleDependencies?
       (gerbil/core/contract~TypeInfo#make-slot-operation
        'predicate
-       (gerbil/core/mop~MOP-2#declaration-type-value |gxc[1]#_g479528_|)
+       (gerbil/core/mop~MOP-2#declaration-type-value |gxc[1]#_g482251_|)
        '#f
        '#f
        '#f))
     (define gerbil/compiler/driver~0~types#ModuleDependencies-id
       (gerbil/core/contract~TypeInfo#make-slot-operation
        'accessor
-       (gerbil/core/mop~MOP-2#declaration-type-value |gxc[1]#_g479528_|)
+       (gerbil/core/mop~MOP-2#declaration-type-value |gxc[1]#_g482251_|)
        'id
        '#t
        '#f))
     (define gerbil/compiler/driver~0~types#ModuleDependencies-imports
       (gerbil/core/contract~TypeInfo#make-slot-operation
        'accessor
-       (gerbil/core/mop~MOP-2#declaration-type-value |gxc[1]#_g479528_|)
+       (gerbil/core/mop~MOP-2#declaration-type-value |gxc[1]#_g482251_|)
        'imports
+       '#t
+       '#f))
+    (define gerbil/compiler/driver~0~types#ModuleDependencies-files
+      (gerbil/core/contract~TypeInfo#make-slot-operation
+       'accessor
+       (gerbil/core/mop~MOP-2#declaration-type-value |gxc[1]#_g482251_|)
+       'files
        '#t
        '#f))
     (define gerbil/compiler/driver~0~types#ModuleDependencies-id-set!
       (gerbil/core/contract~TypeInfo#make-slot-operation
        'mutator
-       (gerbil/core/mop~MOP-2#declaration-type-value |gxc[1]#_g479528_|)
+       (gerbil/core/mop~MOP-2#declaration-type-value |gxc[1]#_g482251_|)
        'id
        '#t
        '#f))
     (define gerbil/compiler/driver~0~types#ModuleDependencies-imports-set!
       (gerbil/core/contract~TypeInfo#make-slot-operation
        'mutator
-       (gerbil/core/mop~MOP-2#declaration-type-value |gxc[1]#_g479528_|)
+       (gerbil/core/mop~MOP-2#declaration-type-value |gxc[1]#_g482251_|)
        'imports
+       '#t
+       '#f))
+    (define gerbil/compiler/driver~0~types#ModuleDependencies-files-set!
+      (gerbil/core/contract~TypeInfo#make-slot-operation
+       'mutator
+       (gerbil/core/mop~MOP-2#declaration-type-value |gxc[1]#_g482251_|)
+       'files
        '#t
        '#f))
     (define gerbil/compiler/driver~0~types#&ModuleDependencies-id
       (gerbil/core/contract~TypeInfo#make-slot-operation
        'accessor
-       (gerbil/core/mop~MOP-2#declaration-type-value |gxc[1]#_g479528_|)
+       (gerbil/core/mop~MOP-2#declaration-type-value |gxc[1]#_g482251_|)
        'id
        '#f
        '#f))
     (define gerbil/compiler/driver~0~types#&ModuleDependencies-imports
       (gerbil/core/contract~TypeInfo#make-slot-operation
        'accessor
-       (gerbil/core/mop~MOP-2#declaration-type-value |gxc[1]#_g479528_|)
+       (gerbil/core/mop~MOP-2#declaration-type-value |gxc[1]#_g482251_|)
        'imports
+       '#f
+       '#f))
+    (define gerbil/compiler/driver~0~types#&ModuleDependencies-files
+      (gerbil/core/contract~TypeInfo#make-slot-operation
+       'accessor
+       (gerbil/core/mop~MOP-2#declaration-type-value |gxc[1]#_g482251_|)
+       'files
        '#f
        '#f))
     (define gerbil/compiler/driver~0~types#&ModuleDependencies-id-set!
       (gerbil/core/contract~TypeInfo#make-slot-operation
        'mutator
-       (gerbil/core/mop~MOP-2#declaration-type-value |gxc[1]#_g479528_|)
+       (gerbil/core/mop~MOP-2#declaration-type-value |gxc[1]#_g482251_|)
        'id
        '#f
        '#f))
     (define gerbil/compiler/driver~0~types#&ModuleDependencies-imports-set!
       (gerbil/core/contract~TypeInfo#make-slot-operation
        'mutator
-       (gerbil/core/mop~MOP-2#declaration-type-value |gxc[1]#_g479528_|)
+       (gerbil/core/mop~MOP-2#declaration-type-value |gxc[1]#_g482251_|)
        'imports
+       '#f
+       '#f))
+    (define gerbil/compiler/driver~0~types#&ModuleDependencies-files-set!
+      (gerbil/core/contract~TypeInfo#make-slot-operation
+       'mutator
+       (gerbil/core/mop~MOP-2#declaration-type-value |gxc[1]#_g482251_|)
+       'files
        '#f
        '#f))
     (define gerbil/compiler/driver~0~types#module-file-id
@@ -85,6 +125,11 @@
     (define gerbil/compiler/driver~0~types#module-source-changed?
       (gerbil/core/contract~TypeInfo#restore-signature
        '((((ctx required #f ()) (file required #f (: :string))) :boolean))
+       '#t
+       'lambda))
+    (define gerbil/compiler/driver~0~types#input-files-changed?
+      (gerbil/core/contract~TypeInfo#restore-signature
+       '((((ctx required #f ())) :boolean))
        '#t
        'lambda))
     (define gerbil/compiler/driver~0~types#module-stale-source
@@ -182,6 +227,11 @@
     (define gerbil/compiler/driver~0~types#gsc-ld-options
       (gerbil/core/contract~TypeInfo#restore-signature
        '((((phi? optional #f ()) (static? optional static: ())) #f))
+       '#t
+       'lambda))
+    (define gerbil/compiler/driver~0~types#shell-quote
+      (gerbil/core/contract~TypeInfo#restore-signature
+       '((((str required #f (: :string))) :string))
        '#t
        'lambda))
     (define gerbil/compiler/driver~0~types#execute-native-compile-job!

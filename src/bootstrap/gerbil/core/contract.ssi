@@ -19,6 +19,7 @@ namespace: gerbil/core/contract
            (0 defstruct-type 0 defstruct-type)
            (0 defclass-type 0 defclass-type)
            (1 module-type-id 1 module-type-id)
+           (1 module-type-name 1 module-type-name)
            (1 make-class-type-id 1 make-class-type-id)
            (0 defmethod 0 defmethod)
            (0 define-struct 0 define-struct)
@@ -119,6 +120,7 @@ namespace: gerbil/core/contract
            (1 defstruct-type 1 defstruct-type)
            (1 defclass-type 1 defclass-type)
            (2 module-type-id 2 module-type-id)
+           (2 module-type-name 2 module-type-name)
            (2 make-class-type-id 2 make-class-type-id)
            (1 &!class-type-slot-defaults 1 &!class-type-slot-defaults)
            (1 &!class-type-slots 1 &!class-type-slots)
@@ -413,6 +415,7 @@ namespace: gerbil/core/contract
            (1 defstruct-type 0 defstruct-type)
            (1 defclass-type 0 defclass-type)
            (2 module-type-id 1 module-type-id)
+           (2 module-type-name 1 module-type-name)
            (2 make-class-type-id 1 make-class-type-id)
            (1 defmethod 0 defmethod)
            (1 define-struct 0 define-struct)
@@ -513,6 +516,7 @@ namespace: gerbil/core/contract
            (2 defstruct-type 1 defstruct-type)
            (2 defclass-type 1 defclass-type)
            (3 module-type-id 2 module-type-id)
+           (3 module-type-name 2 module-type-name)
            (3 make-class-type-id 2 make-class-type-id)
            (2 &!class-type-slot-defaults 1 &!class-type-slot-defaults)
            (2 &!class-type-slots 1 &!class-type-slots)
@@ -925,6 +929,7 @@ namespace: gerbil/core/contract
           (spec: 0 interface-dispatch-method interface-dispatch-method)
           (spec: 0 interface interface)
           (spec: 0 template-input-check template-input-check)
+          (spec: 0 checked-entry-result checked-entry-result)
           (spec: 0 interface-out interface-out)
           (spec: 0 with-formal-bindings with-formal-bindings)
           (spec:
@@ -4280,6 +4285,9 @@ namespace: gerbil/core/contract
                    (%#define-syntax
                     with-interface-method-signature
                     |gerbil/core/contract~Interface[:0:]#with-interface-method-signature|)
+                   (%#define-syntax
+                    checked-entry-result
+                    |gerbil/core/contract~Interface[:0:]#checked-entry-result|)
                    (%#define-syntax
                     with-interface-checked-method-signature
                     |gerbil/core/contract~Interface[:0:]#with-interface-checked-method-signature|)
