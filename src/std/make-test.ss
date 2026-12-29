@@ -9,7 +9,7 @@
         (only-in :gerbil/compiler/base
           add-compile-job! execute-pending-compile-jobs!)
         (only-in :gerbil/compiler/driver
-          ModuleDependencies-id ModuleDependencies-imports
+          ModuleDependencies-id ModuleDependencies-imports ModuleDependencies-files
           module-build-dependencies module-dependencies->datum datum->module-dependencies
           dependency-graph-modules)
         ./build-script
@@ -166,7 +166,13 @@
                    (module-build-dependencies (path-expand "owner.ss" directory))))
         (check (and (memq (make-symbol prefix "/added") (ModuleDependencies-imports info)) #t) => #t))
       (check-exception
-        (datum->module-dependencies '(module-dependencies 1 owner (bad 17)))
+        (datum->module-dependencies '(module-dependencies 1 owner (provider)))
+        error?)
+      (check-exception
+        (datum->module-dependencies '(module-dependencies 2 owner (bad 17) ()))
+        error?)
+      (check-exception
+        (datum->module-dependencies '(module-dependencies 2 owner (provider) ("part.h" 17)))
         error?)
       directory)))
 
@@ -184,6 +190,78 @@
        (check (process-status process) => 0)
        result)
      (finally (close-port process)))))
+
+;; The macro reports the file, so the build doesn't need extra-inputs:. A nested module has files too.
+(def (test-macro-input)
+  (call-with-temporary-directory "gerbil-make-macro-input-"
+    (lambda (directory)
+      (def prefix (path-strip-directory directory))
+      (def libdir (path-expand "lib" directory))
+      (def owner (path-expand "owner.ss" directory))
+      (def inner (path-expand "inner.txt" directory))
+      (def outer (path-expand "outer.txt" directory))
+      (def interface (path-expand (string-append prefix "/owner.ssi") libdir))
+      (def saved-load-path (load-path))
+      (def (build isolated? (workers 0))
+        (make ["reader" "owner"] srcdir: directory libdir: libdir bindir: (path-expand "bin" directory)
+              dependency-processes: isolated? parallelize: workers)
+        (compiled-answer libdir (make-symbol ":" prefix "/owner")))
+      ;; an edit has to be later than the build, also where the times of files are in whole seconds
+      (def (edit file text)
+        (thread-sleep! 1.1)
+        (write-file-string file text))
+      (def (interface-time)
+        (time->seconds (file-info-last-modification-time (file-info interface))))
+      (try
+       (call-with-output-file (path-expand "gerbil.pkg" directory)
+         (cut write [package: (make-symbol prefix)] <>))
+       (write-file-string inner "1")
+       (write-file-string outer "10")
+       (write-file-string (path-expand "reader.ss" directory) #<<END
+(import (for-syntax :gerbil/expander))
+(export def-from-file)
+(defsyntax (def-from-file stx)
+  (syntax-case stx ()
+    ((_ name file)
+     (let (path (core-resolve-path (syntax->datum #'file) (stx-source stx)))
+       (core-add-input-file! path)
+       (with-syntax ((value (call-with-input-file path read)))
+         #'(def name value))))))
+END
+       )
+       (write-file-string owner #<<END
+(import ./reader)
+(export answer)
+(module Inner (import ./reader) (export one) (def-from-file one "inner.txt"))
+(import Inner)
+(def-from-file ten "outer.txt")
+(def answer (+ one ten))
+END
+       )
+       (check (build #f) => 11)
+       (check (map path-normalize (ModuleDependencies-files (module-build-dependencies owner)))
+              => (map path-normalize [inner outer]))
+       (let (before (interface-time))
+         (check (build #f) => 11)
+         (check (build #t) => 11)
+         (check (interface-time) => before))
+       ;; this process has the module in memory, and reads it again
+       (edit outer "20")
+       (check (build #f) => 21)
+       (edit inner "2")
+       (check (build #f) => 22)
+       ;; a process that only looks for dependencies finds them too, but can't refresh what this one has in memory
+       (edit outer "30")
+       (check-exception (build #t)
+         (lambda (e)
+           (and (error? e)
+                (equal? (Error-message e) "Module source changed since expansion. Restart make in a fresh process."))))
+       (check (build #t 2) => 32)
+       ;; one that is gone isn't taken from memory
+       (delete-file inner)
+       (check-exception (build #f) no-such-file-or-directory-exception?)
+       (finally (set-load-path! saved-load-path)))
+      directory)))
 
 (def (test-changed-include)
   (call-with-temporary-directory
@@ -944,6 +1022,8 @@
       (test-module-link-options))
     (test-case "dependency graph includes unimported constituents and phases"
       (test-dependency-graph))
+    (test-case "a file that a macro reads is an input of the module"
+      (test-macro-input))
     (test-case "compiler dependency CLI supports batches and output files without compilation"
       (test-dependency-graph #t))
     (test-case "incremental chain with one worker"

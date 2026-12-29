@@ -932,7 +932,7 @@ exec \"$@\" \"$dir/lock\" /bin/sh -c 'echo locked; IFS= read -r line || :'"
 
     ;; does the spec need building?
     (def (build? spec)
-      (let ((inputs (spec-inputs spec config))
+      (let ((inputs [(spec-inputs spec config) ... (ModuleDependencies-files (module-info spec)) ...])
             (outputs (spec-outputs spec config)))
         (or (settings-force config)
             (file-exists? (build-marker (module-id spec) config))

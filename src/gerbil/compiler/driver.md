@@ -47,6 +47,13 @@ one process's expansion cache. It returns a versioned datum suitable for
 a worker to write. `dependency-graph-modules` validates that packet and
 returns a list of `ModuleDependencies` records. Each record describes
 one input. Its `id` and `imports` fields hold module names as symbols.
+Its `files` field lists the other files that macros read, as the headers
+of `:std/C/import`. A macro reports one with `(core-add-input-file! path)`
+from `:gerbil/expander`, and `:std/make` compiles the module again when it
+is newer than the output.
+The macro has to be among the top-level forms of the module: the `gxc -deps`
+worker below doesn't expand those in expressions. Files are compared by their
+modification times, so a file replaced by an older one does not start a build.
 The driver considers phase imports and nested modules. Dependency
 discovery runs transformers, even though no native code is generated.
 The API leaves expanded modules available for subsequent calls to `compile-module`
@@ -63,7 +70,7 @@ when the module is compiled.
 | `(datum->module-dependencies datum)` | Validate and decode that record. |
 | `(module-file-id id)` | Return the enclosing file's module ID. For example, `a/b~Inner` belongs to `a/b`. |
 | `(module-source-file? path)` | Recognize `.ss` and `.sld` source paths. Dependency discovery also accepts `.ssi`. |
-| `(module-source-changed? ctx file)` | Record the contents on first observation. Return true for a missing file or a later difference from that observation. |
+| `(module-source-changed? ctx file)` | Record the contents on first observation. Return true for a missing file, a later difference from that observation, or a change of a file that the expansion read. |
 | `(module-stale-source ctx path checked import-source)` | Walk a cached expansion and its dependencies, returning a stale source path or `#f`. The last argument is the module importer. |
 
 ## Separate source and native work

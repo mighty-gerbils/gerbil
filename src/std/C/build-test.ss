@@ -35,13 +35,26 @@
         (lambda (directory)
           (let (output (build directory "\"own\""))
             (check output ? (cut string-contains <> "doesn't have absent"))
-            (check (built-value directory) ? (lambda (output) (not (string-contains output "7"))))))))
-    (test-case "an edited header, listed in the build"
-      (check-edited "(gxc: \"own\" (extra-inputs: (\"own.h\" \"part.h\")))"))))
+            (check (file-exists? (path-expand "lib/own.ssi" directory)) => #f)))))
+    (test-case "an edited header that another one includes"
+      (check-edited "(def-C-header \"own.h\" only: (value doubled))"))
+    (test-case "an edited header of an import"
+      (check-edited "(import (c \"own.h\" only: (value doubled)))"))
+    (test-case "an edited header, and another build in the same process"
+      (for-each check-edited-in-process '(#f #t module)))
+    (test-case "a header that is gone, and another build in the same process"
+      (call-with-module "only: (value doubled)"
+        (lambda (directory)
+          (let (output (gxi directory "(import :std/make)" (make-it directory #f)
+                            (string-append "(delete-file " (object->string (path-expand "part.h" directory)) ")")
+                            (make-it directory #f)))
+            (check output ? (cut string-contains <> "the header can't be read"))))))))
 
-(def (check-edited spec)
+(def (check-edited form)
   (call-with-module "only: (value doubled)"
     (lambda (directory)
+      (def spec "\"own\"")
+      (write-file directory "own.ss" (string-append "(import :std/C/import)\n(export #t)\n" form "\n(def (run) (value))\n"))
       (def (compiled)
         (file-info-last-modification-time (file-info (path-expand "lib/own.ssi" directory))))
       (build directory spec)
@@ -49,9 +62,29 @@
       (let (before (time->seconds (compiled)))
         (build directory spec)
         (check (time->seconds (compiled)) => before))
+      (thread-sleep! 1.1)
       (write-header directory 8)
       (build directory spec)
       (check (built-value directory) => "8"))))
+
+;; A process that has the module in memory reads it again, or stops with an error. It never uses the old one.
+(def (check-edited-in-process policy)
+  (call-with-module "only: (value doubled)"
+    (lambda (directory)
+      (let (output (gxi directory "(import :std/make)" (make-it directory policy) next-second
+                        (string-append "(call-with-output-file " (object->string (path-expand "part.h" directory))
+                                       " (lambda (port) (display \"#define PART 8\\n\" port)))")
+                        (make-it directory policy)))
+        (check (if (string-contains output "source changed since expansion") "8" (built-value directory)) => "8")))))
+
+;; Some file systems have the times of files in whole seconds, and the edit has to be later than the build
+(def next-second "(thread-sleep! 1.1)")
+
+;; the code of a build
+(def (make-it directory policy)
+  (string-append "(make '(\"own\") srcdir: " (object->string directory)
+                 " libdir: " (object->string (path-expand "lib" directory))
+                 " processes: #f dependency-processes: '" (object->string policy) ")"))
 
 ;; own.ss uses own.h, and what `value` returns is in part.h, which own.h includes
 (def (call-with-module names f)
@@ -67,7 +100,7 @@ struct pair { int a, b; };
 END
       )
       (write-file directory "own.ss"
-        (string-append "(import :std/C/import)\n(export #t)\n(def-C-header \"own.h\" " names ")\n"))
+        (string-append "(import :std/C/import)\n(export #t)\n(def-C-header \"own.h\" " names ")\n(def (run) (value))\n"))
       (f directory))))
 
 (def (write-header directory n)
@@ -83,10 +116,10 @@ END
                       " libdir: " (object->string (path-expand "lib" directory)) ")")))
 
 (def (built-value directory)
-  (gxi directory "(import :own)" "(display (value))"))
+  (gxi directory "(import :own)" "(display (run))"))
 
 (def (gxi directory . expressions)
-  (run-process ["env" (string-append "GERBIL_LOADPATH=" (string-join [(path-expand "lib" directory) (load-path) ...] ":"))
+  (run-process ["env" (string-append "GERBIL_LOADPATH=" (string-join [(path-expand "lib" directory) (path-expand "lib" (gerbil-path)) (load-path) ...] ":"))
                 (path-expand "~~bin/gxi")
                 (foldr (lambda (e r) ["-e" e . r]) [] expressions) ...]
                stderr-redirection: #t check-status: void))

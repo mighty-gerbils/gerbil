@@ -94,7 +94,8 @@ namespace: gxc
      (syntax-error "unsupported compilation target"))))
 
 ;; Only names cross the process boundary; no expansion contexts survive discovery.
-(defstruct ModuleDependencies ((id :- :symbol) (imports :- List)) final: #t)
+;; The files are those that macros read, apart from the source: a change of one is a change of the module.
+(defstruct ModuleDependencies ((id :- :symbol) (imports :- List) (files :- List)) final: #t)
 
 (def (module-file-id (id : :symbol))
   => :symbol
@@ -145,8 +146,14 @@ namespace: gxc
   (let (text (and (file-exists? file) (call-with-input-source-file file (cut read-line <> #f))))
     (cond
      ((not text) #t)
+     ((and (module-context? ctx) (input-files-changed? ctx)) #t)
      ((hash-get dependency-source-contents ctx) => (lambda (old) (not (equal? old text))))
      (else (hash-put! dependency-source-contents ctx text) #f))))
+
+(def (input-files-changed? ctx)
+  => :boolean
+  (ormap (lambda (input) (not (equal? (cdr input) (input-file-time (car input)))))
+         (module-input-files ctx)))
 
 ;; Return the first changed source captured by this expansion, including its
 ;; imports and prelude. Check the original contexts before deciding to reload.
@@ -175,7 +182,7 @@ namespace: gxc
 (def (module-build-dependencies (path : :string) (checked : HashTable := (make-hash-table-eq)))
   => ModuleDependencies
   (if (or (module-source-file? path) (equal? (path-extension path) ".ssi"))
-    (let ((import (current-expander-module-import)) (imports (make-hash-table-eq)))
+    (let ((import (current-expander-module-import)) (imports (make-hash-table-eq)) (files (make-hash-table)))
       (def (stale? ctx) (module-stale-source ctx path checked import))
       (def (fresh-import source reload?)
         (let (ctx (import source reload?))
@@ -190,26 +197,29 @@ namespace: gxc
                  (let (ctx (import-module path))
                    (stale? ctx)
                    (for-each-module-dependency ctx (lambda (owner _) (hash-put! imports owner #t)))
+                   (for-each (lambda (input) (hash-put! files (car input) #t)) (module-input-files ctx))
                    (expander-context-id ctx))))
         (ModuleDependencies id
           (list-sort (lambda (a b) (string<? (symbol->string a) (symbol->string b)))
-            (hash-keys imports)))))
-    (ModuleDependencies (make-symbol path) [])))
+            (hash-keys imports))
+          (list-sort string<? (hash-keys files)))))
+    (ModuleDependencies (make-symbol path) [] [])))
 
 (def (module-dependencies->datum (dependencies : ModuleDependencies))
   => List
-  ['module-dependencies 1
+  ['module-dependencies 2
    (ModuleDependencies-id dependencies)
-   (ModuleDependencies-imports dependencies)])
+   (ModuleDependencies-imports dependencies)
+   (ModuleDependencies-files dependencies)])
 
 ;; A malformed worker result is a build failure, not an incomplete dependency
 ;; graph that would allow a consumer to race its provider.
 (def (datum->module-dependencies datum)
   (match datum
-    (['module-dependencies 1 (? symbol? id) (? list? imports)]
-     (unless (andmap symbol? imports)
+    (['module-dependencies 2 (? symbol? id) (? list? imports) (? list? files)]
+     (unless (and (andmap symbol? imports) (andmap string? files))
        (error "invalid module dependencies" datum))
-     (ModuleDependencies id imports))
+     (ModuleDependencies id imports files))
     (else (error "invalid module dependencies" datum))))
 
 ;; Expand a batch in one compiler process. Its module cache is shared only for

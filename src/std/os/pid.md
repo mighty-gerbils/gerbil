@@ -20,6 +20,9 @@ inside a worker.
 (positive? (getpid))   ; => #t
 ```
 
+In JavaScript the IDs come from `process.pid` and `process.ppid`. Where these
+don't exist, as in a browser, both procedures return 0.
+
 ## Exports
 
 | Binding | Purpose |
@@ -38,7 +41,8 @@ inside a worker.
 ```
 
 Return the process ID from the C `getpid` call. All Gerbil threads in the
-process see the same ID. The call cannot fail.
+process see the same ID. The call cannot fail. In JavaScript the result is
+`process.pid`, or 0 without it.
 
 #### getppid
 
@@ -48,3 +52,4 @@ process see the same ID. The call cannot fail.
 
 Return the parent process ID from the C `getppid` call. It can change if the
 original parent exits and the process is reparented. The call cannot fail.
+In JavaScript the result is `process.ppid`, or 0 without it.

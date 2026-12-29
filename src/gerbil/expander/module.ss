@@ -824,6 +824,28 @@ namespace: gx
        (raise-syntax-error #f "invalid module id; allowed characters are A-Z,a-z,0-9,_,-"
                            stx #'id)))))
 
+;; Files that a macro read to expand a module, as a header of C, each with the time of its last modification. They belong to
+;; the expansion that used them, so they are there also when it's imported again from the cache.
+(def module-input-files-table (make-hash-table-eq weak-keys: #t))
+
+(def (core-add-input-file! path)
+  (alet (ctx (core-context-top (current-expander-context) module-context?))
+    (let ((path (path-expand path)) (files (hash-ref module-input-files-table ctx [])))
+      (unless (assoc path files)
+        (hash-put! module-input-files-table ctx
+                   (cons (cons path (input-file-time path)) files))))))
+
+;; #f if it isn't there
+(def (input-file-time path)
+  (and (file-exists? path)
+       (time->seconds (file-info-last-modification-time (file-info path)))))
+
+;; also those of the modules in it
+(def (module-input-files ctx)
+  (foldl (lambda (mod files) (append (module-input-files mod) files))
+         (hash-ref module-input-files-table ctx [])
+         (module-context-submodules ctx)))
+
 ;; An export that was expanded before the rest of its module
 (defstruct expanded-export (e)
   final: #t)

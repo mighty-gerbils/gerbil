@@ -43,6 +43,12 @@
             (lambda ()
               (make headers flags link more only))))))))
 
+  ;; as preprocess-with, and the build compiles the module again when one of the files changes
+  (def (read-headers more headers flags)
+    (let ((values text headers roots) (preprocess-with more headers flags))
+      (for-each core-add-input-file! (filter (lambda (file) (not (string-prefix? "<" file))) (text-files text)))
+      (values text headers roots)))
+
   (def (import-header stx)
     (datum->syntax (stx-car stx) (with-header-arguments stx binding-module)))
 
@@ -61,7 +67,7 @@
       (lambda (headers flags link more only)
         (unless only
           (raise-syntax-error #f "Bad syntax; only: with the names to define is needed here" stx))
-        (let* (((values text headers roots) (preprocess-with more headers flags))
+        (let* (((values text headers roots) (read-headers more headers flags))
                (bindings (only-bindings (read-bindings text headers flags roots [gambit-header]) only))
                (missing (missing-names bindings headers flags [link ... "-lm"])))
           (with-syntax (((header ...) headers)
@@ -147,7 +153,7 @@
 
   (def (binding-module headers flags link more only)
     (let* ((name (module-name (car headers)))
-           ((values text headers roots) (preprocess-with more headers flags))
+           ((values text headers roots) (read-headers more headers flags))
            (hash (module-hash text headers flags link roots only))
            (root (path-expand "lib" (gerbil-path)))
            (package (string-append "c-import/" hash)))
