@@ -7,7 +7,7 @@
         (only-in :std/os/device device-close)
         :std/os/flock
         ./lock)
-(export store-reset! store-offline? store-directory store-repository store-find store-commit
+(export store-tags store-reset! store-offline? store-directory store-repository store-find store-commit
         store-locked-commit store-default-branch
         temporary-path remove-temporary! writable-directory? with-file-lock git-run git-line)
 
@@ -195,6 +195,17 @@
    ((find-commit path (string-append "refs/heads/" ref)))
    ((commit-prefix? ref) (find-commit path ref))
    (else #f)))
+
+;; The objects of the tags that a package's repository had when it was last fetched.
+;; Unlike the tags of a checkout, none of them can be someone's own.
+(def (store-tags pkg)
+  (let (path (repository-path pkg))
+    (if (repository? path)
+      (filter (lambda (line) (not (string-empty? line)))
+              (string-split (run-process ["git" (in-repository path) "for-each-ref"
+                                          "--format=%(objectname)" "refs/tags"])
+                            #\newline))
+      [])))
 
 ;; This very commit if the repository has it, or else #f.
 (def (store-commit path commit)

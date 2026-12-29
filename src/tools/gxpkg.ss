@@ -169,6 +169,12 @@
       (command 'why help: "show why a package is a dependency"
         (argument 'pkg help: "package name; the last part is enough if only one package has it"))
       (command 'outdated help: "show the packages in gerbil.lock that have something newer")))
+  (def add-cmd
+    (command 'add help: "add dependencies to the current project and install them"
+      strict-flag packages))
+  (def remove-cmd
+    (command 'remove help: "remove dependencies from the current project, and uninstall what only they need"
+      packages))
   (def list-cmd
     (command 'list
       global-env-flag
@@ -213,6 +219,8 @@
     new-cmd
     build-cmd
     clean-cmd
+    add-cmd
+    remove-cmd
     deps-cmd
     link-cmd
     unlink-cmd
@@ -278,6 +286,8 @@
         (remove => (action (manage-deps .deps #f #f #f #t #f)))
         (why => (action (unless (deps-why .pkg) (exit 1))))
         (outdated => (lambda (_) (deps-outdated))))
+  (add => (action (add-deps .deps .?strict)))
+  (remove => (action (remove-deps .deps)))
   (link => (action (link-pkg .pkg .src .?global-env)))
   (unlink => (action (unlink-pkgs .pkg .?force .?global-env)))
   (install => (action (install-pkgs .pkg .?global-env)))
@@ -428,6 +438,22 @@
    (parameterize ((store-offline? offline?))
      (pkg-deps-manage deps add? install? update? remove? frozen?: frozen? strict?: strict?))))
 
+;; gxpkg add and remove are for the current project, also what is installed. The
+;; deps commands of these names only change gerbil.pkg and gerbil.lock.
+(def (add-deps deps strict?)
+  (check-project!)
+  (manage-deps deps #t #t #f #f #f strict?: strict?))
+
+(def (remove-deps deps)
+  (check-project!)
+  (with-pkg-build-env
+   (setup-local-pkg-env! #t)
+   (project-remove deps)))
+
+(def (check-project!)
+  (unless (file-exists? "gerbil.pkg")
+    (error "There is no gerbil.pkg here. Create a project with gxpkg new" (current-directory))))
+
 (def (setup-local-path!)
   (let* (($GERBIL_PATH (gerbil-path))
          ($PATH (getenv "PATH"))
@@ -435,29 +461,18 @@
     (setenv "PATH" $PATH)))
 
 ;;; action implementation -- script api
-(def +root-dir+
-  (delay (gerbil-path)))
-(def +pkg-root-dir+
-  (delay (path-expand "pkg" (force +root-dir+))))
-(def +pkg-lib-dir+
-  (delay (path-expand "lib" (force +root-dir+))))
-(def +pkg-lib-static-dir+
-  (delay (path-expand "static" (force +pkg-lib-dir+))))
-(def +pkg-bin-dir+
-  (delay (path-expand "bin" (force +root-dir+))))
-
+;; It makes the directories the first time, and when GERBIL_PATH has changed.
 (def pkg-root-dir
-  (let (once
-        (delay
-          (begin
-            (create-directory* (force +root-dir+))
-            (create-directory* (force +pkg-root-dir+))
-            (create-directory* (force +pkg-lib-dir+))
-            (create-directory* (force +pkg-lib-static-dir+))
-            (create-directory* (force +pkg-bin-dir+)))))
+  (let ((root #f) (dir #f))
     (lambda ()
-      (force once)
-      (force +pkg-root-dir+))))
+      (let (path (gerbil-path))
+        (unless (equal? path root)
+          (set! dir (path-expand "pkg" path))
+          (for-each create-directory*
+                    [path dir (path-expand "lib" path) (path-expand "lib/static" path)
+                          (path-expand "bin" path)])
+          (set! root path))
+        dir))))
 
 ;; The directory of a package in the package root. A package is a relative path, as
 ;; github.com/user/repo, so that uninstall's rm -rf and the others stay in the root:
@@ -466,7 +481,7 @@
   (unless (valid-pkg-name? pkg)
     (error "Invalid package name" pkg))
   ;; pkg-root-dir would create it
-  (path-expand pkg (force +pkg-root-dir+)))
+  (path-expand pkg (path-expand "pkg" (gerbil-path))))
 
 (def (pkg-new package-prefix package-name maybe-link)
   (with-pkg-build-env
@@ -1323,8 +1338,7 @@
     (error "--frozen installs all dependencies; it takes no packages" deps))
   (when (and (store-offline?) (pair? deps))
     (error "--offline installs all dependencies; it takes no packages" deps))
-  (let* ((plist (pkg-plist "."))
-         (current-deps (pkg-depend ".")))
+  (let (current-deps (pkg-depend "."))
 
     (def (add-dep! dep)
       (let (name (pkg-name dep))
@@ -1342,12 +1356,7 @@
                   current-deps))))
 
     (def (write-deps!)
-      (let (hd (member depend: plist))
-        (if hd
-          (set! (car (cdr hd)) current-deps)
-          (set! plist (append plist [depend: current-deps]))))
-      (call-with-output-file (path-expand "gerbil.pkg" (current-directory))
-        (cut pretty-print plist <>)))
+      (write-depend! current-deps))
 
     (with-pkg-build-env
      (if (null? deps)
@@ -1399,6 +1408,15 @@
            (project-prune-lock! old-deps current-deps)))
         (else
          (error "unspecified action; use --add, --update or --remove")))))))
+
+;; Set the depend: of the gerbil.pkg in the current directory.
+(def (write-depend! deps)
+  (let* ((plist (pkg-plist "."))
+         (hd (member depend: plist)))
+    (when hd
+      (set! (car (cdr hd)) deps))
+    (call-with-output-file (path-expand "gerbil.pkg" (current-directory))
+      (cut pretty-print (if hd plist (append plist [depend: deps])) <>))))
 
 ;;; the locked dependencies of the project in the current directory
 
@@ -1848,6 +1866,126 @@
                               (and commit (equal? commit (git-line (pkg-dir name) "rev-parse" "HEAD")))))
                           names)
               (write-lock path direct (map (cut lock-entry lock <>) names)))))))))
+
+;; Remove dependencies of the package in the current directory, by name or by the
+;; last part of it, and uninstall what the project no longer needs.
+(def (project-remove deps)
+  (def specs (pkg-depend "."))
+  (def (dependency-name dep)
+    (match (find-packages (pkg-name dep) (map pkg-name specs))
+      ([name] name)
+      ([] (error "Not a dependency in gerbil.pkg" dep))
+      (names (error "More than one dependency has this name" dep names))))
+  (when (null? deps)
+    (error "nothing to remove"))
+  (let* ((removed (map dependency-name deps))
+         (rest (filter (lambda (spec) (not (member (pkg-name spec) removed))) specs))
+         (lock (read-lock (project-lock-path) valid-pkg-name?))
+         (before (call-with-project-specs specs needed-packages)))
+    (project-prune-lock! specs rest)
+    (call-with-project-specs rest
+      (lambda (direct)
+        (let (pruned (read-lock (project-lock-path) valid-pkg-name?))
+          (if (or (not pruned) (and (lock-current? pruned direct) (locked-as-asked? pruned)))
+            (write-depend! rest)
+            ;; without the package, others can get another version
+            (project-install* direct [] #f #f (cut write-depend! rest))))
+        (uninstall-unneeded! before direct lock)))))
+
+;; These packages and what they need, as far as it is installed.
+(def (needed-packages specs)
+  (let loop ((rest (map pkg-name specs)) (names []))
+    (match rest
+      ([name . rest]
+       (if (member name names)
+         (loop rest names)
+         (loop (if (file-exists? (pkg-plist-path name))
+                 (append (map pkg-name (pkg-needs name)) rest)
+                 rest)
+               (cons name names))))
+      (else names))))
+
+;; Uninstall those of the packages in before that neither the project nor another
+;; installed package needs. Someone's own work stays, with what it needs.
+(def (uninstall-unneeded! before direct lock)
+  (def own-directory (path-expand ".gerbil" (project-root)))
+  ;; Returns the names of the packages that stay if this fails: it can still be used,
+  ;; so also those that it needs.
+  (def (uninstall! name)
+    (let (needed (needed-packages [name]))
+      (with-catch
+       (lambda (e)
+         (displayln/err "*** WARNING " name " and what it needs stay installed: "
+                        (or (error-report e) e))
+         needed)
+       (lambda ()
+         (pkg-uninstall name #t)
+         []))))
+  (if (or (symbolic-link-here? own-directory)
+          (ormap (lambda (dir) (symbolic-link-here? (path-expand dir own-directory)))
+                 ["pkg" "lib" "lib/static" "bin"])
+          (not (equal? (path-normalize* (pkg-root-dir))
+                       (path-normalize* (path-expand "pkg" own-directory)))))
+    (displayln "... nothing is uninstalled from " (gerbil-path) ", as other projects can use it")
+    (let* ((installed (filter (lambda (name) (not (member name (current-member-names)))) (pkg-list)))
+           (candidates (filter (cut member <> before) installed))
+           (others (filter (lambda (name) (not (member name before))) installed)))
+      (let loop ((roots (append direct others)))
+        (let* ((needed (needed-packages roots))
+               (unneeded (filter (lambda (name) (not (member name needed))) candidates))
+               (kept (filter (lambda (name)
+                               (alet (reason (reason-to-keep name (lock-entry lock name)))
+                                 (displayln/err "*** WARNING " name " stays installed: " reason)
+                                 #t))
+                             unneeded)))
+          (cond
+           ((pair? kept) (loop (append kept roots)))
+           ((pair? unneeded)
+            ;; a clean can load what the package needs, so that is last
+            (foldl (lambda (name stay)
+                     (if (member name stay) stay (append (uninstall! name) stay)))
+                   [] (reverse (pkg-build-order unneeded)))
+            (pkg-retag))))))))
+
+;; The first directory above a package that is a link, below the package root. What is
+;; there isn't only the project's.
+(def (linked-parent name)
+  (let loop ((parts (string-split name #\/)) (dir (path-expand "pkg" (gerbil-path))))
+    (match parts
+      ([part next . rest]
+       (let (dir (path-expand part dir))
+         (if (symbolic-link-here? dir) dir (loop (cons next rest) dir))))
+      (else #f))))
+
+;; What would be lost with a package that is uninstalled, or #f. If git can't
+;; tell, the package stays too.
+(def (reason-to-keep name entry)
+  (let ((dir (pkg-dir name))
+        (commit (and entry (pgetq commit: (cdr entry)))))
+    (def (output . args)
+      (let (text (run-process ["git" args ...] directory: dir))
+        (and (string? text) (not (string-empty? text)))))
+    (cond
+     ((linked-parent name)
+      => (cut string-append "other projects can use it, as this is a link: " <>))
+     ((symbolic-link-here? dir)
+      "it is linked; use gxpkg unlink")
+     ((not (equal? (git-line dir "rev-parse" "--git-dir") ".git"))
+      (string-append "it is not from git, in " dir))
+     (else
+      (with-catch
+       (lambda (_) (string-append "git can't read it, in " dir))
+       (lambda ()
+         (cond
+          ((output "status" "--porcelain" "--untracked-files=normal" "--" "." ":!manifest.ss")
+           (string-append "it has local changes in " dir))
+          ;; A tag of the checkout can be someone's own, so tags count as published
+          ;; only if the store has them.
+          ((or (output "for-each-ref" "refs/stash")
+               (apply output "rev-list" "-1" "--ignore-missing" "HEAD" "--branches" "--tags"
+                      "--not" "--remotes" (append (if commit [commit] []) (store-tags name))))
+           (string-append "it has commits that may only be in " dir))
+          (else #f))))))))
 
 ;; See gxpkg/report for these two. deps-why returns #f if there is no answer.
 (def (deps-why pkg)

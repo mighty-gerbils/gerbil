@@ -11,19 +11,26 @@ Run these commands in the directory containing `gerbil.pkg`.
 [Getting started](./getting-started.md) shows how to create a project.
 
 ```sh
+gerbil pkg add git.cons.io/mighty-gerbils/gerbil-utils
 gerbil deps
-gerbil deps add git.cons.io/mighty-gerbils/gerbil-utils
-gerbil deps install
 gerbil build
 ```
 
-The first command lists declared dependencies. `add` records a repository
-in `gerbil.pkg`, and `install` fetches and builds the recorded dependencies.
-Commit the package file with your code. On another machine, run
+`add` records a repository in `gerbil.pkg`, then fetches and builds it with what
+it needs. Add `@tag` to the name for a version. `gerbil deps` lists the declared
+dependencies. Commit the package file with your code. On another machine, run
 `gerbil deps install` followed by `gerbil build`.
 
-`gerbil deps update` updates dependencies. `gerbil deps remove name` removes
-a declaration. Uninstalling an installed package is a separate operation.
+`gerbil deps update` updates dependencies. `gerbil pkg remove name` removes one,
+and uninstalls the packages that only it needed. The last part of the name is
+enough, such as `gerbil-utils`. These packages stay installed:
+
+- those that another installed package needs
+- [linked](#work-on-a-dependency) ones, and those with changes, new files or commits of your own
+- all of them if `GERBIL_PATH` isn't the project's own `.gerbil`, as other projects can use them
+
+`gerbil deps add` and `gerbil deps remove` only change `gerbil.pkg` and
+`gerbil.lock`, and leave the installed packages as they are.
 
 ### The lock file
 
@@ -189,7 +196,7 @@ each directory there that has a `gerbil.pkg`.
 They share the `.gerbil` directory and the `gerbil.lock` of that root, so each
 dependency is installed and built once. All commands work in the root and in
 the directory of each package. `gerbil deps add` changes the package that you
-are in, and `gerbil deps install` installs what all of them need.
+are in, as `gerbil pkg add` does, and `gerbil deps install` installs what all of them need.
 
 A package that others in the workspace depend on has a `name:`. They then have
 that name in `depend:`, and always get the package in the workspace.

@@ -27,6 +27,14 @@ into a command-line program.
 `-n name` sets the project name (defaulting to the directory name).
 Use `-l public-name` to link the project under a public package name.
 
+## add and remove
+
+`gerbil pkg add name[@tag] ...` adds dependencies to the current project and
+installs them. `gerbil pkg remove name ...` removes dependencies, and uninstalls
+the packages that nothing needs anymore. With `add --strict`, packages that want
+different versions of a dependency are an error. See
+[a project and its dependencies](../guide/package-manager.md#a-project-and-its-dependencies).
+
 ## deps
 
 `gerbil deps list` shows dependencies and `gerbil deps install` installs
