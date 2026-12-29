@@ -63,6 +63,9 @@ Options understood and processed by Gerbil:
   --disable-structure-tag
                         keep the vector tag on targets where Gerbil defaults
                         to a dedicated structure tag
+  --enable-generational-gc
+                        use the experimental generational collector (default off)
+                        for one processor and one VM. Requires a clean build.
   --enable-single-host  use Gambit's single-host policy for all modules
   --enable-multiple-hosts
                         compile each procedure as a separate C host function
@@ -132,7 +135,7 @@ package_out_of_tree() {
 }
 
 readonly gerbil_targets=""
-readonly default_gambit_tag=1cf0dcfaf4ff69777708c133e9a0e78b1ede66cb
+readonly default_gambit_tag=425e3488f15f9231f341458abadd6bb83ce6257e
 readonly default_gambit_config="--enable-targets=${gerbil_targets} --enable-dynamic-clib --enable-default-runtime-options=tE8,f8,-8 --enable-trust-c-tco --enable-inline-jumps --enable-structure-tag"
 prefix="/opt/gerbil"
 # Keep the host calling convention consistent in Gambit and generated C.

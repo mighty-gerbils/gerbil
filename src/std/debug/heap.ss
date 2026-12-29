@@ -376,9 +376,7 @@
               get-still-objects get-still-objects/refcount))
 
 (c-declare #<<END-C
-// these are defined in gambit/lib/mem.c
-#define ___PSTATE_MEM(var) ___ps->mem.var
-#define still_objs ___PSTATE_MEM(still_objs_)
+// Still object layout in Gambit lib/mem.c.
 #define ___STILL_LINK_OFS 0
 #define ___STILL_REFCOUNT_OFS 1
 #define ___STILL_BODY_OFS 6
@@ -397,71 +395,52 @@ static ___SCMOBJ debug_still_object (___WORD *base)
             subtype == ___sFLONUM ? ___tFLONUM : ___tSUBTYPED;
   return ___TAG(base + ___STILL_HAND_OFS - ___REFERENCE_TO_BODY, tag);
 }
+
+// Count and fill from the same lists. A GC can promote young still objects
+// between the two calls, so read the heads afresh on each visit.
+static int debug_still_objects (___processor_state ps, ___SCMOBJ vec, int refcounted)
+{
+  ___WORD heads[] = {
+    ps->mem.still_objs_,
+#if ___GENERATIONAL_GC
+    ps->mem.young_still_objs_,
+#endif
+  };
+  int limit = vec == ___FAL ? 0 : ___INT(___VECTORLENGTH(vec));
+  int count = 0;
+  unsigned int i;
+  for (i = 0; i < sizeof(heads) / sizeof(heads[0]); ++i)
+    {
+      ___WORD *base;
+      for (base = ___CAST(___WORD*,heads[i]); base != 0;
+           base = ___CAST(___WORD*,base[___STILL_LINK_OFS]))
+        {
+          if (refcounted && !base[___STILL_REFCOUNT_OFS])
+            continue;
+          if (vec != ___FAL)
+            {
+              if (count == limit)
+                return count;
+              ___VECTORSET(vec, ___FIX(count), debug_still_object(base));
+            }
+          ++count;
+        }
+    }
+  return count;
+}
 END-C
 )
 
 (define count-still-objects
-  (c-lambda () int #<<END-C
-int count = 0;
-___WORD *base = ___CAST(___WORD*,still_objs);
-while (base != 0)
-{
- count++;
- base = ___CAST(___WORD*,base[___STILL_LINK_OFS]);
-}
-___return(count);
-END-C
-))
+  (c-lambda () int "___return(debug_still_objects(___ps, ___FAL, 0));"))
 
 (define count-still-objects/refcount
-  (c-lambda () int #<<END-C
-int count = 0;
-___WORD *base = ___CAST(___WORD*,still_objs);
-while (base != 0)
-{
- if (base[___STILL_REFCOUNT_OFS])
-  {
-   count++;
-  }
- base = ___CAST(___WORD*,base[___STILL_LINK_OFS]);
-}
-___return(count);
-END-C
-))
+  (c-lambda () int "___return(debug_still_objects(___ps, ___FAL, 1));"))
 
 (define get-still-objects
-  (c-lambda (scheme-object) int #<<END-C
-int count = 0;
-int max = ___INT(___VECTORLENGTH(___arg1));
-___WORD *base = ___CAST(___WORD*,still_objs);
-while (base != 0 && count < max)
-{
- ___SCMOBJ next = debug_still_object(base);
- ___VECTORSET(___arg1, ___FIX(count), next);
- count++;
- base = ___CAST(___WORD*,base[___STILL_LINK_OFS]);
-}
-___return(count);
-END-C
-))
+  (c-lambda (scheme-object) int "___return(debug_still_objects(___ps, ___arg1, 0));"))
 
 (define get-still-objects/refcount
-  (c-lambda (scheme-object) int #<<END-C
-int count = 0;
-int max = ___INT(___VECTORLENGTH(___arg1));
-___WORD *base = ___CAST(___WORD*,still_objs);
-while (base != 0 && count < max)
-{
- if (base[___STILL_REFCOUNT_OFS])
-  {
-   ___SCMOBJ next = debug_still_object(base);
-   ___VECTORSET(___arg1, ___FIX(count), next);
-    count++;
-  }
- base = ___CAST(___WORD*,base[___STILL_LINK_OFS]);
-}
-___return(count);
-END-C
-))
+  (c-lambda (scheme-object) int "___return(debug_still_objects(___ps, ___arg1, 1));"))
 
 )

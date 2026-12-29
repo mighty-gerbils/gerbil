@@ -18,12 +18,24 @@
       (let ((values still referenced) (count-still))
         (check (>= still referenced 0) => #t))
       (check (still-objects/refcount) ? vector?))
-    (test-case "still structures and vectors retain their identity"
-      (let* ((record (##still-copy (still-probe 42)))
-             (vec (##still-copy (vector 42)))
-             (objects (vector->list (still-objects))))
-        (check (memq record objects) ? pair?)
-        (check (memq vec objects) ? pair?)))
+    (test-case "still objects before and after promotion"
+      (let (record (##still-copy (still-probe 42)))
+        (##gc)
+        (let (vec (##still-copy (vector 42)))
+          (def (check-objects)
+            (let ((all (vector->list (still-objects)))
+                  (refs (vector->list (still-objects/refcount))))
+              (check (memq record all) ? pair?)
+              (check (memq vec all) ? pair?)
+              (check (memq record refs) => #f)
+              (check (memq vec refs) ? pair?)))
+          (##still-obj-refcount-inc! vec)
+          (unwind-protect
+            (begin
+              (check-objects)
+              (##gc)
+              (check-objects))
+            (##still-obj-refcount-dec! vec)))))
     (test-case "cyclic object graph is visited once"
       (let* ((root (cons (vector "retained") #f))
              (_ (set-cdr! root root))

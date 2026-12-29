@@ -159,6 +159,16 @@ export PATH="$HOME/opt/gerbil/bin:$PATH"
 gerbil version
 ```
 
+Starting with v0.19.1, you can try the experimental generational
+collector in a native build with `./configure --enable-generational-gc`.
+It runs on a single processor in a single VM. The default collector
+remains in use unless you enable this option.
+
+Use a clean build tree and a separate installation prefix when switching
+collectors. Rebuild all native packages, including dynamically loaded
+modules. Generated stores and the runtime must agree on the write
+barrier. Mixing builds can cause the collector to miss live objects.
+
 On x86-64 Linux, Gerbil enables split C entry points when the compiler
 and calling convention support them. Splitting saves a dispatch on calls
 and returns, at the cost of more C code for the compiler to process.
