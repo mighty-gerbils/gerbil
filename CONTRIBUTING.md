@@ -96,6 +96,7 @@ python3 -m http.server --bind 127.0.0.1 --directory build/doc 5190
 For the interactive site, first [build the JavaScript packages](src/gerbil/js/README.md#build)
 with Node.js and pnpm. Run `make doc` in place of `make doc-pages` above.
 It builds the app and includes the browser REPL when `build-js/repl` is present.
+Only `GERBIL_JS_REPL=yes src/gerbil/js/build.sh` makes that.
 
 ### Style Guide
 

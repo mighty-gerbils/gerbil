@@ -92,10 +92,11 @@ and a REPL for running examples.
 ## The JavaScript build
 
 - Configure Gerbil with `--enable-targets=js` (the default is C only).
-- `./run.sh src/gerbil/js/build.sh "$PWD/build-js"`, then in `src/gerbil/js`: `pnpm install`
-  and `BUILD_DIR=<checkout>/build-js pnpm build`. The build script compiles the standard
-  library into `build-js/lib/std` unless `GERBIL_JS_STD=no`. Use the same Gerbil for the
-  standard library, runtime and expander.
+- `GERBIL_JS_REPL=yes ./run.sh src/gerbil/js/build.sh "$PWD/build-js"`, then in
+  `src/gerbil/js`: `pnpm install` and `BUILD_DIR=<checkout>/build-js pnpm build`. Without
+  `GERBIL_JS_REPL=yes` there is no `build-js/repl`, and the site has no REPL. The build script
+  compiles the standard library into `build-js/lib/std` unless `GERBIL_JS_STD=no`. Use the
+  same Gerbil for the standard library, runtime and expander.
 - `build.sh` copies `src/gerbil/js/index.html` into `build-js/repl`; after a change to it,
   copy it again or rerun `build.sh`.
 - Check the app in a real browser: `python3 -m http.server -d build/doc --bind 0.0.0.0 <port>`

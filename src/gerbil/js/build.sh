@@ -1,5 +1,5 @@
 #!/bin/sh
-# Compile gerbil to js, together with its smoke tests and the browser repl.
+# Compile gerbil to js, together with its smoke tests.
 # <output-dir>/gerbil.js is the gerbil binary (see main.ss); to run gxc with it:
 #   GERBIL_HOME=<output-dir> node --stack-size=3900 <output-dir>/gerbil.js \
 #     compile -target js -S -d <dir> <file> ...
@@ -10,10 +10,11 @@
 #   node <output-dir>/runtime.js
 #   GERBIL_HOME=<output-dir> node <output-dir>/expander.js
 #   GERBIL_HOME=<output-dir> node --stack-size=3900 <output-dir>/compiler.js
-# Serve <output-dir>/repl to use the repl in a browser, for instance with:
+# It also compiles the code of the npm packages; see README.md.
+# GERBIL_JS_REPL=yes also builds the repl for the browser, in <output-dir>/repl. That
+# downloads codemirror with wget. Serve it to use the repl, for instance with:
 #   python3 -m http.server -d <output-dir>/repl
 # This also needs what gerbil-scheme/build.mjs puts there; see README.md.
-# It also compiles the code of the npm packages; see README.md.
 set -eu
 out="${1:?usage: build.sh <output-dir>}"
 mkdir -p "${out}/lib/gerbil"
@@ -136,7 +137,7 @@ compile test/js/runtime
 compile test/js/expander
 compile test/js/compiler
 compile js/init
-compile js/repl
+if [ "${GERBIL_JS_REPL:-no}" = yes ]; then compile js/repl; fi
 compile js/embed
 
 link_program runtime gerbil/test/js/runtime \
@@ -153,36 +154,43 @@ link_program gerbil "" \
      $(static runtime ${runtime}) $(static expander ${expander}) $(static compiler ${compiler}) \
      gerbil__interpreter.scm gerbil__main.scm
 
-# the ui and the console ports of the repl are our copies of those of gambit's online repl
-# (contrib/try): UI.js, UI.css and VM.scm
-mkdir -p "${out}/repl/codemirror"
-[ -e "${out}/codemirror.tgz" ] || wget -q -O "${out}/codemirror.tgz" "${codemirror}"
-tar xzf "${out}/codemirror.tgz" -C "${out}/repl/codemirror" --strip-components 1
-cp "${here}/UI.js" "${here}/UI.css" "${here}/index.html" "${gambit_src}/fs.js" "${here}/files.js" \
-   "${here}/files.css" "${here}/library.js" "${here}/network.js" "${here}/network.css" "${here}/theme.css" "${out}/repl"
-# repl.ss defines six.infix for gerbil, so leave out gambit's; it uses the same expander.
-# The includes are made absolute, as our gambit doesn't install all of them.
+# gambit's expander of six, for the repl and gerbil-scheme. js/init.ss defines six.infix for
+# gerbil, so leave out gambit's. The includes are made absolute, as our gambit doesn't
+# install all of them.
 cp "${try}/../../lib/_six/six-expand#.scm" "${out}/lib/static"
 sed -e "s|\"~~lib/gambit/|\"${try}/../../lib/gambit/|" \
     "${try}/../../lib/_six/six-expand.scm" > "${out}/lib/static/six-expand.scm"
-sed -e "s|\"../../gsi/_gsi.scm\"|\"${try}/../../gsi/_gsi.scm\"|" \
-    "${here}/VM.scm" > "${out}/lib/static/VM.scm"
-add_file /README.html "${here}/README.html" > "${out}/repl/lib.js"
-link repl/repl gerbil/js/repl \
-     $(static runtime ${runtime}) $(static expander ${expander}) six-expand.scm VM.scm \
-     gerbil__js__init.scm gerbil__js__repl.scm
-# the page uses main_vm, UI.js the classes, and javascript at the prompt can use foreign.
-# library.js adds modules. gerbil-scheme/build.mjs makes these, so the repl needs that too: core.js,
-# compiler.js and the standard library in std. It also puts a smaller repl.js there.
-hide_names "${out}/repl/repl.global.js" \
-           "Object.assign(globalThis, { main_vm, foreign, _ScmString, _ScmSymbol });
-            gerbilPage.modules = RTS.modules;" \
-           > "${out}/repl.js"
-rm "${out}/repl/repl.global.js"
+
+# The repl for the browser, with GERBIL_JS_REPL=yes. Its ui and console ports are our copies
+# of those of gambit's online repl (contrib/try): UI.js, UI.css and VM.scm. Without it, an
+# old repl goes, so that gerbil-scheme/build.mjs doesn't put the rest beside it.
+if [ "${GERBIL_JS_REPL:-no}" != yes ]; then
+    rm -rf "${out}/repl" "${out}/repl.js"
+else
+    mkdir -p "${out}/repl/codemirror"
+    [ -e "${out}/codemirror.tgz" ] || wget -q -O "${out}/codemirror.tgz" "${codemirror}"
+    tar xzf "${out}/codemirror.tgz" -C "${out}/repl/codemirror" --strip-components 1
+    cp "${here}/UI.js" "${here}/UI.css" "${here}/index.html" "${gambit_src}/fs.js" "${here}/files.js" \
+       "${here}/files.css" "${here}/library.js" "${here}/network.js" "${here}/network.css" "${here}/theme.css" "${out}/repl"
+    sed -e "s|\"../../gsi/_gsi.scm\"|\"${try}/../../gsi/_gsi.scm\"|" \
+        "${here}/VM.scm" > "${out}/lib/static/VM.scm"
+    add_file /README.html "${here}/README.html" > "${out}/repl/lib.js"
+    link repl/repl gerbil/js/repl \
+         $(static runtime ${runtime}) $(static expander ${expander}) six-expand.scm VM.scm \
+         gerbil__js__init.scm gerbil__js__repl.scm
+    # the page uses main_vm, UI.js the classes, and javascript at the prompt can use foreign.
+    # library.js adds modules. gerbil-scheme/build.mjs makes these, so the repl needs that too: core.js,
+    # compiler.js and the standard library in std. It also puts a smaller repl.js there.
+    hide_names "${out}/repl/repl.global.js" \
+               "Object.assign(globalThis, { main_vm, foreign, _ScmString, _ScmSymbol });
+                gerbilPage.modules = RTS.modules;" \
+               > "${out}/repl.js"
+    rm "${out}/repl/repl.global.js"
+fi
 
 # The npm packages. Only the runtime is linked into gerbil.js. gerbil-scheme/build.mjs makes
-# the rest into modules to load, from the code for the repl and from the expander, which
-# the repl has linked in.
+# the rest into modules to load: the expander, from npm-linked, and the compiler, from
+# repl-linked. These are built with or without the repl.
 "${here}/gambit/gambit-scheme/build.sh" "${try}/../.." "${out}"
 mkdir -p "${out}/gerbil-scheme"
 link gerbil-scheme/gerbil gerbil/js/embed \
@@ -192,7 +200,8 @@ rm "${out}/gerbil-scheme/gerbil.global.js"
 copy_linked npm-linked \
      $(cd "${out}/lib"; find gerbil/expander.scm gerbil/expander -name '*.scm' \
                              ! -name '*~[1-9]*' ! -name '*~0~types.scm')
-for file in "${out}"/lib/static/npm-linked/*.scm "${out}"/lib/static/repl-linked/*.scm; do
+for file in "${out}"/lib/static/npm-linked/*.scm "${out}"/lib/static/repl-linked/*.scm \
+            "${out}/lib/static/six-expand.scm"; do
     to_js "${file}"
 done > /dev/null
 cp "${out}/lib/static/six-expand.js" "${out}/lib/static/npm-linked/gerbil__js__six-expand.js"

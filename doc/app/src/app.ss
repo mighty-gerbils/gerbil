@@ -14,6 +14,7 @@
 (def page #f)                     ; the page shown: a hash table, see show-page!
 (def query "")
 (def results [])                  ; [id title snippet] ...
+(def repl-available? #f)          ; the docs were built with the REPL in repl/
 (def repl? #f)                    ; the REPL is open
 (def repl-src #f)                 ; it loads the first time it opens
 (def repl-ready? #f)              ; it has a prompt
@@ -171,11 +172,16 @@
 
 ;;; The REPL
 
+;; Without the REPL in the docs, the panel says so instead.
 (def (open-repl! . args)
   (set! repl? #t)
-  (unless repl-src
+  (when (and repl-available? (not repl-src))
     (set! repl-src (string-append "repl/index.html?embed&theme=" (effective-theme))))
   (update!))
+
+;; Whether the docs have the REPL; a build without GERBIL_JS_REPL=yes has no repl/.
+(def (find-repl)
+  \(fetch(\(site-url "repl/index.html"), {method: "HEAD"}).then(r => r.ok, () => false)))
 
 (def (toggle-repl! . args)
   (if repl? (begin (set! repl? #f) (update!)) (open-repl!)))
@@ -228,9 +234,10 @@
 (def (repl-height)
   \(Number(localStorage.getItem("gerbil-doc-repl-height")) || Math.round(innerHeight * 0.35)))
 
-;; The examples get buttons: run sends the input to the REPL, copy copies the code.
+;; The examples get buttons: run sends the input to the REPL, if the docs have one, and
+;; copy copies the code.
 (def (decorate-examples!)
-  (js! "const [root, run] = [@1@.shadowRoot, @2@];
+  (js! "const [root, run] = [@1@.shadowRoot, @3@ ? @2@ : null];
         const button = (label, action) => {
           const b = document.createElement('button');
           b.textContent = label;
@@ -243,7 +250,7 @@
           if (!code) continue;
           const bar = document.createElement('div');
           bar.className = 'example-bar';
-          if (/language-(scheme|gerbil|lisp)/.test(code.className) || !/language-/.test(code.className))
+          if (run && (/language-(scheme|gerbil|lisp)/.test(code.className) || !/language-/.test(code.className)))
             bar.append(button('run', () => run(code.textContent)));
           bar.append(button('copy', async (b) => {
             await navigator.clipboard.writeText(code.textContent);
@@ -252,7 +259,7 @@
           }));
           pre.prepend(bar);
         }"
-       self run-example!))
+       self run-example! repl-available?))
 
 ;;; Drawing
 
@@ -416,7 +423,12 @@
                   style: ,(string-append "height: " (number->string (repl-height)) "px")
                   (div class: "h-1.5 shrink-0 cursor-row-resize bg-slate-200 hover:bg-amber-500 dark:bg-slate-800"
                        title: "drag to resize" on-pointerdown: ,(on void resize-filter))
-                  (iframe src: ,repl-src title: "Gerbil REPL" class: "min-h-0 w-full flex-1 border-0")))))
+                  (iframe src: ,repl-src title: "Gerbil REPL" class: "min-h-0 w-full flex-1 border-0")))
+    ,(and repl? (not repl-available?)
+          `(aside class: "shrink-0 border-t border-slate-200 p-3 text-sm dark:border-slate-800"
+                  "These docs were built without the REPL. To have it, build Gerbil in JavaScript with "
+                  (code "GERBIL_JS_REPL=yes ./run.sh src/gerbil/js/build.sh \"$PWD/build-js\"")
+                  " and run make doc again."))))
 
 ;;; The element
 
@@ -436,6 +448,7 @@
                          (vector-map (lambda (entry) (js-get entry 'title)) index)
                          (vector-map (lambda (entry) (js-get entry 'section)) index)
                          (vector-map nav-path index))))
+  (set! repl-available? (eq? (find-repl) #t))
   (navigate)
   (let (texts (fetch-json "search.json"))
     (load-index! (vector-map (lambda (p) (js-get p 'id)) texts)

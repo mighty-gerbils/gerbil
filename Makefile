@@ -59,7 +59,8 @@ check:
 	./build.sh env gxtest ./...
 
 # The documentation site, into build/doc: the app (doc/app, with pnpm) and the REPL if
-# build-js has it (src/gerbil/js/README.md), then the pages from the .md files of the tree.
+# build-js has it (GERBIL_JS_REPL=yes, src/gerbil/js/README.md), then the pages from the .md
+# files of the tree.
 # The pages come last: make-doc puts the front page without JavaScript into the app's index.html.
 doc: doc-app
 	$(MAKE) doc-pages
@@ -84,7 +85,8 @@ doc-examples:
 doc-app:
 	mkdir -p build/doc
 	if [ -d build-js/repl ]; then rm -rf build/doc/repl && cp -R build-js/repl build/doc/repl; \
-	else echo "no build-js/repl: the docs have no REPL"; fi
+	else rm -rf build/doc/repl; \
+	  echo "no build-js/repl (GERBIL_JS_REPL=yes src/gerbil/js/build.sh): the docs have no REPL"; fi
 	rm -rf build/doc/app
 	cd doc/app && pnpm install && pnpm build
 

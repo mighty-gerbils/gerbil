@@ -17,8 +17,10 @@ First compile the Scheme code, in the environment of a Gerbil that is built with
 
 That is all for `build-js/gerbil.js`. It also compiles the standard library into
 `build-js/lib/std`, with `std-order.ss` and `std.ss`; that takes a while and a few GB of memory, and
-`GERBIL_JS_STD=no` leaves it out. Then make the packages, with node and pnpm. This doesn't
-need Gerbil. It also adds the standard library to the REPL, which is in `build-js/repl`:
+`GERBIL_JS_STD=no` leaves it out. `GERBIL_JS_REPL=yes` also builds the REPL for the browser
+into `build-js/repl`; it is off by default, as it downloads CodeMirror with `wget`. Then make
+the packages, with node and pnpm. This doesn't need Gerbil. It also adds the standard library
+to the REPL, if there is one:
 
 ```sh
 cd src/gerbil/js

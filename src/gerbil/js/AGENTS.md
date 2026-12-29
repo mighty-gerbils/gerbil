@@ -273,7 +273,8 @@ Each process releases its expansion state on exit. Then gsc compiles each `.scm`
 ### The REPL
 
 The page loads in parts: `repl.js` has the runtime and the expander, `core.js` the core library, and
-`compiler.js` only loads when something imports the compiler. `build.sh` compiles them, and the build
+`compiler.js` only loads when something imports the compiler. `build.sh` compiles them with
+`GERBIL_JS_REPL=yes` (without it there is no REPL, and nothing is downloaded), and the build
 of gerbil-scheme makes the files for the page, so the repl needs both.
 
 `repl.ss` takes the modules of `:std` from the directory `std` next to the page (`library.js`), which
