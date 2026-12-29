@@ -271,12 +271,14 @@ namespace: gx
 (def (core-runtime-module-dependency? ctx provider)
   (and (core-runtime-module-distance ctx provider) #t))
 
+;; By identity: a module context is a struct that equal? would hash deep and slowly
+(def __module-prelude-registry (make-hash-table-eq))
 (def (core-module->prelude-context ctx)
   (cond
-   ((hash-get __module-registry ctx))
+   ((hash-get __module-prelude-registry ctx))
    (else
     (let (pre (make-prelude-context ctx))
-      (hash-put! __module-registry ctx pre)
+      (hash-put! __module-prelude-registry ctx pre)
       pre))))
 
 (def (core-import-module rpath (reload? #f))
