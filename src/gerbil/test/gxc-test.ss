@@ -2,14 +2,16 @@
 ;;; © vyzo
 ;;; gxc compilation test
 (import :std/test
-        :std/io/tempfile)
+        :std/io/tempfile
+        (only-in :gerbil/expander current-compilation-target current-portable-fixnums?
+                 core-expand-expression))
 (export gxc-test module-options-test procedure-specializer-test traversal-warning-test budget-warning-test
         compilation-target-test constructor-signature-test constructor-initialization-test warning-pragma-test
         make-test test-setup! test-cleanup!)
 
 (extern namespace: #f this-source-file)
 (extern namespace: gxc gambit-c-compiler gambuild-c-compiler)
-(extern namespace: gxc gerbil-configured-ld-options)
+(extern namespace: gxc gerbil-configured-ld-options target-fixnum-bounds)
 
 (def this-directory
   (path-expand (path-directory (this-source-file))))
@@ -489,7 +491,15 @@
                                   "unsupported compilation target")
                  ? integer?))))
 
-    (test-case "portable C code compares numbers in case as 32-bit C has them"
+    (test-case "unknown targets have no implicit fixnum policy"
+      (def (unsupported? e)
+        (and (error-object? e) (equal? (error-message e) "unsupported compilation target")))
+      (check-exception (target-fixnum-bounds 'unknown [portable: #t]) unsupported?)
+      (parameterize ((current-compilation-target 'unknown)
+                     (current-portable-fixnums? #t))
+        (check-exception (core-expand-expression '(case 1 ((1) #t))) unsupported?)))
+
+    (test-case "case uses target fixnums for C, portable C and JavaScript"
       (call-with-test-compiler "portable-case"
         (lambda (dir write-source! compile!)
           (def (compiled . flags)
@@ -515,13 +525,15 @@
                 (case x
                   ((1099511627776) 'ok)
                   (else 'fail)))))
+          (when (fixnum? 1099511627776)
+            (check (uses? (compiled) "eqv?") => #f))
           (for-each
-           (lambda (flag)
-             (let (code (compiled flag))
+           (lambda (flags)
+             (let (code (apply compiled flags))
                (check (uses? code "fixnum?") => #f)
                (check (uses? code "equal?-hash") => #f)
                (check (uses? code "eqv?") => #t)))
-           ["-portable-fixnums" "-portable"]))))
+           [["-portable-fixnums"] ["-portable"] ["-target" "js"]]))))
 
     (test-case "include-js is for the js target, and ends the expression on a line of its own"
       (call-with-test-compiler "include-js"

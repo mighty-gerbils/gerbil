@@ -163,4 +163,16 @@ package: gerbil/core
             (syntax form)
             (stx-source src-stx)))))))
 
-(import ExpanderRuntime SyntaxCase SyntaxSugar)
+(import ExpanderRuntime SyntaxCase SyntaxSugar (phi: +1 SyntaxSugar))
+
+;; The case transformer runs while bootstrapping the expander itself.
+;; Share this policy with the compiler without calling a new runtime binding.
+(define-syntax target-uses-portable-fixnums?
+  (syntax-rules ()
+    ((_ target portable?)
+     (let-values (((t) target))
+       (if (eq? t 'C)
+         portable?
+         (if (eq? t 'js)
+           #t
+           (error "unsupported compilation target" t)))))))

@@ -6,6 +6,7 @@ package: gerbil/compiler
 namespace: gxc
 
 (import (only-in "../runtime/hash" HashTable hash-get hash-key? hash-keys hash-put! hash-ref hash-remove!)
+        (only-in "../core/expander" target-uses-portable-fixnums?)
         "../expander"
         "../runtime/error"
         "base"
@@ -376,9 +377,9 @@ namespace: gxc
   (and (or (pgetq portable: opts) (pgetq portable-fixnums: opts)) #t))
 
 (def (target-fixnum-bounds target opts)
-  (if (and (eq? target 'C) (not (or (pgetq portable: opts) (pgetq portable-fixnums: opts))))
-    native-fixnum-bounds
-    portable-fixnum-bounds))
+  (if (target-uses-portable-fixnums? target (option-portable-fixnums? opts))
+    portable-fixnum-bounds
+    native-fixnum-bounds))
 
 ;; Establish compilation options for one source path. Once expansion has
 ;; produced a module context, compile-top-module coordinates the passes over its

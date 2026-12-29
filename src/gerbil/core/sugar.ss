@@ -543,7 +543,7 @@ package: gerbil/core
   ;; may also run on 32-bit C, so it only has the fixnums of every target.
   (begin-syntax
     (define (target-fixnum? x)
-      (if (or (compilation-target? js) (current-portable-fixnums?))
+      (if (target-uses-portable-fixnums? (current-compilation-target) (current-portable-fixnums?))
         (portable-fixnum? x)
         (fixnum? x)))
 
@@ -929,7 +929,7 @@ package: gerbil/core
           ((symbolic-datums? datums)
            (generate-symbolic-dispatch #'e datums dispatch default))
           ((or (not (compilation-target? C)) (current-portable-fixnums?))
-           ;; A table built with the host's hashes may miss on the target.
+           ;; Matching fixnum widths alone do not guarantee matching hashes.
            ;; Even on C, a host fixnum can be a bignum on a 32-bit build.
            (generate-simple-case #'e datums dispatch default))
           (else
