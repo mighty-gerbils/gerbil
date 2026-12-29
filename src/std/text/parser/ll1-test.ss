@@ -3,7 +3,7 @@
   (only-in :std/text/parser/base ParseError?)
   :std/test
   :std/text/parser/char-set
-  "./ll1")
+  :std/text/parser/ll1)
 
 (export ll1-test)
 
