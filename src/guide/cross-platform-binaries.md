@@ -375,6 +375,52 @@ The option is for the code compiled in this command. Without
 `-full-program-optimization` that is only your entry module: the standard
 library is taken as it was compiled.
 
+To have the library without them too, compile a Gerbil of its own for it:
+
+```sh
+./configure --prefix=/opt/gerbil-small --disable-c-entries --disable-shared --enable-march=
+make && make install
+```
+
+Start from a clean tree: what is compiled already stays as it is. Between
+all and nothing, `--enable-c-entries=32` splits only procedures with at most
+32 places to enter. fjerb with the library and the program compiled
+alike, by v0.19 on Alpine, x86-64, with 4 processors:
+
+| C entries | static program | its code | as one C file | compiling that file |
+| --- | ---: | ---: | ---: | --- |
+| none | 39.5 MB | 17.3 MB | 23.2 MB | 9 min, 4.0 GB |
+| up to 32 | 44.4 MB | 22.0 MB | 24.7 MB | 24 min, 5.9 GB |
+| up to 192 | 51.2 MB | 28.3 MB | | not done after 90 min |
+
+Gerbil itself took 57, 82 and 121 minutes. Each row had a machine of its own,
+so take the times as rough.
+
+What they gain: a program that uses much of the standard library, compiled and
+run by both Gerbils in turn on the same machine, 20 times, on three of GitHub's
+(two AMD EPYC 7763, one 9V45). Processor time with up to 32 C entries, against
+none:
+
+| | 7763 | 7763 | 9V45 |
+| --- | ---: | ---: | ---: |
+| hash tables | −13% | −13% | −7% |
+| Markdown to HTML | −11% | −13% | −7% |
+| priority queue | −10% | −11% | −7% |
+| `format` | −10% | −9% | −14% |
+| JSON | −9% | −10% | −2% |
+| base64 and hex | −6% | −5% | −4% |
+| CSV | −5% | −6% | −4% |
+| regular expressions | −4% | −5% | −7% |
+| sorting, closures, a recursive function | −1% | −1% | 0 to −3% |
+| zlib and SHA-256, SQLite: C libraries | 0 to −1% | 0 to +1% | 0 to +1% |
+| all 16 parts, geometric mean | −5.5% | −5.8% | −4.0% |
+| starting the program | −6% | −6% | −7% |
+
+That program was 52.5 MB instead of 49.4, and took as long to compile. These
+are ordinary static programs, not one C file, and what gains here is mostly
+the library: code in the program itself hardly did. More than 32 wasn't
+measured for speed.
+
 ### Options of the C compiler and the linker
 
 ```sh
