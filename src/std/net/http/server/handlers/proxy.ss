@@ -217,9 +217,13 @@
 
 (def (client-write! (out : BufferedWriter) (buffer : :u8vector) (n : :fixnum))
   => :boolean
+  (unless-client-gone (out.write buffer 0 n) (out.flush) #t))
+
+;; what is sent to the client: the last value, or #f when the client has left
+(defrule (unless-client-gone body ...)
   (with-catch
    (lambda (e) (if (client-gone? e) #f (raise e)))
-   (lambda () (out.write buffer 0 n) (out.flush) #t)))
+   (lambda () body ...)))
 
 (def (client-gone? e)
   => :boolean
@@ -401,32 +405,34 @@
                     (else
                      (let (framing (response-framing (Request-method req) code up-headers))
                        (set-box! acted #t)
-                       (using (out (res.relay! status (proxy-response-headers up-headers)
-                                               (cond
-                                                ((eqv? framing 0) (given-length up-headers))
-                                                ((fixnum? framing) framing)
-                                                (else #f)))
-                                   : BufferedWriter)
+                       (let (out (unless-client-gone
+                                  (res.relay! status (proxy-response-headers up-headers)
+                                              (cond
+                                               ((eqv? framing 0) (given-length up-headers))
+                                               ((fixnum? framing) framing)
+                                               (else #f)))))
                          ;; a failure of the server behind is raised before out is
                          ;; closed: the server cuts the response, its framing unfinished
-                         (if (or (eqv? framing 0)
-                                 (relay-body! (if (eq? framing 'chunked)
-                                                (open-buffered-reader (open-chunked-reader up-in))
-                                                (if (fixnum? framing) (up-in.delimit framing) up-in))
-                                              out conn.buffer))
-                           (begin
-                             (out.close)
-                             ;; the answer was whole: the connection may serve the next request
-                             (when (and (not (eq? framing 'close))
-                                        (fx> self.keep-alive 0)
-                                        (string-prefix? "HTTP/1.1 " line)
-                                        (not (member "close" (field-tokens up-headers "Connection"))))
-                               ;; after chunks, the trailer section
-                               (when (eq? framing 'chunked)
-                                 (read-headers! up-in (box 65536) conn.head))
-                               (set! keep? #t)))
-                           ;; the client left: a counted body closed short ends its connection
-                           (ignore-errors (out.close)))))))))))))))
+                         (when out
+                           (using (out :- BufferedWriter)
+                             (if (or (eqv? framing 0)
+                                     (relay-body! (if (eq? framing 'chunked)
+                                                    (open-buffered-reader (open-chunked-reader up-in))
+                                                    (if (fixnum? framing) (up-in.delimit framing) up-in))
+                                                  out conn.buffer))
+                               (begin
+                                 (unless-client-gone (out.close))
+                                 ;; the answer was whole: the connection may serve the next request
+                                 (when (and (not (eq? framing 'close))
+                                            (fx> self.keep-alive 0)
+                                            (string-prefix? "HTTP/1.1 " line)
+                                            (not (member "close" (field-tokens up-headers "Connection"))))
+                                   ;; after chunks, the trailer section
+                                   (when (eq? framing 'chunked)
+                                     (read-headers! up-in (box 65536) conn.head))
+                                   (set! keep? #t)))
+                               ;; the client left: a counted body closed short ends its connection
+                               (ignore-errors (out.close)))))))))))))))))
      (finally
       ;; The upload ends with the exchange, however it ends. An answer that
       ;; came before its end (a 413), or a failure, leaves the worker reading

@@ -66,14 +66,15 @@
 
 (C-ffi-macrology)
 (C-include "<arpa/inet.h>"
+           "<errno.h>"
            "<openssl/ssl.h>"
            "<openssl/conf.h>"
            "<openssl/err.h>"
            "<openssl/bio.h>"
            "<openssl/x509v3.h>")
 
-;; SYSCALL does not preserve errno in the existing result representation, so it
-;; cannot safely be classified as a retryable peer failure. statem.c appends
+;; SYSCALL covers this machine's failures as well as the peer's, so it is not
+;; classified as a retryable peer failure. statem.c appends
 ;; INTERNAL_ERROR after buffer allocation failures. ERR_GET_REASON retains the
 ;; common/fatal flags present in these constants; do not strip flags on one side
 ;; or classify every fatal protocol error as local. Leave the error queue intact.
@@ -114,8 +115,14 @@ static ___SCMOBJ ffi_release_X509 (void *ptr)
 
 static ___SCMOBJ ffi_ssl_error(SSL *ssl, int r, ___SCMOBJ detail)
 {
+ int sys = errno;
  int err = SSL_get_error(ssl, r);
  unsigned long last = ERR_peek_last_error();
+ /* OpenSSL 3.0 leaves a failed system call in errno alone; later versions also
+  * queue it, in this form. */
+ if (err == SSL_ERROR_SYSCALL && last == 0 && sys != 0) {
+  last = (unsigned long)ERR_SYSTEM_FLAG | (unsigned long)sys;
+ }
  switch (err) {
   case SSL_ERROR_WANT_READ:
    return ___CHR(114);
@@ -133,11 +140,18 @@ static ___SCMOBJ ffi_ssl_error(SSL *ssl, int r, ___SCMOBJ detail)
  }
 }
 
-/* Scheme threads share the OS thread's error queue. Clear it before each I/O
- * operation, keeping the operation and its error capture in the same C call. */
-static ___SCMOBJ ffi_ssl_connect(SSL *ssl, ___SCMOBJ detail)
+/* Scheme threads share the OS thread's error queue and errno. Clear them before
+ * each I/O operation, keeping the operation and its error capture in the same C
+ * call. */
+static void ffi_ssl_clear_errors(void)
 {
  ERR_clear_error();
+ errno = 0;
+}
+
+static ___SCMOBJ ffi_ssl_connect(SSL *ssl, ___SCMOBJ detail)
+{
+ ffi_ssl_clear_errors();
  int r = SSL_connect(ssl);
  if (r > 0) {
   return ___FIX(r);
@@ -148,7 +162,7 @@ static ___SCMOBJ ffi_ssl_connect(SSL *ssl, ___SCMOBJ detail)
 
 static ___SCMOBJ ffi_ssl_accept(SSL *ssl, ___SCMOBJ detail)
 {
- ERR_clear_error();
+ ffi_ssl_clear_errors();
  int r = SSL_accept(ssl);
  if (r > 0) {
   return ___FIX(r);
@@ -159,7 +173,7 @@ static ___SCMOBJ ffi_ssl_accept(SSL *ssl, ___SCMOBJ detail)
 
 static ___SCMOBJ ffi_ssl_read(SSL *ssl, ___SCMOBJ buf, int start, int end, ___SCMOBJ detail)
 {
- ERR_clear_error();
+ ffi_ssl_clear_errors();
  int r = SSL_read(ssl, U8_DATA (buf) + start, end - start);
  if (r > 0) {
   return ___FIX(r);
@@ -170,7 +184,7 @@ static ___SCMOBJ ffi_ssl_read(SSL *ssl, ___SCMOBJ buf, int start, int end, ___SC
 
 static ___SCMOBJ ffi_ssl_write(SSL *ssl, ___SCMOBJ buf, int start, int end, ___SCMOBJ detail)
 {
- ERR_clear_error();
+ ffi_ssl_clear_errors();
  int r = SSL_write(ssl, U8_DATA (buf) + start, end - start);
  if (r > 0) {
   return ___FIX(r);
@@ -181,7 +195,7 @@ static ___SCMOBJ ffi_ssl_write(SSL *ssl, ___SCMOBJ buf, int start, int end, ___S
 
 static ___SCMOBJ ffi_ssl_shutdown(SSL *ssl, ___SCMOBJ detail)
 {
- ERR_clear_error();
+ ffi_ssl_clear_errors();
  int r = SSL_shutdown(ssl);
  if (r > 0) {
   return ___FIX(r);
