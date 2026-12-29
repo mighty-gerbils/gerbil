@@ -29,6 +29,23 @@ static size_t gerbil_shm_cells[GERBIL_SHM_MAX];
 static int gerbil_shm_fd[GERBIL_SHM_MAX];
 static char gerbil_shm_new[GERBIL_SHM_MAX];
 
+/* macOS has O_CLOEXEC since 10.7. Without it, a process that starts between the two calls gets the descriptor. */
+static int gerbil_shm_open_file (const char *path, int flags, mode_t mode)
+{
+#ifdef O_CLOEXEC
+  return open (path, flags | O_CLOEXEC, mode);
+#else
+  int fd = open (path, flags, mode);
+  if (fd >= 0 && fcntl (fd, F_SETFD, FD_CLOEXEC) < 0) {
+    int error = errno;
+    close (fd);
+    errno = error;
+    return -1;
+  }
+  return fd;
+#endif
+}
+
 /* the handle (>= 0), or -errno. cells > 0 creates the file when missing; when it has fewer cells, grow > 0
    grows it to that many (new cells are 0), and grow = 0 maps it as it is. A file is never shrunk. cells = 0
    maps the file as it is. The file is locked (flock, exclusive) from before its size is read until
@@ -41,7 +58,7 @@ static int gerbil_shm_open (const char *path, int64_t cells, int grow)
   size_t size;
   for (h = 0; h < GERBIL_SHM_MAX && gerbil_shm_base[h]; h++);
   if (h == GERBIL_SHM_MAX) return -EMFILE;
-  fd = open (path, O_RDWR | O_CLOEXEC | (cells > 0 ? O_CREAT : 0), 0600);
+  fd = gerbil_shm_open_file (path, O_RDWR | (cells > 0 ? O_CREAT : 0), 0600);
   if (fd < 0) return -errno;
   while (flock (fd, LOCK_EX) < 0)
     if (errno != EINTR) goto fail;

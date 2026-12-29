@@ -9,6 +9,18 @@
 #include <fcntl.h>
 #include <errno.h>
 struct process_fds { int fd[5], child[5]; };
+/* A copy of fd from 10 on, closed by exec. macOS has F_DUPFD_CLOEXEC since 10.7. */
+static int gerbil_dup_high(int fd) {
+#ifdef F_DUPFD_CLOEXEC
+  return fcntl(fd, F_DUPFD_CLOEXEC, 10);
+#else
+  int copy = fcntl(fd, F_DUPFD, 10);
+  if (copy >= 0 && fcntl(copy, F_SETFD, FD_CLOEXEC) < 0) {
+    int error = errno; close(copy); errno = error; return -1;
+  }
+  return copy;
+#endif
+}
 static int gerbil_process_pipe(int fd[2]) {
 #if !defined(__APPLE__)
   return pipe2(fd, O_CLOEXEC);
@@ -27,7 +39,7 @@ static int gerbil_prepare_process(struct process_fds *result, int monitored,
   for (int i = 0; i < 5; ++i) { result->fd[i] = result->child[i] = -1; channels[i][0] = channels[i][1] = high[i] = -1; }
   /* Snapshot inherited stdin before pipe() can reuse a closed descriptor 0. */
   if (!terminal && !pipe_stdin) {
-    high[0] = fcntl(STDIN_FILENO, F_DUPFD_CLOEXEC, 10);
+    high[0] = gerbil_dup_high(STDIN_FILENO);
     if (high[0] < 0) return -errno;
   }
   /* 0: owner command; 1: events; 2: stdin; 3: stdout; 4: stderr. */
@@ -43,12 +55,12 @@ static int gerbil_prepare_process(struct process_fds *result, int monitored,
   /* Relocate before dup2 actions: source fds must not alias target slots. */
   for (int i = 0; i < 5; ++i) {
     if (child[i] < 0) continue;
-    high[i] = fcntl(child[i], F_DUPFD_CLOEXEC, 10);
+    high[i] = gerbil_dup_high(child[i]);
     if (high[i] < 0) { error = errno; goto done; }
   }
   /* Prepare parent endpoints before spawning, so failure cannot orphan a child. */
   if (terminal) {
-    channels[2][1] = fcntl(pty.master, F_DUPFD_CLOEXEC, 10);
+    channels[2][1] = gerbil_dup_high(pty.master);
     if (channels[2][1] < 0) { error = errno; goto done; }
     channels[3][0] = pty.master; pty.master = -1;
   }

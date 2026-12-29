@@ -22,6 +22,22 @@
    (C-include "<errno.h>"
               "<time.h>"
               "<sys/time.h>")
+   (C-declare #<<END-C
+/* macOS has clock_gettime since 10.12, and its headers define CLOCK_REALTIME since then */
+static int gerbil_realtime (struct timespec *ts)
+{
+#ifdef CLOCK_REALTIME
+  return clock_gettime (CLOCK_REALTIME, ts);
+#else
+  struct timeval tv;
+  if (gettimeofday (&tv, NULL) < 0) return -1;
+  ts->tv_sec = tv.tv_sec;
+  ts->tv_nsec = tv.tv_usec * 1000;
+  return 0;
+#endif
+}
+END-C
+)
 
    (def-C-struct timespec)
    (def-C-struct timeval)
@@ -62,7 +78,7 @@
      "gettimeofday(___arg1, NULL)")
 
    (def-C-syscall (__clock_getrealtime (result :- timespec))
-     "clock_gettime(CLOCK_REALTIME, ___arg1)"))
+     "gerbil_realtime(___arg1)"))
   (,(compilation-target? js)
    (defstruct timespec ((tv_sec :- :integer) (tv_nsec :- :integer))
      final: #t

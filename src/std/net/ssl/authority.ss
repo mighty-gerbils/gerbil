@@ -94,10 +94,30 @@ static const EVP_MD *ffi_ca_digest(EVP_PKEY *key)
  return EVP_sha256();
 }
 
+/* macOS has O_CLOEXEC since 10.7. Without it, a process that starts between the two calls gets the descriptor.
+   The file is always new (O_EXCL), so the one to remove after a failure is ours. */
+static int ffi_ca_create (const char *path, mode_t mode)
+{
+  int flags = O_WRONLY | O_CREAT | O_EXCL;
+#ifdef O_CLOEXEC
+  return open (path, flags | O_CLOEXEC, mode);
+#else
+  int fd = open (path, flags, mode);
+  if (fd >= 0 && fcntl (fd, F_SETFD, FD_CLOEXEC) < 0) {
+    int error = errno;
+    close (fd);
+    unlink (path);
+    errno = error;
+    return -1;
+  }
+  return fd;
+#endif
+}
+
 /* write a key or a certificate to a file that must not exist yet; 0 when it fails, and then no file is left */
 static int ffi_ca_write(const char *path, mode_t mode, EVP_PKEY *key, X509 *cert)
 {
- int ok, err, fd = open(path, O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, mode);
+ int ok, err, fd = ffi_ca_create(path, mode);
  FILE *file;
  if (fd < 0) {
   ffi_ca_fail("cannot make", path, strerror(errno));
