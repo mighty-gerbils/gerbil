@@ -47,13 +47,33 @@
                    max-redirects:    (max-redirects : :fixnum)
                    ssl-context:      (ssl-ctx       :~ SSL_CTX? :- :foreign))
   => Request
+  (request-untried url method user-headers body follow? history max-redirects ssl-ctx
+                   (map (cut cons method <>) history)))
+
+;; tried has the method and URL of every request before this one. The same URL
+;; with another method is no loop: a form may send its reader back to itself.
+(def (request-untried (url           :- URL)
+                      (method        :- :string)
+                      (user-headers  :- (AList :string :string))
+                      (body          :- :u8vector)
+                      (follow?       :- :boolean)
+                      (history       :- (List URL))
+                      (max-redirects :- :fixnum)
+                      (ssl-ctx       :- :foreign)
+                      (tried         :- (AList :string URL)))
+  => Request
+  (def this (cons method url))
   ;; first check for redirect loops
-  (when (and follow? (member url history))
+  (when (and follow? (member this tried))
     (raise-io-error http-request "redirect loop" url: url history: history))
   ;; prepare the request
   (using ((sock (__request-connect url ssl-ctx) : StreamSocket)
           (writer (open-buffered-writer (sock.writer)) : BufferedWriter)
           (reader (open-buffered-reader (sock.reader)) : BufferedReader))
+    (def (close-connection!)
+      (ignore-errors (BufferedReader-close reader))
+      (ignore-errors (BufferedWriter-close writer))
+      (ignore-errors (sock.close)))
     (try
      ;; write request
      (write-request-line! writer url method)
@@ -100,23 +120,30 @@
                reader))
             ;; rewrap buffer
             (reader (open-buffered-reader reader)))
-       (if (and follow? (memv status '(301 302 303 307)))
+       (if (and follow? (memv status '(301 302 303 307 308)))
          (let* (location (aget "Location" headers))
            (unless location
              (raise-io-error http-request "redirect without location"))
            (unless (fxpositive? max-redirects)
              (raise-io-error http-request "too many redirects"))
            (def target (URL-relative location url))
-           (http-request target
-                         method: method
-                         headers: (if (__same-origin? url target)
-                                    user-headers
-                                    (__without-credentials user-headers))
-                         body: body
-                         follow-redirects: #t
-                         redirect-history: (cons url history)
-                         max-redirects: (fx1- max-redirects)
-                         ssl-context: ssl-ctx))
+           ;; 303: the answer to this request is elsewhere, to be fetched
+           (def fetch? (eqv? status 303))
+           (def headers-there
+             (if (__same-origin? url target)
+               user-headers
+               (__without-credentials user-headers)))
+           ;; this connection has no more use, and the caller gets the last one only
+           (close-connection!)
+           (request-untried target
+             (if (and fetch? (not (string=? method "HEAD"))) "GET" method)
+             (if fetch? (__without-content headers-there) headers-there)
+             (if fetch? '#u8() body)
+             #t
+             (cons url history)
+             (fx1- max-redirects)
+             ssl-ctx
+             (cons this tried)))
          (Request
           url: url
           method: method
@@ -128,9 +155,7 @@
           reader: reader
           writer: writer)))
      (catch (e)
-       (ignore-errors (BufferedReader-close reader))
-       (ignore-errors (BufferedWriter-close writer))
-       (ignore-errors (sock.close))
+       (close-connection!)
        (raise e)))))
 
 (def (Request-close (req : Request))
@@ -183,6 +208,14 @@
   (filter (lambda (header)
             (not (member (car header) '("Authorization" "Cookie" "Host" "Proxy-Authorization")
                          string-ci=?)))
+          headers))
+
+;; what describes a body has no meaning in a request that has none
+(def (__without-content (headers :- (AList :string :string)))
+  => (AList :string :string)
+  (filter (lambda (header)
+            (not (or (string-prefix? "content-" (string-downcase (car header)))
+                     (string-ci=? (car header) "Transfer-Encoding"))))
           headers))
 
 (def __std-headers

@@ -2,7 +2,7 @@
 ;;; (C) vyzo at hackzen.org
 ;;; http unit test
 (import :std/test
-        (only-in :std/error contract-violation-error?)
+        (only-in :std/error contract-violation-error? io-error? io-closed-error?)
         :std/io
         :std/log
         (only-in ./common/ioutil read-headers! write-headers!)
@@ -44,6 +44,13 @@
             path: "/redirect-headers" (new-closure-handler (redirect-handler (string-append other-origin "/headers")))
             path: "/redirect-back" (new-closure-handler (redirect-handler (string-append other-origin "/redirect-home")))
             path: "/redirect-home" (new-closure-handler (redirect-handler (string-append server-url "/credentials")))
+            path: "/method" (new-closure-handler method-handler)
+            path: "/see-other" (new-closure-handler (status-handler See-Other "/method"))
+            path: "/permanent" (new-closure-handler (status-handler Permanent-Redirect "/method"))
+            path: "/form" (new-closure-handler form-handler)
+            path: "/form-by-way" (new-closure-handler form-by-way-handler)
+            path: "/way" (new-closure-handler (status-handler Found "/form-by-way"))
+            path: "/around" (new-closure-handler (status-handler Permanent-Redirect "/around"))
             file: "/index" "index.html"
             dir: "/assets" "assets")
       log: (new-log-rotate-sink
@@ -114,6 +121,29 @@
 
 (def ((redirect-handler location) (req :- Request) (res :- ResponseHandler))
   (res.write! Temporary-Redirect [["Location" . location]] '#u8()))
+
+;; the method, the body, and whether something says what the body is
+(def (method-handler (req :- Request) (res :- ResponseHandler))
+  (let (body (utf8->string (read-all-from-reader req.body)))
+    (res.write! OK '(("Content-Type" . "text/plain"))
+                (string->utf8
+                 (string-append req.method " " body
+                                (if (assoc "Content-Type" req.headers string-ci=?) " typed" ""))))))
+
+(def ((status-handler status location) (req :- Request) (res :- ResponseHandler))
+  (res.write! status [["Location" . location]] '#u8()))
+
+;; sends whoever posts to it back to itself
+(def (form-handler (req :- Request) (res :- ResponseHandler))
+  (if (equal? req.method "POST")
+    (res.write! See-Other [["Location" . "/form"]] '#u8())
+    (res.write! OK [] (string->utf8 "sent"))))
+
+;; the same through another address
+(def (form-by-way-handler (req :- Request) (res :- ResponseHandler))
+  (if (equal? req.method "POST")
+    (res.write! See-Other [["Location" . "/way"]] '#u8())
+    (res.write! OK [] (string->utf8 "sent"))))
 
 (def (chunked-handler (req :- Request) (res :- ResponseHandler))
   (using (writer (res.begin! OK'(("Content-Type" . "text/plain")))
@@ -306,6 +336,51 @@
       (check (arrived "/redirect-away") => "x-other")
       ;; what was left out stays out
       (check (arrived "/redirect-back") => "x-other"))
+
+    (test-case "a redirect keeps the method and body, except after 303"
+      (def (answer request path . args)
+        (let (req (apply request (string-append server-url path) args))
+          (check (client.Request-status req) => 200)
+          (utf8->string (client.Request-content req))))
+      (def (post path)
+        (answer client.http-post path
+                headers: '(("content-type" . "text/plain"))
+                body: (string->utf8 "body")))
+      (check (post "/method") => "POST body typed")
+      (check (post "/permanent") => "POST body typed")
+      (check (post "/see-other") => "GET ")
+      ;; the body goes with every 303
+      (check (answer client.http-get "/see-other"
+                     headers: '(("Content-Type" . "text/plain"))
+                     body: (string->utf8 "body"))
+             => "GET ")
+      ;; back to the same address, but not around in a circle
+      (check (post "/form") => "sent")
+      (check (post "/form-by-way") => "sent")
+      (check-exception (post "/around") io-error?))
+
+    (test-case "a redirect closes the connection that it came on"
+      (def socks [])
+      (def (state sock)
+        (try
+         (StreamSocket-recv sock (make-u8vector 1))
+         'open
+         (catch (io-closed-error? e) 'closed)))
+      ;; the one before must be closed when the next one is opened, not later
+      (def (connect address)
+        (unless (null? socks)
+          (check (state (car socks)) => 'closed))
+        (let (sock (tcp-connect address))
+          (set! socks (cons sock socks))
+          sock))
+      (let (req (parameterize ((client.http-connect connect))
+                  (client.http-get (string-append server-url "/redirect-here")
+                                   headers: '(("X-Other" . "here")))))
+        (check (length socks) => 2)
+        ;; the last one is the caller's
+        (check (client.Request-status req) => 200)
+        (check (utf8->string (client.Request-content req)) => "x-other")
+        (check (state (car socks)) => 'closed)))
 
     (test-case "echo handler"
       ;; small text body

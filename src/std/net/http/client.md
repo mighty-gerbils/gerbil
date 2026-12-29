@@ -39,10 +39,12 @@ the response body.
 
 ### Redirects
 
-The convenience procedures follow 301, 302, 303 and 307 by default,
-reissuing the same method, headers and body. Disable automatic following
+The convenience procedures follow 301, 302, 303, 307 and 308 by default,
+reissuing the same method, headers and body. After a 303 the new request
+is a `GET`, or a `HEAD` if it was one, without the body and the headers
+that describe it. Disable automatic following
 when the application needs to inspect a destination before forwarding
-the request. A missing location, a detected cycle or exhaustion of the
+the request. A missing location, the same method and URL again or exhaustion of the
 redirect limit raises an I/O error.
 
 `Authorization`, `Cookie`, `Host` and `Proxy-Authorization` are left out when a

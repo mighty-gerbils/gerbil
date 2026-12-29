@@ -84,6 +84,7 @@ Responds with a fixed status and byte vector regardless of the incoming request.
 | `See-Other-handler` | 303 | See Other |
 | `Service-Unavailable-handler` | 503 | Service Unavailable |
 | `Temporary-Redirect-handler` | 307 | Temporary Redirect |
+| `Permanent-Redirect-handler` | 308 | Permanent Redirect |
 | `Unauthorized-handler` | 401 | Unauthorized |
 | `Unsupported-Media-Type-handler` | 415 | Unsupported Media Type |
 | `Use-Proxy-handler` | 305 | Use Proxy |
