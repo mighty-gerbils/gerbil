@@ -81,6 +81,14 @@ built with your Gerbil installation.
 When this variable is set the [package manager](./package-manager.md)
 clones repositories over SSH as `git@host`. Otherwise it uses HTTPS.
 
+## GERBIL_PKG_STORE
+
+The directory where the package manager keeps the repository of each
+package that it downloads. Its default is `~/.gerbil/store`. See
+[the package store](./package-manager.md#the-package-store), and
+[isolated installs](./package-manager.md#isolated-installs) for a project
+with a store of its own.
+
 ## GERBIL_TAGS_FORMAT
 
 `gerbil tags` uses `emacs` by default. Set `GERBIL_TAGS_FORMAT=vim`

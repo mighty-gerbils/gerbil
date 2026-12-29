@@ -35,6 +35,7 @@ gets the same sources, even when a branch or a tag has moved since.
 | --- | --- |
 | `gerbil deps install` | Those in `gerbil.lock`. After a change to `depend:`, new ones for what changed. |
 | `gerbil deps install --frozen` | Those in `gerbil.lock`. It is an error if the file is missing or out of date. Use this in CI. |
+| `gerbil deps install --offline` | The same, but only from [the package store](#the-package-store). It is an error if a package isn't there. Can be used with `--frozen`. |
 | `gerbil deps update` | The newest ones for each dependency's branch or tag. |
 | `gerbil deps update name` | The newest one for `name`. The others stay. |
 | `gerbil deps update name@tag` | Those of `tag`, which is also recorded in `gerbil.pkg`. |
@@ -148,6 +149,55 @@ root. To inspect your global workspace from the same directory, use
 
 Install packages from sources you trust. Builds run with your privileges.
 Both the build script and macro expansion can execute code.
+
+### The package store
+
+Each package is downloaded once, into a Git repository under `~/.gerbil/store`.
+Every project gets a local clone of it, which shares the disk space of the
+Git objects when both are on the same file system. The files themselves are
+the project's own, so a build can write among them.
+
+With a lock file, a package version that is in the store installs without
+the network. A checkout doesn't depend on the store afterwards, so you can
+delete the store at any time. Set `GERBIL_PKG_STORE` to keep it in another
+directory, for example one that a CI service caches.
+
+If you can't write to your home directory, as in some containers, the store is
+in the `.gerbil` directory of the project.
+
+### Isolated installs
+
+The store is shared between projects, also when `GERBIL_PATH` is the project's
+own. For an install that neither reads nor changes anything in `~/.gerbil/store`,
+give the project a store of its own, with an absolute path. Fill it from
+`gerbil.lock` in a clean checkout, as packages that are already installed
+aren't downloaded again:
+
+```sh
+export GERBIL_PATH="$PWD/.gerbil"
+export GERBIL_PKG_STORE="$PWD/.gerbil/store"
+gerbil deps install --frozen
+```
+
+With a copy of that store, and the same two variables, a clean checkout on
+another machine installs without the network:
+
+```sh
+gerbil deps install --frozen --offline
+```
+
+`--frozen` and `--offline` are independent. `--frozen` takes the versions from
+`gerbil.lock` and never changes it, but downloads what the store lacks.
+`--offline` never downloads, and fails if the store lacks something. Without a
+lock file, it chooses among the versions that are in the store.
+
+`--offline` is about what `gxpkg` downloads. The build script of a package can
+still use the network. To prevent that too, run the install where there is none,
+such as in a container without a network.
+
+The manifests of packages that are installed from `gerbil.lock` have the full
+commit as the version, so they don't depend on which tags the store has. Other
+packages, such as linked ones, have what `git describe --tags --always` says.
 
 ## Find packages
 

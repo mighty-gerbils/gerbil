@@ -36,7 +36,8 @@
         :std/text/rx
         :std/text/template
         ./env
-        ./gxpkg/lock)
+        ./gxpkg/lock
+        ./gxpkg/store)
 (export main
         ;; script api
         pkg-root-dir
@@ -115,6 +116,8 @@
       (command 'install help: "install project dependencies at the commits in gerbil.lock"
         (flag 'frozen "--frozen"
           help: "fail if gerbil.lock is missing or doesn't match gerbil.pkg, and don't change it")
+        (flag 'offline "--offline"
+          help: "don't download packages; fail if the package store lacks one")
         strict-flag packages)
       (command 'update help: "update dependencies and gerbil.lock" strict-flag packages)
       (command 'remove help: "remove dependencies" packages)))
@@ -151,6 +154,11 @@
       (argument 'command help: "the command to execute")
       (rest-arguments 'command-args help: "the command arguments")))
 
+  (store-reset!)
+  ;; A git hook has these for its own repository. Git would use that one for
+  ;; every package.
+  (for-each (lambda (name) (setenv name))
+            '("GIT_DIR" "GIT_WORK_TREE" "GIT_INDEX_FILE" "GIT_OBJECT_DIRECTORY" "GIT_PREFIX"))
   (call-with-getopt-dispatch commands (package-command-args args)
     program: "gxpkg"
     help: "The Gerbil Package Manager"
@@ -216,7 +224,8 @@
   (deps (list => (action (manage-deps [] #f #f #f #f #f)))
         (add => (action (manage-deps .deps #t .?install #f #f #f strict?: .?strict)))
         (install => (action (manage-deps .deps #f #t #f #f #f
-                                         frozen?: .?frozen strict?: .?strict)))
+                                         frozen?: .?frozen strict?: .?strict
+                                         offline?: .?offline)))
         (update => (action (manage-deps .deps #f #f #t #f #f strict?: .?strict)))
         (remove => (action (manage-deps .deps #f #f #f #t #f))))
   (link => (action (link-pkg .pkg .src .?global-env)))
@@ -353,11 +362,12 @@
    (pkg-directory-manage dirs add? remove? global?)))
 
 (def (manage-deps deps add? install? update? remove? global?
-                  frozen?: (frozen? #f) strict?: (strict? #f))
+                  frozen?: (frozen? #f) strict?: (strict? #f) offline?: (offline? #f))
   (with-pkg-build-env
    (unless global?
      (setup-local-pkg-env! #t))
-   (pkg-deps-manage deps add? install? update? remove? frozen?: frozen? strict?: strict?)))
+   (parameterize ((store-offline? offline?))
+     (pkg-deps-manage deps add? install? update? remove? frozen?: frozen? strict?: strict?))))
 
 (def (setup-local-path!)
   (let* (($GERBIL_PATH (gerbil-path))
@@ -571,19 +581,13 @@
          (dest (pkg-dir pkg)))
     (if (file-exists? dest)
       (begin
+        (check-repository! pkg dest)
         (displayln "... fetching " pkg)
         (run-process ["git" "fetch" "-q"]
                      directory: dest
                      coprocess: void
                      stdout-redirection: #f))
-      (let ((path (path-directory dest))
-            (clone-url (git-clone-url pkg)))
-        (displayln "... cloning " pkg)
-        (create-directory* path)
-        (run-process ["git" "clone" "-q" clone-url]
-                     directory: path
-                     coprocess: void
-                     stdout-redirection: #f)))
+      (checkout-from-store! pkg dest (store-repository pkg (git-clone-url pkg) #t)))
     ;; Checkout and pull can both replace gerbil.pkg.
     (hash-remove! +pkg-plist+ pkg)
     (when tag
@@ -619,17 +623,6 @@
                      directory: dest
                      coprocess: void
                      stdout-redirection: #f)))))
-
-;; The first line that a git command writes, or #f if it fails or writes none.
-(def (git-line dir . args)
-  (with-catch
-   (lambda (_) #f)
-   (lambda ()
-     (let (line (run-process ["git" args ...]
-                             directory: dir
-                             stderr-redirection: #t
-                             coprocess: read-line))
-       (and (string? line) (not (string-empty? line)) line)))))
 
 (def (pkg-default-branch dir)
   (alet (branch (git-line dir "symbolic-ref" "-q" "--short" "refs/remotes/origin/HEAD"))
@@ -863,6 +856,15 @@
                                 coprocess: read-line))
        (if (string? version) version "unknown")))))
 
+;; The version of an installed package. If it is what the project has locked, that
+;; is the commit, so that the same lock always gives the same manifests: what git
+;; describe says depends on the tags that the checkout happens to have.
+(def (pkg-installed-version pkg)
+  (let (commit (and (pkg-managed? pkg) (pkg-locked-commit pkg)))
+    (if (and commit (equal? (git-line (pkg-dir pkg) "rev-parse" "HEAD") commit))
+      commit
+      (pkg-source-version (pkg-dir pkg)))))
+
 (def (pkg-manifest! pkg)
   (let* (((values pkg _) (pkg+tag pkg))
          (plist (pkg-plist pkg))
@@ -920,7 +922,7 @@
           (cut write-version-manifest manifest1 <>)))
       (let (pkg-path (pkg-dir pkg))
         (when (file-exists? pkg-path)
-          (let* ((version (pkg-source-version pkg-path))
+          (let* ((version (pkg-installed-version pkg))
                  (manifest1
                   (cons pkg version)))
             (call-with-output-file [path: (path-expand "manifest.ss" pkg-path)
@@ -1175,8 +1177,10 @@
   (when (or install? update?) (check-pkg-version! "."))
   (when (and frozen? (pair? deps))
     (error "--frozen installs all dependencies; it takes no packages" deps))
+  (when (and (store-offline?) (pair? deps))
+    (error "--offline installs all dependencies; it takes no packages" deps))
   (let* ((plist (pkg-plist "."))
-         (current-deps (pgetq depend: plist [])))
+         (current-deps (pkg-depend ".")))
 
     (def (add-dep! dep)
       (let (name (pkg-name dep))
@@ -1289,7 +1293,6 @@
                "gerbil.lock doesn't match gerbil.pkg. Run gxpkg deps install, and commit gerbil.lock"
                "There is no gerbil.lock. Run gxpkg deps install, and commit gerbil.lock")
              path))
-    (hash-clear! +fetched+)
     (let* ((locked (and current? lock (null? update) (install-locked lock direct frozen?)))
            (chosen (or locked (resolve-packages direct lock update)))
            (names (installed-closure direct)))
@@ -1307,6 +1310,11 @@
 (def (locked-packages)
   (alet (lock (read-lock (project-lock-path) valid-pkg-name?))
     (map car (pgetq packages: lock))))
+
+;; The commit that the project has locked for a package, or #f.
+(def (pkg-locked-commit pkg)
+  (let (entry (lock-entry (read-lock (project-lock-path) valid-pkg-name?) pkg))
+    (and entry (pgetq commit: (cdr entry)))))
 
 ;; A lock describes what others get, so one can't be made from a package that is
 ;; only on this machine.
@@ -1456,19 +1464,36 @@
 ;; Check a package out at a commit, or at what ref (by default the default
 ;; branch) is now. Return the commit, or #f if the package isn't managed.
 (def (pkg-checkout pkg ref locked frozen?)
-  (let (dest (pkg-dir pkg))
+  (let* ((dest (pkg-dir pkg))
+         (managed? (pkg-managed? pkg))
+         (here? (and managed? (file-exists? dest))))
+    (when here?
+      (check-repository! pkg dest)
+      (check-local-changes! pkg dest frozen?))
     (cond
-     ((not (pkg-managed? pkg))
+     ((not managed?)
       (displayln "... using " pkg " as it is")
       #f)
+     ;; nothing to do, even without a store
+     ((and locked here? (detached-at? dest locked))
+      (pkg-tag-set! pkg ref)
+      locked)
      (else
-      (let* ((new? (not (file-exists? dest)))
-             (_ (when new? (git-clone! pkg dest)))
-             (commit (git-find-commit pkg dest ref locked)))
-        (unless new? (check-local-changes! pkg dest frozen?))
-        ;; not on a branch, even at this commit: a later update would follow it
-        (unless (and (equal? (git-line dest "rev-parse" "HEAD") commit)
-                     (not (pkg-current-branch dest)))
+      (let* ((url (git-clone-url pkg))
+             (store (if locked
+                      (or (store-locked-commit pkg url locked)
+                          (error "The commit in gerbil.lock is no longer in the repository"
+                                 pkg locked))
+                      (store-repository pkg url #t)))
+             (commit (if locked
+                       locked
+                       (or (store-find store ref)
+                           (error "Cannot find the version of the package"
+                                  pkg (or ref "default branch"))))))
+        (if here?
+          (fetch-from-store! dest store commit)
+          (checkout-from-store! pkg dest store commit))
+        (unless (detached-at? dest commit)
           (displayln "... checking out " pkg " " (or ref "") (if ref " " "") (substring commit 0 12))
           (let (branch (pkg-current-branch dest))
             (when (and branch (git-line dest "rev-list" "-1" "HEAD" "--not" "--remotes" "--tags"))
@@ -1476,16 +1501,17 @@
           (with-checkout-marker dest
             (lambda ()
               (restore-manifest! dest)
-              (run-process ["git" "checkout" "-q" "--detach" commit]
-                           directory: dest coprocess: void stdout-redirection: #f))))
+              (git-run dest "checkout" "-q" "--detach" commit)
+              (check-checkout! pkg dest commit))))
         ;; the checkout can have replaced gerbil.pkg
         (hash-remove! +pkg-plist+ pkg)
-        (let (tag-file (pkg-tag-file pkg))
-          (cond
-           (ref (call-with-output-file [path: tag-file create: 'maybe truncate: #t]
-                  (cut write ref <>)))
-           ((file-exists? tag-file) (delete-file tag-file))))
+        (pkg-tag-set! pkg ref)
         commit)))))
+
+;; Not on a branch, even at this commit: a later update would follow it.
+(def (detached-at? dir commit)
+  (and (equal? (git-line dir "rev-parse" "HEAD") commit)
+       (not (pkg-current-branch dir))))
 
 ;; This file in .git means that gxpkg has begun to check out another commit and
 ;; was interrupted. Only then can files that are missing be its own doing.
@@ -1533,54 +1559,62 @@
      (else (displayln/err "*** WARNING " pkg " has local changes in " dest)))
     (when interrupted? (delete-file (checkout-marker dest)))))
 
-(def (git-clone! pkg dest)
-  (displayln "... cloning " pkg)
-  ;; A clone that is interrupted must not look like a package. pkg-list skips
-  ;; hidden files.
+(def (pkg-tag-set! pkg ref)
+  (let (tag-file (pkg-tag-file pkg))
+    (cond
+     (ref (call-with-output-file [path: tag-file create: 'maybe truncate: #t]
+            (cut write ref <>)))
+     ((file-exists? tag-file) (delete-file tag-file)))))
+
+;; If a package isn't a repository of its own anymore, git takes the one that the
+;; project is in, and would check out and fetch there.
+(def (check-repository! pkg dest)
+  (unless (equal? (git-line dest "rev-parse" "--git-dir") ".git")
+    (error "The package is not a git repository; delete it and install again" pkg dest)))
+
+;; Git only prints an error if the repository doesn't have some of the files.
+(def (check-checkout! pkg dest commit)
+  (when (or (and commit (not (equal? (git-line dest "rev-parse" "HEAD") commit)))
+            (git-line dest "ls-files" "--deleted"))
+    (error "Some files of the package are missing; delete it and the store"
+           pkg dest (store-directory))))
+
+;; Clone from the store, at a commit or at the default branch. A clone that
+;; fails or is killed must not look like an installed package. Its origin is
+;; the package's own repository, as for any clone.
+(def (checkout-from-store! pkg dest store (commit #f))
   (let (dir (path-directory dest))
     (create-directory* dir)
+    ;; pkg-list skips hidden files
     (call-with-temporary-directory (path-expand ".gxpkg-" dir)
       (lambda (temporary)
-        (run-process ["git" "clone" "-q" (git-clone-url pkg) temporary]
-                     directory: dir coprocess: void stdout-redirection: #f)
-        (rename-file temporary dest #f))))
-  (hash-put! +fetched+ pkg #t))
+        (git-run #f "clone" "-q" "--origin" "origin" "--no-checkout" store temporary)
+        (git-run temporary "remote" "set-url" "origin" (git-clone-url pkg))
+        (if commit
+          (begin
+            (unless (git-line temporary "rev-parse" "-q" "--verify" (string-append commit "^{commit}"))
+              (git-run temporary "fetch" "-q" store commit))
+            (git-run temporary "checkout" "-q" "--detach" commit))
+          (git-run temporary "checkout" "-q"))
+        (check-checkout! pkg temporary commit)
+        (rename-file temporary dest #f)))))
 
-;; The packages that this command has the current branches and tags of.
-(def +fetched+ (make-hash-table))
-
-;; Also forget branches that are gone, and learn of another default branch.
-(def (git-fetch! pkg dest)
-  (unless (hash-get +fetched+ pkg)
-    (displayln "... fetching " pkg)
-    (run-process ["git" "fetch" "-q" "--tags" "--force" "--prune" "origin"]
-                 directory: dest coprocess: void stdout-redirection: #f)
-    (git-line dest "remote" "set-head" "origin" "--auto")
-    (hash-put! +fetched+ pkg #t)))
-
-;; A locked commit needs the network only if it isn't here yet.
-(def (git-find-commit pkg dest ref commit)
-  (def (find name)
-    (git-line dest "rev-parse" "-q" "--verify" (string-append name "^{commit}")))
+;; Bring the branches and tags of a checkout up to date with the store, as the
+;; version of the package is made from them, and make sure that it has a commit.
+(def (fetch-from-store! dest store commit)
+  ;; Without pruning, an old branch d is in the way of a new one d/x.
+  (git-run dest "fetch" "-q" "--force" "--prune" "--no-tags" store
+           "+refs/heads/*:refs/remotes/origin/*")
+  (git-run dest "fetch" "-q" "--force" "--no-prune" store "+refs/tags/*:refs/tags/*")
+  (unless (git-line dest "rev-parse" "-q" "--verify" (string-append commit "^{commit}"))
+    (git-run dest "fetch" "-q" store commit))
   (cond
-   (commit
-    (or (find commit)
-        (begin
-          (git-fetch! pkg dest)
-          (find commit))
-        ;; no branch or tag has it anymore, but the server can still have it
-        (begin
-          (git-line dest "fetch" "-q" "origin" commit)
-          (find commit))
-        (error "The commit in gerbil.lock is no longer in the repository" pkg commit)))
+   ((store-default-branch store)
+    => (lambda (head)
+         (git-run dest "symbolic-ref" "refs/remotes/origin/HEAD"
+                  (string-append "refs/remotes/origin/" head))))
    (else
-    (git-fetch! pkg dest)
-    (or (if ref
-          (or (find (string-append "refs/tags/" ref))
-              (find (string-append "refs/remotes/origin/" ref))
-              (and (commit-prefix? ref) (find ref)))
-          (find "refs/remotes/origin/HEAD"))
-        (error "Cannot find the version of the package" pkg (or ref "default branch"))))))
+    (git-line dest "symbolic-ref" "--delete" "refs/remotes/origin/HEAD"))))
 
 ;;; internal
 (def +pkg-plist+

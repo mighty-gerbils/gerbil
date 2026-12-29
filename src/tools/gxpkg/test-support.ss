@@ -7,7 +7,7 @@
         :std/io/tempfile)
 (export #t)
 
-;; A package root of its own, so that nothing here touches ~/.gerbil.
+;; A package root and a store of its own, so that nothing here touches ~/.gerbil.
 (def test-directory (make-temporary-file-name "gerbil-gxpkg-git-test-"))
 (def (test-path name) (path-expand name test-directory))
 
@@ -17,6 +17,7 @@
   (create-directory* test-directory)
   ;; Redirect the test repositories to disk only for this suite.
   (let (settings [["GERBIL_PATH" . test-directory]
+                  (cons "GERBIL_PKG_STORE" (test-path "store"))
                   ["GIT_CONFIG_COUNT" . "1"]
                   (cons "GIT_CONFIG_KEY_0" (string-append "url." (test-path "repos/") ".insteadOf"))
                   ["GIT_CONFIG_VALUE_0" . "https://locked.test/"]

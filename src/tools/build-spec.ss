@@ -20,6 +20,7 @@
     "gxensemble"
     "gxtest"
     "gxpkg/lock"
+    "gxpkg/store"
     "gxpkg"
     "gxdoc"
     "gxtags"

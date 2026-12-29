@@ -43,6 +43,7 @@ and later installs use those commits. See
 | Option | Effect |
 | --- | --- |
 | `install --frozen` | Fail if `gerbil.lock` is missing or doesn't match `gerbil.pkg`, and never change it. For CI. |
+| `install --offline` | Never download. Fail if the [package store](../guide/package-manager.md#the-package-store) lacks a package. Independent of `--frozen`. |
 | `add -i`, `add --install` | Also install the project's dependencies. |
 | `--strict` | With `add -i`, `install` or `update`, fail when packages want different versions of a dependency. |
 
