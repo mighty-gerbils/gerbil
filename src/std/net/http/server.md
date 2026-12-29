@@ -89,7 +89,7 @@ handlers.
   final: #t)
 ```
 
-The server supplies `url`, `proto`, `method`, `headers`, `body`, `client`, `log` and `target`. The body is a buffered reader. Consume it during handling.
+The server supplies `url`, `proto`, `method`, `headers`, `body`, `client`, `log` and `target`. The body is a buffered reader. Consume it during handling. What is left of it afterwards is read and dropped, so that the connection can be used again, if it is no more than 256 KB and comes within a second. Otherwise the connection is closed. After a body in chunks it always is, once as much of it has been read.
 
 `target` is the request line's target exactly as the client sent it, before `url` is parsed from it: not decoded, not normalised, its query and any `..` or `//` kept. It is in the form the client used: usually `/a/b?q=1` (origin-form), or `http://example.com/a/b?q=1` (absolute-form, from a client that takes the server for a proxy). Each octet is one character: printable ASCII, or any octet above 127 too when [`ServerConfig`](#serverconfig)'s `target-octets?` lets those through. A handler that must see the request as it came, such as a [firewall](server/handlers/waf.md), reads `target`; others read `url`.
 

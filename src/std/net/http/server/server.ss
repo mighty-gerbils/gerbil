@@ -25,6 +25,14 @@
   name: "/net/httpd"
   level: INFO)
 
+;; No more than this is read and dropped of what a handler leaves of a request's
+;; body, as much as Go's server reads. The connection is kept after a body with a
+;; length. After one in chunks it is closed, but not before the client has sent
+;; it: that would reset the connection, and the answer could be lost.
+(defconst max-unread-body 262144)
+;; and no longer than this is waited for it
+(def unread-body-timeout (IOTimeout 1))
+
 ;; the server implementation
 (definstance ListenerTable (Table ServerSocket :thread))
 (definstance HandlerTable (Table StreamSocket :thread))
@@ -330,6 +338,33 @@
     (def reading-request-head? #f)
     (def reading-request-line? #f)
     (def reuse? #f)
+    (def chunks? #f)
+
+    ;; what the handler left of a request's body is before the next request
+    ;; => whether it has all come
+    (def (read-unread-body! body)
+      => :boolean
+      (or (zero? (delimited-remaining body))
+          (sock.set-input-timeout! (timeout->deadline unread-body-timeout)))
+      (try
+       (buffer-detach! body)
+       #t
+       (catch (_)
+         (Closer-close body)
+         #f)))
+
+    (def (read-unread-chunks! (body : BufferedReader))
+      => :void
+      (try
+       (sock.set-input-timeout! (timeout->deadline unread-body-timeout))
+       (let (buffer (make-u8vector 8192))
+         (let loop ((left max-unread-body :- :fixnum))
+           => :void
+           (when (fxpositive? left)
+             (let (n (body.read buffer 0 (fxmin left (u8vector-length buffer))))
+               (unless (fxzero? n)
+                 (loop (fx- left n)))))))
+       (catch (_) (void))))
 
     (def (handle-next-request!)
       => :void
@@ -337,6 +372,7 @@
       (set! reading-request-head? #t)
       (set! reading-request-line? #t)
       (set! reuse? #f)
+      (set! chunks? #f)
       ;; the clock is read only for an access log
       (let* ((access-log self.cfg.access-log)
              (start (if access-log (time->seconds (current-time)) 0.))
@@ -392,7 +428,11 @@
            (set! reuse?
              (and (response-persistent? response)
                   (or (not (is-Delimited? request.body))
-                      (zero? (delimited-remaining request.body)))))
+                      (<= (delimited-remaining request.body) max-unread-body))))
+           (set! chunks?
+             (and (not (is-Delimited? request.body))
+                  (aget "Transfer-Encoding" headers)
+                  #t))
            (catch (e)
              (self.cfg.log.error "unhandled exception in handler"
                            exception: (call-with-output-string ""
@@ -401,15 +441,20 @@
              (unless (response-abort! response)
                (response.write! Internal-Server-Error '(("Connection" . "close")) #u8())))
            (finally
-            (if (and reuse? (is-Delimited? request.body))
-              (buffer-detach! request.body)
+            (unless (or chunks? (and reuse? (is-Delimited? request.body)))
               (request.body.close))
             (unless (finalize-response! response)
               (set! reuse? #f))
             (when access-log
               (log-access! access-log method target proto
                            (or (aget "Host" headers) "")
-                           request response start)))))))
+                           request response start))
+            ;; the answer is sent by now, and doesn't wait for a slow client
+            (when (and reuse? (is-Delimited? request.body))
+              (set! reuse? (read-unread-body! request.body)))
+            (when chunks?
+              (read-unread-chunks! request.body)
+              (request.body.close)))))))
 
     (try
      (let loop ()

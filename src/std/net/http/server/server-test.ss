@@ -449,6 +449,43 @@
 ;; Successful echo responses carry a Content-Length and may share a connection.
 ;; EXERCISE borrows the socket, reader, writer and dispatch channel. The owner
 ;; closes the socket and server even when a test assertion escapes its continuation.
+;; a server that answers "unread" and leaves the request's body where it is
+(def (with-unread-body (exercise : :procedure))
+  => :void
+  (let* ((log (stderr-log-sink))
+         (server
+          (new-http-server
+           (ServerConfig
+            mux: (new-static-mux
+                  rest: "" (new-closure-handler
+                              (lambda ((request  : Request)
+                                       (response : ResponseHandler))
+                                => :void
+                                (response.write! OK [] (@bytes "unread")))))
+            log: log
+            listen: [server-listen-address]
+            request-timeout: (IOTimeout 10)
+            response-timeout: (IOTimeout 2)
+            idle-timeout: (IOTimeout 10)))))
+    (try
+     (LogSink-set-level! log ERROR)
+     (Server-start! server)
+     (let (client (tcp-connect server-address (IOTimeout 2)))
+       (try
+        (Socket-set-input-timeout! client (timeout->deadline (IOTimeout 3)))
+        (Socket-set-output-timeout! client (timeout->deadline (IOTimeout 3)))
+        (exercise (open-buffered-reader (StreamSocket-reader client))
+                  (open-buffered-writer (StreamSocket-writer client)))
+        (finally (Socket-close client))))
+     (finally (Server-stop! server)))))
+
+(def (check-unread-response! (reader : BufferedReader))
+  => :void
+  (check (string-prefix? "HTTP/1.1 200 OK\r\n" (read-wire-head reader)) => #t)
+  (let (body (make-u8vector 6))
+    (check (reader.read body 0 6 6) => 6)
+    (check (utf8->string body) => "unread")))
+
 (def (with-wire-client (exercise         : :procedure)
                        (response-headers : List := [])
                        (lenient?         : :boolean := #f)
@@ -802,6 +839,42 @@
        (thread-sleep! .6)
        (check (BufferedReader-read-u8 reader) ? eof-object?))
      [] #f (IOTimeout .3)))
+  (test-case "a connection goes on after a short body that the handler didn't read"
+    (with-unread-body
+     (lambda (reader writer)
+       (write-wire! writer
+         "POST /one HTTP/1.1\r\nHost: localhost\r\nContent-Length: 11\r\n\r\nGET / HTTP/")
+       (check-unread-response! reader)
+       (write-wire! writer "POST /two HTTP/1.1\r\nHost: localhost\r\nContent-Length: 262144\r\n\r\n")
+       ;; answered before any of its body has come
+       (check-unread-response! reader)
+       (write-wire! writer (make-string 262144 #\x))
+       (write-wire! writer "GET /three HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n")
+       (check-unread-response! reader)
+       (check (BufferedReader-read-u8 reader) ? eof-object?))))
+  (test-case "an answer isn't lost when the handler didn't read a body in chunks"
+    (with-unread-body
+     (lambda (reader writer)
+       (write-wire! writer "POST / HTTP/1.1\r\nHost: localhost\r\nTransfer-Encoding: chunked\r\n\r\n")
+       (for-each (lambda (_) (write-wire! writer (string-append "4000\r\n" (make-string 16384 #\x) "\r\n")))
+                 (iota 12))
+       ;; still taken after the answer
+       (thread-sleep! .1)
+       (write-wire! writer "1\r\nx\r\n0\r\n\r\n")
+       (check-unread-response! reader)
+       (check (BufferedReader-read-u8 reader) ? eof-object?))))
+  (test-case "a connection ends after a long body that the handler didn't read"
+    (with-unread-body
+     (lambda (reader writer)
+       (write-wire! writer "POST / HTTP/1.1\r\nHost: localhost\r\nContent-Length: 262145\r\n\r\n")
+       (check-unread-response! reader)
+       (check (BufferedReader-read-u8 reader) ? eof-object?))))
+  (test-case "a connection ends when the rest of an unread body doesn't come"
+    (with-unread-body
+     (lambda (reader writer)
+       (write-wire! writer "POST / HTTP/1.1\r\nHost: localhost\r\nContent-Length: 5\r\n\r\nab")
+       (check-unread-response! reader)
+       (check (BufferedReader-read-u8 reader) ? eof-object?))))
   (test-case "close in a repeated Connection field overrides keep-alive"
     (with-wire-client
      (lambda (client reader writer entered)
