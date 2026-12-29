@@ -182,6 +182,19 @@ static ___SCMOBJ ffi_ssl_read(SSL *ssl, ___SCMOBJ buf, int start, int end, ___SC
  return ffi_ssl_error(ssl, r, detail);
 }
 
+/* The collector can move the buffer of a write while the write waits for the socket.
+   By default OpenSSL refuses to go on with another address.
+   The bytes and their number still have to stay the same until the write is complete,
+   and no other write may start before that. */
+static SSL *ffi_ssl_new(SSL_CTX *ctx)
+{
+ SSL *ssl = SSL_new(ctx);
+ if (ssl) {
+  SSL_set_mode(ssl, SSL_MODE_ACCEPT_MOVING_WRITE_BUFFER);
+ }
+ return ssl;
+}
+
 static ___SCMOBJ ffi_ssl_write(SSL *ssl, ___SCMOBJ buf, int start, int end, ___SCMOBJ detail)
 {
  ffi_ssl_clear_errors();
@@ -775,7 +788,7 @@ END-C
 (def-C-type/pointer SSL     release: "ffi_release_SSL")
 (def-C-type/pointer X509    release: "ffi_release_X509")
 
-(def-C-lambda SSL_new (SSL_CTX*) SSL*)
+(def-C-lambda SSL_new (SSL_CTX*) SSL* "ffi_ssl_new")
 
 (def (make-ssl-diagnostic-buffer)
   => :s64vector

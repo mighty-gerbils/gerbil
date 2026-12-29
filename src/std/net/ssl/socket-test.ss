@@ -16,12 +16,14 @@
                  SSL_connect
                  SSL_read
                  SSL_write
-                 SSL_ERROR_WANT_READ)
+                 SSL_ERROR_WANT_READ
+                 SSL_ERROR_WANT_WRITE)
         (only-in :std/net/ssl/socket ssl-socket)
         :std/test
         :std/time/timeout
         (only-in "../../io/socket/stream-test.ss" check-stream-reader-minimum))
 (export ssl-reader-test
+        ssl-moved-buffer-test
         ssl-error-test)
 
 ;; The native factory requires and verifies a certificate on both TLS peers.
@@ -55,6 +57,76 @@
                             context: client-ctx
                             host: "reader-server.test"))
              chunks need eof?)))))))
+
+;; The peer reads while the waiting write goes on, each time with another copy of its buffer.
+;; A copy has another address, as after a collection.
+;; Write N has 1000 bytes of N modulo 251; each has to arrive once and in order.
+(def (check-moved-write (client : StreamSocket)
+                        (write! : :procedure)
+                        (data   : :u8vector)
+                        (sent   : :fixnum))
+  => :void
+  (let* ((size (fx* 1000 (fx1+ sent)))
+         (received (make-u8vector size 255))
+         (expected (make-u8vector size 255)))
+    (let loop ((i 0))
+      (when (fx<= i sent)
+        (subu8vector-fill! expected (fx* 1000 i) (fx* 1000 (fx1+ i)) (fxmodulo i 251))
+        (loop (fx1+ i))))
+    (client.set-input-timeout! (timeout->deadline 10))
+    (let (worker (spawn-thread
+                  (lambda () (Reader-read (client.reader) received 0 size size))
+                  'ssl-moved-reader))
+      (let retry ((tries 1000))
+        (let (result (write! (u8vector-copy data)))
+          (if (and (eq? result SSL_ERROR_WANT_WRITE) (fx> tries 0))
+            (begin
+              (thread-sleep! .01)
+              (retry (fx1- tries)))
+            (check result => 1000))))
+      (check (thread-join! worker 10) => size)
+      (check (equal? received expected) => #t))))
+
+(def ssl-moved-buffer-test
+  (test-suite "TLS writes that wait"
+    (test-case "a write goes on with a buffer that has moved"
+      (call-with-reader-tls-context "reader-server.test"
+        (lambda (server-ctx)
+          (call-with-reader-tls-context "reader-client.test"
+            (lambda (client-ctx)
+              (using (listener (ssl-listen (string->address "inet4:127.0.0.1:0") server-ctx)
+                               :- ServerSocket)
+                (let ((client #f) (server #f) (worker #f))
+                  (unwind-protect
+                    (begin
+                      (listener.set-input-timeout! (timeout->deadline 5))
+                      (set! worker
+                        (spawn-thread (lambda () (set! server (listener.accept))) 'ssl-moved-peer))
+                      (set! client
+                        (ssl-connect (listener.address)
+                                     timeout: (timeout->deadline 5)
+                                     context: client-ctx
+                                     host: "reader-server.test"))
+                      (thread-join! worker 10)
+                      (let ((srv (interface-instance-object server) : ssl-socket)
+                            (data (make-u8vector 1000 0)))
+                        (def (write! buffer)
+                          (SSL_write srv.ssl buffer 0 1000 srv.diagnostic))
+                        ;; The client reads nothing, so this fills the buffers of the system.
+                        (let loop ((sent 0))
+                          (u8vector-fill! data (fxmodulo sent 251))
+                          (let (result (write! data))
+                            (if (eqv? result 1000)
+                              (loop (fx1+ sent))
+                              (begin
+                                (check result => SSL_ERROR_WANT_WRITE)
+                                (check-moved-write client write! data sent)))))))
+                    (when client (Closer-close client))
+                    (listener.close)
+                    (when worker
+                      (unwind-protect
+                        (thread-join! worker 10)
+                        (when server (Closer-close server))))))))))))))
 
 (def ssl-reader-test
   (test-suite "mutual TLS socket Reader minimum input"
