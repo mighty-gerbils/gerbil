@@ -289,6 +289,50 @@
       (check-exception (compile-rx "(a+)\\1" backreferences: 0) ContractViolation?)
       (check-exception (compile-rx "(a+)\\1" backreferences: "x") ContractViolation?))
 
+    (test-case "a match right here"
+      ;; from each place, the same as rx-match with \\A, in bytes, octets and characters
+      (def (octets s) (list->string (map integer->char (u8vector->list (string->utf8 s)))))
+      (def (same? pattern text . options)
+        (let* ((re (apply compile-rx pattern options))
+               (reference (apply compile-rx (string-append "\\A(?:" pattern ")") options))
+               (bytes (string->utf8 text)))
+          (let loop ((i 0))
+            (or (> i (string-length text))
+                (let* ((at (lambda (i) (and i (u8vector-length (string->utf8 (substring text 0 i))))))
+                       (want (rx-match reference bytes (at i)))
+                       (found (rx-match-characters-here re text i)))
+                  (and (equal? want (rx-match-here re bytes (at i)))
+                       (equal? want (rx-match-octets-here re (octets text) (at i)))
+                       (equal? want (and found (vector-map at found)))
+                       (loop (+ i 1))))))))
+      (for-each
+       (lambda (pattern)
+         (check (same? pattern "") => #t)
+         (check (same? pattern "abbé aab\nb日日x aa") => #t))
+       '("a" "a+b" "(a+)(b)?" "(a|ab)(b*)" "a*?" "a+?b" "(?:a|)*" "b$" "(?m)b$" "^b" "\\bb" "\\Bb" "é|日+" "[^a-z]+" ""
+         "b(?= )" "a(?!a*b)" "(?<!b)b" "(?=.*x)(.)"))
+      (check (same? "(a+|b)\\1" "aaaabbab" backreferences: #t) => #t)
+      (check (rx-match-here (compile-rx "b") "ab") => #f)
+      (check (rx-match-here (compile-rx "b") "ab" 1) => #(1 2))
+      (check (rx-match-here (compile-rx "b+") "abbb" 1 3) => #(1 3))
+      (check (rx-match-characters-here (compile-rx "é+") "caféé!" 3) => #(3 5))
+      ;; a pattern keeps nothing of one kind of match for the other
+      (let (re (compile-rx "(b)c?"))
+        (check (rx-match re "abc") => #(1 3 1 2))
+        (check (rx-match-here re "abc") => #f)
+        (check (rx-match-here re "abc" 1) => #(1 3 1 2))
+        (check (rx-match re "abc") => #(1 3 1 2)))
+      (check-exception (rx-match-characters-here (compile-rx "a" bytes: #t) "a") ContractViolation?)
+      (check-exception (rx-match-characters-here (compile-rx "a") "a" 2) ContractViolation?))
+
+    (test-case "the anchored start is released when the state cache is cleared"
+      (let (re (compile-rx "^x{10000}$"))
+        (check (rx-match-here re (make-string 10000 #\x)) => #(0 10000))
+        ;; After the 10000-state reset, a short prefix must build fresh transitions.
+        (let (remaining (rx-state-count re))
+          (check (rx-match-here re "x") => #f)
+          (check (> (rx-state-count re) remaining) => #t))))
+
     (test-case "a count up to 10000"
       (check (where "^x{3000}$" (make-string 3000 #\x)) => #(0 3000))
       (check (m? "^x{3000}$" (make-string 2999 #\x)) => #f)

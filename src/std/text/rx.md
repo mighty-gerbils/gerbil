@@ -344,6 +344,10 @@ can still extend it. The engine caches these decisions and which capture
 slots to update. The byte offsets themselves belong to each call, so the
 same pattern can be reused with different subjects and search ranges.
 
+[`rx-match-here`](#rx-match-here) has only the second pass, with one start: a match right at the given
+position or none. It reads no further than the character that rules out every alternative, which is what a
+lexer needs, that asks for the next token at each position in turn.
+
 Lookaround is worked out beforehand. A lookbehind `(?<=x)` holds wherever a
 search for `x` that goes on after each match finds one ending; a lookahead
 does so for a reader coming from the end of the subject, so it runs the reversed
@@ -410,8 +414,11 @@ Some syntax and matching differences matter when moving patterns between engines
 | [`rx`](#rx) | A compiled pattern; `rx?`, `rx-source`, `rx-groups`. |
 | [`compile-rx`](#compile-rx) | Compile a pattern. |
 | [`rx-match`](#rx-match) | Where the leftmost match and its groups are. |
+| [`rx-match-characters-here`](#rx-match-characters-here) | `rx-match-here` on the characters of a string. |
+| [`rx-match-here`](#rx-match-here) | The match that begins right at `start`. |
 | [`rx-match-octets`](#rx-match-octets) | `rx-match` on an octet string. |
 | [`rx-match-octets?`](#rx-match-octets-p) | `rx-match?` on an octet string. |
+| [`rx-match-octets-here`](#rx-match-octets-here) | `rx-match-here` on an octet string. |
 | [`rx-match?`](#rx-match-p) | Whether the pattern matches. |
 | [`rx-match-all`](#rx-match-all) | Where every match and its groups are. |
 | [`rx-quote`](#rx-quote) | A pattern that matches a text literally. |
@@ -429,7 +436,7 @@ Some syntax and matching differences matter when moving patterns between engines
 #### rx
 
 ```scheme def
-(defstruct rx (source binary? code start groups states initial captures mutex marks mark looks limit) final: #t)
+(defstruct rx (source binary? code start groups states initial captures here mutex marks mark looks limit) final: #t)
 ```
 
 A compiled pattern, made by [`compile-rx`](#compile-rx). It holds its automaton and the
@@ -534,6 +541,45 @@ only when there is a match.
 #f
 ```
 
+#### rx-match-characters-here
+
+```scheme def
+(def (rx-match-characters-here (re : rx) (subject : :string) (start : :fixnum := 0) (end : (Maybe :fixnum) := #f))
+  => (Maybe :vector))
+```
+
+As [`rx-match-here`](#rx-match-here), for the characters of a string: the positions are indexes into it.
+Nothing is converted to UTF-8, so it's the one to use for many matches in one long string. A pattern
+with `bytes: #t` is refused, as there are no bytes.
+
+```scheme
+> (rx-match-characters-here (compile-rx "é+") "caféé!" 3)
+#(3 5)
+```
+
+#### rx-match-here
+
+```scheme def
+(def (rx-match-here (re : rx) subject (start : :fixnum := 0) (end : (Maybe :fixnum) := #f))
+  => (Maybe :vector))
+```
+
+As [`rx-match`](#rx-match), for a match that begins at `start`, or `#f` if there is none right there. It
+stops as soon as no match is possible, where `rx-match` goes on to look for one further on; so also with `^`
+in front of the pattern. As for `rx-match`, nothing before `start` is seen: `^`, `\b` and lookbehind work as
+at the start of a text.
+
+A pattern with lookaround or [`backreferences:`](#backreferences) still goes through the subject up to `end`
+first. A string is converted to UTF-8 each time; see
+[`rx-match-characters-here`](#rx-match-characters-here).
+
+```scheme
+> (rx-match-here (compile-rx "[a-z]+") "12 ab" 3)
+#(3 5)
+> (rx-match-here (compile-rx "[a-z]+") "12 ab")
+#f
+```
+
 #### rx-match-octets
 
 ```scheme def
@@ -547,6 +593,21 @@ As [`rx-match`](#rx-match), for an octet string (see
 ```scheme
 > (rx-match-octets (compile-rx "(b+)") "abbc")
 #(1 3 1 3)
+```
+
+#### rx-match-octets-here
+
+```scheme def
+(def (rx-match-octets-here (re : rx) (subject : :string) (start : :fixnum := 0) (end : (Maybe :fixnum) := #f))
+  => (Maybe :vector))
+```
+
+As [`rx-match-here`](#rx-match-here), for an octet string (see
+[`rx-match-octets?`](#rx-match-octets-p)): the positions are indexes into it.
+
+```scheme
+> (rx-match-octets-here (compile-rx "b+") "abbc" 1)
+#(1 3)
 ```
 
 #### rx-match-octets? {#rx-match-octets-p}
