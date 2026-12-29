@@ -36,8 +36,11 @@
               mux: (new-static-mux
                     rest: ""
                     (new-closure-handler
-                     (lambda (req (res : ResponseHandler))
-                       (res.write! OK [] (string->utf8 "ok"))))))))
+                     (lambda ((req : Request) (res : ResponseHandler))
+                       (res.write! (if (equal? (address->string (Request-local req)) tls-address)
+                                     OK
+                                     Internal-Server-Error)
+                                   [] (string->utf8 "ok"))))))))
         (Server-start! server)
         (unwind-protect
           (proc client-context)

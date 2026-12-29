@@ -205,7 +205,7 @@
                                        (open-buffered-reader
                                         (Reader (prefixed-reader body 0 (Request-body req))))
                                        (Request-client req) (Request-log req)
-                                       (Request-target req))
+                                       (Request-target req) (Request-local req))
                               req))
                        (guarded (waf-response res tx self.response-limit self.response-action
                                               #f)))

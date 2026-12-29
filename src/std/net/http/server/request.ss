@@ -126,6 +126,7 @@
                     headers))
          (content-length (__request-content-length headers))
          (chunked? (request-chunked? proto headers content-length))
+         (local (sock.address))
          (url
           ;; absolute-form (a proxy's request); origin-form starts with "/", whatever its
           ;; query holds ("/?u=http://x/")
@@ -136,9 +137,9 @@
                "https"
                "http")
              (or (aget "Host" headers)
-                 (to-string (InetAddress-net (sock.address))))
+                 (to-string (InetAddress-net local)))
              target
-             (sock.address))))
+             local)))
          (body-reader
           (cond
            (content-length
@@ -151,7 +152,8 @@
     (Request url proto method headers body-reader
              (sock.peer-address)
              log
-             target)))
+             target
+             local)))
 
 (defstruct response-handler
   ((ctx              :- RequestContext)

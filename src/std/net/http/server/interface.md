@@ -42,11 +42,12 @@ See also [HTTP server](../server.md).
    (body    :- BufferedReader)
    (client  :- Address)
    (log     :- Logger)
-   (target  :- :string))
+   (target  :- :string)
+   (local   :- Address))
   final: #t)
 ```
 
-Request represents and incoming HTTP request.
+`Request` describes an incoming HTTP request. The `client` and `local` fields identify the peer and server addresses respectively.
 
 See [`Request`](../server.md#request) in the HTTP server reference.
 

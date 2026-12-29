@@ -12,6 +12,8 @@
         :std/net/address
         :std/time/timeout
         :std/os/error
+        (only-in :std/os/socket IPPROTO_IPV6)
+        (only-in :std/os/sockopt SockOpt SockOpt-level)
         :std/string/stringer
         ../common/ioutil
         ./interface
@@ -94,7 +96,7 @@
     (start-listener!
      (tcp-listen addr
                  backlog: self.cfg.backlog
-                 sockopts: self.cfg.sockopts)))
+                 sockopts: (listener-sockopts self addr))))
 
   (def (add-ssl-listener! addr ssl-ctx)
     (syslog.info "adding ssl listener" address: addr)
@@ -103,7 +105,7 @@
     (start-listener!
      (tcp-listen addr
                  backlog: self.cfg.backlog
-                 sockopts: self.cfg.sockopts)
+                 sockopts: (listener-sockopts self addr))
      ssl-ctx))
 
   (try
@@ -141,6 +143,14 @@
                      exception: (exception->string e))
      (ignore-errors (do-server-stop! self))
      (raise e))))
+
+;; the options for a listener at addr: one of IPv6 is an error for a socket of another kind
+(def (listener-sockopts (self : http-server) (addr : InetAddress))
+  => (:- (AList SockOpt :t))
+  (if (eq? addr.domain 'inet6)
+    self.cfg.sockopts
+    (filter (lambda (option) (not (fx= (SockOpt-level (car option)) IPPROTO_IPV6)))
+            self.cfg.sockopts)))
 
 (def (do-server-stop! (self : http-server))
   => :void

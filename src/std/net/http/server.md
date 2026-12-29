@@ -85,36 +85,37 @@ handlers.
    (body    :- BufferedReader)
    (client  :- Address)
    (log     :- Logger)
-   (target  :- :string))
+   (target  :- :string)
+   (local   :- Address))
   final: #t)
 ```
 
-The server supplies `url`, `proto`, `method`, `headers`, `body`, `client`, `log` and `target`. The body is a buffered reader. Consume it during handling. What is left of it afterwards is read and dropped, so that the connection can be used again, if it is no more than 256 KB and comes within a second. Otherwise the connection is closed. After a body in chunks it always is, once as much of it has been read.
+The server supplies `url`, `proto`, `method`, `headers`, `body`, `client`, `log`, `target` and `local`.
+The body is a buffered reader. Consume it during handling.
+
+For a fixed-length body, the server can reuse the connection if it can discard
+the unread remainder within one second and at most 256 KiB remain. Otherwise it
+closes the connection. For a chunked body, the server drains up to the same
+limit and always closes the connection.
 
 `target` is the request line's target exactly as the client sent it, before `url` is parsed from it: not decoded, not normalised, its query and any `..` or `//` kept. It is in the form the client used: usually `/a/b?q=1` (origin-form), or `http://example.com/a/b?q=1` (absolute-form, from a client that takes the server for a proxy). Each octet is one character: printable ASCII, or any octet above 127 too when [`ServerConfig`](#serverconfig)'s `target-octets?` lets those through. A handler that must see the request as it came, such as a [firewall](server/handlers/waf.md), reads `target`; others read `url`.
 
-##### Migrating to `target`
+The `local` field holds the server address the client connected to. With a wildcard listener (`0.0.0.0` or `::`), this is the specific destination address and port. A handler can route by that address independently of the HTTP `Host` header. A handler takes over the connection explicitly through `upgrade!` or `proxy!` on the response handler.
 
-`target` is a new last field, so the constructor takes one more argument. Code that only reads a `Request` (`Request-url`, `using`, `.url`) is unchanged. Code that calls `Request` itself must pass the target last: a test that makes a request by hand, an adapter that turns another server's request into one, or a handler that hands on a copy with another body.
+##### Migrating to target and local
+
+If you construct a `Request` directly, pass the original request target and the local address as the final two arguments. If you already pass `target`, append just `local`. Handlers that only read requests need no changes.
 
 ```scheme
-;; before
-(Request (URL "http://localhost/a?q=1") "HTTP/1.1" "GET" [] body
-         (InetAddress localhost4 0) (Logger (stderr-log-sink)))
-
-;; after: the target the client would have sent
+;; A test request to the local HTTP server
 (Request (URL "http://localhost/a?q=1") "HTTP/1.1" "GET" [] body
          (InetAddress localhost4 0) (Logger (stderr-log-sink))
-         "/a?q=1")
+         "/a?q=1" (InetAddress localhost4 80))
 ```
 
-What to pass:
+An adapter should pass the target it received and the server address of the accepted connection. If the original target is unavailable, use the URL's path and query in origin-form.
 
-- A test fixture: the path and query the request stands for, as a client would write them (`"/a?q=1"`).
-- An adapter that builds a `Request` from another server's or protocol's request: the target it received, unchanged; failing that, the path and query of the URL it built, in origin-form.
-- A copy of a request with another body: the original's `(Request-target req)`, as the [firewall handler](server/handlers/waf.md) does.
-
-The server's own requests (from [`new-http-server`](#new-http-server)) always carry it; nothing changes for handlers that it calls.
+When copying a request with a different body, preserve `(Request-target req)` and `(Request-local req)` as the [firewall handler](server/handlers/waf.md) does.
 
 #### RequestContext
 
@@ -261,7 +262,9 @@ nothing (a browser's preconnect) holds up no other, and a failed handshake
 closes only its own connection. The context may also be a procedure of no
 arguments that returns one. It is called for each handshake, so a server can
 change its certificate without stopping: `[ssl: address (lambda () context)]`.
-`sockopts:` is an association list and `backlog:` controls the listen backlog.
+`sockopts:` is an association list. The server applies `IPPROTO_IPV6` options only
+to IPv6 listeners. Add `[IPPROTO_IPV6.IPV6_V6ONLY . 1]` to listen on `0.0.0.0`
+and `::` on the same port. `backlog:` controls the listen backlog.
 
 The defaults are 1024 concurrent connections, 1024 for the request
 line, 32768 for headers and 32768 for each buffer. The request and

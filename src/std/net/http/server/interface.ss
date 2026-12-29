@@ -9,7 +9,7 @@
         :std/time/timeout)
 (export #t)
 
-;; Request represents and incoming HTTP request
+;; Request represents an incoming HTTP request
 (defstruct Request
   ((url     :- URL)
    (proto   :- :string)
@@ -19,7 +19,9 @@
    (client  :- Address)
    (log     :- Logger)
    ;; the request line's target, as it came
-   (target  :- :string))
+   (target  :- :string)
+   ;; the address the client connected to
+   (local   :- Address))
   final: #t)
 
 ;; RequestContext encapsulates connection network state
@@ -118,7 +120,8 @@
    ;; gives the context to use, so a server can change its certificate as it runs.
    ;; The server checks each SSL specification when starting its listener.
    (listen : (List (U InetAddress :string :pair)))
-   ;; Each socket option determines the type of its own value.
+   ;; Each socket option determines the type of its own value. Those of IPv6 (IPPROTO_IPV6)
+   ;; are set on the IPv6 listeners only.
    (sockopts : (AList SockOpt :t) := default-listen-sockopts)
    ;; backlog for listening sockets
    (backlog  : :fixnum := default-listen-backlog)
