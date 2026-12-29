@@ -12,6 +12,7 @@
           :std/net/address
           :std/os/device
           :std/os/flock
+          (only-in :std/os/process start-process! Process ProcessExit)
           :std/sync/threads
           :std/time/timeout
           :std/ensemble/agent/proto
@@ -101,6 +102,55 @@ GERBIL
                     (check output ? (cut string-contains <> "server failed before readiness: Address already in use"))))
                 (close-port listener)
                 (invoke (path-expand "~~bin/gerbil") ["ensemble" "server" "stop" home]))))))
+      (test-case "a server outlives the terminal of the command that starts it"
+        (call-with-temporary-directory "deploy-" ; a longer path is too long for a socket on macOS
+          (lambda (dir)
+            (def home (path-expand "server" dir))
+            (def secret (path-expand "secret" dir))
+            (def source (path-expand "site.ss" dir))
+            (def operator (ClientConfig-identity
+                           (create-client! "work" #u8(1) directory: (path-expand "profile" dir))))
+            (write-file-u8vector secret #u8(7 19))
+            (write-file-string source
+              "prelude: :std/ensemble/server/lang\n(defserver site (listen (InetAddress localhost4 0)))\n")
+            (unwind-protect!
+              (begin
+                ;; The command is the first process of its terminal, as with ssh -t. When
+                ;; it ends, the system sends SIGHUP to what's left in the foreground.
+                (using (command (start-process! (path-expand "~~bin/gerbil")
+                                  ["gerbil" "ensemble" "server" "publish" "--operator" operator
+                                   "--secret-file" secret "--home" home source]
+                                  gxexec: #f terminal: #t)
+                                : Process)
+                  (unwind-protect!
+                    (begin
+                      (let (text (with-output-to-u8vector
+                                   (lambda ()
+                                     (using (output (command.stdout) : Reader)
+                                       (let (buffer (make-u8vector 1000))
+                                         (let loop ()
+                                           (let (count (output.read buffer))
+                                             (when (fxpositive? count)
+                                               (write-subu8vector buffer 0 count)
+                                               (loop)))))))))
+                        (using (result (command.wait timeout: 60) : ProcessExit)
+                          ;; the output tells why it failed
+                          (check [result.code (if (eqv? result.code 0) "" (utf8->string text))] => [0 ""]))))
+                    (command.close)))
+                (thread-sleep! 1)
+                ;; The lock is held as long as the server runs.
+                (check-exception (open-output-file/lock (path-expand "server.lock" home) 0)
+                                 timeout-error?)
+                ;; It answers on its control socket too.
+                (using (peer (unix-connect (UnixAddress (path-expand "deploy/control" home)))
+                             : StreamSocket)
+                  (unwind-protect!
+                    (begin
+                      (peer.set-input-timeout! (timeout->deadline 10))
+                      (write-agent-message peer ["contact"])
+                      (check (car (read-agent-message peer)) => "site"))
+                    (peer.close))))
+              (invoke (path-expand "~~bin/gerbil") ["ensemble" "server" "stop" home])))))
       (test-case "cold factory load, dependency-only change, no-op, drift and rollback"
         (call-with-temporary-directory "deploy-"
           (lambda (dir)

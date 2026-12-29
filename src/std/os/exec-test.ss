@@ -90,6 +90,13 @@
             (check (read-file-string path) => "after")))))
     (test-case "dup2 raises OSError for a closed descriptor"
       (check-exception (dup2 -1 1) os-error?))
+    (test-case "setsid makes the process a session leader, once"
+      (check (exec-child
+              '(begin
+                 (display (= (setsid) (getpid)))
+                 (try (setsid)
+                      (catch (_) (display " again: error")))))
+             => "#t again: error"))
     (test-case "FFI rejects embedded NUL before replacement"
       (check (exec-child
               '(try

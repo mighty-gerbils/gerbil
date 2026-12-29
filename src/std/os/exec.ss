@@ -7,7 +7,8 @@
 (export execv
         execve
         execvp
-        dup2)
+        dup2
+        setsid)
 
 (C-ffi-macrology)
 (C-include "<unistd.h>" "<errno.h>")
@@ -57,6 +58,15 @@
 (def-C-syscall (__dup2-syscall (fd     :- :fixnum)
                                (target :- :fixnum))
   "dup2(___arg1, ___arg2)")
+
+;; The new session has no terminal, so the end of a terminal or of the process
+;; that started this one sends it no signal.
+(def (setsid)
+  => :fixnum
+  (do-syscall (__setsid-syscall)))
+
+(def-C-syscall (__setsid-syscall)
+  "setsid()")
 
 (def-C-lambda (__execv-syscall (path : nonnull-UTF-8-string)
                              (argv : nonnull-UTF-8-string-list))

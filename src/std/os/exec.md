@@ -45,6 +45,7 @@ descriptor, without including argument or environment contents.
 | [`execvp`](#execvp) | Search `PATH` for the executable and inherit the environment. |
 | [`execvpe`](#execvpe) | Search `PATH` and supply an explicit environment on Linux. |
 | [`fexecve`](#fexecve) | Execute a file by descriptor on Linux. |
+| [`setsid`](#setsid) | Move this process to a new session without a terminal. |
 
 ## Reference
 
@@ -122,3 +123,16 @@ process's** PATH, not PATH in `envp`. Available on Linux.
 `(fexecve fd argv envp)` executes the file referred to by an open descriptor.
 Available on Linux. A close-on-exec descriptor works for binary executables;
 interpreter scripts can fail because their interpreter needs the descriptor.
+
+#### setsid
+
+```scheme def
+(def (setsid) => :fixnum)
+```
+
+`(setsid)` makes this process the leader of a new session and a new process
+group, and returns its ID. The session has no terminal, so the process gets no
+SIGHUP when the terminal closes or the command that started it ends, and no
+SIGINT from Ctrl-C. A server that should outlive its command calls it. It raises
+`OSError` with EPERM when the process already leads a process group, such as a
+command started from an interactive shell; a child of it can call `setsid`.

@@ -113,6 +113,9 @@
       (let (ready? #f)
         (exit
          (try
+          ;; The Server outlives the command that starts it, and that command's terminal.
+          ;; A restart keeps the session. A foreground boot stays in its launcher's.
+          (unless (or mode credential) (setsid))
           (call-with-output-file [path: (path-expand "deploy/runner.log" home) append: #t]
             (lambda (log)
               (parameterize ((current-output-port log) (current-error-port log))
