@@ -34,6 +34,8 @@
   (def default-ld-options ["-lutil" "-lm" "-lpthread"]))
  (visualc
   (def default-ld-options ["Kernel32.Lib" "User32.Lib" "Gdi32.Lib" "WS2_32.Lib" "/subsystem:console" "/entry:WinMainCRTStartup"]))
+ ((or windows mingw64 mingw32)
+  (def default-ld-options ["-lws2_32" "-lnetapi32" "-lwinmm" "-lm" "-l:libwinpthread.a"]))
  (else
   (def default-ld-options ["-ldl" "-lm"])))
 

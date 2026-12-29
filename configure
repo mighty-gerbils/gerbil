@@ -150,6 +150,20 @@ else
     readonly rpath_sep="="
 fi
 
+# A native Windows build finds its files from the place of the program, so that
+# the package works in any directory.
+case $(uname) in
+    MINGW*|UCRT*|CLANG*)
+        gambit_dir="--enable-gambitdir=~~execdir/.."
+        # the DLL of winpthread, which MinGW links by default, isn't a part of Windows
+        LIBS="${LIBS:+$LIBS }-l:libwinpthread.a"
+        export LIBS
+        ;;
+    *)
+        gambit_dir=""
+        ;;
+esac
+
 case $(uname) in
     OpenBSD)
         gambit_march=""
@@ -161,7 +175,7 @@ esac
 
 gerbil_shared=f
 gambit_tag="${default_gambit_tag}"
-gambit_config="${default_gambit_config}"
+gambit_config="${default_gambit_config} ${gambit_dir}"
 gambit_shared="--disable-shared"
 case $(uname -sm) in
     "Linux x86_64") c_entries=auto ;;

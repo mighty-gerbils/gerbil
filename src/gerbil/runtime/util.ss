@@ -107,10 +107,16 @@ namespace: #f
        (lambda ()
          (create-directory (if perms [path: path permissions: perms] path)))))))
 
+  ;; paths on Windows can have both separators, as Gambit's own have \
+  (def separator
+    (cond-expand
+      ((or windows mingw64 mingw32) (lambda (c) (or (eq? c #\/) (eq? c #\\))))
+      (else #\/)))
+
   (unless (file-exists? dir)
     (let lp ((start 0 :- :fixnum))
       (cond
-       ((string-index dir #\/ start)
+       ((string-index dir separator start)
         => (lambda ((x :- :fixnum))
              (when (> x 0)
                (create1 (substring dir 0 x)))

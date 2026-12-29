@@ -451,10 +451,16 @@ TODO:
     (unless (null? pids)
       ;; No Scheme thread is interrupted while it may hold a lock.
       (let (process (open-process
-                      [path: "/bin/sh"
-                       arguments: ["-c" "make_signal=$1; shift; kill -\"$make_signal\" \"$@\" 2>/dev/null || :"
-                                   "gerbil-make-cancel" signal pids ...]
-                       stdout-redirection: #f stderr-redirection: #f]))
+                      (cond-expand
+                        (windows
+                         [path: "taskkill"
+                          arguments: ["/F" "/T" (append-map (cut list "/PID" <>) pids) ...]
+                          stdout-redirection: #t stderr-redirection: #t])
+                        (else
+                         [path: "/bin/sh"
+                          arguments: ["-c" "make_signal=$1; shift; kill -\"$make_signal\" \"$@\" 2>/dev/null || :"
+                                      "gerbil-make-cancel" signal pids ...]
+                          stdout-redirection: #f stderr-redirection: #f]))))
         (process-status process)
         (close-port process)))))
 
@@ -494,8 +500,76 @@ TODO:
 (def (compiler-process-command (paths : List)
                                (arguments : List))
   => List
-  ["env" (string-append "GERBIL_LOADPATH=" (string-join paths ":"))
-   (gerbil-gxc) arguments ...])
+  (cond-expand
+    (windows
+     [(string-append "GERBIL_LOADPATH=" (string-join paths ";")) (gerbil-gxc) arguments ...])
+    (else
+     ["env" (string-append "GERBIL_LOADPATH=" (string-join paths ":"))
+      (gerbil-gxc) arguments ...])))
+
+;; Start a worker with its output in the log. The second value is a procedure to call
+;; when the process has ended, for the rest of the log.
+(cond-expand
+  (windows
+   ;; No sh or env: a leading VAR=value in the command goes in the environment, and a
+   ;; thread writes the log. The thread reads all of the output, also when it can't write it:
+   ;; the worker waits forever on a full pipe.
+   (def (open-worker-process (command : List) (log : :string))
+     (defvalues (environment argv)
+       (if (string-prefix? "GERBIL_LOADPATH=" (car command))
+         (values
+          (cons (car command)
+            (filter-map
+              (match <>
+                ([name . value]
+                 (and (not (string-empty? name)) (not (equal? name "GERBIL_LOADPATH"))
+                      (string-append name "=" value))))
+              (get-environment-variables)))
+          (cdr command))
+         (values #f command)))
+     (let* ((output (open-output-file log))
+            (process
+             (with-catch
+              (lambda (exn) (close-port output) (raise exn))
+              (lambda ()
+                (open-process
+                  [path: (car argv)
+                   arguments: (cdr argv)
+                   (if environment [environment: environment] []) ...
+                   stdin-redirection: #t stdout-redirection: #t stderr-redirection: #t]))))
+            (failure #f))
+       (def (try-log thunk)
+         (with-catch (lambda (exn) (unless failure (set! failure exn))) thunk))
+       (def (copy-output)
+         (let (buffer (make-string 4096))
+           (let loop ()
+             (let (count (read-substring buffer 0 4096 process 1))
+               (unless (zero? count)
+                 (unless failure
+                   (try-log (cut write-substring buffer 0 count output)))
+                 (loop))))))
+       (close-output-port process)
+       (let (logger
+             (spawn/name 'make-worker-log
+               (lambda ()
+                 (try-log copy-output)
+                 ;; after an error of the read, this ends the output of the worker
+                 (try-log (cut close-input-port process))
+                 (try-log (cut close-port output)))))
+         (values process
+                 (lambda ()
+                   (thread-join! logger)
+                   (when failure (raise failure))))))))
+  (else
+   (def (open-worker-process (command : List) (log : :string))
+     (values
+      (open-process
+        [path: "/bin/sh"
+         arguments: ["-c" "make_log=$1; shift; exec \"$@\" < /dev/null >\"$make_log\" 2>&1"
+                     "gerbil-make-worker" log
+                     (preserve-dyld-command command) ...]
+         stdin-redirection: #f stdout-redirection: #f stderr-redirection: #f])
+      void))))
 
 ;; Both compiler modes share ownership, cancellation, logs and result files.
 ;; Commands are argv lists, never interpolated shell programs.
@@ -507,20 +581,16 @@ TODO:
   (def log (string-append stem ".log"))
   (def result-file (string-append stem ".result"))
   (create-directory* (path-directory stem))
-  (let (process
+  (let-values (((process finish-log)
          (with-lock state.mx
            (lambda ()
              (when state.failed? (error "build cancelled" srcpath))
-             (let (process (open-process
-                            [path: "/bin/sh"
-                             arguments: ["-c" "make_log=$1; shift; exec \"$@\" < /dev/null >\"$make_log\" 2>&1"
-                                         "gerbil-make-worker" log
-                                         (preserve-dyld-command command) ...]
-                             stdin-redirection: #f stdout-redirection: #f stderr-redirection: #f]))
+             (let-values (((process finish-log) (open-worker-process command log)))
                (hash-put! state.active process [srcpath log])
-               process))))
+               (values process finish-log))))))
     (try
      (let (status (process-status process))
+       (finish-log)
        (show-process-output srcpath log status)
        (unless (zero? status)
          (if native?
@@ -615,14 +685,20 @@ TODO:
         (reverse! order))))
    (else [paths])))
 
-(def (call-with-build-lock (directory : :string) (build : :procedure))
-  ;; Only the coordinator writes this pipe. Its closure (including on process
-  ;; death) ends the lock holder. A persistent inode is safe for new contenders.
-  (let (holder
-        (open-process
-         [path: "/bin/sh" stderr-redirection: #f
-          arguments: ["-c"
-            "dir=\"$1/.make\"
+(cond-expand
+  (windows
+   ;; There is no flock or lockf, and as on a Unix without them, there is no lock.
+   (def (call-with-build-lock (directory : :string) (build : :procedure))
+     (build)))
+  (else
+   (def (call-with-build-lock (directory : :string) (build : :procedure))
+     ;; Only the coordinator writes this pipe. Its closure (including on process
+     ;; death) ends the lock holder. A persistent inode is safe for new contenders.
+     (let (holder
+           (open-process
+            [path: "/bin/sh" stderr-redirection: #f
+             arguments: ["-c"
+               "dir=\"$1/.make\"
 if command -v flock >/dev/null 2>&1; then
   set -- flock -n
 elif command -v lockf >/dev/null 2>&1; then
@@ -633,15 +709,15 @@ else
 fi
 mkdir -p \"$dir\" || exit 1
 exec \"$@\" \"$dir/lock\" /bin/sh -c 'echo locked; IFS= read -r line || :'"
-            "gerbil-make-lock" (path-expand directory)]]))
-    (unwind-protect
-      (let (reply (read-line holder))
-        (unless (member reply '("locked" "unavailable"))
-          (error "Cannot acquire build directory lock" directory (process-status holder)))
-        (build))
-      (close-output-port holder)
-      (process-status holder)
-      (close-port holder))))
+               "gerbil-make-lock" (path-expand directory)]]))
+       (unwind-protect
+         (let (reply (read-line holder))
+           (unless (member reply '("locked" "unavailable"))
+             (error "Cannot acquire build directory lock" directory (process-status holder)))
+           (build))
+         (close-output-port holder)
+         (process-status holder)
+         (close-port holder))))))
 
 ;; Forward literal setting keywords through the ordinary variadic entry.
 ;; make-build checks the build specification after make-settings consumes them.
@@ -1198,7 +1274,7 @@ exec \"$@\" \"$dir/lock\" /bin/sh -c 'echo locked; IFS= read -r line || :'"
           (path-expand "lib/_gambit#.scm"
                        (getenv "GERBIL_BUILD_PREFIX" (gerbil-home))))
          (include-gambit-sharp
-          (string-append "(include \"" gambit-sharp "\")")))
+          (string-append "(include " (object->string gambit-sharp) ")")))
     (cond
      ((gerbil-runtime-smp?)
       `("-e" "(define-cond-expand-feature|enable-smp|)"

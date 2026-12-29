@@ -7,6 +7,9 @@
 #include <string.h>
 #include <stdlib.h>
 #include <stdio.h>
+#ifdef _WIN32
+#include <process.h>
+#endif
 
 // these may be patched by configure/install
 static char *default_gerbil_home = NULL;
@@ -67,12 +70,26 @@ void exec_gxi(char *gsi,
               int argc, char **argv) {
   char **gsi_argv = gxi_argv(gerbil_home, runtime_opts, argc, argv);
   gxi_setenv(gerbil_home);
+#ifdef _WIN32
+  // execvp returns to the caller at once here, without the exit status.
+  // The arguments are joined with spaces, which is enough for the build.
+  intptr_t status = _spawnvp(_P_WAIT, gsi, (const char *const *)gsi_argv);
+  if (status != -1) {
+    exit(status);
+  }
+  perror("_spawnvp");
+#else
   execvp(gsi, gsi_argv);
   perror("execvpe");
+#endif
 }
 
 void gxi_setenv(char *gerbil_home) {
+#ifdef _WIN32
+  _putenv_s("GERBIL_HOME", gerbil_home);
+#else
   setenv("GERBIL_HOME", gerbil_home, 1);
+#endif
 }
 
 char **gxi_argv(char *gerbil_home, char *runtime_opts, int argc, char **argv) {

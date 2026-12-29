@@ -23,6 +23,12 @@ namespace: #f
          (display-continuation-backtrace cont (current-error-port) 1 1 0 stack-trace-head)))))
   (##default-user-interrupt-handler))
 
+;; the separator in GERBIL_LOADPATH, as in PATH; on Windows : is part of a path
+(def __path-list-separator
+  (cond-expand
+    ((or windows mingw64 mingw32) #\;)
+    (else #\:)))
+
 (def (gerbil-runtime-init! builtin-modules)
   (unless __runtime-initialized
     ;; set this to true, we want those stack traces in our programs
@@ -42,7 +48,7 @@ namespace: #f
               => (lambda (envvar)
                    (append
                     (filter (lambda (x) (not (string-empty? x)))
-                            (string-split envvar #\:))
+                            (string-split envvar __path-list-separator))
                     loadpath)))
              (else loadpath))))
       (set-load-path! loadpath))

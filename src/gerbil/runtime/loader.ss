@@ -174,25 +174,77 @@ namespace: #f
      (mutex-unlock! __load-mx)
      (load-module modpath))))
 
-(def (__find-library-module modpath)
-  (def (find-compiled-file npath)
-    (let (basepath (##string-append npath ".o"))
-      (let lp ((n 1 :- :fixnum) (current #f))
-        (let (next (string-append basepath (number->string n)))
-          (if (file-exists? next)
-            (lp (+ n 1) next)
-            current)))))
+;; On most Windows PCs, C: gives a long name a short one too: module~1.scm and module~1.o2 can be
+;; those of other modules. Only names of this form can be short names, so for others these are #f.
+(cond-expand
+  ((and (or windows mingw64 mingw32) ,(compilation-target? C))
+   ;; the names in the directory of npath that start with that of npath
+   (def (__section-files npath)
+     (let* ((name (path-strip-directory npath))
+            (len (string-length name)))
+       (and (##fx= len 8)
+            (eq? (string-ref name 6) #\~)
+            (char-numeric? (string-ref name 7))
+            (let (dir (path-directory npath))
+              (if (file-exists? dir)
+                (filter (lambda (file)
+                          (and (##fx> (string-length file) len)
+                               (string-ci=? (substring file 0 len) name)))
+                        (directory-files dir))
+                []))))))
+  (else
+   (defrule (__section-files npath) #f)))
 
-  (def (find-source-file npath)
+(def (__find-library-module modpath)
+  (def (find-compiled-file npath files)
+    (let (basepath (##string-append npath ".o"))
+      (if files
+        (find-newest-object basepath files)
+        (let lp ((n 1 :- :fixnum) (current #f))
+          (let (next (string-append basepath (number->string n)))
+            (if (file-exists? next)
+              (lp (+ n 1) next)
+              current))))))
+
+  ;; gsc passes over the numbers that short names have, so there can be gaps
+  (def (find-newest-object basepath files)
+    (let* ((base (path-strip-directory basepath))
+           (start (string-length base)))
+      ;; => #f or the number, if the whole name is that of an object
+      (def (object-number file)
+        (let (n (and (> (string-length file) start)
+                     (string->number (substring file start (string-length file)))))
+          (and (exact-integer? n) (> n 0)
+               (string-ci=? file (string-append base (number->string n)))
+               n)))
+      (let lp ((rest files) (current #f) (current-n 0))
+        (match rest
+          ([file . rest]
+           (let* ((n (object-number file))
+                  (path (and n (string-append basepath (number->string n)))))
+             (if (and path
+                      (or (not current)
+                          (file-newer? path current)
+                          (and (not (file-newer? current path)) (> n current-n))))
+               (lp rest path n)
+               (lp rest current current-n))))
+          (else current)))))
+
+  (def (find-source-file npath files)
     (let ((spath (##string-append npath ".scm")))
-      (and (##file-exists? spath) spath)))
+      (and (if files
+             (let (name (path-strip-directory spath))
+               (ormap (lambda (file) (string-ci=? file name)) files))
+             (##file-exists? spath))
+           spath)))
 
   (let lp ((rest (load-path)))
     (match rest
       ([dir . rest]
        (let* ((npath (path-expand modpath (path-expand dir)))
-              (native (find-compiled-file npath))
-              (source (find-source-file npath)))
+              (files (__section-files npath))
+              (native (find-compiled-file npath files))
+              (source (find-source-file npath files)))
          (cond
           ((and source (or (not native) (file-newer? source native)))
            (path-normalize source))

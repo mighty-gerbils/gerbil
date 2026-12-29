@@ -1,6 +1,6 @@
 ;;; -*- Gerbil -*-
 ;;; The loadable tools and their static objects must cover the same modules.
-(def tool-modules
+(def all-tool-modules
   `("workspace"
     "env"
     "gxrun"
@@ -33,3 +33,9 @@
     "gxhttpd/config"
     "gxhttpd/server"
     "gxhttpd"))
+
+(def tool-modules
+  (cond-expand
+    ;; the others need the sockets, processes and raw files of :std
+    (windows '("workspace" "env" "gxrun" "gxdoc" "gxprof"))
+    (else all-tool-modules)))

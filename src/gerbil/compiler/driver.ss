@@ -478,6 +478,9 @@ namespace: gxc
   (def system-options
     (cond-expand
      ((or freebsd netbsd) ["-lutil" "-lm" "-lpthread"])
+     ;; the static winpthread, as its DLL isn't a part of Windows
+     ((or windows mingw64 mingw32)
+      ["-lws2_32" "-lnetapi32" "-lwinmm" "-lm" "-l:libwinpthread.a"])
      (else ["-ldl" "-lm"])))
   (let loop ((rest modules) (cc []) (ld system-options))
     (match rest
@@ -521,13 +524,6 @@ namespace: gxc
         (else (reverse result))))
     options))
 
-(def object-file-lock-command
-  (delay-atomic
-    (cond
-     ((zero? (shell-command "command -v flock >/dev/null 2>&1")) '("flock"))
-     ((zero? (shell-command "command -v lockf >/dev/null 2>&1")) '("lockf" "-k"))
-     (else (raise-compile-error "Object compilation requires flock or lockf on PATH" #f)))))
-
 (def (make-atomic-temp-path target)
   (string-append (path-strip-extension target)
                  ".tmp."
@@ -560,19 +556,45 @@ namespace: gxc
              (cons "env" (append dyld args)))))))))
    (else args)))
 
-;; Keep the lock file: waiters must all lock the same inode. Recheck
-;; freshness inside the lock and publish via atomic rename so concurrent
-;; builds reuse compiled outputs without racing on partial writes.
-(def (invoke-with-object-file-lock lock-path target source program arguments)
-  (let ((command (force object-file-lock-command))
-        (tmp (make-atomic-temp-path target)))
-    (invoke (car command)
-      [(cdr command) ... lock-path "/bin/sh" "-c"
-       "src=$1; dst=$2; tmp=$3; shift 3
-        [ ! -f \"$dst\" ] || [ \"$src\" -nt \"$dst\" ] || exit 0
-        trap 'rm -f \"$tmp\"' EXIT
-        \"$@\" && mv -f \"$tmp\" \"$dst\""
-       "sh" source target tmp (preserve-dyld-command [program (arguments tmp) ...]) ...])))
+(cond-expand
+  ((or windows mingw64 mingw32)
+   ;; There is no flock or sh. Concurrent builds may both compile an object, but
+   ;; they publish it by an atomic rename. That fails while another process reads
+   ;; the target, which is fine when it is up to date by then.
+   (def (invoke-with-object-file-lock lock-path target source program arguments)
+     (def (fresh?)
+       (and (file-exists? target) (not (file-newer? source target))))
+     (unless (fresh?)
+       (let (tmp (make-atomic-temp-path target))
+         (unwind-protect
+           (begin
+             (invoke program (arguments tmp))
+             (with-catch
+              (lambda (exn) (unless (fresh?) (raise exn)))
+              (cut rename-file tmp target)))
+           (when (file-exists? tmp)
+             (delete-file tmp)))))))
+  (else
+   (def object-file-lock-command
+     (delay-atomic
+       (cond
+        ((zero? (shell-command "command -v flock >/dev/null 2>&1")) '("flock"))
+        ((zero? (shell-command "command -v lockf >/dev/null 2>&1")) '("lockf" "-k"))
+        (else (raise-compile-error "Object compilation requires flock or lockf on PATH" #f)))))
+
+   ;; Keep the lock file: waiters must all lock the same inode. Recheck
+   ;; freshness inside the lock and publish via atomic rename so concurrent
+   ;; builds reuse compiled outputs without racing on partial writes.
+   (def (invoke-with-object-file-lock lock-path target source program arguments)
+     (let ((command (force object-file-lock-command))
+           (tmp (make-atomic-temp-path target)))
+       (invoke (car command)
+         [(cdr command) ... lock-path "/bin/sh" "-c"
+          "src=$1; dst=$2; tmp=$3; shift 3
+           [ ! -f \"$dst\" ] || [ \"$src\" -nt \"$dst\" ] || exit 0
+           trap 'rm -f \"$tmp\"' EXIT
+           \"$@\" && mv -f \"$tmp\" \"$dst\""
+          "sh" source target tmp (preserve-dyld-command [program (arguments tmp) ...]) ...])))))
 
 (def (writable-lock-path? lock-path)
   (with-catch
@@ -1137,13 +1159,76 @@ namespace: gxc
                           (current-compile-debug #f))
              (compile-scm-file (compile-output-file phi-ctx n ".scm")
                                code #t #f))
-           (compile-scm-file (compile-output-file ctx n ".scm")
-                             code #t))))))
+           (let (path (compile-output-file ctx n ".scm"))
+             (cond
+              ((hash-get other-files n)
+               => (lambda (other)
+                    (compile-scm-file other code #t #t (path-directory path))))
+              (else
+               (compile-scm-file path code #t)))))))))
+
+  ;; sections whose Scheme file can't have its usual name: number -> path
+  (def other-files (make-hash-table))
 
   (let ((values ssi-code phi-code)
         (generate-meta-code ctx))
     (compile-ssi ssi-code)
+    (claim-section-files! ctx phi-code other-files)
     (for-each compile-phi phi-code)))
+
+;; On most Windows PCs, C: gives a long name a short one too: module~0~types.scm can be
+;; MODULE~1.SCM, and writing module~1.scm would then overwrite it. A file that is there
+;; before keeps its name to itself, so create those of the syntax sections first. If a name is
+;; taken, that file stays as it is, and the Scheme file of the section goes in a directory of
+;; its own, where all names are short. gsc picks an unused name for the object file.
+(cond-expand
+  ((or windows mingw64 mingw32)
+   (def (claim-section-files! ctx phi-code other-files)
+     (for-each
+       (match <>
+         ([_ _ (? number? n) _]
+          (let (path (compile-output-file ctx n ".scm"))
+            (unless (and (claim-file-name! path)
+                         ;; one gsc at a time doesn't mix up its .c files
+                         (or (not (or (current-compile-native-job-collector) (current-compile-parallel)))
+                             (claim-file-name! (compile-output-file ctx n ".c"))
+                             ;; not an empty one for the loader
+                             (begin (remove-output-file path) #f)))
+              ;; without an object, the loader needs the Scheme file next to those of the module
+              (unless (native-phase-section?)
+                (raise-compile-error "Windows has this file name as the short name of another file" path))
+              (let (dir (path-expand "short~" (path-directory path)))
+                (with-driver-mutex (create-directory* dir))
+                (hash-put! other-files n (path-expand (path-strip-directory path) dir))))))
+         (_ (void)))
+       phi-code))
+
+   ;; => #f if path is the short name of another file. That file is never opened, moved or removed.
+   (def (claim-file-name! path)
+     (let* ((path (path-expand path))
+            (dir (path-directory path))
+            (name (path-strip-directory path)))
+       (def (listed?)
+         (and (ormap (cut string-ci=? name <>) (directory-files dir)) #t))
+       ;; => #f if there is a file; another compiler can have made it just now
+       (def (create-file)
+         (with-catch
+          (lambda (exn)
+            (if (file-exists? path) #f (raise exn)))
+          (lambda ()
+            (close-port (open-output-file [path: path create: #t]))
+            #t)))
+       (with-driver-mutex
+        (or (listed?)
+            (let (created? (create-file))
+              (or (listed?)
+                  (begin
+                    ;; NTFS remembers a removed name for 15 seconds: a file made by the short
+                    ;; name then gets the long name that went with it.
+                    (when created? (delete-file path))
+                    #f))))))))
+  (else
+   (defrule (claim-section-files! ctx phi-code other-files) (void))))
 
 ;; Associate the sidecar with this expansion only after it is published.
 (def (compile-ssxi-code (ctx :- module-context) records)
@@ -1170,7 +1255,8 @@ namespace: gxc
     (reverse (unbox modules))))
 
 ;;; utilities
-(def (compile-scm-file path code (phi? #f) (inline? phi?))
+;; The object file goes in output-dir, or next to path.
+(def (compile-scm-file path code (phi? #f) (inline? phi?) (output-dir #f))
   (verbose "compile " path)
   (with-output-to-scheme-file path
     (lambda ()
@@ -1182,7 +1268,7 @@ namespace: gxc
           ,@(if inline? '((inlining-limit 200)) '())))
       (pretty-print code)))
   (when (or (current-compile-native-job-collector) (current-compile-invoke-gsc))
-    (let (job (make-native-compile-job path phi?))
+    (let (job (make-native-compile-job path phi? output-dir))
       (cond
        ((current-compile-native-job-collector) => (cut <> job))
        ((current-compile-parallel) (queue-native-compile-job! job))
@@ -1257,15 +1343,19 @@ namespace: gxc
                                   " -I " (shell-quote user-staticdir))]))
 
 ;; Gambit evaluates -cc-options in a shell command, so a path in them must be
-;; quoted: it can have spaces.
+;; quoted: it can have spaces. On Windows the shell is cmd, and a path has no ".
 (def (shell-quote (str : :string))
   => :string
-  (string-append
-   "'"
-   (apply string-append
-     (map (lambda (c) (if (eqv? c #\') "'\\''" (string c)))
-          (string->list str)))
-   "'"))
+  (cond-expand
+    ((or windows mingw64 mingw32)
+     (string-append "\"" str "\""))
+    (else
+     (string-append
+      "'"
+      (apply string-append
+        (map (lambda (c) (if (eqv? c #\') "'\\''" (string c)))
+             (string->list str)))
+      "'"))))
 
 (def (gcc-ld-options)
     (let lp ((rest (current-compile-gsc-options)) (opts []))
@@ -1282,12 +1372,12 @@ namespace: gxc
 (def (not-string-empty? str)
   (not (string-empty? str)))
 
-(def (make-native-compile-job path phi?)
+(def (make-native-compile-job path phi? (output-dir #f))
   (let ((gsc-link-opts (gsc-link-options phi?))
         (gsc-cc-opts (gsc-cc-options phi?))
         (gsc-ld-opts (gsc-ld-options phi?)))
     ['gsc 1 path (current-directory) (gerbil-gsc)
-     [gsc-cc-opts ... gsc-ld-opts ... gsc-link-opts ...]]))
+     [(if output-dir ["-o" output-dir] []) ... gsc-cc-opts ... gsc-ld-opts ... gsc-link-opts ...]]))
 
 (def (execute-native-compile-job! job (run invoke))
   => :void

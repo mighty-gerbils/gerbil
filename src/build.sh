@@ -28,8 +28,21 @@ if [ "x${GERBIL_PREFIX:-}" = "x" ]; then
     exit 1
 fi
 
+# On Windows this script runs in MSYS2, but the programs that it builds are native.
+# They need D:/x where the shell has /d/x, except in PATH, which MSYS2 converts.
+case "$(uname -s)" in
+    MINGW*|UCRT*|CLANG*)
+        readonly windows=t exe=.exe bat=.bat
+        native_path() { cygpath -m "$1"; }
+        ;;
+    *)
+        readonly windows=f exe="" bat=""
+        native_path() { printf '%s\n' "$1"; }
+        ;;
+esac
+
 ## global constants
-readonly GERBIL_SOURCE="$(pwd -P)"
+readonly GERBIL_SOURCE="$(native_path "$(pwd -P)")"
 readonly GERBIL_BASE="$(dirname "${GERBIL_SOURCE}")"
 readonly GERBIL_STAGE0="${GERBIL_BASE}/bootstrap"
 
@@ -39,7 +52,7 @@ export GERBIL_SOURCE GERBIL_STAGE0
 GERBIL_BUILD_PREFIX="${GERBIL_BASE}/build"
 export GERBIL_BUILD_PREFIX
 
-GERBIL_GSC="${GERBIL_BUILD_PREFIX}/bin/gsc"
+GERBIL_GSC="${GERBIL_BUILD_PREFIX}/bin/gsc${exe}"
 export GERBIL_GSC
 
 GERBIL_LOADPATH="${GERBIL_BUILD_PREFIX}/lib"
@@ -48,7 +61,8 @@ export GERBIL_LOADPATH
 GAMBOPT="~~bin=${GERBIL_BUILD_PREFIX}/bin,~~lib=${GERBIL_BUILD_PREFIX}/lib,~~include=${GERBIL_BUILD_PREFIX}/include"
 export GAMBOPT
 
-PATH="${GERBIL_BUILD_PREFIX}/bin:${GERBIL_STAGE0}/bin:${PATH}"
+base_path="$(dirname "$(pwd -P)")"
+PATH="${base_path}/build/bin:${base_path}/bootstrap/bin:${PATH}"
 export PATH
 
 # required when --enable-shared
@@ -202,8 +216,8 @@ build_gambit() {
   gambit_seed_record || die
 
   feedback_mid "Installing Gambit to ${GERBIL_BUILD_PREFIX}"
-  cp -v gambit/gsi/gsi "${GERBIL_STAGE0}/bin"
-  cp -v gambit/gsc/gsc gambit/bin/gambuild-C "${GERBIL_BUILD_PREFIX}/bin"
+  cp -v gambit/gsi/gsi${exe} "${GERBIL_STAGE0}/bin"
+  cp -v gambit/gsc/gsc${exe} gambit/bin/gambuild-C${bat} "${GERBIL_BUILD_PREFIX}/bin"
   cp -v gambit/include/gambit.h gambit/include/gambit-not*.h "${GERBIL_BUILD_PREFIX}/include"
   cp -v gambit/lib/*\#.scm "${GERBIL_BUILD_PREFIX}/lib"
   cp -v gambit/lib/_define-syntax.scm "${GERBIL_BUILD_PREFIX}/lib"
@@ -222,13 +236,17 @@ build_gambit() {
   if grep -q '^BUILD_TARGETS = .*js' gambit/lib/makefile; then
       (cd gambit/lib && make _gambit.js) || die
       cp -v gambit/lib/_gambit.js "${GERBIL_BUILD_PREFIX}/lib"
-      cp -v gambit/bin/gambuild-js "${GERBIL_BUILD_PREFIX}/bin"
+      cp -v gambit/bin/gambuild-js${bat} "${GERBIL_BUILD_PREFIX}/bin"
   fi
+}
+
+gambuild_flag () {
+  gambuild-C${bat} "$1" | tr -d '\r'
 }
 
 # The compiler that configure chose for Gambit, unless make has another.
 c_compiler () {
-  echo "${CC:-$(gambuild-C C_COMPILER)}"
+  echo "${CC:-$(gambuild_flag C_COMPILER)}"
 }
 
 build_boot_gxi () {
@@ -241,7 +259,7 @@ finalize_stage0 () {
   local target_bin="${2}"
   cp -v gerbil/boot/*.scm \
      "${target_lib}"
-  cp -v gerbil/boot-gxi \
+  cp -v gerbil/boot-gxi${exe} \
      "${target_bin}"
 }
 
@@ -251,24 +269,35 @@ clean_stage0() {
   rm -rf "${GERBIL_STAGE0}"
 }
 
+# The tools are the gerbil binary, by another name.
+link_tool () {
+  local target_bin="${1}"
+  local tool="${2}"
+  if [ "${windows}" = t ]; then
+    $(c_compiler) -O2 -s -o "${target_bin}/${tool}.exe" gerbil/launcher.c || die
+  else
+    (cd "${target_bin}" && ln -sf gerbil "${tool}")
+  fi
+}
+
 finalize_stage1 () {
   local target_lib="${1}"
   local target_bin="${2}"
   cp -v gerbil/interactive/*.ss \
      "${target_lib}"
-  (cd "${target_bin}" && ln -sf gerbil gxi)
-  (cd "${target_bin}" && ln -sf gerbil gxc)
+  link_tool "${target_bin}" gxi
+  link_tool "${target_bin}" gxc
 }
 
 # GCC emits vzeroupper even on scalar tail jumps between Gambit hosts.
 # Keep this local to the core. Native extensions may mix AVX and legacy SSE.
 core_compile () (
   local flags
-  flags=$(gambuild-C CORCXXFLAGS_GAMBUILD)
+  flags=$(gambuild_flag CORCXXFLAGS_GAMBUILD)
   case " $flags " in
     *" -mvzeroupper "*|*" -mno-vzeroupper "*) ;;
     *)
-      if $(gambuild-C C_COMPILER) $(gambuild-C FLAGS_OBJ) -mno-vzeroupper \
+      if $(gambuild_flag C_COMPILER) $(gambuild_flag FLAGS_OBJ) -mno-vzeroupper \
            -dM -E -x c /dev/null 2>/dev/null | grep -q '^#define __x86_64__ '; then
         export CORCXXFLAGS_GAMBUILD="$flags -mno-vzeroupper"
       fi
@@ -413,6 +442,12 @@ build_srfi() {
 build_tools () {
   feedback_low "Building gerbil tools"
   (cd tools && gxi ./build.ss) || die
+  if [ "${windows}" = t ]; then
+    for tool in gxrun gxdoc gxprof; do
+      link_tool "${GERBIL_BUILD_PREFIX}/bin" "${tool}"
+    done
+    return
+  fi
   $(c_compiler) -std=c11 -O2 -Wall -Wextra tools/gxexec.c -o "${GERBIL_BUILD_PREFIX}/bin/gxexec.tmp" || die
   mv -f "${GERBIL_BUILD_PREFIX}/bin/gxexec.tmp" "${GERBIL_BUILD_PREFIX}/bin/gxexec" || die
   link_tools
@@ -424,7 +459,7 @@ link_tools () {
       # Test modules are run by gxtest, not installed as commands.
       case "${tool}" in *-test.ss) continue ;; esac
       toolname=$(basename "${tool}" .ss)
-      (cd "${GERBIL_BUILD_PREFIX}/bin" && ln -sf gerbil "${toolname}")
+      link_tool "${GERBIL_BUILD_PREFIX}/bin" "${toolname}"
   done
 }
 
@@ -472,8 +507,10 @@ build_gerbil() {
   build_stage0     || die
   build_stage1     || die
   build_stdlib     || die
-  build_libgerbil  || die
-  build_lang       || die
+  if [ "${windows}" != t ]; then
+    build_libgerbil || die
+    build_lang      || die
+  fi
   build_tools      || die
 }
 

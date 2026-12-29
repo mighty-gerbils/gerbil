@@ -338,7 +338,10 @@
     (if self.observer
       (begin
         (do-syscall (##os-device-process-signal self.child SIGTERM))
-        (do-syscall (##os-device-process-signal self.child SIGCONT))
+        ;; Windows has no SIGCONT, and SIGTERM ends the process at once
+        (cond-expand
+          (windows (void))
+          (else (do-syscall (##os-device-process-signal self.child SIGCONT))))
         (set! self.stopper
           (spawn-thread
            (lambda ()

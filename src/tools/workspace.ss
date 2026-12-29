@@ -29,11 +29,18 @@
 (def (manifest? dir)
   (file-exists? (path-expand "gerbil.pkg" dir)))
 
-;; Absolute, without a / at the end, except for the root of the file system.
+;; Absolute, without a / at the end, except for the root of the file system. On Windows
+;; C: isn't the root of the drive, but its current directory.
 (def (directory-path dir)
   (let* ((path (path-normalize dir))
          (stripped (path-strip-trailing-directory-separator path)))
-    (if (string-empty? stripped) path stripped)))
+    (if (equal? stripped (path-volume path)) path stripped)))
+
+;; What path-normalize puts between the directories.
+(def directory-separator
+  (cond-expand
+    (windows "\\")
+    (else "/")))
 
 (def (parent-directory path)
   (directory-path (path-directory path)))
@@ -86,7 +93,9 @@
   (def (inside? dir)
     (let (path (real-path dir))
       (or (and (not (equal? path real-root))
-               (string-prefix? (if (string-suffix? "/" real-root) real-root (string-append real-root "/"))
+               (string-prefix? (if (string-suffix? directory-separator real-root)
+                                 real-root
+                                 (string-append real-root directory-separator))
                                path))
           (reject "A directory in workspace: is outside of the workspace" dir))))
   (def (trusted? dir)

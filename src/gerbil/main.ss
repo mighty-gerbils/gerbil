@@ -240,7 +240,13 @@ package: gerbil
   (unwind-protect
     (let* ((cmdline      (command-line))
            (program      (car cmdline))
-           (program-name (path-strip-directory program))
+           (program-name (cond-expand
+                           ((or windows mingw64 mingw32)
+                            (let (name (string-downcase (path-strip-directory program)))
+                              (if (equal? (path-extension name) ".exe")
+                                (path-strip-extension name)
+                                name)))
+                           (else (path-strip-directory program))))
            (args         (cdr cmdline)))
       (if (string-prefix? "gx" program-name)
         ;; a gerbil tool

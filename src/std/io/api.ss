@@ -4,23 +4,29 @@
 (import ./interface
         ./bio/api
         ./msg/api
-        ./socket/api
         ./dummy
         ./counter
         ./delimited
         ./detachable
-        ./file
-        ./util
-        ./tempfile)
+        ./util)
 (export
   (import: ./interface
-            ./bio/api
-            ./msg/api
-            ./socket/api
+           ./bio/api
+           ./msg/api
            ./dummy
            ./counter
            ./delimited
            ./detachable
+           ./util))
+
+;; :std has no sockets and raw files on Windows yet
+(cond-expand
+  (windows)
+  (else
+   (import ./socket/api
            ./file
-           ./util
-           ./tempfile))
+           ./tempfile)
+   (export
+     (import: ./socket/api
+              ./file
+              ./tempfile))))

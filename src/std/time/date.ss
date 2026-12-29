@@ -1,11 +1,11 @@
 ;;; -*- Gerbil -*-
 ;;; © vyzo
-;;; date procedures using libc FFI, or Scheme where there is no libc
+;;; date procedures using libc FFI, or Scheme where there is no libc with strptime and timegm
 (import :std/error)
 (cond-expand
-  (,(compilation-target? C)
+  ((and ,(compilation-target? C) (not windows))
    (import :std/ffi))
-  (,(compilation-target? js)
+  ((or ,(compilation-target? js) windows)
    (import ./calendar)))
 (export current-date string->date date->string seconds->date date->seconds Date (rename: tm? Date?)
         Date-sec Date-min Date-hour
@@ -13,7 +13,7 @@
         Date-wday Date-yday Date-isdst)
 
 (cond-expand
-  (,(compilation-target? C)
+  ((and ,(compilation-target? C) (not windows))
    ;; C preamble
    (C-ffi-macrology)
    (C-include "<time.h>")
@@ -48,7 +48,7 @@
 
    (def-C-lambda (___tm-tm_isdst (tm : scheme-object)) => int
      "___result = ___U8VECTOR_AS(struct tm*,___ARG1)->tm_isdst;"))
-  (,(compilation-target? js)
+  ((or ,(compilation-target? js) windows)
    ;; the body is a vector, see ./calendar
    (defstruct tm (body)
      constructor: :init!)
@@ -107,7 +107,7 @@
   (___tm-tm_isdst d.body))
 
 (cond-expand
-  (,(compilation-target? C)
+  ((and ,(compilation-target? C) (not windows))
    ;; C FFI primitives
    ;; time(0) -> time_t (long)
    (def-C-lambda (___time) => long
@@ -134,7 +134,7 @@
    ;; timegm(struct tm*) -> time_t
    (def-C-lambda (___timegm (tm : scheme-object)) => long
      "___result = timegm((struct tm*)(U8_DATA(___arg1)));"))
-  (,(compilation-target? js)
+  ((or ,(compilation-target? js) windows)
    (def (___time)
      (inexact->exact (floor (time->seconds (current-time)))))
 

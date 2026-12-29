@@ -104,6 +104,11 @@
      => char-string
      "strerror")
 
+   ;; not in MinGW
+   (C-declare "#ifndef ENOTBLK"
+              "#define ENOTBLK 15"
+              "#endif")
+
    (def-C-const*
      E2BIG
      EACCES

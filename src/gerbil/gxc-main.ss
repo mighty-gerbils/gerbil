@@ -175,7 +175,7 @@
                    (path-expand "lib/_gambit#.scm"
                                 (getenv "GERBIL_BUILD_PREFIX" (gerbil-home))))
                   (include-gambit-sharp
-                   (string-append "(include \"" gambit-sharp "\")")))
+                   (string-append "(include " (object->string gambit-sharp) ")")))
              (cond
               ((gerbil-runtime-smp?)
                `("-e" "(define-cond-expand-feature|enable-smp|)"

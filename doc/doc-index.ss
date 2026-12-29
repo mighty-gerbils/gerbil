@@ -33,7 +33,7 @@
     (if (null? entries)
       files
       (let* ((name (car entries))
-             (path (path-expand name directory)))
+             (path (string-append directory "/" name)))
         (cond
          ((or (member name skipped-directories) (member name skipped-files) (member path excluded-paths))
           (loop (cdr entries) files))
@@ -195,7 +195,7 @@
                  (name (substring line 4 name-end))
                  (link (token line (fx+ name-end 3)))
                  (hash (string-index link #\#))
-                 (file (path-expand (substring link 0 hash) "src/gerbil/core"))
+                 (file (string-append "src/gerbil/core/" (substring link 0 hash)))
                  (finders (page file))
                  (section ((cdr finders) (substring link (fx+ hash 1) (string-length link)))))
             (if section

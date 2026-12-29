@@ -366,7 +366,7 @@
   (let* ((static-module-c-paths (map module-c-file static-module-scm-paths))
          (gambit-sharp (library-file-path "_gambit#.scm"))
          (include-gambit-sharp
-          (string-append "(include \"" gambit-sharp "\")"))
+          (string-append "(include " (object->string gambit-sharp) ")"))
          (gsc-gx-macros
           (if (gerbil-runtime-smp?)
             ["-e" "(define-cond-expand-feature|enable-smp|)"

@@ -3,9 +3,13 @@
 ;;; Standard IO interfaces
 (import ./interface/base
         ./interface/bio
-        ./interface/msg
-        ./interface/socket)
+        ./interface/msg)
 (export (import: ./interface/base
                   ./interface/bio
-                  ./interface/msg
-                  ./interface/socket))
+                  ./interface/msg))
+;; :std has no sockets on Windows yet
+(cond-expand
+  (windows)
+  (else
+   (import ./interface/socket)
+   (export (import: ./interface/socket))))

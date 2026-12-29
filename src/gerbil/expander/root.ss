@@ -243,6 +243,8 @@ namespace: gx
        (cond
         ((linux-variant? sys-type)
          (core-bind-feature! (string->symbol "linux") #f 0 self))
+        ((string-prefix? "mingw" (symbol->string sys-type))
+         (core-bind-feature! 'windows #f 0 self))
         ((bsd-variant sys-type)
          => (lambda (sys-prefix)
               (core-bind-feature! (string->symbol "bsd") #f 0 self)
