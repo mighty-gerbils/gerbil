@@ -258,6 +258,7 @@
       ;; module that this file imports, not the gxpkg in PATH.
       (def (gxpkg . args)
         (run-process ["env" (string-append "GERBIL_PATH=" (path-expand ".gerbil" (current-directory)))
+                            (string-append "GERBIL_LOADPATH=" gxpkg-loadpath)
                             (path-expand "~~bin/gxi")
                             "-e" "(import :gerbil/tools/gxpkg)"
                             "-e" (object->string ['main "deps" "install" args ...])]

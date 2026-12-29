@@ -37,7 +37,8 @@
         :std/text/template
         ./env
         ./gxpkg/lock
-        ./gxpkg/store)
+        ./gxpkg/store
+        ./gxpkg/cache)
 (export main
         ;; script api
         pkg-root-dir
@@ -304,7 +305,7 @@
      ;; A tag selects the checkout. The package directory has no @tag suffix.
      (let (names (map pkg-name pkgs))
        (for-each pkg-install-deps (if (member "all" names) (pkg-list) names))
-       (pkg-build-selected names #f #f))
+       (pkg-build-selected names #f #f reuse?: #t))
      (pkg-retag))))
 
 (def (link-pkg pkg src global?)
@@ -510,7 +511,7 @@
      (def (install-it tag)
         (pkg-fetch pkg tag)
         (pkg-install-deps pkg)
-        (pkg-build pkg #f #f))
+        (pkg-build pkg #f #f reuse?: #t))
 
      ;; A direct request for a tag wins. Resolve competing transitive requests as before.
      (if (and current-tag (or dependency? (not tag)))
@@ -548,6 +549,7 @@
             (let (tagf (pkg-tag-file pkg))
               (when (file-exists? tagf)
                 (delete-file tagf)))
+            (forget-build! (pkg-build-record pkg) (gerbil-path))
             #t)))))
 
 (def (valid-package-provider? pkg)
@@ -574,7 +576,15 @@
 
 (def (pkg-fetch pkg tag)
   ;; TODO: Insert any package name validation or support for "all"
-  (pkg-fetch-git pkg tag))
+  (def (commit)
+    (and (file-exists? (pkg-dir pkg)) (git-line (pkg-dir pkg) "rev-parse" "HEAD")))
+  (let (before (commit))
+    (pkg-fetch-git pkg tag)
+    ;; what this command built before is another version
+    (when (and (pkg-build-env)
+               (eq? (pkg-build-env-status pkg) 'built)
+               (not (equal? (commit) before)))
+      (hash-remove! (pkg-build-env) pkg))))
 
 (def (pkg-fetch-git pkg tag)
   (let* ((root (pkg-root-dir))
@@ -749,12 +759,14 @@
       (pkg-clean pkg)
       (delete-file dest))))
 
-(def (pkg-build pkg (dependencies? #f) (dependents? #f))
-  (pkg-build-selected [pkg] dependencies? dependents?))
+(def (pkg-build pkg (dependencies? #f) (dependents? #f) reuse?: (reuse? #f))
+  (pkg-build-selected [pkg] dependencies? dependents? reuse?: reuse?))
 
 ;; Select all roots before sorting. A dependency can occur later on the
 ;; command line, or be selected by a different root's -d or -r traversal.
-(def (pkg-build-selected pkgs dependencies? dependents?)
+;; With reuse?, as for an install, take what is in the build cache or is still in
+;; place. Without it the build script always runs.
+(def (pkg-build-selected pkgs dependencies? dependents? reuse?: (reuse? #f))
   (def (select pkg rest)
     (cond
      ((equal? pkg "all") (append (pkg-list) rest))
@@ -787,13 +799,36 @@
        (let* ((path (pkg-dir pkg))
               (_ (unless (file-exists? path)
                    (error "Cannot build unknown package" pkg)))
-              (build.ss (pkg-build-script pkg)))
-         (displayln "... build " pkg)
+              ;; check that it has one
+              (_ (pkg-build-script pkg)))
+         (def target (path-normalize* (gerbil-path)))
+         ;; Run the build script that is in this copy of the source.
+         (def (run-build source home)
+           (displayln "... build " pkg)
+           (run-process [(if (equal? home target)
+                           []
+                           ["env" "-u" "GERBIL_LOADPATH" (string-append "GERBIL_PATH=" home)]) ...
+                         (build-script-command
+                          (path-normalize* (path-expand (or (pgetq build: (pkg-plist pkg)) "build.ss")
+                                                        source))) ...
+                         "compile" build-options ...]
+                        directory: source
+                        coprocess: void
+                        stdout-redirection: #f))
          (pkg-manifest! pkg)
-         (run-process [(build-script-command build.ss) ... "compile" build-options ...]
-                      directory: path
-                      coprocess: void
-                      stdout-redirection: #f)
+         (if reuse?
+           (case (build-with-cache! key: (and (build-cache?) (pkg-build-key pkg)) name: pkg
+                                    source: (path-normalize* path) target: target
+                                    record: (pkg-build-record pkg)
+                                    dependencies:
+                                    (map (lambda (dep)
+                                           [dep (path-normalize* (pkg-dir dep))
+                                                (pkg-build-record dep)])
+                                         (pkg-installed-dependencies* pkg))
+                                    build: run-build)
+             ((current) (displayln "... up to date " pkg))
+             ((cached) (displayln "... using cached build of " pkg)))
+           (run-build path target))
          (pkg-build-env-status-set! pkg 'built)))))
 
   (with-pkg-build-env
@@ -808,6 +843,37 @@
            (run-process [(build-script-command build.ss) ... "compile" build-options ...]
                         stdout-redirection: #f)))
        (build1 pkg)))))
+
+;; What an install last took from the build cache for a package; see gxpkg/cache.ss.
+(def (pkg-build-record pkg)
+  (string-append (pkg-dir pkg) ".built"))
+
+;; The key in the build cache, or #f for a package that is linked, has local
+;; changes, isn't from git, or says cache: #f in its gerbil.pkg. cache: can also be
+;; a list of the environment variables that its build reads. What it is
+;; compiled against is what is installed, so all dependencies must be from the
+;; cache too.
+(def (pkg-build-key pkg)
+  (let* ((dir (pkg-dir pkg))
+         (ours? (and (file-exists? dir) (pkg-managed? pkg)))
+         (plist (if ours? (pkg-plist pkg) []))
+         (deps (if ours? (pkg-installed-dependencies* pkg) []))
+         (cache (pgetq cache: plist #t)))
+    (unless (or (boolean? cache) (and (list? cache) (andmap string? cache)))
+      (error "cache: in gerbil.pkg is #t, #f or a list of environment variables" pkg cache))
+    (and ours?
+         cache
+         (source-clean? dir)
+         (andmap (lambda (pkg)
+                   (andmap (cut member <> deps) (pkg-direct-dependencies pkg)))
+                 (cons pkg deps))
+         (build-key pkg (git-line dir "rev-parse" "HEAD") (pkg-installed-version pkg)
+                    (map (lambda (dep)
+                           (cons dep (installed-key (pkg-build-record dep)
+                                                    (path-normalize* (gerbil-path)))))
+                         deps)
+                    dir
+                    variables: (and (list? cache) cache)))))
 
 ;; The packages named in a package's depend: list, without their tags.
 (def (pkg-direct-dependencies pkg)
@@ -1304,7 +1370,7 @@
           (write-project-lock! path direct names chosen)))
       (settled)
       (unless (null? names)
-        (pkg-build-selected names #f #f)
+        (pkg-build-selected names #f #f reuse?: #t)
         (pkg-retag)))))
 
 (def (locked-packages)

@@ -165,6 +165,60 @@ directory, for example one that a CI service caches.
 If you can't write to your home directory, as in some containers, the store is
 in the `.gerbil` directory of the project.
 
+### The build cache
+
+By default, each project builds its packages itself. With
+`GERBIL_PKG_BUILD_CACHE=1` in the environment, the store also keeps what each
+package builds, and other projects copy that instead of building it again:
+
+```sh
+export GERBIL_PKG_BUILD_CACHE=1
+gerbil deps install
+```
+
+A cached build is used only for the same commit, the same versions of its
+dependencies, the same Gerbil and C compiler, and the same values of the
+environment variables that its source reads. **It can still be out of date:**
+`gxpkg` doesn't compare C libraries, headers or other programs that a build uses.
+So use it where those stay the same, as in a CI service that always starts from
+the same image. `gerbil pkg build` always runs the build script.
+
+After such a change, delete the directory `build` in the store. Projects still
+have what they copied, so build that again in each of them, without the cache:
+
+```sh
+unset GERBIL_PKG_BUILD_CACHE
+gerbil pkg clean all
+gerbil pkg build all
+```
+
+Any value other than `1` leaves the cache off. It is also off if you can't write
+to the store.
+
+`gxpkg` finds the variables by looking for `(getenv "NAME")` in all files of the
+package except `.md` files. If `getenv` is used in another way, the package isn't
+cached, with a warning. It doesn't see what shell scripts and makefiles read. In
+both cases, the package can list all the variables that its build reads in
+`gerbil.pkg`, and they are used instead:
+
+```scheme
+(package: my-package
+ cache: ("MY_PACKAGE_BACKEND" "MY_PACKAGE_LEVEL"))
+```
+
+`cache: #f` keeps a package, and what depends on it, out of the cache.
+
+To make the cache safe, `gxpkg` builds a package from a clean copy of its commit,
+with only the packages in its `depend:`, and theirs. In these cases it is built in
+the project as before, with a warning, and isn't cached:
+
+- It can't be built like that, for example because it imports a package that it
+  doesn't list.
+- The output has the path of the source in it, as with `debug: #t` in the build
+  script or `-g` for the C compiler. The first such install builds it twice.
+
+With `GERBIL_BUILD_DEBUG` set, nothing is cached.
+
 ### Isolated installs
 
 The store is shared between projects, also when `GERBIL_PATH` is the project's

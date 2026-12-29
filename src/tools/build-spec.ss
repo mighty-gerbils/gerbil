@@ -21,6 +21,7 @@
     "gxtest"
     "gxpkg/lock"
     "gxpkg/store"
+    "gxpkg/cache"
     "gxpkg"
     "gxdoc"
     "gxtags"
