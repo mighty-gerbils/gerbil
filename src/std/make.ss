@@ -8,7 +8,8 @@
           module-id->path-string pending-compile-jobs raise-compile-error)
         (only-in :gerbil/compiler/driver
           source-build-outputs source-build-native-jobs
-          execute-native-compile-job! preserve-dyld-command)
+          execute-native-compile-job! preserve-dyld-command
+          replace-output-file remove-output-file)
         :gerbil/expander
         :std/sync/completion
         :std/list/list
@@ -1274,14 +1275,15 @@ exec \"$@\" \"$dir/lock\" /bin/sh -c 'echo locked; IFS= read -r line || :'"
       (cond
        ((or (pair? options) (not (string-empty? cc)))
         (create-directory* (path-directory path))
-        (call-with-output-file [path: path create: 'maybe truncate: #t]
-          (lambda (port)
-            (write options port)
-            (unless (string-empty? cc)
-              (newline port)
-              (write cc port)))))
-       ((file-exists? path)
-        (delete-file path))))))
+        (replace-output-file path
+          (cut call-with-output-file <>
+            (lambda (port)
+              (write options port)
+              (unless (string-empty? cc)
+                (newline port)
+                (write cc port))))))
+       (else
+        (remove-output-file path))))))
 
 ;; TODO: split that (and more?) into many action. See :gerbil/compiler/driver
 (def (gxc-compile (mod : :string)
@@ -1368,10 +1370,7 @@ exec \"$@\" \"$dir/lock\" /bin/sh -c 'echo locked; IFS= read -r line || :'"
     (unless (zero? status)
       (error "Compilation error; gsc exited with nonzero status" status)))
   ;; just copy to libdir/static/ with properly mangled module name
-  (let (statpath (static-path mod config))
-    (when (file-exists? statpath)
-      (delete-file statpath))
-    (copy-file srcpath statpath)))
+  (replace-output-file (static-path mod config) (cut copy-file srcpath <>)))
 
 (def (gerbil-gsc)
   (getenv "GERBIL_GSC" default-gambit-gsc))
@@ -1455,9 +1454,7 @@ exec \"$@\" \"$dir/lock\" /bin/sh -c 'echo locked; IFS= read -r line || :'"
                   (config : settings))
   (def spath (static-file-path file config))
   (message "... copy static include " file)
-  (when (file-exists? spath)
-    (delete-file spath))
-  (copy-file file spath))
+  (replace-output-file spath (cut copy-file file <>)))
 
 (def (copy-target (file : :string)
                   (config : settings))
@@ -1467,9 +1464,7 @@ exec \"$@\" \"$dir/lock\" /bin/sh -c 'echo locked; IFS= read -r line || :'"
          (tpath (path-expand file libdir)))
     (message "... copy static include to target directory " file)
     (create-directory* (path-directory tpath))
-    (when (file-exists? tpath)
-      (delete-file tpath))
-    (copy-file spath tpath)))
+    (replace-output-file tpath (cut copy-file spath <>))))
 
 (def (copy-compiled (file : :string)
                     (config : settings))
@@ -1477,9 +1472,7 @@ exec \"$@\" \"$dir/lock\" /bin/sh -c 'echo locked; IFS= read -r line || :'"
   (def libpath (library-path file #f config))
   (message "... copy std/" file)
   (create-directory* (path-directory libpath))
-  (when (file-exists? libpath)
-    (delete-file libpath))
-  (copy-file srcpath libpath))
+  (replace-output-file libpath (cut copy-file srcpath <>)))
 
 (def (source-path (mod : :string)
                   (ext :? :string)

@@ -18,6 +18,7 @@ namespace: gxc
         compile-dependency-graph dependency-graph-modules
         (struct-out ModuleDependencies)
         module-build-dependencies module-dependencies->datum datum->module-dependencies
+        replace-output-file remove-output-file
         module-source-file? module-source-changed? module-stale-source module-file-id
         gambit-c-compiler preserve-dyld-command)
 
@@ -47,8 +48,38 @@ namespace: gxc
   (when (current-compile-output-collector)
     ((current-compile-output-collector) path)))
 
+;; Another compiler of the same module can remove the file first.
+(def (remove-output-file (path : :string))
+  => :void
+  (with-catch
+   (lambda (exn)
+     (unless (no-such-file-or-directory-exception? exn)
+       (raise exn)))
+   (cut delete-file path))
+  (void))
+
+;; Publish a complete file by renaming one from a private directory beside it.
+;; Readers never see a partial file, a failure keeps the old one, and a link at
+;; the path is replaced, not written through. Each file is replaced on its own:
+;; the outputs of a module aren't published together.
+(def (replace-output-file (path : :string) (write-file : :procedure))
+  => :void
+  (let* ((dir (create-temporary-directory
+               [path: (string-append (path-directory path) ".gxc-" (number->string (##os-getpid)))
+                permissions: #o700]))
+         (tmp (path-expand "output" dir)))
+    (unwind-protect
+      (begin
+        (write-file tmp)
+        (rename-file tmp path #t))
+      (begin
+        (remove-output-file tmp)
+        (delete-directory dir))))
+  (void))
+
 (def (with-output-to-scheme-file path fun)
-  (with-output-to-file [path: path . scheme-file-settings] fun)
+  (replace-output-file path
+    (lambda (tmp) (with-output-to-file [path: tmp . scheme-file-settings] fun)))
   (collect-compile-output! path))
 
 ;; gambit doesn't implement copy-file in js
@@ -945,8 +976,7 @@ namespace: gxc
     ;; A failed rebuild must never pair a new SSI with stale effects.
     (let (path (compile-output-file ctx #f ".ssxi"))
       (hash-remove! compiled-ssxi-sources (path-expand path))
-      (when (file-exists? path)
-        (delete-file path)))
+      (remove-output-file path))
     (compile-meta-code ctx)
 
     (compile-ssxi-code ctx ['begin (apply-generate-ssxi (module-context-code ctx)) source-records ...])))
@@ -1031,11 +1061,11 @@ namespace: gxc
             runtime-code)))
       (parameterize ((current-compile-gsc-options #f))
         (compile-scm-file scmrt loader-code))
-      (when (file-exists? scms)
-        (delete-file scms))
-      (if runtime-code?
-        (copy-scheme-file scm0 scms)
-        (call-with-output-file scms void))
+      (replace-output-file scms
+        (lambda (tmp)
+          (if runtime-code?
+            (copy-scheme-file scm0 tmp)
+            (call-with-output-file tmp void))))
       (collect-compile-output! scms)))
 
   (let (all-modules (cons ctx (lift-nested-modules ctx)))
@@ -1102,22 +1132,17 @@ namespace: gxc
     (compile-ssi ssi-code)
     (for-each compile-phi phi-code)))
 
-;; Publish the complete sidecar by renaming a temporary file. Associate it with
-;; this expansion only after the rename succeeds.
+;; Associate the sidecar with this expansion only after it is published.
 (def (compile-ssxi-code (ctx :- module-context) records)
-  (let* ((path (compile-output-file ctx #f ".ssxi"))
-         (tmp (string-append path "." (number->string (##current-time-point)))))
+  (let (path (compile-output-file ctx #f ".ssxi"))
     (verbose "compile " path)
-    (unwind-protect
-      (begin
+    (replace-output-file path
+      (lambda (tmp)
         (call-with-output-file [path: tmp . scheme-file-settings]
           (lambda (port)
-            (write-ssxi (expander-context-id ctx) records port)))
-        (rename-file tmp path #t)
-        (hash-put! compiled-ssxi-sources (path-expand path) ctx)
-        (collect-compile-output! path))
-      (when (file-exists? tmp)
-        (delete-file tmp)))))
+            (write-ssxi (expander-context-id ctx) records port)))))
+    (hash-put! compiled-ssxi-sources (path-expand path) ctx)
+    (collect-compile-output! path)))
 
 (def (generate-meta-code ctx)
   ;; => ssi-code [[phi-ctx phi n phi-code] ...]

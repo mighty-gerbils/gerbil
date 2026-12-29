@@ -11,7 +11,8 @@
                  Error-message Error-where Error-irritants)
         :gerbil/expander/ast
         :gerbil/runtime/init)
-(export compiler-object-lock-test
+(export compiler-output-file-test
+        compiler-object-lock-test
         compiler-exe-isolation-test
         compiler-meta-jobs-test
         compiler-phase-data-test
@@ -20,6 +21,84 @@
         compiler-typed-test
         compiler-syntax-test
         compiler-builtins-test)
+
+(def (file-contents file)
+  (call-with-input-file file (cut read-line <> #f)))
+
+(def (all-files dir)
+  (directory-files [path: dir ignore-hidden: 'dot-and-dot-dot]))
+
+(def compiler-output-file-test
+  (test-suite "compiler output files"
+    (test-case "recompilation replaces links and leaves their targets unchanged"
+      (call-with-temporary-directory "gxc-output-link"
+        (lambda (dir)
+          (def src (path-expand "sample.ss" dir))
+          (def store (path-expand "store" dir))
+          (def (compile! outdir answer)
+            (call-with-output-file src
+              (lambda (port)
+                (display "package: test\n(export answer)\n" port)
+                (write ['def 'answer answer] port)))
+            (import-module src #t)
+            (compile-module src [output-dir: outdir invoke-gsc: #f]))
+          (def outputs
+            '("test/sample.scm" "test/sample~0.scm" "test/sample.ssi" "test/sample.ssxi"
+              "static/test__sample.scm"))
+          (compile! store "old")
+          (def stored (map (lambda (file) (file-contents (path-expand file store))) outputs))
+          (for-each
+            (lambda (link)
+              (let (out (path-expand (car link) dir))
+                (for-each
+                  (lambda (file)
+                    (create-directory* (path-directory (path-expand file out)))
+                    ((cdr link) (path-expand file store) (path-expand file out)))
+                  outputs)
+                (compile! out "changed")
+                (check (map (lambda (file) (file-contents (path-expand file store))) outputs) => stored)
+                (for-each
+                  (lambda (file)
+                    (check (file-info-type (file-info (path-expand file out) #f)) => 'regular))
+                  outputs)
+                (for-each
+                  (lambda (file)
+                    (check (equal? (file-contents (path-expand file out))
+                                   (file-contents (path-expand file store)))
+                           => #f))
+                  '("test/sample~0.scm" "static/test__sample.scm"))
+                ;; no temporary files remain
+                (check (length (all-files (path-expand "test" out))) => 4)
+                (check (length (all-files (path-expand "static" out))) => 1)))
+            [(cons "symbolic" create-symbolic-link) (cons "hard" create-link)]))))
+    (test-case "a failed write keeps the old file and removes the temporary one"
+      (call-with-temporary-directory "gxc-output-failure"
+        (lambda (dir)
+          (def path (path-expand "sample.ssi" dir))
+          (gxc#with-output-to-scheme-file path (cut display "good"))
+          (check-exception
+           (gxc#with-output-to-scheme-file path
+             (lambda ()
+               (display "partial")
+               (force-output)
+               (error "write failed")))
+           error-object?)
+          (check (file-contents path) => "good")
+          (check (all-files dir) => '("sample.ssi")))))
+    (test-case "the longest file name"
+      (call-with-temporary-directory "gxc-output-name"
+        (lambda (dir)
+          (def name (string-append (make-string 251 #\a) ".scm"))
+          (gxc#with-output-to-scheme-file (path-expand name dir) (cut display "good"))
+          (check (all-files dir) => [name]))))
+    (test-case "removing a file that another compiler removed"
+      (call-with-temporary-directory "gxc-output-remove"
+        (lambda (dir)
+          (def path (path-expand "sample.ssxi" dir))
+          (gxc#with-output-to-scheme-file path void)
+          (gxc#remove-output-file path)
+          (check (all-files dir) => [])
+          (check (void? (gxc#remove-output-file path)) => #t))))))
 
 (def compiler-object-lock-test
   (test-suite "compiler object locks"

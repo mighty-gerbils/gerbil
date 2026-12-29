@@ -253,12 +253,17 @@
        (write-file-string source "(export answer) (def answer 1)")
        (build [gxc: "linked" "-ld-options" (string-append "-L" directory " -lm")])
        (check (call-with-input-file ldd read) => [(string-append "-L" directory) "-lm"])
+       ;; a rebuild replaces a link and leaves its target unchanged
+       (def stored (path-expand "stored.ldd" directory))
+       (rename-file ldd stored)
+       (create-symbolic-link stored ldd)
        (thread-sleep! 1.1) ; build timestamps can have one-second resolution
        ;; the C flags follow the linker arguments, for whole-program builds
        (write-file-string source "(export answer) (def answer 3)")
        (build [gxc: "linked" "-cc-options" "-DLINKED_FLAG=1"])
        (check (call-with-input-file ldd (lambda (port) (let* ((libs (read port)) (cc (read port))) [libs cc])))
               => [[] "-DLINKED_FLAG=1"])
+       (check (call-with-input-file stored read) => [(string-append "-L" directory) "-lm"])
        (thread-sleep! 1.1)
        (write-file-string source "(export answer) (def answer 2)")
        (build "linked")
