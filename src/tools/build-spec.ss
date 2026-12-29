@@ -23,6 +23,7 @@
     "gxpkg/lock"
     "gxpkg/store"
     "gxpkg/cache"
+    "gxpkg/report"
     "gxpkg"
     "gxdoc"
     "gxtags"

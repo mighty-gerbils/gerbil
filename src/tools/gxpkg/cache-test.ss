@@ -164,7 +164,8 @@
         (setenv "GERBIL_PKG_BUILD_CACHE" "1")
 
         ;; a local change is built, and is not given to others
-        ;; (std/make compares times in seconds, so not in the second of the last build)
+        ;; (some runtimes, as of v0.19, only have file times in seconds, so not in the
+        ;; second of the last build)
         (thread-sleep! 1)
         (write-file-string (path-expand "main.ss" top) "(export #t) (def (top-value) 'changed)")
         (let (output (install "install"))

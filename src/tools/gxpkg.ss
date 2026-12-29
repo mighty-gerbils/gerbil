@@ -39,7 +39,8 @@
         ./workspace
         ./gxpkg/lock
         ./gxpkg/store
-        ./gxpkg/cache)
+        ./gxpkg/cache
+        ./gxpkg/report)
 (export main
         ;; script api
         pkg-root-dir
@@ -51,7 +52,8 @@
         pkg-plist pkg-dependents pkg-dependents*
         pkg-compatible? pkg-search-results pkg-directory-urls
         pkg-tag-incompatible? pkg-tag-choose pkg-ref-choose
-        valid-pkg-name?)
+        valid-pkg-name?
+        deps-why deps-outdated)
 
 ;; TODO: have a generic version command, and a DSL to describe the API
 ;; with all of both CLI, REPL, JSON-RPC and Gerbil actor variants.
@@ -122,7 +124,10 @@
           help: "don't download packages; fail if the package store lacks one")
         strict-flag packages)
       (command 'update help: "update dependencies and gerbil.lock" strict-flag packages)
-      (command 'remove help: "remove dependencies" packages)))
+      (command 'remove help: "remove dependencies" packages)
+      (command 'why help: "show why a package is a dependency"
+        (argument 'pkg help: "package name; the last part is enough if only one package has it"))
+      (command 'outdated help: "show the packages in gerbil.lock that have something newer")))
   (def list-cmd
     (command 'list
       global-env-flag
@@ -229,7 +234,9 @@
                                          frozen?: .?frozen strict?: .?strict
                                          offline?: .?offline)))
         (update => (action (manage-deps .deps #f #f #t #f #f strict?: .?strict)))
-        (remove => (action (manage-deps .deps #f #f #f #t #f))))
+        (remove => (action (manage-deps .deps #f #f #f #t #f)))
+        (why => (action (unless (deps-why .pkg) (exit 1))))
+        (outdated => (lambda (_) (deps-outdated))))
   (link => (action (link-pkg .pkg .src .?global-env)))
   (unlink => (action (unlink-pkgs .pkg .?force .?global-env)))
   (install => (action (install-pkgs .pkg .?global-env)))
@@ -417,7 +424,8 @@
 (def (pkg-dir pkg)
   (unless (valid-pkg-name? pkg)
     (error "Invalid package name" pkg))
-  (path-expand pkg (pkg-root-dir)))
+  ;; pkg-root-dir would create it
+  (path-expand pkg (force +pkg-root-dir+)))
 
 (def (pkg-new package-prefix package-name maybe-link)
   (with-pkg-build-env
@@ -1379,8 +1387,16 @@
 (def (project-specs)
   (remove-duplicates (apply append (map caddr (current-origins)))))
 
-;; Call proc with the specs of the whole project, if this package has these.
+;; Call proc with the specs of the whole project, if this package has these. The
+;; members of the workspace are linked first, as they are now.
 (def (call-with-project-specs here-specs proc)
+  (call-with-project-origins here-specs
+    (lambda (specs)
+      (link-workspace!)
+      (proc specs))))
+
+;; The same without a change on disk.
+(def (call-with-project-origins here-specs proc)
   (let (members (project-members))
     (if members
       (let ((root (project-root)) (here (path-normalize* (current-directory))))
@@ -1395,10 +1411,8 @@
                                          [(member-directory member) 1
                                           (outside-specs (if (equal? dir here) here-specs (member-depend member)))]))
                                      members))))
-            (link-workspace!)
             (proc (project-specs)))))
       (parameterize ((current-origins [["this project" 0 here-specs]]))
-        (link-workspace!)
         (proc here-specs)))))
 
 ;; A member with a name is in .gerbil/pkg like any package. The link is relative,
@@ -1784,6 +1798,35 @@
                           names)
               (write-lock path direct (map (cut lock-entry lock <>) names)))))))))
 
+;; See gxpkg/report for these two. deps-why returns #f if there is no answer.
+(def (deps-why pkg)
+  (setup-local-pkg-env! #f)
+  (def (split specs)
+    (map (lambda (spec) (let ((values name ref) (pkg+tag spec)) (cons name ref))) specs))
+  (call-with-project-origins (pkg-depend ".")
+    (lambda (_)
+      (def workspace? (project-members))
+      (report-why (pkg-name pkg)
+                  ;; each package of a workspace is the start of a path
+                  (map (match <> ([from _ specs] (cons (and workspace? from) (split specs))))
+                       (current-origins))
+                  (read-lock (project-lock-path) valid-pkg-name?)
+                  (lambda (name)
+                    (and (file-exists? (pkg-plist-path name)) (split (pkg-needs name))))
+                  pkg-managed?))))
+
+(def (deps-outdated)
+  (setup-local-pkg-env! #f)
+  (let (lock (read-lock (project-lock-path) valid-pkg-name?))
+    (unless lock
+      (error "There is no gerbil.lock. Run gxpkg deps install" (project-lock-path)))
+    (unless (call-with-project-origins (pkg-depend ".")
+              (lambda (direct) (and (lock-current? lock direct) (locked-as-asked? lock))))
+      (displayln/err "*** WARNING gerbil.lock doesn't match gerbil.pkg. Run gxpkg deps install"))
+    (report-outdated lock pkg-managed?
+                     (lambda (tag) (and (pkg-tag-semver? tag) (pkg-tag-semver tag)))
+                     git-clone-url)))
+
 ;; Check a package out at a commit, or at what ref (by default the default
 ;; branch) is now. Return the commit, or #f if the package isn't managed.
 (def (pkg-checkout pkg ref locked frozen?)
@@ -1964,9 +2007,7 @@
       plist))))
 
 (def (pkg-plist-path pkg)
-  (let* ((root (pkg-root-dir))
-         (path (pkg-dir pkg)))
-    (path-expand "gerbil.pkg" path)))
+  (path-expand "gerbil.pkg" (pkg-dir pkg)))
 
 (def (pkg-build-script pkg)
   (let* ((root (pkg-root-dir))

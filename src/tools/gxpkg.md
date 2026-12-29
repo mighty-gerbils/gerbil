@@ -40,6 +40,10 @@ includes v0.19 and excludes v1.0. See [publishing a tagged release](../guide/pac
 and later installs use those commits. See
 [the lock file](../guide/package-manager.md#the-lock-file).
 
+`gerbil deps why name` prints each path of dependencies from the project to a
+package, and `gerbil deps outdated` lists the locked packages that have something
+newer. See [inspecting dependencies](../guide/package-manager.md#inspect-the-dependencies).
+
 | Option | Effect |
 | --- | --- |
 | `install --frozen` | Fail if `gerbil.lock` is missing or doesn't match `gerbil.pkg`, and never change it. For CI. |

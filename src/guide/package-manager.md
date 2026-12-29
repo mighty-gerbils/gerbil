@@ -67,6 +67,51 @@ incompatibility usually shows as a build error or a failing test. Add
 `example.org/util@v1` to your project to choose another version, or use
 `--strict` to make each difference an error.
 
+### Inspect the dependencies
+
+`gerbil deps why` shows why a package is there. It prints every path from the
+project to the package:
+
+```text
+$ gerbil deps why util
+PACKAGE             WANTED  IN USE
+example.org/a       any     75ee5eea517f
+  example.org/util  v1      v2 5803d4360c3b
+
+example.org/b       any     88049e5fc31e
+  example.org/util  v2      v2 5803d4360c3b
+```
+
+`WANTED` is the version that the package above, or the project, asks for.
+`IN USE` is the tag or branch and the commit in `gerbil.lock`. The last part of
+the name is enough if only one package has it. The command reads the installed
+packages and doesn't use the network. The exit status is 1 if the package isn't a
+dependency, or if the short name fits several.
+
+`gerbil deps outdated` asks each repository for its branches and tags, and lists
+the packages in `gerbil.lock` that have something newer. It changes nothing.
+
+```text
+$ gerbil deps outdated
+PACKAGE           LOCKED           UPDATE        NEWER TAGS
+example.org/a     75ee5eea517f     ec1f1b8c2148
+example.org/util  v2 5803d4360c3b  same          v3 v2.1
+
+Up to date: 1, outdated: 2, not checked: 0
+```
+
+`UPDATE` is the commit that `gerbil deps update` would choose for the same tag or
+branch. An updated package can ask for other versions of its own dependencies,
+which shows only after the update. `NEWER TAGS` has the version tags, such as
+`v3` or `v2.1`, that are greater than the locked one. `update` doesn't choose
+these: use `gerbil deps add -i name@tag`. For a package locked at a branch or a
+commit, they are compared with the version tag of that commit, if it has one.
+
+A linked package isn't checked. If a repository can't be reached, there is a
+warning and the others are still checked. The exit status is 0 in all these cases,
+whether or not something is outdated. It isn't 0 after an error, such as a missing
+or invalid `gerbil.lock`.
+
 ## The package manifest
 
 A `gerbil.pkg` file marks the root of a package. It contains a single
