@@ -12,6 +12,7 @@
 ;;; matcher of their own, which counts its steps and gives up with an error.
 (import :std/error)
 (export compile-rx rx? rx-source rx-groups rx-match? rx-match rx-search
+        rx-match-all rx-search-all rx-replace rx-replace-all rx-split rx-quote
         rx-match-octets? rx-match-octets rx-state-count
         RxLimitExceeded RxLimitExceeded? rx-limit-exceeded?)
 
@@ -645,8 +646,10 @@
    (start    :- :fixnum)
    (groups   :- :fixnum)
    (states   :- HashTable)
-   (initial  :- :t)
-   (captures :- :t)
+   ;; what a search begins with, by the kind of byte before its start (0: the text begins there);
+   ;; #f until it's needed
+   (initial  :- :vector)
+   (captures :- :vector)
    (mutex    :- :mutex)
    ;; closure's marks, one per instruction, and the current one; used under the mutex
    (marks    :- :vector)
@@ -757,8 +760,8 @@
   (let (states re.states)
     (when (fx>= (states.length) max-states)
       (states.clear!)
-      (set! re.initial #f)
-      (set! re.captures #f))
+      (vector-fill! re.initial #f)
+      (vector-fill! re.captures #f))
     (states.set! key state)
     state))
 
@@ -774,13 +777,13 @@
         (or (states.ref key #f)
             (cache-state! re key (make-dstate pcs before (make-vector 256 #f) 'unknown)))))))
 
-(def (initial-state (re :- rx))
-  (or re.initial
+(def (initial-state (re :- rx) (before :- :fixnum))
+  (or (vector-ref re.initial before)
       (with-lock re.mutex
         (lambda ()
-          (or re.initial
-              (let (state (intern-state! re (closure re [re.start] #f 0 #f) 0))
-                (set! re.initial state)
+          (or (vector-ref re.initial before)
+              (let (state (intern-state! re (closure re [re.start] #f 0 #f) before))
+                (vector-set! re.initial before state)
                 state))))))
 
 (defrule (wide-index code) (fxior #x80 (fxand code #x7f)))
@@ -843,7 +846,7 @@
     (let ((looks []) (count 0))
       (def (automaton tree groups backwards?)
         (let-values (((code start) (compile-nfa tree number-look! backwards?)))
-          (make-rx pattern (and bytes? #t) code start groups (make-hash-table) #f #f (make-mutex 'rx)
+          (make-rx pattern (and bytes? #t) code start groups (make-hash-table) (make-vector 4 #f) (make-vector 4 #f) (make-mutex 'rx)
                    (make-vector (vector-length code) 0) 0 #f #f)))
       ;; those inside it get theirs first
       (def (number-look! (this :- look))
@@ -899,9 +902,9 @@
 ;; decoder and its multiple values off that path.
 (defrules define-search ()
   ((_ name type ref decode)
-   (def (name (re :- rx) (subject :- type) (start :- :fixnum) (end :- :fixnum))
+   (def (name (re :- rx) (subject :- type) (start :- :fixnum) (end :- :fixnum) (before :- :fixnum))
      => :boolean
-     (let ((state (initial-state re)) (binary? re.binary?))
+     (let ((state (initial-state re before)) (binary? re.binary?))
        (or (eq? state #t)
            (let loop ((state (:- state dstate) :- dstate) (i start :- :fixnum))
              => :boolean
@@ -950,7 +953,7 @@
     (check-range rx-match? start end (u8vector-length bytes))
     (if re.looks
       (look-match? re (place-bytes re bytes start end))
-      (search-bytes re bytes start end))))
+      (search-bytes re bytes start end 0))))
 
 ;; As rx-match?, for an octet string: a string whose characters are bytes (codes up to 255)
 (def (rx-match-octets? (re : rx) (subject : :string) (start : :fixnum := 0) (end : (Maybe :fixnum) := #f))
@@ -959,7 +962,7 @@
     (check-range rx-match-octets? start end (string-length subject))
     (if re.looks
       (look-match? re (place-octets re subject start end))
-      (search-octets re subject start end))))
+      (search-octets re subject start end 0))))
 
 ;; how many states the pattern has made so far
 (def (rx-state-count (re : rx))
@@ -976,8 +979,8 @@
     (check-range rx-match start end (u8vector-length bytes))
     (if re.looks
       (look-match re (place-bytes re bytes start end))
-      (and (search-bytes re bytes start end)
-           (pike-bytes re bytes start end)))))
+      (and (search-bytes re bytes start end 0)
+           (pike-bytes re bytes start end 0)))))
 
 ;; As rx-match, for an octet string
 (def (rx-match-octets (re : rx) (subject : :string) (start : :fixnum := 0) (end : (Maybe :fixnum) := #f))
@@ -986,8 +989,8 @@
     (check-range rx-match-octets start end (string-length subject))
     (if re.looks
       (look-match re (place-octets re subject start end))
-      (and (search-octets re subject start end)
-           (pike-octets re subject start end)))))
+      (and (search-octets re subject start end 0)
+           (pike-octets re subject start end 0)))))
 
 ;; Match units and result representation are independent. Byte patterns
 ;; may split a character, so they default to byte vectors even on strings.
@@ -1004,26 +1007,30 @@
                 bytes: (raw? (or (rx-binary? re) (u8vector? subject))))
   => (:- (Maybe (List :t)))
   (let* ((bytes (subject-bytes rx-search subject))
-         (positions (rx-match re bytes start end))
-         ;; For ASCII subjects byte offsets already index the original string.
-         (ascii? (and (not raw?) (string? subject)
-                      (fx= (string-length subject) (u8vector-length bytes))))
-         ;; A whole text subject cannot have a partial character in a capture.
-         (text? (and (string? subject) (not re.binary?) (fxzero? start) (not end))))
+         (positions (rx-match re bytes start end)))
     (and positions
-         (let loop ((i (fx- (vector-length positions) 2)) (out []))
-           (if (fx< i 0)
-             out
-             (let* ((from (vector-ref positions i))
-                    (to (vector-ref positions (fx+ i 1)))
-                    (part (and from
-                               (if ascii?
-                                 (substring subject from to)
-                                 (let (part (subu8vector bytes from to))
-                                   (cond (raw? part)
-                                         (text? (utf8->string part))
-                                         (else (capture-text part))))))))
-               (loop (fx- i 2) (cons part out))))))))
+         (match-texts positions (part-of re subject bytes start end raw?)))))
+
+;; => (lambda (from to)), what is between two offsets of the subject: bytes if raw?, or a string
+(def (part-of (re :- rx) subject (bytes :- :u8vector) start end raw?)
+  (cond
+   (raw? (lambda (from to) (subu8vector bytes from to)))
+   ;; For ASCII subjects byte offsets already index the original string.
+   ((and (string? subject) (fx= (string-length subject) (u8vector-length bytes)))
+    (lambda (from to) (substring subject from to)))
+   ;; A whole text subject cannot have a partial character in a capture.
+   ((and (string? subject) (not re.binary?) (fxzero? start) (not end))
+    (lambda (from to) (utf8->string (subu8vector bytes from to))))
+   (else (lambda (from to) (capture-text (subu8vector bytes from to))))))
+
+(def (match-texts (positions :- :vector) part)
+  => (:- (List :t))
+  (let loop ((i (fx- (vector-length positions) 2)) (out []))
+    (if (fx< i 0)
+      out
+      (let (from (vector-ref positions i))
+        (loop (fx- i 2)
+              (cons (and from (part from (vector-ref positions (fx+ i 1)))) out))))))
 
 ;; Memoize one step of the ordered Pike machine. A state names the active
 ;; instructions in priority order, never their subject-specific captures.
@@ -1050,13 +1057,13 @@
     (or (states.ref key #f)
         (cache-state! re key (make-capture-state pcs before search? (make-vector 257 #f))))))
 
-(def (initial-captures (re :- rx))
-  (or re.captures
+(def (initial-captures (re :- rx) (before :- :fixnum))
+  (or (vector-ref re.captures before)
       (with-lock re.mutex
         (lambda ()
-          (or re.captures
-              (let (state (capture-state! re [] 0 #t))
-                (set! re.captures state)
+          (or (vector-ref re.captures before)
+              (let (state (capture-state! re [] before #t))
+                (vector-set! re.captures before state)
                 state))))))
 
 ;; Visit each instruction once, keeping the first path to it. A match
@@ -1147,11 +1154,11 @@
 
 (defrules define-pike ()
   ((_ name type (proceed arg ...))
-   (def (name (re :- rx) (bytes :- type) (start :- :fixnum) (end :- :fixnum))
+   (def (name (re :- rx) (bytes :- type) (start :- :fixnum) (end :- :fixnum) (before :- :fixnum))
      (let ((slots (fx* 2 (fx+ re.groups 1)))
            (binary? re.binary?))
        (let loop ((i start :- :fixnum)
-                  (state (initial-captures re) :- capture-state)
+                  (state (initial-captures re before) :- capture-state)
                   (current #() :- :vector)
                   (next #() :- :vector)
                   (best #f) (pending #f) (at start))
@@ -1229,13 +1236,13 @@
     (or (states.ref key #f)
         (cache-state! re key (make-dstate pcs before (make-vector 256 #f) 'unknown)))))
 
-(def (look-start! (re :- rx))
-  (or re.initial
+(def (look-start! (re :- rx) (before :- :fixnum))
+  (or (vector-ref re.initial before)
       (with-lock re.mutex
         (lambda ()
-          (or re.initial
-              (let (state (look-state! re (closure re [re.start] #f 0 #f) 0))
-                (set! re.initial state)
+          (or (vector-ref re.initial before)
+              (let (state (look-state! re (closure re [re.start] #f 0 #f) before))
+                (vector-set! re.initial before state)
                 state))))))
 
 (def (look-step! (re :- rx) (state :- dstate) b (bits :- :fixnum) (key :- :fixnum))
@@ -1266,7 +1273,7 @@
   (let* ((re this.machine :- rx) (codes p.codes) (bits p.bits) (n p.size)
          (mask (fxarithmetic-shift-left 1 this.number)))
     (defrule (run from to place read)
-      (let loop ((k 0 :- :fixnum) (state (look-start! re) :- dstate))
+      (let loop ((k 0 :- :fixnum) (state (look-start! re 0) :- dstate))
         (let* ((at (place k))
                (entry (look-next re state (and (fx< k n) (vector-ref codes (read k))) (vector-ref bits at))))
           (when (vector-ref entry 1)
@@ -1280,12 +1287,12 @@
 (def (look-match? (re :- rx) (p :- placed))
   => :boolean
   (if re.limit
-    (and (backtrack re p) #t)
-    (look-search? re p)))
-(def (look-search? (re :- rx) (p :- placed))
+    (and (backtrack re p 0) #t)
+    (look-search? re p 0)))
+(def (look-search? (re :- rx) (p :- placed) (start :- :fixnum))
   => :boolean
   (let ((codes p.codes) (bits p.bits) (n p.size))
-    (let loop ((k 0 :- :fixnum) (state (look-start! re) :- dstate))
+    (let loop ((k start :- :fixnum) (state (look-start! re (kind-before p start)) :- dstate))
       => :boolean
       (let (entry (look-next re state (and (fx< k n) (vector-ref codes k)) (vector-ref bits k)))
         (cond ((vector-ref entry 1) #t)
@@ -1304,20 +1311,28 @@
 
 ;; as `rx-match`: the places the machine counts in are characters
 (def (look-match (re :- rx) (p :- placed))
-  (let (slots (if re.limit (backtrack re p) (and (look-search? re p) (pike-placed re p 0 p.size))))
-    (when slots
-      (let loop ((k 0))
-        (when (fx< k (vector-length slots))
-          (let (at (vector-ref slots k))
-            (when at (vector-set! slots k (vector-ref p.offsets at))))
-          (loop (fx+ k 1)))))
+  (let (slots (look-slots re p 0))
+    (when slots (slots->offsets! slots p))
     slots))
+;; the first match from a place on, in places. What is before `start` counts for assertions
+(def (look-slots (re :- rx) (p :- placed) (start :- :fixnum))
+  (if re.limit
+    (backtrack re p start)
+    (and (look-search? re p start) (pike-placed re p start p.size (kind-before p start)))))
+(def (slots->offsets! (slots :- :vector) (p :- placed))
+  (let loop ((k 0))
+    (when (fx< k (vector-length slots))
+      (let (at (vector-ref slots k))
+        (when at (vector-set! slots k (vector-ref p.offsets at))))
+      (loop (fx+ k 1)))))
+(def (kind-before (p :- placed) (k :- :fixnum)) => :fixnum
+  (if (fx= k 0) 0 (byte-kind (vector-ref p.codes (fx- k 1)))))
 
 ;;; Backreferences to any group
 ;; Follows one path at a time through the same instructions, as Perl does, and goes back to the
 ;; last split when it ends. `trail` holds what to go back to: (pc . place), or what to undo
 ;; on the way: #(captures-or-loops slot old).
-(def (backtrack (re :- rx) (p :- placed))
+(def (backtrack (re :- rx) (p :- placed) (from :- :fixnum))
   (let* ((code re.code)
          (codes p.codes) (bits p.bits) (n p.size)
          (limit (:- re.limit :fixnum))
@@ -1353,7 +1368,7 @@
                                   (fold (vector-ref codes (fx+ i k)) flags))
                              (loop (fx+ k 1)))))))))))
     ;; a path that ends undoes all it did: the next start finds both vectors as new
-    (let search ((start 0))
+    (let search ((start from))
       (if (fx> start n)
         #f
         (let ()
@@ -1396,3 +1411,156 @@
                          (else (look-holds? ins (vector-ref bits i))))
                      (go (vector-ref ins 2) i trail)
                      (back trail))))))))))))
+
+;;; Every match
+;; Each search goes on where the last match ended, and sees what is before it: `^` and `\A` hold
+;; at `start` only, and `\b` and a lookbehind know the character before. After a match of nothing
+;; the next search begins one character further. A match of nothing right behind another match is
+;; none, as in Go.
+
+;; find: (lambda (at)), the first match from a place on, or #f; next: the place a character further
+(def (matches find next (start :- :fixnum) (end :- :fixnum))
+  (let loop ((at start :- :fixnum) (last -1 :- :fixnum) (out []))
+    (let (m (and (fx<= at end) (find at)))
+      (if (not m)
+        (reverse out)
+        (let* ((m (:- m :vector))
+               (from (:- (vector-ref m 0) :fixnum))
+               (to (:- (vector-ref m 1) :fixnum)))
+          (if (fx= to at)
+            (loop (next at) to (if (fx= from last) out (cons m out)))
+            (loop to to (cons m out))))))))
+
+(def (all-matches (re :- rx) (bytes :- :u8vector) (start :- :fixnum) (end :- :fixnum))
+  (if re.looks
+    (let* ((p (:- (place-bytes re bytes start end) placed))
+           (all (matches (lambda (k) (look-slots re p k)) (lambda (k) (fx+ k 1)) 0 p.size)))
+      (for-each (lambda (slots) (slots->offsets! slots p)) all)
+      all)
+    (matches (lambda (i)
+               (let (before (if (fx= i start) 0 (byte-kind (u8vector-ref bytes (fx- i 1)))))
+                 (and (search-bytes re bytes i end before)
+                      (pike-bytes re bytes i end before))))
+             (lambda (i)
+               (if (or re.binary? (fx>= i end) (fx< (u8vector-ref bytes i) 128))
+                 (fx+ i 1)
+                 (let-values (((_ next) (decode-bytes bytes i end (u8vector-ref bytes i))))
+                   next)))
+             start end)))
+
+;; A list of what `rx-match` gives, for every match. characters?: places in the string itself,
+;; not in its UTF-8
+(def (rx-match-all (re : rx) subject (start : :fixnum := 0) (end : (Maybe :fixnum) := #f)
+                   characters: (characters? #f))
+  => (:- (List :vector))
+  (let* ((bytes (subject-bytes rx-match-all subject))
+         (stop (or end (u8vector-length bytes))))
+    (check-range rx-match-all start stop (u8vector-length bytes))
+    (when (and characters? (or re.binary? (not (string? subject))))
+      (raise-bad-argument rx-match-all "a string and a pattern of text for characters:" subject))
+    ;; half a character has no place in the string
+    (when characters?
+      (for-each
+       (lambda (at)
+         (when (and (fx< at (u8vector-length bytes))
+                    (fx= (fxand (u8vector-ref bytes at) #xc0) #x80))
+           (raise-bad-argument rx-match-all "a start and end between characters for characters:" at)))
+       [start stop]))
+    (let (all (all-matches re bytes start stop))
+      (when (and characters? (not (fx= (string-length subject) (u8vector-length bytes))))
+        (offsets->characters! all bytes))
+      all)))
+
+(def (offsets->characters! all (bytes :- :u8vector))
+  ;; how many characters begin between two offsets
+  (def (count (from :- :fixnum) (to :- :fixnum))
+    => :fixnum
+    (let loop ((i from :- :fixnum) (n 0 :- :fixnum))
+      => :fixnum
+      (if (fx>= i to)
+        n
+        (loop (fx+ i 1) (if (fx= (fxand (u8vector-ref bytes i) #xc0) #x80) n (fx+ n 1))))))
+  (let loop ((all all) (offset 0) (characters 0))
+    (when (pair? all)
+      (let* ((m (:- (car all) :vector))
+             (from (:- (vector-ref m 0) :fixnum))
+             (at (fx+ characters (count offset from))))
+        (let each ((k 0))
+          (when (fx< k (vector-length m))
+            (let (o (vector-ref m k))
+              (when o (vector-set! m k (fx+ at (count from o)))))
+            (each (fx+ k 1))))
+        (loop (cdr all) from at)))))
+
+;; A list of what `rx-search` gives, for every match
+(def (rx-search-all (re : rx) subject (start : :fixnum := 0) (end : (Maybe :fixnum) := #f)
+                    bytes: (raw? (or (rx-binary? re) (u8vector? subject))))
+  => (:- (List :t))
+  (let* ((bytes (subject-bytes rx-search-all subject))
+         (part (part-of re subject bytes start end raw?)))
+    (map (cut match-texts <> part) (rx-match-all re bytes start end))))
+
+;; The subject with something else in place of the first match, or of every one. `new` is that,
+;; put there as it is, or a procedure that returns it and gets the match's text and its groups', as
+;; `rx-search` has them. All are what the subject is: strings or u8vectors.
+(def (rx-replace (re : rx) subject new)
+  (let* ((bytes (subject-bytes rx-replace subject))
+         (m (rx-match re bytes)))
+    (replaced rx-replace re subject bytes new (if m [m] []))))
+
+(def (rx-replace-all (re : rx) subject new)
+  (let (bytes (subject-bytes rx-replace-all subject))
+    (replaced rx-replace-all re subject bytes new
+              (all-matches re bytes 0 (u8vector-length bytes)))))
+
+(def (replaced who (re :- rx) subject (bytes :- :u8vector) new all)
+  (let* ((text? (string? subject))
+         (same? (if text? string? u8vector?))
+         (part (part-of re subject bytes 0 #f (not text?))))
+    (def (instead m)
+      (if (procedure? new)
+        (let (it (apply new (match-texts m part)))
+          (unless (same? it)
+            (raise-bad-argument who "a procedure that returns what the subject is" it))
+          it)
+        new))
+    (unless (or (procedure? new) (same? new))
+      (raise-bad-argument who "a procedure, or a replacement of the subject's type" new))
+    (if (null? all)
+      subject
+      (let loop ((rest all) (at 0) (out []))
+        (if (null? rest)
+          (let (parts (reverse (cons (part at (u8vector-length bytes)) out)))
+            (if text? (string-concatenate parts) (u8vector-concatenate parts)))
+          (let (m (:- (car rest) :vector))
+            (loop (cdr rest)
+                  (vector-ref m 1)
+                  (cons* (instead m) (part at (vector-ref m 0)) out))))))))
+
+;; What is between the matches, the empty parts too: n matches make n + 1 parts. A match of nothing
+;; separates nothing.
+(def (rx-split (re : rx) subject)
+  => (:- (List :t))
+  (let* ((bytes (subject-bytes rx-split subject))
+         (part (part-of re subject bytes 0 #f (u8vector? subject))))
+    (let loop ((rest (all-matches re bytes 0 (u8vector-length bytes))) (at 0) (out []))
+      (if (null? rest)
+        (reverse (cons (part at (u8vector-length bytes)) out))
+        (let* ((m (:- (car rest) :vector))
+               (from (vector-ref m 0))
+               (to (vector-ref m 1)))
+          (if (fx= from to)
+            (loop (cdr rest) at out)
+            (loop (cdr rest) to (cons (part at from) out))))))))
+
+;; a pattern that matches just this text
+(def (rx-quote (str : :string))
+  => :string
+  (call-with-output-string
+    (lambda (port)
+      (string-for-each
+       (lambda (c)
+         (when (memv c '(#\\ #\. #\? #\* #\+ #\| #\^ #\$ #\[ #\] #\{ #\} #\( #\) #\-))
+           (write-char #\\ port))
+         (write-char c port))
+       str))))

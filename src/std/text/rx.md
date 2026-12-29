@@ -33,6 +33,19 @@ is the fastest. [`rx-match`](#rx-match) also gives where the match and each grou
 u8vector of bytes; [`rx-match-octets?`](#rx-match-octets-p) and
 [`rx-match-octets`](#rx-match-octets) take an octet string, whose characters are bytes.
 
+[`rx-match-all`](#rx-match-all) and [`rx-search-all`](#rx-search-all) give every match,
+[`rx-replace-all`](#rx-replace-all) puts something else in their place, and [`rx-split`](#rx-split)
+returns what is between them:
+
+```scheme
+> (map car (rx-search-all (compile-rx "\\w+") "one, two"))
+("one" "two")
+> (rx-replace-all (compile-rx "\\d+") "3 of 12" "n")
+"n of n"
+> (rx-split (compile-rx ",\\s*") "a, b,c")
+("a" "b" "c")
+```
+
 ### rx or pregexp?
 
 Use `rx` for repeated searches and for matching input whose length can vary
@@ -41,17 +54,20 @@ rules out one alternative, the engine never has to revisit earlier input.
 For large patterns, compiling and building the first few states can still
 cost more than matching a short string.
 
-The external [`:clan/pregexp` package](https://git.cons.io/mighty-gerbils/gerbil-pregexp) supports any backreference,
-replacement and splitting. It also works in character offsets, which makes
-the results convenient for `substring`. It backtracks, so the cost of a
-match can depend strongly on the input.
+The external [`:clan/pregexp` package](https://git.cons.io/mighty-gerbils/gerbil-pregexp) supports any backreference.
+It works in character offsets, which makes the results convenient for
+`substring`; here `rx-match-all` gives them when asked. It backtracks, so the
+cost of a match can depend strongly on the input.
 
 | | `:std/text/rx` | `:clan/pregexp` |
 |---|---|---|
 | Compile a pattern | `compile-rx` | `pregexp` |
 | Test for a match | `rx-match?` | truth value of `pregexp-match` |
 | Extract matched text | `rx-search` | `pregexp-match` |
-| Positions | `rx-match`, byte offsets | `pregexp-match-positions`, character offsets |
+| Positions | `rx-match`, byte offsets; `rx-match-all` with `characters:`, character offsets | `pregexp-match-positions`, character offsets |
+| Replace | `rx-replace`, `rx-replace-all`: the new text is literal, or a procedure's result | `pregexp-replace`, `pregexp-replace*`: `\1` and `&` stand for groups |
+| Split | `rx-split` | `pregexp-split` |
+| Quote | `rx-quote` | `pregexp-quote` |
 | Subjects | strings, byte vectors, octet strings | strings |
 | Lookaround | supported, no groups inside | supported |
 | Backreferences | to a group that can only match a few texts; with `backreferences:`, to any | supported |
@@ -276,8 +292,8 @@ By default `.` and each character class consume one Unicode scalar. A string
 subject is encoded as UTF-8. A u8vector supplies the encoded bytes directly.
 The octet procedures take a string whose character codes represent bytes.
 In all three cases, offsets refer to **bytes**. Use the same offsets to
-select the next search range. For a character index into a Scheme string,
-use `pregexp-match-positions` from `:clan/pregexp`.
+select the next search range. For character indexes into a Scheme string,
+ask [`rx-match-all`](#rx-match-all) with `characters: #t`.
 
 The selected range is decoded independently. Each malformed byte counts as
 one replacement character (U+FFFD) for matching. Captures retain the original
@@ -342,6 +358,9 @@ then treat a lookaround as an assertion that looks at its bit.
   Passing a string incurs a UTF-8 conversion, even if the match ends early.
   A pattern with [`backreferences:`](#backreferences) that needs them has no such guarantee, but a limit
   of steps.
+  Finding every match is one search after the other, each linear in what it reads. Where a search
+  reads far ahead for a longer match that never comes, as `a[^z]*z|a` does in a text without a `z`, all of
+  them together can take quadratic time, as in other engines. Limit the subject's length for untrusted input.
 - **Memory.** Predicate and capture states share a table. Adding a state
   beyond 10,000 entries clears the table. States still in use can outlive that reset.
   A pattern can compile to at most 100,000 instructions. Counts are limited
@@ -394,7 +413,13 @@ Some syntax and matching differences matter when moving patterns between engines
 | [`rx-match-octets`](#rx-match-octets) | `rx-match` on an octet string. |
 | [`rx-match-octets?`](#rx-match-octets-p) | `rx-match?` on an octet string. |
 | [`rx-match?`](#rx-match-p) | Whether the pattern matches. |
+| [`rx-match-all`](#rx-match-all) | Where every match and its groups are. |
+| [`rx-quote`](#rx-quote) | A pattern that matches a text literally. |
+| [`rx-replace`](#rx-replace) | Put something in place of the leftmost match. |
+| [`rx-replace-all`](#rx-replace-all) | Put something in place of every match. |
 | [`rx-search`](#rx-search) | The text of the leftmost match and its groups. |
+| [`rx-search-all`](#rx-search-all) | The text of every match and its groups. |
+| [`rx-split`](#rx-split) | What is between the matches. |
 | [`rx-state-count`](#rx-state-count) | How many states the pattern has made. |
 
 ## Reference
@@ -569,6 +594,82 @@ does no work to recover captures.
 #t
 ```
 
+#### rx-match-all
+
+```scheme def
+(def (rx-match-all (re : rx) subject (start : :fixnum := 0) (end : (Maybe :fixnum) := #f)
+                   characters: (characters? #f))
+  => (:- (List :vector)))
+```
+
+Return a list of what [`rx-match`](#rx-match) gives, for every match from left to right; `[]` if there
+is none. Matches don't overlap: each search goes on where the last match ended.
+
+- A later search still sees the text before it. `^` and `\A` hold at `start` only, and `\b` and a
+  lookbehind look at the character before, even if it belongs to the last match.
+- A pattern that matches nothing matches at every character's edge, never within a character, but
+  not directly behind another match. This is what Go does.
+
+With `characters: #t` the offsets are indexes into the string itself, as `substring` takes them, not
+into its UTF-8. This is for a string and a pattern of text; anything else raises a `ContractViolation`.
+`start` and `end` remain byte offsets, and must not be within a character then: that raises a
+`ContractViolation` too.
+
+```scheme
+> (rx-match-all (compile-rx "a(b)?") "ab a")
+(#(0 2 1 2) #(3 4 #f #f))
+> (rx-match-all (compile-rx "^a") "aaa")
+(#(0 1))
+> (rx-match-all (compile-rx "a*") "baac")
+(#(0 0) #(1 3) #(4 4))
+> (rx-match-all (compile-rx "b") "éb")
+(#(2 3))
+> (rx-match-all (compile-rx "b") "éb" characters: #t)
+(#(1 2))
+```
+
+#### rx-quote
+
+```scheme def
+(def (rx-quote (str : :string))
+  => :string)
+```
+
+Return a pattern that matches `str` and nothing else, to put a text into a larger pattern, inside
+brackets as well.
+
+```scheme
+> (rx-quote "a.b*")
+"a\\.b\\*"
+```
+
+#### rx-replace
+
+```scheme def
+(def (rx-replace (re : rx) subject new))
+```
+
+As [`rx-replace-all`](#rx-replace-all), for the leftmost match only.
+
+#### rx-replace-all
+
+```scheme def
+(def (rx-replace-all (re : rx) subject new))
+```
+
+Return `subject` with `new` in place of every match. `new` is what the subject is, a string or a
+u8vector, and is put there as it is: no character in it means anything special. Or it is a procedure
+that returns such a value. It gets the text of the match and of each group, `#f` for a group that took no part,
+as [`rx-search`](#rx-search) returns them. Another type raises a `ContractViolation`.
+
+```scheme
+> (rx-replace-all (compile-rx "(\\w+)@(\\w+)") "me@home, you@work"
+                  (lambda (all name place) (string-append place ":" name)))
+"home:me, work:you"
+> (rx-replace-all (compile-rx "\\s+") "a  b   c" " ")
+"a b c"
+```
+
 #### rx-search
 
 ```scheme def
@@ -599,6 +700,38 @@ is invalid UTF-8, including a partial character.
 ```
 
 A group in a repeat holds its last repetition.
+
+#### rx-search-all
+
+```scheme def
+(def (rx-search-all (re : rx) subject (start : :fixnum := 0) (end : (Maybe :fixnum) := #f)
+                    bytes: (raw? (or (rx-binary? re) (u8vector? subject))))
+  => (:- (List :t)))
+```
+
+Return a list of what [`rx-search`](#rx-search) gives, for each match
+[`rx-match-all`](#rx-match-all) finds.
+
+```scheme
+> (rx-search-all (compile-rx "(\\w)=(\\d)?") "a=1 b=")
+(("a=1" "a" "1") ("b=" "b" #f))
+```
+
+#### rx-split
+
+```scheme def
+(def (rx-split (re : rx) subject)
+  => (:- (List :t)))
+```
+
+Return what is between the matches: strings, or u8vectors when the subject is one. _n_ matches make
+_n_ + 1 parts, empty ones included, so the parts and the separators together are always the subject.
+A match of nothing separates nothing.
+
+```scheme
+> (rx-split (compile-rx ",") "a,,b,")
+("a" "" "b" "")
+```
 
 #### rx-state-count
 

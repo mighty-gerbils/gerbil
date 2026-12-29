@@ -302,6 +302,85 @@
       (check (refused? "\\1") => #t)
       (check (m? "\\12" "\n") => #t))
 
+    (test-case "every match"
+      (def (all pattern subject . options) (apply rx-match-all (compile-rx pattern) subject options))
+      (def (texts pattern subject) (map car (rx-search-all (compile-rx pattern) subject)))
+      (check (all "a(b)?" "ab a") => [#(0 2 1 2) #(3 4 #f #f)])
+      (check (all "x" "abc") => [])
+      (check (all "aa" "aaaaa") => [#(0 2) #(2 4)])
+      ;; a match of nothing: at every place, but not right behind another
+      (check (all "" "ab") => [#(0 0) #(1 1) #(2 2)])
+      (check (all "" "") => [#(0 0)])
+      (check (all "a*" "baaac") => [#(0 0) #(1 4) #(5 5)])
+      (check (all "x*" "é日") => [#(0 0) #(2 2) #(5 5)])
+      (check (map (cut vector-ref <> 0) (rx-match-all (compile-rx "" bytes: #t) "é")) => [0 1 2])
+      ;; what is before the place where a search goes on
+      (check (texts "^a" "aaa") => ["a"])
+      (check (texts "\\Aa" "aaa") => ["a"])
+      (check (texts "(?m)^a" "aa\na") => ["a" "a"])
+      (check (texts "\\ba" "aa a") => ["a" "a"])
+      (check (texts "\\Ba" "aaa") => ["a" "a"])
+      (check (texts "a\\b|b" "ab a") => ["b" "a"])
+      (check (texts "(?<=a)b" "ab b") => ["b"])
+      (check (texts "(?<=a)a" "aaa") => ["a" "a"])
+      (check (texts "(?<!a)a" "aa ba") => ["a" "a"])
+      (check (texts "(?<![a-z]{2})x|ab" "abx x") => ["ab" "x"])
+      (check (texts "a(?=b)" "abaab") => ["a" "a"])
+      (check (map (cut vector-ref <> 0) (all "(?=a)" "aba")) => [0 2])
+      ;; the text begins at `start`, as for rx-match
+      (check (all "^b" "abb" 1) => [#(1 2)])
+      (check (all "b$" "abb" 0 2) => [#(1 2)])
+      (check-exception (all "b" "abb" 4) ContractViolation?)
+      ;; with backreferences to any group
+      (check (rx-match-all (compile-rx "\\b(a+)\\1" backreferences: #t) "aa aaaa") => [#(0 2 0 1) #(3 7 3 5)]))
+
+    (test-case "places in characters"
+      (def (places pattern subject . options)
+        (apply rx-match-all (compile-rx pattern) subject characters: #t options))
+      (check (places "(日)|b" "é日b") => [#(1 2 1 2) #(2 3 #f #f)])
+      (check (places "b" "ab") => [#(1 2)])
+      (check (places "(?<=é).(.)" "é日b") => [#(1 3 2 3)])
+      (check (places "$" "é😀") => [#(2 2)])
+      ;; the range is in bytes, and begins and ends between characters
+      (check (places "." "é日b" 2) => [#(1 2) #(2 3)])
+      (check (places "." "é日b" 2 5) => [#(1 2)])
+      (check (places "." "é日b" 6) => [])
+      (check-exception (places "." "é" 1 2) ContractViolation?)
+      (check-exception (places "." "é" 0 1) ContractViolation?)
+      (check-exception (places "." "é日b" 2 4) ContractViolation?)
+      (check (rx-match-all (compile-rx ".") "é" 1 2) => [#(1 2)])
+      (check-exception (rx-match-all (compile-rx "." bytes: #t) "é" characters: #t) ContractViolation?)
+      (check-exception (places "a" (string->utf8 "a")) ContractViolation?))
+
+    (test-case "replacing, splitting and quoting"
+      (def (re pattern) (compile-rx pattern))
+      (check (rx-replace (re "b+") "abbabb" "x") => "axabb")
+      (check (rx-replace-all (re "b+") "abbabb" "x") => "axax")
+      (check (rx-replace-all (re "é") "aéb日é" "") => "ab日")
+      (check (rx-replace-all (re "") "ab" "-") => "-a-b-")
+      (check (rx-replace-all (re "x") "ab" "-") => "ab")
+      ;; what is put there means nothing by itself
+      (check (rx-replace-all (re "(a)") "aa" "\\1$&") => "\\1$&\\1$&")
+      (check (rx-replace-all (re "(\\w+)@(\\w+)?") "me@home you@" (lambda (all name place) (string-append (or place "?") ":" name)))
+             => "home:me ?:you")
+      (check (rx-replace-all (re "b") #u8(97 98 98) #u8(0)) => #u8(97 0 0))
+      (check-exception (rx-replace-all (re "b") "abb" #u8(0)) ContractViolation?)
+      (check-exception (rx-replace (re "b") "abb" (lambda (_) 1)) ContractViolation?)
+      (check (rx-split (re ",\\s*") "a, b,,é,") => ["a" "b" "" "é" ""])
+      (check (rx-split (re ",") "") => [""])
+      (check (rx-split (re "x*") "axxb") => ["a" "b"])
+      (check (rx-split (re "b") #u8(97 98 99)) => [#u8(97) #u8(99)])
+      (let (odd "\\.?*+|^$[]{}()-a é/#")
+        (check (rx-match (re (rx-quote odd)) odd) => (vector 0 (u8vector-length (string->utf8 odd))))
+        (check (rx-match? (re (string-append "^[" (rx-quote "]^-\\") "]+$")) "-]\\^") => #t)))
+
+    (test-case "stepping through a long text takes time in proportion to it"
+      (let (text (string-concatenate (make-list 20000 "é ab ")))
+        (for-each
+         (lambda (pattern)
+           (check (length (rx-match-all (compile-rx pattern) text characters: #t)) => 20000))
+         ["ab" "\\bab\\b" "(?<=é )a(b)" "a(?=b)"])))
+
     (test-case "a subject and its bounds are checked"
       (let (re (compile-rx "b"))
         (check-exception (rx-match? re 'abc) ContractViolation?)

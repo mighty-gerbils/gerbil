@@ -4,7 +4,7 @@
 ;;; them: a block whose fence says scheme and def (```scheme def) has the signatures of
 ;;; its section, and the names that it documents are the heads of its forms. This reads
 ;;; the lines of the page, as the parser keeps only the language of a fence.
-(import (only-in :std/text/rx compile-rx rx-match?)
+(import (only-in :std/text/rx compile-rx rx-match? rx-quote)
         (only-in :std/string/misc string-trim))
 (export md-line-kinds
         md-fence
@@ -154,17 +154,6 @@
                     result)))
            (block (loop (cdr lines) (cdr kinds) topic (cons line block) result))
            (else (loop (cdr lines) (cdr kinds) topic #f result))))))))
-
-;;; text matched literally in an rx pattern: each ASCII punctuation character escaped
-(def (rx-quote (text : :string)) => :string
-  (call-with-output-string
-    (lambda (port)
-      (string-for-each
-       (lambda (c)
-         (when (and (char<? c #\x80) (not (char-alphabetic? c)) (not (char-numeric? c)))
-           (write-char #\\ port))
-         (write-char c port))
-       text))))
 
 ;;; The number of the line, from 1, of the form that defines name in the lines of the
 ;;; source of a module, or #f.
