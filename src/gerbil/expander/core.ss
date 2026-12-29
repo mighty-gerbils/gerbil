@@ -51,6 +51,7 @@ namespace: gx
    (cond-expand
      (,(compilation-target? C) 'C)
      (,(compilation-target? js) 'js)
+     (,(compilation-target? native) 'native)
      (else
       (syntax-error "unsupported compilation target")))))
 

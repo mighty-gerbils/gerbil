@@ -125,6 +125,14 @@ tests with `and`, `or` and `not`, test bindings with `(defined id ...)`
 or use a comma-prefixed expression evaluated at expansion time. Use an
 explicit fallback for an unsupported [target](transformers.md).
 
+A fresh expander root binds one runtime feature according to
+`current-compilation-target`. The C and JavaScript targets bind
+`gerbil-gambit`. A `native` root for the Gernel bootstrap binds
+`gerbil-gernel`. Changing the parameter later leaves existing roots
+alone, so the REPL keeps the feature it started with. Use
+`(gerbil-system)` to identify the runtime executing your code.
+The `gxc` driver currently accepts only `C` and `js`.
+
 ## Bindings
 
 ### define-values and define-runtime

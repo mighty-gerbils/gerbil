@@ -4,7 +4,8 @@
 (import :std/test
         :std/io/tempfile
         (only-in :gerbil/expander current-compilation-target current-portable-fixnums?
-                 core-expand-expression))
+                 core-expand-expression current-expander-context eval-syntax
+                 make-root-context make-top-context))
 (export gxc-test module-options-test procedure-specializer-test traversal-warning-test budget-warning-test
         compilation-target-test constructor-signature-test constructor-initialization-test warning-pragma-test
         make-test test-setup! test-cleanup!)
@@ -491,12 +492,37 @@
                                   "unsupported compilation target")
                  ? integer?))))
 
-    (test-case "unknown targets have no implicit fixnum policy"
+    (test-case "a fresh root binds one system feature for its lifetime"
+      (def (system root)
+        (parameterize ((current-expander-context (make-top-context root)))
+          (eval-syntax
+           '(%#cond-expand
+              ((and gerbil-gambit (defined gerbil-gambit)
+                    (not (defined gerbil-gernel))) (%#quote gerbil-gambit))
+              ((and gerbil-gernel (defined gerbil-gernel)
+                    (not (defined gerbil-gambit))) (%#quote gerbil-gernel))
+              (else (%#quote ambiguous))))))
+      (def (root-for target)
+        (parameterize ((current-compilation-target target))
+          (make-root-context)))
+      (def host (gerbil-system))
+      (def c (root-for 'C))
+      (def js (root-for 'js))
+      (def native (root-for 'native))
+      (parameterize ((current-compilation-target 'C))
+        (check (system native) => 'gerbil-gernel))
+      (parameterize ((current-compilation-target 'native))
+        (check (system c) => 'gerbil-gambit)
+        (check (system js) => 'gerbil-gambit)
+        (check (gerbil-system) => host)))
+
+    (test-case "unknown targets have no implicit system feature or fixnum policy"
       (def (unsupported? e)
         (and (error-object? e) (equal? (error-message e) "unsupported compilation target")))
       (check-exception (target-fixnum-bounds 'unknown [portable: #t]) unsupported?)
       (parameterize ((current-compilation-target 'unknown)
                      (current-portable-fixnums? #t))
+        (check-exception (make-root-context) unsupported?)
         (check-exception (core-expand-expression '(case 1 ((1) #t))) unsupported?)))
 
     (test-case "case uses target fixnums for C, portable C and JavaScript"

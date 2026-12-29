@@ -235,7 +235,13 @@ namespace: gx
             (else #f)))))
 
     (core-bind-feature! 'gerbil #f 0 self)
-    (core-bind-feature! (gerbil-system) #f 0 self)
+    ;; Choose once, before expanding any modules under this root.
+    (core-bind-feature!
+     (case (current-compilation-target)
+       ((C js) 'gerbil-gambit)
+       ((native) 'gerbil-gernel)
+       (else (error "unsupported compilation target" (current-compilation-target))))
+     #f 0 self)
     (match (system-type)
       ([sys-cpu sys-vendor sys-type]
        (core-bind-feature! sys-cpu #f 0 self)
