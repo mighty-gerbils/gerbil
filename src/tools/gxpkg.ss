@@ -36,6 +36,7 @@
         :std/text/rx
         :std/text/template
         ./env
+        ./workspace
         ./gxpkg/lock
         ./gxpkg/store
         ./gxpkg/cache)
@@ -270,7 +271,8 @@
 
 (def (install-pkgs pkgs global?)
   (unless global?
-    (setup-local-pkg-env! #t))
+    (setup-local-pkg-env! #t)
+    (link-workspace!))
   (fold-pkgs-retag pkgs pkg-install))
 
 (def (uninstall-pkgs pkgs force? global?)
@@ -300,7 +302,8 @@
 (def (update-pkgs pkgs global?)
   (with-pkg-build-env
    (unless global?
-     (setup-local-pkg-env! #t))
+     (setup-local-pkg-env! #t)
+     (link-workspace!))
    (when (fold-pkgs pkgs pkg-update)
      ;; A tag selects the checkout. The package directory has no @tag suffix.
      (let (names (map pkg-name pkgs))
@@ -323,14 +326,18 @@
 (def (build-pkgs pkgs dependencies? dependents? release? optimized? debug? global?)
   (with-pkg-build-env
    (unless global?
-     (setup-local-pkg-env! #t))
+     (setup-local-pkg-env! #t)
+     (link-workspace!))
    (when release?
      (setenv "GERBIL_BUILD_RELEASE" "t"))
    (when optimized?
      (setenv "GERBIL_BUILD_OPTIMIZED" "t"))
    (when debug?
      (setenv "GERBIL_BUILD_DEBUG" "t"))
-   (pkg-build-selected (if (null? pkgs) ["."] pkgs) dependencies? dependents?)))
+   (cond
+    ((pair? pkgs) (pkg-build-selected pkgs dependencies? dependents?))
+    ((project-members) => (cut build-workspace <> dependencies?))
+    (else (pkg-build-selected ["."] dependencies? dependents?)))))
 
 (def (clean-pkgs pkgs global?)
   (with-pkg-build-env
@@ -338,7 +345,10 @@
      (setup-local-pkg-env! #t))
    (if (null? pkgs)
      ;; do local clean
-     (pkg-clean ".")
+     (for-each (cut in-directory <> pkg-clean ".")
+               (if (at-workspace-root?)
+                 (filter has-build-script? (append (map member-directory (project-members)) ["."]))
+                 ["."]))
      (for-each pkg-clean pkgs))))
 
 (def (list-pkgs global?)
@@ -408,15 +418,6 @@
   (unless (valid-pkg-name? pkg)
     (error "Invalid package name" pkg))
   (path-expand pkg (pkg-root-dir)))
-
-(def (valid-pkg-name? pkg)
-  (and (string? pkg)
-       (not (string-empty? pkg))
-       (not (memv (string-ref pkg 0) '(#\/ #\~)))
-       (not (char=? (string-ref pkg (fx1- (string-length pkg))) #\/))
-       (not (string-index pkg #\\))
-       (andmap (lambda (part) (not (member part '("" "." ".."))))
-               (string-split pkg #\/))))
 
 (def (pkg-new package-prefix package-name maybe-link)
   (with-pkg-build-env
@@ -507,7 +508,9 @@
 (def (pkg-install pkg (dependency? #f))
   (with-pkg-build-env
    (let* (((values pkg tag) (pkg+tag pkg))
-          (current-tag (pkg-tag-get pkg)))
+          ;; a linked package is used as it is, on any branch
+          (current-tag (and (not (symbolic-link-here? (pkg-dir pkg)))
+                            (pkg-tag-get pkg))))
      (def (install-it tag)
         (pkg-fetch pkg tag)
         (pkg-install-deps pkg)
@@ -578,13 +581,16 @@
   ;; TODO: Insert any package name validation or support for "all"
   (def (commit)
     (and (file-exists? (pkg-dir pkg)) (git-line (pkg-dir pkg) "rev-parse" "HEAD")))
-  (let (before (commit))
-    (pkg-fetch-git pkg tag)
-    ;; what this command built before is another version
-    (when (and (pkg-build-env)
-               (eq? (pkg-build-env-status pkg) 'built)
-               (not (equal? (commit) before)))
-      (hash-remove! (pkg-build-env) pkg))))
+  (if (symbolic-link-here? (pkg-dir pkg))
+    ;; the source of someone who works on it, so leave it alone
+    (displayln "... using " pkg " as it is")
+    (let (before (commit))
+      (pkg-fetch-git pkg tag)
+      ;; what this command built before is another version
+      (when (and (pkg-build-env)
+                 (eq? (pkg-build-env-status pkg) 'built)
+                 (not (equal? (commit) before)))
+        (hash-remove! (pkg-build-env) pkg)))))
 
 (def (pkg-fetch-git pkg tag)
   (let* ((root (pkg-root-dir))
@@ -655,10 +661,8 @@
     (string-append dest ".tag")))
 
 (def (pkg-current-branch path)
-  (let (branch (run-process ["git" "branch" "--show-current"]
-                            directory: path
-                            coprocess: read-line))
-    (and (string? branch) (not (string-empty? branch)) branch)))
+  ;; a linked package need not be in a git repository
+  (git-line path "branch" "--show-current"))
 
 (def (pkg-tag-get pkg)
   (let ((tagf (pkg-tag-file pkg))
@@ -839,10 +843,21 @@
        (begin
          (displayln "... build in current directory")
          (pkg-manifest! pkg)
-         (let (build.ss (path-expand "build.ss" (current-directory)))
+         (let (build.ss (current-build-script))
            (run-process [(build-script-command build.ss) ... "compile" build-options ...]
                         stdout-redirection: #f)))
        (build1 pkg)))))
+
+;; build.ss in the current directory, or else what gerbil.pkg says.
+(def (current-build-script)
+  (let ((default (path-expand "build.ss" (current-directory)))
+        (other (pgetq build: (pkg-plist "."))))
+    (if (and other (not (file-exists? default)))
+      (path-expand other (current-directory))
+      default)))
+
+(def (has-build-script? dir)
+  (in-directory dir (lambda () (file-exists? (current-build-script)))))
 
 ;; What an install last took from the build cache for a package; see gxpkg/cache.ss.
 (def (pkg-build-record pkg)
@@ -1008,7 +1023,7 @@
       (for-each (cut pkg-clean <>) (map car sorted))))
    ((equal? pkg ".")
     (displayln "... clean current package")
-    (let (build.ss (path-expand "build.ss" (current-directory)))
+    (let (build.ss (current-build-script))
       (run-process [(build-script-command build.ss) ... "clean"]
                    stdout-redirection: #f)))
    (else
@@ -1038,7 +1053,8 @@
           (cond
            ((file-exists? gerbil.pkg)
             (yield pkgpath))
-           ((file-directory? path)
+           ;; not a link to something that is gone
+           ((and (file-exists? path) (file-directory? path))
             (walk yield path pkgpath)))))
     (directory-files dir)))
 
@@ -1240,7 +1256,10 @@
 ;; package dependency management
 (def (pkg-deps-manage deps add? install? update? remove?
                       frozen?: (frozen? #f) strict?: (strict? #f))
-  (when (or install? update?) (check-pkg-version! "."))
+  (when (or install? update?)
+    (check-pkg-version! ".")
+    (for (member (or (project-members) []))
+      (in-directory (path-expand (member-directory member) (project-root)) check-pkg-version! ".")))
   (when (and frozen? (pair? deps))
     (error "--frozen installs all dependencies; it takes no packages" deps))
   (when (and (store-offline?) (pair? deps))
@@ -1324,8 +1343,225 @@
 
 ;;; the locked dependencies of the project in the current directory
 
+;; The directory with gerbil.lock and .gerbil: the current one, or the root of
+;; its workspace.
+(def (project-root)
+  (or (find-workspace (current-directory)) (path-normalize* (current-directory))))
+
 (def (project-lock-path)
-  (path-expand lock-file (current-directory)))
+  (path-expand lock-file (project-root)))
+
+(def (in-directory dir proc . args)
+  (parameterize ((current-directory (path-expand dir)))
+    (apply proc args)))
+
+;; The members of the workspace that the current directory is in, or #f.
+(def (project-members)
+  (alet (root (find-workspace (current-directory)))
+    (workspace-members root)))
+
+(def (at-workspace-root?)
+  (alet (root (find-workspace (current-directory)))
+    (equal? root (path-normalize* (current-directory)))))
+
+;; Who asks for what: [from level specs], where the level is 0 for the project
+;; or the root of the workspace, and 1 for a member. Dependencies on
+;; members are left out here and in pkg-needs, as they are in the workspace.
+(def current-origins (make-parameter []))
+(def current-member-names (make-parameter []))
+
+(def (outside-specs specs)
+  (filter (lambda (spec) (not (member (pkg-name spec) (current-member-names)))) specs))
+
+(def (pkg-needs pkg)
+  (outside-specs (pkg-depend pkg)))
+
+(def (project-specs)
+  (remove-duplicates (apply append (map caddr (current-origins)))))
+
+;; Call proc with the specs of the whole project, if this package has these.
+(def (call-with-project-specs here-specs proc)
+  (let (members (project-members))
+    (if members
+      (let ((root (project-root)) (here (path-normalize* (current-directory))))
+        (parameterize ((current-member-names (filter identity (map member-name members))))
+          (parameterize ((current-origins
+                          (cons ["the workspace" 0
+                                 (outside-specs (if (equal? here root)
+                                                  here-specs
+                                                  (in-directory root pkg-depend ".")))]
+                                (map (lambda (member)
+                                       (let (dir (path-normalize* (path-expand (member-directory member) root)))
+                                         [(member-directory member) 1
+                                          (outside-specs (if (equal? dir here) here-specs (member-depend member)))]))
+                                     members))))
+            (link-workspace!)
+            (proc (project-specs)))))
+      (parameterize ((current-origins [["this project" 0 here-specs]]))
+        (link-workspace!)
+        (proc here-specs)))))
+
+;; A member with a name is in .gerbil/pkg like any package. The link is relative,
+;; so that the workspace can be moved, or mounted in a container. A file has the
+;; links made here, as [root name target]: only those are replaced, or removed when
+;; the package has left the workspace. Several projects can use the same GERBIL_PATH.
+(def (link-workspace!)
+  (let* ((root (project-root))
+         (members (filter member-name (or (project-members) [])))
+         (names (map member-name members))
+         (own? (equal? (path-normalize* (gerbil-path)) (path-expand ".gerbil" root)))
+         (record (path-expand ".workspace" (path-expand "pkg" (gerbil-path))))
+         (recorded (if (file-exists? record)
+                     (with-catch (lambda (_) []) (cut call-with-input-file record read))
+                     []))
+         (links (filter (match <>
+                          ([(? string?) (? valid-pkg-name? name) (? string? target)]
+                           (equal? (link-target (pkg-dir name)) target))
+                          (else #f))
+                        (if (list? recorded) recorded []))))
+    ;; before anything changes
+    (for-each (cut check-member-link <> root links) members)
+    (let* ((others (filter (match <> ([_ name _] (not (member name names)))) links))
+           (gone (filter (match <> ([its-root _ _] (or own? (equal? its-root root)))) others)))
+      (for ([_ name _] gone)
+        (delete-file (pkg-dir name))
+        (hash-remove! +pkg-plist+ name))
+      (let (links (append (filter (lambda (link) (not (member link gone))) others)
+                          (filter-map (cut link-member! <> root own? links) members)))
+        (unless (equal? recorded links)
+          (call-with-output-file [path: record create: 'maybe truncate: #t]
+            (cut write links <>)))))))
+
+(def (member-linked? this root)
+  (let (dest (pkg-dir (member-name this)))
+    (and (file-exists? dest)
+         (equal? (path-normalize* dest) (path-normalize* (path-expand (member-directory this) root))))))
+
+(def (check-member-link this root links)
+  (let* ((name (member-name this))
+         (dest (pkg-dir name)))
+    (cond
+     ((or (member-linked? this root)
+          (recorded-link name links))
+      (void))
+     ((symbolic-link-here? dest)
+      (error "A package of the workspace is also linked to another directory; remove that link first"
+        name dest))
+     ((file-exists? dest)
+      (error "A package of the workspace is also installed; uninstall it first" name)))))
+
+(def (recorded-link name links)
+  (find (match <> ([_ its-name _] (equal? its-name name))) links))
+
+;; Returns what to record, or #f if the user made this link, also if it is the same
+;; as the one that would be made here.
+(def (link-member! this root own? links)
+  (let* ((name (member-name this))
+         (dir (member-directory this))
+         (dest (pkg-dir name))
+         ;; from the directory of the link to the root
+         (up (string-join (map (lambda (_) "..") (cons #f (string-split name #\/))) "/"))
+         (target (if own? (string-append up "/" dir) (path-expand dir root))))
+    (if (member-linked? this root)
+      (match (recorded-link name links)
+        ([_ _ its-target] [root name its-target])
+        (else #f))
+      (begin
+        (when (symbolic-link-here? dest) (delete-file dest))
+        (create-directory* (path-directory dest))
+        ;; create-symbolic-link makes the target absolute
+        (run-process ["ln" "-s" target dest] coprocess: void)
+        [root name target]))))
+
+;; What a symbolic link says, or #f if it isn't one.
+(def (link-target path)
+  (and (symbolic-link-here? path)
+       (run-process ["readlink" path] coprocess: read-line)))
+
+(def (symbolic-link-here? path)
+  (with-catch (lambda (_) #f) (cut file-symbolic-link? path)))
+
+;; Members in the order to build them: each after the members that it depends on.
+(def (order-members members)
+  (def order [])
+  (def (visit this path)
+    (when (memq this path)
+      (error "Circular dependency in the workspace"
+        (map member-directory (reverse (cons this path)))))
+    (unless (memq this order)
+      (for-each (cut visit <> (cons this path)) (members-needed-by this members))
+      (set! order (cons this order))))
+  (for-each (cut visit <> []) members)
+  (reverse order))
+
+(def (members-needed-by this members)
+  (let ((values needed _) (needed-for (member-depend this) members))
+    needed))
+
+;; The members that these dependencies are or need, and the installed packages
+;; among those that need them. A package from elsewhere can depend on a member.
+(def (needed-for specs members)
+  (let loop ((rest (map pkg-name specs)) (seen []) (needed []) (others []))
+    (match rest
+      ([name . rest]
+       (cond
+        ((member name seen) (loop rest seen needed others))
+        ((find (lambda (other) (equal? (member-name other) name)) members)
+         => (lambda (other) (loop rest (cons name seen) (cons other needed) others)))
+        ((file-exists? (pkg-plist-path name))
+         (loop (append (map pkg-name (pkg-depend name)) rest) (cons name seen) needed (cons name others)))
+        (else (loop rest (cons name seen) needed others))))
+      (else (values needed others)))))
+
+;; At the root build all members, and else this one and those that it needs.
+(def (build-workspace members dependencies?)
+  (let* ((root (project-root))
+         (here (path-normalize* (current-directory)))
+         (at-root? (equal? here root))
+         (ordered (order-members members))
+         (this (find (lambda (member) (equal? (path-normalize* (path-expand (member-directory member) root)) here))
+                     members)))
+    (def (with-needed this)
+      (cons this (apply append (map with-needed (members-needed-by this members)))))
+    ;; Packages from elsewhere that use a member are compiled against it.
+    (def (build-users! this)
+      (let* (((values _ others) (needed-for (member-depend this) members))
+             (users (filter (lambda (name)
+                              (let ((values needed _) (needed-for (pkg-depend name) members))
+                                (pair? needed)))
+                            others)))
+        (pkg-build-selected users #f #f)))
+    (def (build-member! this)
+      (let ((dir (path-expand (member-directory this) root))
+            (name (member-name this)))
+        (cond
+         ((not (has-build-script? dir))
+          (displayln "... nothing to build in " (member-directory this))
+          (when name (pkg-manifest! name)))
+         (else
+          (displayln "... building " (member-directory this))
+          (if name
+            (pkg-build-selected [name] dependencies? #f)
+            (in-directory dir pkg-build-selected ["."] dependencies? #f))))))
+    (let (wanted (if this (with-needed this) members))
+      (for (member ordered)
+        (when (memq member wanted)
+          (build-users! member)
+          (build-member! member))))
+    (when (and at-root? (has-build-script? root))
+      (pkg-build-selected ["."] dependencies? #f))))
+
+;; Members that these packages need, as when a package from elsewhere uses one.
+(def (needed-members names)
+  (let loop ((rest names) (seen []) (needed []))
+    (match rest
+      ([name . rest]
+       (if (member name seen)
+         (loop rest seen needed)
+         (loop (append (map pkg-name (pkg-depend name)) rest)
+               (cons name seen)
+               (if (member name (current-member-names)) (cons name needed) needed))))
+      (else needed))))
 
 ;; The depend: list of an installed package. Other forms would be ignored
 ;; or fail later without naming the package.
@@ -1346,14 +1582,18 @@
 ;; first, then build each one once, after the packages that it depends on.
 ;; update is a list of packages whose locked commit to disregard, or 'all.
 ;; settled is called when the versions are known, before anything is built.
-(def (project-install direct
+(def (project-install here-specs
                       update: (update [])
                       frozen?: (frozen? #f)
                       strict?: (strict? #f)
                       settled: (settled void))
+  (call-with-project-specs here-specs
+    (cut project-install* <> update frozen? strict? settled)))
+
+(def (project-install* direct update frozen? strict? settled)
   (let* ((path (project-lock-path))
          (lock (read-lock path valid-pkg-name?))
-         (current? (lock-current? lock direct)))
+         (current? (and (lock-current? lock direct) (locked-as-asked? lock))))
     (when (and frozen? (not current?))
       (error (if lock
                "gerbil.lock doesn't match gerbil.pkg. Run gxpkg deps install, and commit gerbil.lock"
@@ -1370,8 +1610,17 @@
           (write-project-lock! path direct names chosen)))
       (settled)
       (unless (null? names)
-        (pkg-build-selected names #f #f reuse?: #t)
+        (pkg-build-selected (append names (needed-members names)) #f #f reuse?: #t)
         (pkg-retag)))))
+
+;; Does the lock have the versions that win among those that the project and the
+;; members of its workspace ask for? Who asks can change, with the same list for all.
+(def (locked-as-asked? lock)
+  (let (requests (pkg-requests []))
+    (andmap (lambda (name)
+              (let (ref (settle-requests (hash-ref requests name)))
+                (or (not ref) (lock-commit lock name ref))))
+            (hash-keys requests))))
 
 (def (locked-packages)
   (alet (lock (read-lock (project-lock-path) valid-pkg-name?))
@@ -1396,24 +1645,28 @@
     (if ref [name ref: ref commit: commit] [name commit: commit])))
 
 ;; What the project and these packages, which are installed, ask for: for each
-;; package a list of [ref . from], with the project first.
-(def (pkg-requests direct names)
+;; package a list of [ref from level], with the project first; see current-origins.
+(def (pkg-requests names)
   (let (requests (make-hash-table))
-    (def (add! specs from)
+    (def (add! specs from level)
       (for (spec specs)
         (let ((values name ref) (pkg+tag spec))
-          (hash-update! requests name (cut cons (cons ref from) <>) []))))
-    (add! direct "this project")
-    (for (name names) (add! (pkg-depend name) name))
+          (hash-update! requests name (cut cons [ref from level] <>) []))))
+    (for ([from level specs] (current-origins)) (add! specs from level))
+    (for (name names) (add! (pkg-needs name) name 2))
     (for (name (hash-keys requests))
       (hash-update! requests name reverse []))
     requests))
 
 ;; The one version to use for a list of requests. All packages share the module
-;; namespace. The project's own choice wins, and then see pkg-ref-choose.
+;; namespace. What the project asks for wins, then what a member of the workspace
+;; asks for, and otherwise see pkg-ref-choose.
 (def (settle-requests requests)
-  (or (ormap (match <> ([ref . from] (and (equal? from "this project") ref))) requests)
-      (foldl (lambda (request current) (pkg-ref-choose current (car request))) #f requests)))
+  (def (choose requests)
+    (foldl (lambda (request current) (pkg-ref-choose current (car request))) #f requests))
+  (def (at-level level)
+    (choose (filter (lambda (request) (= (caddr request) level)) requests)))
+  (or (at-level 0) (at-level 1) (choose requests)))
 
 ;; The packages that these need, all of which are installed.
 (def (installed-closure direct)
@@ -1422,12 +1675,12 @@
       ([name . rest]
        (if (member name names)
          (loop rest names)
-         (loop (append rest (map pkg-name (pkg-depend name))) (cons name names))))
+         (loop (append rest (map pkg-name (pkg-needs name))) (cons name names))))
       (else (reverse names)))))
 
 ;; Say which packages don't get the version that they ask for.
 (def (report-mismatches! direct names chosen strict?)
-  (let (requests (pkg-requests direct names))
+  (let (requests (pkg-requests names))
     (for (name names)
       (let* ((wants (hash-ref requests name []))
              (used (car (hash-ref chosen name)))
@@ -1437,8 +1690,8 @@
                  (message
                   (string-append
                    name ": using " used
-                   (if for-whom (string-append " for " (cdr for-whom)) "") ", but "
-                   (string-join (map (lambda (want) (string-append (cdr want) " wants " (car want)))
+                   (if for-whom (string-append " for " (cadr for-whom)) "") ", but "
+                   (string-join (map (lambda (want) (string-append (cadr want) " wants " (car want)))
                                      others)
                                 ", "))))
             (if strict?
@@ -1461,7 +1714,7 @@
                 (let (ref (pgetq ref: (cdr entry)))
                   (hash-put! chosen name
                              [ref (pkg-checkout name ref (pgetq commit: (cdr entry)) frozen?)])
-                  (loop (append (map pkg-name (pkg-depend name)) rest) missing))))
+                  (loop (append (map pkg-name (pkg-needs name)) rest) missing))))
           (else (loop rest (cons name missing)))))
         (else
          (cond
@@ -1492,12 +1745,12 @@
                (loop rest)
                (let (ref (hash-ref choices name asked))
                  (hash-put! used name [ref (pkg-checkout name ref (locked-commit name ref) #f)])
-                 (loop (append rest (pkg-depend name)))))))
+                 (loop (append rest (pkg-needs name)))))))
           (else used)))))
 
   (let loop ((round 1) (choices (make-hash-table)) (dropped (make-hash-table)))
     (let* ((used (walk choices))
-           (requests (pkg-requests direct (installed-closure direct)))
+           (requests (pkg-requests (installed-closure direct)))
            (next (make-hash-table)))
       (when (> round 10)
         (for (name (hash-keys requests))
@@ -1514,13 +1767,17 @@
 ;; After a dependency is removed, drop what only it needed from the lock. If its
 ;; removal can change other versions, the lock stays out of date, and the next
 ;; install resolves them.
-(def (project-prune-lock! old-direct direct)
+(def (project-prune-lock! old-specs specs)
+  (let (old-direct (call-with-project-specs old-specs identity))
+    (call-with-project-specs specs (cut project-prune-lock* old-direct <>))))
+
+(def (project-prune-lock* old-direct direct)
   (let* ((path (project-lock-path))
          (lock (read-lock path valid-pkg-name?)))
     (when (and lock (lock-current? lock old-direct))
       (let (names (with-catch (lambda (_) #f) (cut installed-closure direct)))
         (when (and names (andmap pkg-managed? names))
-          (let (requests (pkg-requests direct names))
+          (let (requests (pkg-requests names))
             (when (andmap (lambda (name)
                             (let (commit (lock-commit lock name (settle-requests (hash-ref requests name))))
                               (and commit (equal? commit (git-line (pkg-dir name) "rev-parse" "HEAD")))))
@@ -1533,6 +1790,10 @@
   (let* ((dest (pkg-dir pkg))
          (managed? (pkg-managed? pkg))
          (here? (and managed? (file-exists? dest))))
+    ;; it would be in the source of that one
+    (for (name (current-member-names))
+      (when (string-prefix? (string-append name "/") pkg)
+        (error "The name of a dependency is below that of a package in the workspace" pkg name)))
     (when here?
       (check-repository! pkg dest)
       (check-local-changes! pkg dest frozen?))

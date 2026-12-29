@@ -72,6 +72,10 @@ or a checkout that lost file modes, runs as `gxi build.ss`.
 See [Building](../dev/build.md) and [build scripts](../std/build-script.md)
 for defining the targets.
 
+In a [workspace](../guide/package-manager.md#workspaces), `gerbil build` at the
+root builds every package. In the directory of a package it builds that one,
+after the packages of the workspace that it needs.
+
 ## env
 
 `gerbil env command argument ...` runs a command with the project's

@@ -87,6 +87,8 @@ pins its LMDB dependency to a Git tag.
 | `namespace:` | Override the namespace used for runtime bindings. Usually best left to the expander. |
 | `depend:` | List of repository names as strings. Append `@tag` to select a Git tag. |
 | `build:` | Path to the build script for the installed package, relative to its root. Defaults to `"build.ss"`. Use `build.ss` for builds in the current directory. |
+| `name:` | The repository name of a package in a [workspace](#workspaces), by which others there depend on it. |
+| `workspace:` | At the root of a [workspace](#workspaces), the directories of its packages. |
 | `gerbil:` | Supported Gerbil releases. Omit it for packages that declare no restriction. |
 
 See [how Gerbil derives library names](./module-system.md#how-gerbilpkg-determines-a-library-name)
@@ -129,7 +131,40 @@ gerbil pkg list
 A link points to your working tree. Changes to a module still require
 a build. Use `gerbil pkg unlink "$pkg"` to remove the link.
 
-## Manage a workspace
+## Workspaces
+
+Several packages in one repository can form a workspace. The `gerbil.pkg` in
+the directory above them lists where they are. A `/*` at the end stands for
+each directory there that has a `gerbil.pkg`.
+
+```scheme
+(workspace: ("server" "libs/*"))
+```
+
+They share the `.gerbil` directory and the `gerbil.lock` of that root, so each
+dependency is installed and built once. All commands work in the root and in
+the directory of each package. `gerbil deps add` changes the package that you
+are in, and `gerbil deps install` installs what all of them need.
+
+A package that others in the workspace depend on has a `name:`. They then have
+that name in `depend:`, and always get the package in the workspace.
+
+```scheme
+;; libs/util/gerbil.pkg
+(package: acme/util name: "git.cons.io/acme/util")
+;; server/gerbil.pkg
+(package: acme/server depend: ("git.cons.io/acme/util"))
+```
+
+`gerbil build` at the root builds them in the order of their dependencies.
+If they ask for different versions of another package, the greatest is used,
+with a warning. A version in the `gerbil.pkg` of the root wins.
+
+A workspace is only used if its `gerbil.pkg` has the same owner as the one of
+the package. The directories in `workspace:` have to be in the workspace, and not
+links to somewhere else.
+
+## Manage the installed packages
 
 `gerbil pkg list` shows the packages in the active workspace. This
 is usually the project's `.gerbil` directory when run at the project

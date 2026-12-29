@@ -1,7 +1,8 @@
 ;;; -*- Gerbil -*-
 ;;; © vyzo
 ;;; common environment context for tools
-(import (only-in :std/cli/getopt flag option))
+(import (only-in :std/cli/getopt flag option)
+        (only-in ./workspace find-workspace))
 (export #t)
 
 (def global-env-flag
@@ -28,7 +29,8 @@
   (unless (getenv "GERBIL_PATH" #f)
     (let* ((here (path-normalize (current-directory)))
            (gerbil.pkg (path-expand "gerbil.pkg" here))
-           (gerbil-path (path-expand ".gerbil" here)))
+           ;; the packages of a workspace share the directory of its root
+           (gerbil-path (path-expand ".gerbil" (or (find-workspace here) here))))
       (when (file-exists? gerbil.pkg)
         (when (and create? (not (file-exists? gerbil-path)))
           (create-directory gerbil-path))

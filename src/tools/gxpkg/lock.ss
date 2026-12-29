@@ -96,7 +96,14 @@
     (and (equal? (list-sort string<? (pgetq depend: lock)) (list-sort string<? depend))
          (andmap (lambda (dep)
                    (match (string-split dep #\@)
-                     ([name ref . _] (and (lock-commit lock name ref) #t))
+                     ;; packages of a workspace can ask for different ones
+                     ([name _ . _]
+                      (ormap (lambda (other)
+                               (match (string-split other #\@)
+                                 ([other-name ref . _]
+                                  (and (equal? other-name name) (lock-commit lock name ref) #t))
+                                 (else #f)))
+                             depend))
                      (else #t)))
                  depend))
     (null? depend)))

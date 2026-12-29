@@ -1,7 +1,8 @@
 ;;; -*- Gerbil -*-
 ;;; The loadable tools and their static objects must cover the same modules.
 (def tool-modules
-  `("env"
+  `("workspace"
+    "env"
     "gxrun"
     "gxensemble/options"
     "gxensemble/common"
