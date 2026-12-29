@@ -41,11 +41,22 @@
          (lambda ()
            (##fail-check-settings 1 __open-raw-device direction id fd))
          (lambda (psettings)
-           (let (device
-                 (##os-device-open-raw-from-fd fd (##psettings->device-flags psettings)))
-             (if (##fixnum? device)
-               (##raise-os-exception #f device __open-raw-device direction id fd)
-               (##make-raw-device-port direction device id [id fd] fd)))))
+           (let (device #f)
+             ;; the handler is in place before the device exists: if no port
+             ;; is returned, the caller still owns fd and closes it, so the
+             ;; device must not close it again when it is collected
+             (with-catch
+              (lambda (e)
+                (when (and device (not (##fixnum? device)))
+                  (##os-device-release-fd! device))
+                (raise e))
+              (lambda ()
+                (declare (not interrupts-enabled))
+                (set! device
+                  (##os-device-open-raw-from-fd fd (##psettings->device-flags psettings)))
+                (if (##fixnum? device)
+                  (##raise-os-exception #f device __open-raw-device direction id fd)
+                  (##make-raw-device-port direction device id [id fd] fd)))))))
         :raw-device-port))
 
    (def (__close-raw-device (dev :- OSDevice))

@@ -4,6 +4,7 @@
 (import :std/test
         :std/time/timeout
         ./device
+        ./exec
         ./fcntl
         ./file
         ./pipe)
@@ -17,8 +18,47 @@
       (__close-fd end)
       (void))))
 
+;; open a raw device for fd while making its port fails, as a heap overflow would
+(def (open-raw-device/failing-port fd)
+  (let* ((global (##make-global-var '##make-raw-device-port))
+         (make-port (##global-var-ref global)))
+    (##global-var-set! global (lambda _ (error "injected port failure")))
+    (try
+     (check (try (__open-raw-device 'pipe fd DIRECTION-IN) #f
+                 (catch (e) (error-message e)))
+            => "injected port failure")
+     (finally (##global-var-set! global make-port)))))
+
 (def pipe-test
   (test-suite "test :std/os/pipe"
+    (test-case "a failed raw device port leaves the open descriptor with the caller"
+      (let-values (((input output) (pipe 'none)))
+        (open-raw-device/failing-port input)
+        ;; collecting the device must not close the caller's fd
+        (##gc) (##gc)
+        (check (fcntl-getfd input) => FD_CLOEXEC)
+        (check (__close-fd input) => 0)
+        (__close-fd output)))
+    (test-case "a failed raw device port does not close a reused descriptor"
+      ;; the other pipe is made while both ends are open, so neither of its
+      ;; ends has the number of input
+      (let*-values (((input output) (pipe 'none))
+                    ((other-input other-output) (pipe 'none)))
+        (open-raw-device/failing-port input)
+        ;; the caller closes fd, and the other pipe's input takes its number
+        (__close-fd input)
+        (dup2 other-input input) ; raises if it fails
+        (__close-fd other-input)
+        (__close-fd output)
+        (try
+         (##gc) (##gc)
+         (def buffer (make-u8vector 3 0))
+         (check (__write other-output #u8(1 2 3) 0 3) => 3)
+         (check (__read input buffer 0 3) => 3)
+         (check buffer => #u8(1 2 3))
+         (finally
+          (__close-fd input)
+          (__close-fd other-output)))))
     (test-case "close-on-exec is configurable for both ends in every direction"
       (for-each
        (lambda (direction)
