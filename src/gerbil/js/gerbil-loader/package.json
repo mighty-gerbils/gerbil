@@ -22,7 +22,7 @@
   },
   "scripts": {
     "build": "rm -rf dist && cp -R src dist && cp ../gerbil-scheme/LICENSE* .",
-    "test": "node test/test.mjs"
+    "test": "node test/paths.mjs && node test/test.mjs"
   },
   "peerDependencies": { "gerbil-scheme": "workspace:^" },
   "devDependencies": { "gerbil-scheme": "workspace:*" }

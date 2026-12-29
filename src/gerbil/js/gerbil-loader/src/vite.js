@@ -107,7 +107,8 @@ export default function gerbil(options = {}) {
       const file = id.split('?')[0];
       if (!file.endsWith('.ss')) return null;
       const { code, dependencies } = await compile(file, options);
-      for (const file of dependencies) this.addWatchFile(file);
+      // vite has / in its paths on Windows too
+      for (const file of dependencies) this.addWatchFile(file.replaceAll(path.sep, '/'));
       return { code, map: { mappings: '' } };
     },
     async renderChunk(code) {

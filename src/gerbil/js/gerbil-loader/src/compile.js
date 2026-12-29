@@ -5,7 +5,9 @@ import os from 'os';
 import path from 'path';
 import { createGerbil } from 'gerbil-scheme';
 import { modulesSource, phaseOf } from 'gerbil-scheme/module';
+import { gerbilPaths } from './paths.js';
 
+const { toGerbil, fromGerbil, importPath, disk } = gerbilPaths();
 let gerbil;                             // a promise; all the files share this compiler
 let output = '';                        // the messages of the compiler
 const loadPath = new Set();             // the directories that are on its load path
@@ -111,12 +113,10 @@ function staticImports(compiled, modules, prefix) {
   return { code, declarations: [...declarations.values()].map(([declaration]) => declaration) };
 }
 
-function moduleCode(file, compiled) {
+// source and the paths in compiled are Gerbil's, see paths.js. The tests pass the importPath of
+// another system.
+export function moduleCode(source, compiled, pathTo = importPath) {
   const names = Object.keys(compiled.exports);
-  const relative = (other) => {
-    const result = path.relative(path.dirname(file), other).replaceAll(path.sep, '/');
-    return result.startsWith('.') ? result : `./${result}`;
-  };
   const { files, library } = imports(compiled);
   // the files are for the expander
   const runtime = { ...compiled, files: {}, code: withoutMacros(compiled.code) };
@@ -133,7 +133,7 @@ function moduleCode(file, compiled) {
   return `import * as ${prefix}shared from 'gerbil-scheme/shared';
 const ${prefix} = ${prefix}shared.gerbil[${prefix}shared.bundled] ?? ${prefix}shared.gerbil;
 ${library.map((id, i) => `import ${prefix}std${i} from ${JSON.stringify(`gerbil-scheme/${id}`)};\n`).join('')}\
-${files.map((file) => `import ${JSON.stringify(relative(file))};\n`).join('')}\
+${files.map((file) => `import ${JSON.stringify(pathTo(source, file))};\n`).join('')}\
 ${declarations.map((declaration) => `${declaration}\n`).join('')}
 ${library.map((id, i) => `await ${prefix}.load(${prefix}std${i});\n`).join('')}\
 const ${prefix}exports = await ${prefix}.import(${code});
@@ -144,18 +144,20 @@ export { ${exports.join(', ')} };
 
 async function compileFile(file, dirs, cache) {
   const log = (text) => { output += text; };
-  gerbil ??= createGerbil({ disk: fs, stdout: log, stderr: log });
+  gerbil ??= createGerbil({ disk, stdout: log, stderr: log });
   output = '';
   try {
     for (const dir of dirs.filter((dir) => !loadPath.has(dir))) {
-      await (await gerbil).eval(`(add-load-path! ${JSON.stringify(dir)})`);
+      await (await gerbil).eval(`(add-load-path! ${JSON.stringify(toGerbil(dir))})`);
       loadPath.add(dir);
     }
+    const source = toGerbil(file);
     // the bundle has no use for the code for macros: the expander here has them from the source
-    const compiled = await (await gerbil).compileFile(file, { macros: false, cache });
+    const compiled = await (await gerbil).compileFile(
+      source, { macros: false, cache: cache && toGerbil(cache) });
     return {
-      code: moduleCode(file, compiled),
-      dependencies: Object.keys(compiled.sources).filter((other) => other !== file)
+      code: moduleCode(source, compiled),
+      dependencies: Object.keys(compiled.sources).filter((other) => other !== source).map(fromGerbil)
     };
   } catch (exn) {
     throw new Error(`${file}: ${exn.message.trim()}\n${output}`.trim(), { cause: exn });

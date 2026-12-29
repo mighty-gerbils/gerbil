@@ -5,6 +5,7 @@
 // The cases that need the runtime to refuse blocking say skip when it can't.
 import fs from 'fs';
 import path from 'path';
+import { pathToFileURL } from 'url';
 import { compile } from '../src/compile.js';
 
 const source = path.resolve(process.argv[2] ?? path.join(import.meta.dirname, 'sync.ss'));
@@ -13,7 +14,7 @@ const tmp = fs.mkdtempSync(path.join(import.meta.dirname, 'tmp-'));
 process.on('exit', () => fs.rmSync(tmp, { recursive: true }));
 fs.writeFileSync(path.join(tmp, 'sync.ss'), fs.readFileSync(source));
 fs.writeFileSync(path.join(tmp, 'sync.ss.mjs'), (await compile(path.join(tmp, 'sync.ss'))).code);
-const m = await import(path.join(tmp, 'sync.ss.mjs'));
+const m = await import(pathToFileURL(path.join(tmp, 'sync.ss.mjs')));
 
 let failures = 0;
 const crashes = [];

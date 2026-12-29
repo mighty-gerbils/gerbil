@@ -3,9 +3,10 @@ import fs from 'fs';
 import path from 'path';
 import { execFile } from 'child_process';
 import { promisify } from 'util';
-import { fileURLToPath } from 'url';
+import { fileURLToPath, pathToFileURL } from 'url';
 import loader from 'gerbil-loader';
 import plugin from 'gerbil-loader/vite';
+import { gerbilPaths } from '../src/paths.js';
 
 // in this directory, so that the results find gerbil-scheme
 const tmp = fs.mkdtempSync(path.join(import.meta.dirname, 'tmp-'));
@@ -14,6 +15,8 @@ const write = (name, text) => {
   fs.mkdirSync(path.dirname(path.join(tmp, name)), { recursive: true });
   fs.writeFileSync(path.join(tmp, name), text);
 };
+const { toGerbil } = gerbilPaths();
+const inTmp = (file) => path.relative(tmp, file).replaceAll(path.sep, '/');
 // the cache of compiled files, see the tests of the cache at the end
 process.env.GERBIL_LOADER_CACHE = path.join(tmp, 'cache');
 let failures = 0;
@@ -31,7 +34,7 @@ const webpack = (name, options = {}) => new Promise((resolve, reject) => {
   const dependencies = [];
   loader.call({
     async: () => (error, code) => (error ? reject(error) : resolve({ code, dependencies })),
-    addDependency: (file) => dependencies.push(path.relative(tmp, file)),
+    addDependency: (file) => dependencies.push(inTmp(file)),
     resourcePath: path.join(tmp, name),
     getOptions: () => options
   }, '');
@@ -44,7 +47,7 @@ async function build(name, options) {
   for (const other of relative) await build(path.join(path.dirname(name), `${other}.ss`), options);
   fs.writeFileSync(path.join(tmp, `${name}.mjs`),
                    code.replace(/^import "(.*\.ss)";$/gm, 'import "$1.mjs";'));
-  return import(path.join(tmp, `${name}.mjs`));
+  return import(pathToFileURL(path.join(tmp, `${name}.mjs`)));
 }
 
 write('basic.ss', `
@@ -107,7 +110,7 @@ await test('a bundle without the types', [false, 13], async () => {
                                  external: [/^gerbil-scheme/] });
   const { output } = await build.write({ file: path.join(tmp, 'bundle.out.mjs'), format: 'es' });
   return [output.some((chunk) => chunk.code?.includes('~0~types')),
-          (await import(path.join(tmp, 'bundle.out.mjs'))).n];
+          (await import(pathToFileURL(path.join(tmp, 'bundle.out.mjs')))).n];
 });
 
 // not in a package, with a name that a program itself could have
@@ -242,13 +245,13 @@ await test('without eval', [42, 'é€😀aaaaaaaa21', 22, 21, 21, '21', 21, 22,
   await build('host.ss');
   const { stdout } = await promisify(execFile)(process.execPath, [
     '--disallow-code-generation-from-strings', '--input-type=module', '-e',
-    `const { run } = await import(${JSON.stringify(path.join(tmp, 'host.ss.mjs'))});
+    `const { run } = await import(${JSON.stringify(pathToFileURL(path.join(tmp, 'host.ss.mjs')))});
      console.log(JSON.stringify(await run(21))); process.exit();`]);
   return JSON.parse(stdout);
 });
 
 const watched = [];
-const context = { addWatchFile: (file) => watched.push(path.relative(tmp, file)) };
+const context = { addWatchFile: (file) => watched.push(inTmp(file)) };
 await test('vite', true, async () =>
   (await plugin().transform.call(context, '', `${tmp}/app/main.ss?v=1`)).code
     .includes('"macroState"'));
@@ -325,7 +328,7 @@ for (const [mode, { dir }] of Object.entries(late)) {
   for (const how of ['import', 'load', 'eval']) {
     await test(`trim, a module the build didn't see, ${mode}, ${how}`, 'function 42', async () =>
       (await promisify(execFile)(process.execPath, [path.join(dir, 'late-entry.js'),
-                                                    path.join(tmp, 'trim/late.mjs'), how]))
+                                                    pathToFileURL(path.join(tmp, 'trim/late.mjs')).href, how]))
         .stdout.trim());
   }
 }
@@ -347,7 +350,7 @@ const inProcess = async (...steps) => JSON.parse((await promisify(execFile)(
 const written = (name) => {
   const dir = path.join(cache, 'v1');
   for (const file of fs.existsSync(dir) ? fs.readdirSync(dir) : []) {
-    if (JSON.parse(fs.readFileSync(path.join(dir, file), 'utf8')).path === path.join(tmp, name)) {
+    if (JSON.parse(fs.readFileSync(path.join(dir, file), 'utf8')).path === toGerbil(path.join(tmp, name))) {
       return fs.statSync(path.join(dir, file)).mtimeMs;
     }
   }
