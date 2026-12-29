@@ -389,6 +389,7 @@
                           [output-dir: outdir
                            target: target
                            optimize: #t
+                           debug: #t
                            gsc-options: ["-e" "(include \"~~lib/_gambit#.scm\")"]])))
                      (jobs (source-build-native-jobs result))
                      (find-job
@@ -414,16 +415,26 @@
                 (check (and (member '(inlining-limit 200) (first-form (job-path loader-job))) #t) => #f)
                 (check (and (member '(inlining-limit 200) (first-form (job-path meta-job))) #t) => #t)
                 (check (and (member '(inlining-limit 200) (first-form (job-path types-job))) #t) => #f)
-                ;; Runtime and syntax sections keep user gsc options (e.g. _gambit#.scm).
+                ;; Runtime and syntax sections keep user gsc options (e.g. _gambit#.scm) and debug flags.
                 (check (has-flag? (job-opts runtime-job) "-target" target-str) => #t)
                 (check (and (member "-e" (job-opts runtime-job)) #t) => #t)
+                (check (and (member "-debug-source" (job-opts runtime-job)) #t) => #t)
+                (check (has-flag? (job-opts runtime-job) "-cc-options" "-g") => #t)
                 (check (has-flag? (job-opts meta-job) "-target" target-str) => #t)
                 (check (and (member "-e" (job-opts meta-job)) #t) => #t)
-                ;; Type sections drop user -e options while preserving -target.
+                (check (and (member "-debug-source" (job-opts meta-job)) #t) => #t)
+                (check (has-flag? (job-opts meta-job) "-cc-options" "-g") => #t)
+                ;; Type sections drop user -e options and debug flags while preserving -target.
                 (check (has-flag? (job-opts types-job) "-target" target-str) => #t)
                 (check (and (member "-e" (job-opts types-job)) #t) => #f)
-                ;; Loader stubs keep upstream behavior (no user options).
-                (check (and (member "-e" (job-opts loader-job)) #t) => #f)))
+                (check (and (member "-debug-source" (job-opts types-job)) #t) => #f)
+                (check (and (member "-track-scheme" (job-opts types-job)) #t) => #f)
+                (check (has-flag? (job-opts types-job) "-cc-options" "-g") => #f)
+                ;; Loader stubs drop user options and debug flags.
+                (check (and (member "-e" (job-opts loader-job)) #t) => #f)
+                (check (and (member "-debug-source" (job-opts loader-job)) #t) => #f)
+                (check (and (member "-track-scheme" (job-opts loader-job)) #t) => #f)
+                (check (has-flag? (job-opts loader-job) "-cc-options" "-g") => #f)))
             '(C js)))))))
 
 (def (must-compile-and-execute path (dependencies []) (inspect-source #f))

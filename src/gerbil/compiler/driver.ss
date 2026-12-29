@@ -1059,7 +1059,8 @@ namespace: gxc
             ['begin '(##meta-info cc-options "-D___SINGLE_HOST -D___SINGLE_HOST_LIMIT=4096")
                     runtime-code]
             runtime-code)))
-      (parameterize ((current-compile-gsc-options #f))
+      (parameterize ((current-compile-gsc-options #f)
+                     (current-compile-debug #f))
         (compile-scm-file scmrt loader-code))
       (replace-output-file scms
         (lambda (tmp)
@@ -1118,10 +1119,11 @@ namespace: gxc
          ;; Numbered syntax sections share the outer compilation unit.
          ;; Named type sections belong to the module that declares the types.
          ;; Type sections are compiler-synthesized one-shot descriptors, so they
-         ;; need neither user gsc options (such as _gambit#.scm) nor inlining.
+         ;; need neither user gsc options (such as _gambit#.scm), debug info, nor inlining.
          (if types?
            (parameterize ((current-compile-gsc-options
-                           ["-target" (symbol->string (current-compilation-target))]))
+                           ["-target" (symbol->string (current-compilation-target))])
+                          (current-compile-debug #f))
              (compile-scm-file (compile-output-file phi-ctx n ".scm")
                                code #t #f))
            (compile-scm-file (compile-output-file ctx n ".scm")
