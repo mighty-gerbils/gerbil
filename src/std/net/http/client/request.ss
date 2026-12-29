@@ -177,11 +177,11 @@
            (and (fx= (port a.address) (port b.address))
                 (string-ci=? (resolve->host a.address) (resolve->host b.address))))))
 
-;; what a caller gave for one origin must not reach another through a redirect
+;; what a caller gave for one origin must not reach another through a redirect; its Host names the first
 (def (__without-credentials (headers :- (AList :string :string)))
   => (AList :string :string)
   (filter (lambda (header)
-            (not (member (car header) '("Authorization" "Cookie" "Proxy-Authorization")
+            (not (member (car header) '("Authorization" "Cookie" "Host" "Proxy-Authorization")
                          string-ci=?)))
           headers))
 
@@ -201,7 +201,8 @@
                                (user   :- (AList :string :string))
                                (body   :- :u8vector))
   => :void
-  (write-header! writer "Host" url.host)
+  (unless (assoc "Host" user string-ci=?)
+    (write-header! writer "Host" url.host))
   ;; Defaults are checked at module initialization and user fields at http-request.
   (for-each
    (lambda ((header :- (Pair :string :string)))

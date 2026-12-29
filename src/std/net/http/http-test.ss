@@ -41,6 +41,7 @@
             path: "/credentials" (new-closure-handler credentials-handler)
             path: "/redirect-here" (new-closure-handler (redirect-handler "/credentials"))
             path: "/redirect-away" (new-closure-handler (redirect-handler (string-append other-origin "/credentials")))
+            path: "/redirect-headers" (new-closure-handler (redirect-handler (string-append other-origin "/headers")))
             path: "/redirect-back" (new-closure-handler (redirect-handler (string-append other-origin "/redirect-home")))
             path: "/redirect-home" (new-closure-handler (redirect-handler (string-append server-url "/credentials")))
             file: "/index" "index.html"
@@ -255,7 +256,13 @@
         (check (about "accept" lines) => ["accept: text/plain"])
         (check (about "connection" lines) => ["connection: close"])
         (check (about "x-two" lines) => ["x-two: 1" "x-two: 2"]))
-      (check (about "accept" (sent [])) => ["accept: */*"]))
+      (check (about "accept" (sent [])) => ["accept: */*"])
+      (check (about "host" (sent '(("host" . "www.example.net")))) => ["host: www.example.net"])
+      (check (length (about "host" (sent []))) => 1)
+      ;; it isn't the name of where a redirect leads
+      (let (req (client.http-get (string-append server-url "/redirect-headers") headers: '(("Host" . "www.example.net"))))
+        (check (about "host" (string-split (utf8->string (client.Request-content req)) #\newline))
+               => [(string-append "host: " (substring other-origin 7 (string-length other-origin)))])))
 
     (test-case "Expect 100-continue returns the fixed-length final response"
       (let (req (client.http-post (string-append server-url "/simple")

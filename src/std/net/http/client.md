@@ -17,8 +17,8 @@ headers, call `Request-close` once you have them.
 ### Request headers
 
 The client sends `Host`, `User-Agent`, `Connection: close`, `Accept` and
-`Accept-Encoding`, and `Content-Length` when there is a body. A `User-Agent`,
-`Connection`, `Accept` or `Accept-Encoding` in `headers:` replaces the client's
+`Accept-Encoding`, and `Content-Length` when there is a body. A `Host`,
+`User-Agent`, `Connection`, `Accept` or `Accept-Encoding` in `headers:` replaces the client's
 own, whatever the case of its name. Other headers are added as they are given.
 
 ### Reading or discarding a response
@@ -45,7 +45,7 @@ when the application needs to inspect a destination before forwarding
 the request. A missing location, a detected cycle or exhaustion of the
 redirect limit raises an I/O error.
 
-`Authorization`, `Cookie` and `Proxy-Authorization` are left out when a
+`Authorization`, `Cookie`, `Host` and `Proxy-Authorization` are left out when a
 redirect leads to another origin, that is another scheme, host or port,
 and stay out for the rest of the chain. Other headers go along.
 
