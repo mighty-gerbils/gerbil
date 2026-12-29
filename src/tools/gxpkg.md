@@ -35,6 +35,12 @@ the packages that nothing needs anymore. With `add --strict`, packages that want
 different versions of a dependency are an error. See
 [a project and its dependencies](../guide/package-manager.md#a-project-and-its-dependencies).
 
+## dlx
+
+`gerbil pkg dlx [-u] [-c program] name[@tag] [argument ...]` runs a program of a
+package without installing it. See
+[run a program without installing it](../guide/package-manager.md#run-a-program-without-installing-it).
+
 ## deps
 
 `gerbil deps list` shows dependencies and `gerbil deps install` installs

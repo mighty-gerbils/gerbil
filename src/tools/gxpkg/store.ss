@@ -9,7 +9,8 @@
         ./lock)
 (export store-tags store-reset! store-offline? store-directory store-repository store-find store-commit
         store-locked-commit store-default-branch
-        temporary-path remove-temporary! writable-directory? with-file-lock git-run git-line)
+        temporary-path remove-temporary! writable-directory? with-file-lock git-run git-line
+        escape-name)
 
 ;; What this command knows about the store; see main in gxpkg.ss.
 (def current-store #f)

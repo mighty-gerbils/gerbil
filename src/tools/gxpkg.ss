@@ -40,7 +40,8 @@
         ./gxpkg/lock
         ./gxpkg/store
         ./gxpkg/cache
-        ./gxpkg/report)
+        ./gxpkg/report
+        ./gxpkg/dlx)
 (export main run-command error-report
         ;; script api
         pkg-root-dir
@@ -98,6 +99,9 @@
   (cond
    ((killed-by status) => (lambda (signal) (string-append "killed by signal " (number->string signal))))
    (else (string-append "exit status " (number->string (quotient status 256))))))
+
+;; The environment before gxpkg changes it, for a program that dlx runs.
+(def caller-environment [])
 
 (def (run-command . args)
   (def force-flag
@@ -203,12 +207,22 @@
       (command 'add help: "add directories" directories)
       (command 'remove help: "remove directories" directories)))
 
+  (def dlx-cmd
+    (command 'dlx help: "run a program of a package without installing it in a project"
+      (option 'program "-c" "--command"
+        help: "the program to run, if the package has several")
+      (flag 'update "-u" "--update"
+        help: "look for a newer version now; without this, once a day")
+      (argument 'pkg help: "package with the program; use @tag for a specific tag")
+      (rest-arguments 'args help: "the arguments of the program")))
+
   (def env-cmd
     (command 'env help: "execute a command within the local package context"
       (argument 'command help: "the command to execute")
       (rest-arguments 'command-args help: "the command arguments")))
 
   (store-reset!)
+  (set! caller-environment (get-environment-variables))
   ;; A git hook has these for its own repository. Git would use that one for
   ;; every package.
   (for-each (lambda (name) (setenv name))
@@ -231,6 +245,7 @@
     retag-cmd
     search-cmd
     dir-cmd
+    dlx-cmd
     env-cmd
     version-cmd))
 
@@ -299,6 +314,7 @@
   (dir (list => (action (manage-dirs .directories #f #f .?global-env)))
        (add => (action (manage-dirs .directories #t #f .?global-env)))
        (remove => (action (manage-dirs .directories #f #t .?global-env))))
+  (dlx => (action (dlx .pkg .args .?program .?update)))
   (env => (action (env-exec .command .command-args #f))))
 
 ;;; commands
@@ -437,6 +453,12 @@
      (setup-local-pkg-env! #t))
    (parameterize ((store-offline? offline?))
      (pkg-deps-manage deps add? install? update? remove? frozen?: frozen? strict?: strict?))))
+
+(def (dlx spec args program update?)
+  (let ((values name _) (pkg+tag spec))
+    (unless (valid-pkg-name? name)
+      (error "Invalid package name" name))
+    (exit (run-package-program spec name args program update? caller-environment))))
 
 ;; gxpkg add and remove are for the current project, also what is installed. The
 ;; deps commands of these names only change gerbil.pkg and gerbil.lock.

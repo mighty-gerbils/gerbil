@@ -24,6 +24,7 @@
     "gxpkg/store"
     "gxpkg/cache"
     "gxpkg/report"
+    "gxpkg/dlx"
     "gxpkg"
     "gxdoc"
     "gxtags"

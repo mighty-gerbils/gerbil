@@ -216,6 +216,27 @@ A workspace is only used if its `gerbil.pkg` has the same owner as the one of
 the package. The directories in `workspace:` have to be in the workspace, and not
 links to somewhere else.
 
+## Run a program without installing it
+
+`gerbil pkg dlx` runs a program of a package, in the directory that you are in:
+
+```sh
+gerbil pkg dlx example.org/tool@v1 --help
+```
+
+What comes after the package goes to the program. Neither your project nor
+`~/.gerbil/bin` changes. The first time, the package is built, which can take a
+while. The messages of the build go to the standard error.
+
+The program is the one with the name of the package, or its only one. Choose
+another with `-c name`, before the package. Programs of the packages that it depends
+on don't count. Without a tag, gxpkg looks for a newer
+version once a day, or at once with `-u`.
+
+This runs code from the package on your machine, as building any package does.
+The programs are in `dlx` in the package store. You can delete that directory at
+any time.
+
 ## Manage the installed packages
 
 `gerbil pkg list` shows the packages in the active workspace. This
