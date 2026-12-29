@@ -927,7 +927,7 @@ declarations you'll find the following binding.
 
 ```scheme
 (%#define-runtime width checks#width
-  type: (%#ref checks~0~types#width)
+  type: (%#ref checks~0~types#width-0)
   macro: @width)
 ```
 
@@ -935,6 +935,7 @@ The expander sees a runtime name, a reference to a prepared type
 object and a transformer for direct calls. The type object can be
 constructed by compiled code at the appropriate phase. The importer
 doesn't need to expand the entire declaration again.
+The number at the end of its name counts the type objects in the module.
 
 In `optimized/checks.ssxi` the compiler sees a different description
 of the very same binding. Here is the relevant record with line breaks

@@ -4,6 +4,7 @@
 (import :std/test
         :std/source
         :std/io/tempfile
+        (only-in :std/list/list unique)
         (only-in :std/misc/process run-process)
         :gerbil/compiler
         :gerbil/expander
@@ -835,7 +836,83 @@
                        "-e" (string-append "(write [test/hidden-name-provider#cost$%usd"
                                            " test/hidden-name-provider#cost$%usd2"
                                            " (##type-id test/hidden-name-provider#price$%tag::t)])"))
-                 => "(42 43 test/hidden-name-provider#price$%tag::t)"))))
+                 => "(42 43 test/hidden-name-provider#price$%tag::t)")
+          ;; the types have the same names in a process that has generated more names before
+          (def other (path-expand "other" out))
+          (check (run! "gxi" "-e" "(import :gerbil/compiler)" "-e" "(let lp ((n 1234)) (when (> n 0) (gensym) (lp (- n 1))))"
+                       "-e" (string-append "(compile-module "
+                                           (object->string (path-expand "hidden-name-provider.ss" fixtures))
+                                           " '(output-dir: " (object->string other)
+                                           " optimize: #t invoke-gsc: #f gsc-options: () keep-scm: #t generate-ssxi: #t))"))
+                 => "")
+          (def (type-names dir)
+            (def section
+              (call-with-input-file (path-expand "test/hidden-name-provider~0~types.scm" dir) read-all))
+            (filter (lambda (name) (string-contains name "~types#"))
+                    (map (lambda (form) (symbol->string (cadr form))) (forms 'define section))))
+          (check (type-names out) ? pair?)
+          (check (type-names other) => (type-names out)))))
+    (test-case "each lifted type of a module has its own name"
+      (call-with-temporary-directory "gxc-type-names"
+        (lambda (out)
+          ;; the names of the types in the sections of a module, and those in its interface
+          (def (compile-types name . body)
+            (def file (path-expand (string-append name ".ss") out))
+            (call-with-output-file file
+              (lambda (port)
+                (for-each (lambda (form) (write form port) (newline port))
+                          ['package: 'test '(export #t) body ...])))
+            (compile-module file [output-dir: out optimize: #f invoke-gsc: #f keep-scm: #t])
+            (def dir (path-expand "test" out))
+            (def (type-name? name)
+              (and (symbol? name) (string-contains (symbol->string name) "types") #t))
+            (def (section-names file)
+              (map (lambda (form)
+                     (def section (path-strip-extension file))
+                     ;; the name says which section has it
+                     (check (string-prefix? (string-append "test/" section "#")
+                                            (symbol->string (cadr form)))
+                            => #t)
+                     (cadr form))
+                   (filter (lambda (form) (type-name? (cadr form)))
+                           (forms 'define (call-with-input-file (path-expand file dir) read-all)))))
+            (def (references tree)
+              (cond
+               ((not (pair? tree)) [])
+               ((and (eq? (car tree) '%#ref) (type-name? (cadr tree))) [(cadr tree)])
+               (else (append (references (car tree)) (references (cdr tree))))))
+            (def sections
+              (filter (lambda (file)
+                        (and (string-prefix? (string-append name "~") file)
+                             (string-contains file "~types")
+                             (string-suffix? ".scm" file)))
+                      (directory-files dir)))
+            (values (length sections)
+                    (apply append (map section-names sections))
+                    (references (call-with-input-file (path-expand (string-append name ".ssi") dir)
+                                  read-all))))
+          (def (check-types name sections types . body)
+            (let ((values count defined referred) (apply compile-types name body))
+              (check count => sections)
+              (check (length defined) => types)
+              (check (length (unique defined)) => types)
+              (check (length (unique referred)) => types)
+              (check (andmap (cut memq <> defined) referred) ? values)))
+          ;; names in the source that look like those of generated definitions
+          (check-types "same-section" 1 4
+            '(defrule (install param)
+               (def (f (x : param)) => param x))
+            '(install :fixnum)
+            '(def ($%f-0 (x : :string)) => :string x)
+            '(def (f-0 (x : :string)) => :string x)
+            '(def (f (x : :string)) => :string x))
+          ;; two sections of one phase
+          (check-types "same-phase" 2 2
+            '(defrule (install param)
+               (begin-syntax
+                 (def (f (x : param)) => param x)))
+            '(install :fixnum)
+            '(install :string)))))
     (test-case "relative imports confirm fixed entries in a fresh compiler"
       (call-with-temporary-directory "gxc-fixed"
         (lambda (out)

@@ -1874,6 +1874,7 @@ namespace: gxc
 (defstruct meta-state
   ((src    : :string)
    (n      : :fixnum)
+   (types  : :fixnum)
    (open   : HashTable)
    (blocks :- (List meta-state-block)))
   constructor: :init!)
@@ -1884,8 +1885,25 @@ namespace: gxc
   (lambda (self ctx)
     (set! self.src (module-id->path-string (expander-context-id ctx)))
     (set! self.n 1)
+    (set! self.types 0)
     (set! self.open (make-hash-table-eq))
     (set! self.blocks [])))
+
+;; Take the next section number of the module.
+(def (meta-state-next! (state : meta-state)) => :fixnum
+  (let (n state.n)
+    (set! state.n (fx1+ n))
+    n))
+
+;; The name of a lifted type. The number counts the lifted types of the module and is
+;; in every name, so no name in the source can be equal to another type's. It doesn't
+;; come from the counter of the process: two builds of a module have the same names,
+;; and the SSI of one can load the section of the other.
+(def (meta-state-type-name! (state : meta-state) (id :~ identifier?))
+  (let ((name (stx-e id))
+        (n state.types))
+    (set! state.types (fx1+ n))
+    (make-symbol (if (generated-name? name) (generated-name-hint name) name) "-" n)))
 
 ;; Compile synthetic types in the lexical module and phase that declare them.
 ;; Load their section after the syntax heads it may refer to, before the
@@ -1896,11 +1914,21 @@ namespace: gxc
   (def bindings [])
   (def phi (current-expander-phi))
   (def ctx (current-expander-context))
-  (def section-name (string-append (number->string phi) "~types"))
   (def module-path (module-id->path-string (expander-context-id ctx)))
+  ;; Chosen for the first type, as the names of the types have it.
+  (def section #f)
+  (def (choose-section!)
+    (let (name (string-append (number->string phi) "~types"))
+      (set! section
+        (if (find (lambda ((block : meta-state-block))
+                    (and (eq? block.ctx ctx) (equal? block.n name)))
+                  (meta-state-blocks state))
+          (string-append name "-" (number->string (meta-state-next! state)))
+          name))))
   (def (lift (id :~ identifier?)
              (init : :pair))
-    (let (name (make-symbol module-path "~" section-name "#" (generate-runtime-identifier id)))
+    (unless section (choose-section!))
+    (let (name (make-symbol module-path "~" section "#" (meta-state-type-name! state id)))
       (set! bindings
         (cons ['%#define-runtime name (generate-meta-type-repr init #t)]
               bindings))
@@ -1910,15 +1938,7 @@ namespace: gxc
       code
       ;; Separate begin-syntax blocks can install new syntax between them.
       ;; Loading a later block early would observe the wrong heads.
-      (let* ((section
-              (if (find (lambda ((block : meta-state-block))
-                          (and (eq? block.ctx ctx) (equal? block.n section-name)))
-                        (meta-state-blocks state))
-                (let (n (meta-state-n state))
-                  (set! (meta-state-n state) (fx1+ n))
-                  (string-append section-name "-" (number->string n)))
-                section-name))
-             (path (string-append module-path "~" section)))
+      (let (path (string-append module-path "~" section))
         (set! (meta-state-blocks state)
           (cons (make-meta-state-block ctx (fx1+ phi) section bindings)
                 (meta-state-blocks state)))
@@ -1932,9 +1952,8 @@ namespace: gxc
 (def (meta-state-begin-phi! (state : meta-state) phi)
   (let (open state.open)
     (if (hash-get open phi) #f
-        (let* ((n state.n)
+        (let* ((n (meta-state-next! state))
                (block-ref (string-append state.src "~" (number->string n))))
-          (set! state.n (fx1+ n))
           (hash-put! open phi (make-meta-state-block (current-expander-context)
                                                      phi n []))
           block-ref))))

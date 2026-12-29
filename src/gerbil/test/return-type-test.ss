@@ -1157,7 +1157,9 @@
             (create-directory* (path-expand "test" out))
             (compile! "nominal-provider.ss")
             (let (ssi (call-with-input-file (path-expand "test/nominal-provider.ssi" out) read-all))
-              (check (contains? ssi '(%#ref test/nominal-provider~0~types#callback)) => #t)
+              (check (string-contains (object->string ssi)
+                                      "(%#ref test/nominal-provider~0~types#callback-")
+                     ? values)
               (check (contains? ssi '(%#quote "test/nominal-provider~1~types")) => #t))
             ;; The expander can still read the SSI alone. Restore the SSXI for gxc.
             (let (path (path-expand "test/nominal-provider.ssxi" out))
