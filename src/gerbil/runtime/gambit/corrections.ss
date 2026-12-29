@@ -637,6 +637,19 @@ For example:
 > (let ((t (thread-start! (make-thread (lambda () (write 'a))))))"
    "```scheme nocheck
 > (let ((t (thread-start! (make-thread (lambda () (write 'a))))))"))
+ ("runtime-options.md"
+  ("The `epoll=yes` option makes the thread scheduler wait for
+devices with the epoll system calls of Linux instead of `select`
+or `poll`.  With those each wait costs more the more devices
+threads are waiting for; with epoll only the devices that are ready
+matter.  It is meant for servers with many open connections.  The
+default is `epoll=no`.  The option is ignored on other"
+   "Gerbil defaults to `epoll=yes` on supported single-processor Linux
+builds. Standalone Gambit defaults to `epoll=no`. With epoll, the kernel
+tracks registered sockets across waits. This reduces scheduler work
+when many connections are idle. Use `-:epoll=no` as the first argument
+or set `GAMBOPT=epoll=no` to use the previous scheduler.
+The option is ignored on other"))
  ("syntax.md"
   ("Here is an example showing some of the predefined syntax and
 semantics of SIX:

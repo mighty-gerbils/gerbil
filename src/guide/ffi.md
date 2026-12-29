@@ -329,6 +329,13 @@ For ordinary file operations start with `:std/os/file`. The socket
 option bindings in `:std/os/sockopt` show how to combine a small C
 operation with typed arguments and error handling.
 
+If a C library takes ownership of a descriptor that belongs to an open
+Gerbil port, pass it a duplicate. Closing the original in C or replacing
+it with `dup2` can leave a thread waiting for an event that never arrives.
+Gerbil uses epoll by default on supported Linux builds. For existing
+bindings that replace a port's descriptor, start the program with
+[`-:epoll=no`](../gambit-doc/runtime-options.md).
+
 ## Owning a foreign pointer
 
 Sometimes C allocates an object that has to survive across calls.

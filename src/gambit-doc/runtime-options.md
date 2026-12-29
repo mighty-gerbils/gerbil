@@ -14,6 +14,7 @@ options with no intervening spaces.  The available options are:
 
 - `min-heap=`*SIZE* or the shorthand `m`*SIZE*: Set minimum heap size.
 - `max-heap=`*SIZE* or the shorthand `h`*SIZE*: Set maximum heap size.
+- `nursery=`*SIZE* or the shorthand `n`*SIZE*: Set the usable nursery floor for generational collection.
 - `live-ratio=`*RATIO* or the shorthand `l`*RATIO*: Set the ratio of heap that is live after a garbage collection.
 - `gambit` or the (deprecated) shorthand `S`: Select Gambit Scheme mode. This is the default mode.
 - `r5rs` or the (deprecated) shorthand `s`: Select R5RS Scheme mode.
@@ -32,6 +33,7 @@ options with no intervening spaces.  The available options are:
 - `whitelist`\[`=`*SOURCE*\]: Set or reset the whitelist of trusted sources for automatic
   installation of hosted modules.
 - `ask-install=`*WHEN*: Set automatic installation confirmation mode.
+- `epoll=yes` or `epoll=no`: Choose whether to wait for devices with epoll.
 
 The `min-heap=`*SIZE* and `max-heap=`*SIZE*
 options set limits on the size of the heap.  The *SIZE* is an
@@ -40,6 +42,17 @@ integer that may be followed by `G` (gigabytes), `M`
 not shrink lower than the minimum heap size which defaults to 0.  The
 heap will not grow larger than the maximum heap size if it is set (by
 default the heap may grow until the virtual memory is exhausted).
+
+With generational collection, `nursery=`*SIZE* sets the
+minimum usable allocation space in Eden after an automatic collection.
+The units are the same as for `min-heap`.  The default is `8M`.
+For example, `-:m128M,n16M` requests a minimum heap of 128 MiB and
+at least 16 MiB for new objects within that heap.  The collector also
+reserves copying space and can grow the heap to accommodate live data.
+
+`-:n0` disables this nursery floor.  Startup, explicit contraction,
+a heap cap, an explicit live ratio or a positive GC pause budget bypass
+the floor.  The legacy collector accepts the option and ignores its value.
 
 The `live-ratio=`*RATIO* option sets the percentage of
 the heap that will be occupied with live objects after the heap is
@@ -198,6 +211,18 @@ system will ask for installation confirmation when *WHEN* is
 thread and *WHEN* is `repl`.  In the `never` mode the
 runtime system will not install the module automatically.  The default
 mode is `repl`.
+
+Gerbil defaults to `epoll=yes` on supported single-processor Linux
+builds. Standalone Gambit defaults to `epoll=no`. With epoll, the kernel
+tracks registered sockets across waits. This reduces scheduler work
+when many connections are idle. Use `-:epoll=no` as the first argument
+or set `GAMBOPT=epoll=no` to use the previous scheduler.
+The option is ignored on other
+operating systems and when the runtime system is configured with
+`--enable-smp` or `--disable-thread-system`.  A program can make the same choice for itself by
+calling `(##io-epoll-set! #t)`, which returns `#f` when epoll
+isn't supported.  C code that closes a file descriptor of an open
+port, or replaces it with `dup2`, must not be used with epoll.
 
 When a program's execution starts, the runtime system obtains the
 runtime options by processing in turn various sources of runtime options:
