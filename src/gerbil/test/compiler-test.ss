@@ -103,6 +103,67 @@
 
 (def compiler-object-lock-test
   (test-suite "compiler object locks"
+    (test-case "the files that a macro provides are copied together"
+      (call-with-temporary-directory "gxc-provided-files"
+        (lambda (dir)
+          (def cache (path-expand "cache" dir))
+          (def out (path-expand "out" dir))
+          (def files '("made/one" "made/two"))
+          (def (contents root)
+            (map (lambda (file) (file-contents (path-expand file root))) files))
+          (def (time file)
+            (time->seconds (file-info-last-modification-time (file-info file))))
+          ;; The module of a build is written once, and all its files have the time of that build
+          (def (make! date . texts)
+            (for-each
+              (lambda (file text)
+                (def path (path-expand file cache))
+                (create-directory* (path-directory path))
+                (call-with-output-file path (cut display text <>))
+                (file-last-access-and-modification-times-set!
+                 path (seconds->time date) (seconds->time date)))
+              files texts))
+          (def src (path-expand "user.ss" dir))
+          (def (compile!)
+            (import-module src #t)
+            (compile-module src [output-dir: out invoke-gsc: #f]))
+          (call-with-output-file src
+            (lambda (port)
+              (for-each (lambda (form) (write form port) (newline port))
+                        `(package: test
+                          (import (for-syntax :gerbil/expander))
+                          (export #t)
+                          (defsyntax (provide-files stx)
+                            (core-add-provided-files! ,cache ',files)
+                            #'(def provided #t))
+                          (provide-files)))))
+          (make! 1000000000 "first 1" "first 2")
+          (compile!)
+          (check (contents out) => '("first 1" "first 2"))
+          ;; Another build, with files of the same sizes, of which one is the same
+          (make! 1000000100 "first 1" "other 2")
+          (compile!)
+          (check (contents out) => '("first 1" "other 2"))
+          (for-each
+            (lambda (file) (check (time (path-expand file out)) => 1000000100.))
+            files)
+          ;; They stay as they are when all are there
+          (def (inodes) (map (lambda (file) (file-info-inode (file-info (path-expand file out)))) files))
+          (def before (inodes))
+          (compile!)
+          (check (inodes) => before)
+          ;; The same files, but the first is newer than the second. The loader would see that
+          (let (now (current-time))
+            (file-last-access-and-modification-times-set! (path-expand "made/one" out) now now))
+          (compile!)
+          (check (contents out) => '("first 1" "other 2"))
+          (for-each
+            (lambda (file) (check (time (path-expand file out)) => 1000000100.))
+            files)
+          ;; An incomplete copy
+          (delete-file (path-expand "made/one" out))
+          (compile!)
+          (check (contents out) => '("first 1" "other 2")))))
     (test-case "contenders recheck freshness under the same lock"
       (call-with-temporary-directory "gxc-lock"
         (lambda (dir)

@@ -846,6 +846,21 @@ namespace: gx
          (hash-ref module-input-files-table ctx [])
          (module-context-submodules ctx)))
 
+;; Compiled files that a macro made for an import of a module, in a cache of the user as for a header of C. A library needs
+;; its own copy of them. Each is a pair of the directory of the cache, and the paths in it.
+(def module-provided-files-table (make-hash-table-eq weak-keys: #t))
+
+(def (core-add-provided-files! root files)
+  (alet (ctx (core-context-top (current-expander-context) module-context?))
+    (hash-put! module-provided-files-table ctx
+               (cons (cons root files) (hash-ref module-provided-files-table ctx [])))))
+
+;; also those of the modules in it
+(def (module-provided-files ctx)
+  (foldl (lambda (mod files) (append (module-provided-files mod) files))
+         (hash-ref module-provided-files-table ctx [])
+         (module-context-submodules ctx)))
+
 ;; An export that was expanded before the rest of its module
 (defstruct expanded-export (e)
   final: #t)

@@ -6,6 +6,7 @@
 ;;; imported here for-syntax can have C, and :std/os/flock can't be used.
 (import (for-syntax :gerbil/expander
                     :std/error
+                    (only-in :std/list/list append-map filter-map)
                     (only-in :std/misc/process run-process)
                     ./hash
                     ./header
@@ -16,7 +17,7 @@
 
 (begin-syntax
   ;; has to change with the code in header.ss, ffi.ss and :std/ffi/pointer
-  (def generator-version "23")
+  (def generator-version "25")
 
   ;; calls `make` with the headers, and with what is in the options
   (def (with-header-arguments stx make)
@@ -160,6 +161,8 @@
       (unless (complete? root package name)
         (build-module root package name text headers flags link roots only))
       (unless (member root (load-path)) (add-load-path! root))
+      (core-add-provided-files! root
+        (map car (call-with-input-file (path-expand (files-list package name) root) read)))
       (string->symbol (string-append ":" package "/" name))))
 
   ;; The generated C code includes this first, which can change what a header defines
@@ -194,10 +197,13 @@
 
   (def (write-files-list lib package name)
     (def (files dir)
-      (map (lambda (file)
-             (let (file (string-append dir "/" file))
-               (cons file (file-size (path-expand file lib)))))
-           (directory-files (path-expand dir lib))))
+      (append-map
+       (lambda (file)
+         (let* ((file (string-append dir "/" file)) (path (path-expand file lib)))
+           (if (eq? (file-type path) 'directory)
+             (files file)
+             [(cons file (file-size path))])))
+       (directory-files (path-expand dir lib))))
     (let (files (append (files package) (files "static")))
       (call-with-output-file (path-expand (files-list package name) lib) (cut write files <>))))
 
@@ -210,17 +216,50 @@
            (lib (path-expand "lib" work)))
       (unwind-protect
         (begin
-          (let* ((bindings (read-bindings text headers flags roots [gambit-header]))
+          (let* ((headers-there (copy-headers headers flags text package lib))
+                 (bindings (read-bindings text headers flags roots [gambit-header]))
                  (bindings (if only (only-bindings bindings only) bindings))
                  (missing (missing-names bindings headers flags [link ... "-lm"])))
             (call-with-output-file [path: source char-encoding: 'UTF-8]
-              (cut write-binding-module <> package headers flags link bindings missing)))
+              (cut write-binding-module <> package headers-there flags link bindings missing)))
           (run-gxc source lib flags link)
           (copy-file source (path-expand (string-append package "/" name ".ss") lib))
           (write-link-options (path-expand "static" lib) flags link)
           (write-files-list lib package name)
           (install root package name lib (path-expand "old" work)))
         (delete-file-or-directory work #t))))
+
+  ;; A program that is linked compiles the static code of the module again, maybe on another machine. So the headers next to
+  ;; the source are in the entry too, with those that they include. The value is `headers`, as the code in static/ finds them.
+  ;; Those from a directory in `flags` have to be there, as those of the system.
+  (def (copy-headers headers flags text package lib)
+    (def (local header)
+      (and (string-prefix? "\"" header) (path-normalize (substring header 1 (fx1- (string-length header))))))
+    (def directories
+      (filter-map (lambda (flag) (and (string-prefix? "-I" flag) (path-normalize (string-append (substring flag 2 (string-length flag)) "/"))))
+                  flags))
+    (def files
+      (filter (lambda (file) (not (ormap (cut string-prefix? <> file) directories))) (local-files text)))
+    (def own (filter (cut member <> files) (filter-map local headers)))
+    (def (common a b) (if (string-prefix? a b) a (common (parent a) b)))
+    (def (parent dir) (path-directory (substring dir 0 (fx1- (string-length dir)))))
+    (if (null? own)
+      headers
+      (let* ((top (foldl (lambda (file dir) (common dir (path-directory file))) (path-directory (car own)) files))
+             (include (string-append package "/include"))
+             (relative (lambda (file) (substring file (string-length top) (string-length file)))))
+        (for-each
+          (lambda (file)
+            (let (to (path-expand (relative file) (path-expand include lib)))
+              (make-directories (path-directory to))
+              (copy-file file to)))
+          files)
+        (map (lambda (header)
+               (let (file (local header))
+                 (if (and file (member file own))
+                   (string-append "\"../" include "/" (relative file) "\"")
+                   header)))
+             headers))))
 
   ;; gxc -exe links with the options in the .ldd next to the static code of a module
   (def (write-link-options static flags link)
@@ -281,7 +320,8 @@
             (run-process
              ["env" (string-append "GERBIL_LOADPATH=" (string-join (map (cut path-expand <>) (load-path)) ":"))
               (getenv "GERBIL_GXC" (path-expand "~~bin/gxc")) "-d" lib
-              "-cc-options" (cc-options flags)
+              ;; as the code in static/ has it
+              "-cc-options" (cc-options [(string-append "-I" (path-expand "static" lib)) flags ...])
               (if (null? link) [] ["-ld-options" (string-join (map shell-quote link) " ")]) ...
               source]
              check-status: (lambda (exit-status _) (set! status exit-status))

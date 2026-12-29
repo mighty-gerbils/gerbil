@@ -427,7 +427,49 @@ namespace: gxc
                    (current-portable-fixnums? (option-portable-fixnums? opts))
                    (current-expander-compiling? #t))
       (verbose "compile " srcpath)
-      (compile-top-module (with-driver-mutex (import-module srcpath)) opts))))
+      (let (ctx (with-driver-mutex (import-module srcpath)))
+        (compile-top-module ctx opts)
+        (when outdir
+          (copy-provided-files ctx outdir))))))
+
+;; A library that is used elsewhere needs the modules that its macros made in the cache of the user. The files that a macro names
+;; together are from one build, and can't be mixed with those of another one, even if it had the same source. So either all of
+;; them are there already, or all are copied.
+(def (copy-provided-files ctx (outdir : :string))
+  (def (same? (from : :string) (to : :string))
+    (and (file-exists? to)
+         (= (file-info-size (file-info to)) (file-info-size (file-info from)))
+         (equal? (read-file-u8vector to) (read-file-u8vector from))))
+  ;; The loader compares the times of the files of a module: with other times it can take the Scheme code and not the object
+  (def (same-time? (from : :string) (to : :string))
+    (def (time path) (time->seconds (file-info-last-modification-time (file-info path))))
+    (< (abs (- (time to) (time from))) .001))
+  (def (copy! (from : :string) (to : :string))
+    (create-directory* (path-directory to))
+    (let (info (file-info from))
+      (replace-output-file to
+        (lambda (tmp)
+          (copy-file from tmp)
+          (file-last-access-and-modification-times-set!
+           tmp (file-info-last-access-time info) (file-info-last-modification-time info))))))
+  ;; Another process can copy at the same time, or make the entry of the cache again. So look at all of them after a copy too,
+  ;; but not at the times: a file system can have coarser ones than that of the cache.
+  (def (copy-together! files)
+    (let loop ((tries 10))
+      (when (fxzero? tries)
+        (raise-compile-error "The files of a module change while they are copied" (cdar files)))
+      (for-each (match <> ([from . to] (copy! from to))) files)
+      (unless (andmap (match <> ([from . to] (same? from to))) files)
+        (loop (fx1- tries)))))
+  (for-each
+    (match <>
+      ([(? string? root) . files]
+       (when (file-exists? root)
+         (unless (equal? (path-normalize root) (path-normalize outdir))
+           (let (files (map (lambda (file) (cons (path-expand file root) (path-expand file outdir))) files))
+             (unless (andmap (match <> ([from . to] (and (same? from to) (same-time? from to)))) files)
+               (copy-together! files)))))))
+    (module-provided-files ctx)))
 
 (def (compile-exe srcpath (opts []))
   (unless (string? srcpath)
@@ -698,7 +740,8 @@ namespace: gxc
                          gsc-c-opts ... scm])
                       (def (compile-object input output)
                         (let-values (((cc _) (module-build-options [scm])))
-                          ["-obj" "-o" output cc ... gsc-cc-opts ... gsc-static-opts ... input]))
+                          ["-obj" "-o" output cc ... gsc-cc-opts ... gsc-static-opts ...
+                           (gsc-source-include-options [scm]) ... input]))
                       (cond
                        ;; Reuse depends on freshness, independently of who owns the ID.
                        ((and (file-exists? c) (file-exists? o)
@@ -854,6 +897,7 @@ namespace: gxc
                 (let-values (((cc ld) (module-build-options sources)))
                   (invoke (gerbil-gsc)
                           ["-obj" cc ... gsc-cc-opts ... gsc-static-opts ...
+                           (gsc-source-include-options sources) ...
                            output-c output-c_])
                   (invoke (gerbil-gcc)
                           ["-w" "-o" output-bin
@@ -1341,6 +1385,15 @@ namespace: gxc
             (path-expand "lib/static" (gerbil-path))))
     ["-cc-options" (string-append "-I " (shell-quote staticdir)
                                   " -I " (shell-quote user-staticdir))]))
+
+;; The C code of a module can include files that are found from the directory of its static code, and can be compiled elsewhere
+(def (gsc-source-include-options sources)
+  (def directories
+    (foldl (lambda (source directories)
+             (let (directory (path-directory (path-expand source)))
+               (if (member directory directories) directories (cons directory directories))))
+           [] sources))
+  ["-cc-options" (string-join (map (lambda (directory) (string-append "-I " (shell-quote directory))) (reverse directories)) " ")])
 
 ;; Gambit evaluates -cc-options in a shell command, so a path in them must be
 ;; quoted: it can have spaces. On Windows the shell is cmd, and a path has no ".

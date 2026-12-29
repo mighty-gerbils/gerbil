@@ -40,6 +40,8 @@
       (check-edited "(def-C-header \"own.h\" only: (value doubled))"))
     (test-case "an edited header of an import"
       (check-edited "(import (c \"own.h\" only: (value doubled)))"))
+    (test-case "a library with an import of a header, for somebody without the cache"
+      (check-library))
     (test-case "an edited header, and another build in the same process"
       (for-each check-edited-in-process '(#f #t module)))
     (test-case "a header that is gone, and another build in the same process"
@@ -66,6 +68,47 @@
       (write-header directory 8)
       (build directory spec)
       (check (built-value directory) => "8"))))
+
+;; Two libraries import the same header, and a third has a macro that calls C. Then the cache is gone, and another user has only
+;; the output of the build: in the interpreter, for a program, and for a macro of their own.
+(def (check-library)
+  (call-with-module "only: (value doubled)"
+    (lambda (directory)
+      (def cache (path-expand "cache" directory))
+      (def user (path-expand "user" directory))
+      (def lib (path-expand "lib" directory))
+      (def (run path . command)
+        (run-process ["env" (string-append "GERBIL_PATH=" path)
+                      (string-append "GERBIL_LOADPATH=" (string-join [lib (load-path) ...] ":")) command ...]
+                     stderr-redirection: #t check-status: void))
+      (def (gxc path . arguments)
+        (apply run path (getenv "GERBIL_GXC" (path-expand "~~bin/gxc")) arguments))
+      (def import-form "(import :std/C/import)\n(import (c \"own.h\" only: (value doubled)))\n")
+      (for-each create-directory [cache user])
+      (write-file directory "one.ss" (string-append import-form "(export value one)\n(def (one) (doubled 1))\n"))
+      (write-file directory "two.ss" (string-append import-form "(export value two)\n(def (two) (value))\n"))
+      (write-file directory "helper.ss" "(import :two)\n(export help)\n(def (help) (+ 1 (two)))\n")
+      (write-file directory "macro.ss"
+        "(import (for-syntax :helper))\n(export seven+1)\n(defsyntax (seven+1 stx) (datum->syntax (stx-car stx) (help)))\n")
+      (write-file directory "main.ss"
+        "(import :one :two :macro)\n(export main)\n(def (main . _) (display [(value) (one) (two) (seven+1)]))\n")
+      (for-each (lambda (file) (check (gxc cache "-d" lib (path-expand file directory)) => ""))
+                '("one.ss" "two.ss" "helper.ss" "macro.ss"))
+      ;; both have the same module
+      (check (length (directory-files (path-expand "c-import" lib))) => 1)
+      (delete-file-or-directory cache #t)
+      (for-each (lambda (file) (delete-file (path-expand file directory))) '("own.h" "part.h"))
+      ;; `value` is the same binding in both, so there's no conflict
+      (check (run user (path-expand "~~bin/gxi") "-e" "(import :one :two :macro)"
+                  "-e" "(display [(value) (one) (two) (seven+1)])")
+             => "(7 2 7 8)")
+      ;; gsc prints the names of the files when it has two
+      (for-each
+        (lambda (name options)
+          (let (program (path-expand name directory))
+            (apply gxc user "-exe" "-o" program [options ... (path-expand "main.ss" directory)])
+            (check (run user program) => "(7 2 7 8)")))
+        '("program" "whole-program") '(() ("-full-program-optimization"))))))
 
 ;; A process that has the module in memory reads it again, or stops with an error. It never uses the old one.
 (def (check-edited-in-process policy)

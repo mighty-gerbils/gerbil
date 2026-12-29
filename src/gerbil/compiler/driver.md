@@ -59,6 +59,9 @@ discovery runs transformers, even though no native code is generated.
 The API leaves expanded modules available for subsequent calls to `compile-module`
 in the same process.
 
+A macro that makes compiled modules in a cache of the user, as `:std/C/import` does, names their files with
+`(core-add-provided-files! root files)`. Compiling the module copies them into its output directory, so a library works without that cache.
+
 The separate `gxc -deps` worker defers expansion of module expressions until a
 transformer needs the module’s values. Errors in deferred expressions surface
 when the module is compiled.

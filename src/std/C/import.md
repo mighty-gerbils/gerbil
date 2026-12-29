@@ -185,10 +185,27 @@ none before you remove it.
 Reading a header takes the C preprocessor, and the parser of [`:std/C/parser`](parser.md). The compiler is the
 one that Gambit was built with, as for all C in Gerbil. The generated code includes the header and calls its functions by name, so the compiler checks the calls.
 
-## Bindings in a module of a library
+## Libraries and programs
 
-`c` makes a module in the cache of the user. A library that is installed needs its bindings in its own files, and `def-C-header`
-defines them there:
+A library can import a header as a program does:
+
+```scheme
+(import :std/C/import)
+(import (c "zlib.h" link: "-lz" only: (crc32 adler32)))
+(export crc32)
+```
+
+`gxc` and `:std/make` copy the module of the header into the output of the library, under `c-import/` and `static/`. So whoever uses the
+library needs neither the cache of who built it nor the header, in the interpreter as well as in a compiled module. Two libraries with the same
+header, options and system have the same module, and so the same bindings.
+
+A program made with `gxc -exe` has the module in it. Linking one compiles the C code again unless that was done before, so it takes the C
+compiler and the headers of the system that the library uses, such as `zlib.h`. The headers from the library's own directory are copied with the module.
+Those from a directory in `flags:` aren't: they have to be at the same place.
+
+## Bindings in the module itself
+
+`def-C-header` defines the same bindings in the module where it is, without another one:
 
 ```scheme
 (import (only-in :std/C/import def-C-header))

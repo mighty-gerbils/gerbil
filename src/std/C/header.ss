@@ -9,7 +9,7 @@
         (only-in :std/misc/process run-process)
         (only-in :std/text/parser/base location-port)
         ./parser)
-(export preprocess preprocess-with text-files read-bindings only-bindings missing-names cc-command library-stamps shell-quote
+(export preprocess preprocess-with text-files local-files read-bindings only-bindings missing-names cc-command library-stamps shell-quote
         (struct-out Bindings Function Variable Constant Unbound Struct Field
                     NumberType StringType PointerTo VoidResult Address Unsupported))
 
@@ -264,6 +264,19 @@
 
 (def (text-files text)
   (map car (text-includes (string-split text #\newline))))
+
+;; The files that aren't from a directory of the system. A marker has the flag 3 for those that are.
+(def (local-files text)
+  (let (seen (make-hash-table))
+    (for-each
+      (lambda (line)
+        (match (marker line)
+          ([file . flags]
+           (unless (or (member "3" flags) (string-prefix? "<" file) (not (file-exists? file)))
+             (hash-put! seen (path-normalize file) #t)))
+          (else (void))))
+      (string-split text #\newline))
+    (list-sort string<? (hash-keys seen))))
 
 ;; Files that a header is made of, and nobody should include: bits/mathcalls.h of glibc, or _stdio.h of macOS
 (def (private-file? file)
