@@ -3503,4 +3503,27 @@
               ;; Unary fixnum negation can overflow at most-negative-fixnum.
               (let (fx-neg (scheme-definition forms 'test/unary#__fx-neg))
                 (check (contains-symbol? fx-neg '-) => #t)
-                (check (contains-symbol? fx-neg '##fx-) => #f)))))))))
+                (check (contains-symbol? fx-neg '##fx-) => #f)))))))
+
+    ;; Device and inode numbers can exceed a fixnum: ZFS on FreeBSD reports
+    ;; devices such as 5636670404915086039. Comparing two of them must not
+    ;; become ##fx=, which is false for two equal bignums.
+    (test-case "file device and inode numbers are integers, not fixnums"
+      (call-with-temporary-directory "file-ids"
+        (lambda (out)
+          (let (path (write-inference-module out "fileids.ss"
+                       '((export #t)
+                         (def (same-info? a b)
+                           (and (= (file-info-device a) (file-info-device b))
+                                (= (file-info-inode a) (file-info-inode b))))
+                         (def (same-file? a b)
+                           (and (= (file-device a) (file-device b))
+                                (= (file-inode a) (file-inode b)))))))
+            (compile-module path [output-dir: out optimize: #t keep-scm: #t invoke-gsc: #f])
+            (let (forms (call-with-input-file (path-expand "test/fileids~0.scm" out) read-all))
+              (for-each
+                (lambda (sym)
+                  (let (code (scheme-definition forms sym))
+                    (check (pair? code) => #t)
+                    (check (contains-symbol? code '##fx=) => #f)))
+                '(test/fileids#same-info? test/fileids#same-file?)))))))))

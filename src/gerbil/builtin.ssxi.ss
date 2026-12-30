@@ -1439,7 +1439,7 @@ package: gerbil
  (fifth (List) t::t effect: (pure))
  (file-attributes (string::t) fixnum::t effect: (io))
  (file-creation-time (string::t) time::t effect: (io))
- (file-device (string::t) fixnum::t effect: (io))
+ (file-device (string::t) integer::t effect: (io))
  ;;file-exists-exception-arguments
  ;;file-exists-exception-procedure
  ;;file-exists-exception?
@@ -1448,9 +1448,9 @@ package: gerbil
              ((string::t boolean::t) file-info::t effect: (io) unchecked:)])
  (file-info-attributes (file-info::t) fixnum::t effect: (pure) unchecked:)
  (file-info-creation-time (file-info::t) time::t effect: (pure) unchecked:)
- (file-info-device (file-info::t) fixnum::t effect: (pure) unchecked:)
+ (file-info-device (file-info::t) integer::t effect: (pure) unchecked:)
  (file-info-group (file-info::t) fixnum::t effect: (pure) unchecked:)
- (file-info-inode (file-info::t) fixnum::t effect: (pure) unchecked:)
+ (file-info-inode (file-info::t) integer::t effect: (pure) unchecked:)
  (file-info-last-access-time (file-info::t) time::t effect: (pure) unchecked:)
  (file-info-last-change-time (file-info::t) time::t effect: (pure) unchecked:)
  (file-info-last-modification-time (file-info::t) time::t effect: (pure) unchecked:)
@@ -1459,7 +1459,7 @@ package: gerbil
  (file-info-owner (file-info::t) fixnum::t effect: (pure) unchecked:)
  (file-info-size (file-info::t) integer::t effect: (pure) unchecked:)
  (file-info-type (file-info::t) fixnum::t effect: (pure) unchecked:)
- (file-inode (string::t) fixnum::t effect: (io))
+ (file-inode (string::t) integer::t effect: (io))
  (file-last-access-and-modification-times-set! [((string::t) void::t effect: (io))
                                                 ((string::t t::t) void::t effect: (io))
                                                 ((string::t t::t t::t) void::t effect: (io))])
