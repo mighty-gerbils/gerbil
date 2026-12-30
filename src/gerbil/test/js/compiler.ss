@@ -18,7 +18,7 @@ package: gerbil/test/js
      '("base" "method" "contract" "compile" "inference" "optimize-base" "optimize-xform" "optimize-flow"
        "optimize-lift" "optimize-top" "optimize-spec" "optimize-ann" "optimize-loop"
        "optimize-predicates" "optimize-proof" "optimize-inference" "optimize-arithmetic"
-       "optimize-call" "optimize" "ssxi" "driver"))))
+       "optimize-call" "optimize" "ssxi" "js" "driver"))))
 
 (def sample-source #<<END
 package: smoke

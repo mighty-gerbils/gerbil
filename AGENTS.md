@@ -60,6 +60,13 @@ If you made changes in stdlib:
 GERBIL_BUILD_CORES=<number-of-cores> make stdlib
 ```
 
+With `--enable-targets=js`, `gxc -target js` has a library of its own, `build/lib/js`.
+`make stage1` and `make stdlib` don't update it. After them, do this; it does nothing
+if the sources are the same:
+```
+make js
+```
+
 To measure a code generation change on the core itself, first build the changed
 compiler with `make stage1`. That build still uses the bootstrap compiler for the
 core. Save any local changes in `src/bootstrap` before regenerating it. Run

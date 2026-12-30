@@ -13,8 +13,8 @@
 ;;; loads it.
 (import :gerbil/compiler)
 
-;; The modules that stay C only.
-(def c-only '("ffi" "ffi/struct" "ffi/base" "ffi/pointer"))
+;; The modules that stay C only. os/kqueue is only in the spec of macOS and the BSDs.
+(def c-only '("ffi" "ffi/struct" "ffi/base" "ffi/pointer" "os/kqueue"))
 
 (def (module-file name) (string-append "std/" name ".ss"))
 

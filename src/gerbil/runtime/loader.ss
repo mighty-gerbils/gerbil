@@ -34,6 +34,8 @@ namespace: #f
 (def __load-cv (make-condition-variable 'loader))
 (def __load-path []
   : (List :string))
+;; #f, or a load path to use instead for as long as something runs, and only in its thread
+(def __current-load-path (make-parameter #f))
 (def __load-order (make-hash-table))
 (def __load-order-next 1
   : :integer)
@@ -53,7 +55,7 @@ namespace: #f
 
 (def (load-path)
   => (List :string)
-  __load-path)
+  (or (__current-load-path) __load-path))
 
 (def (add-load-path! . paths)
   (set! __load-path (append paths __load-path)))

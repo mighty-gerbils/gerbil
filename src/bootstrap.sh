@@ -10,7 +10,7 @@ fi
 gerbil_core=$(echo gerbil/core/{runtime,expander,sugar,mop,macro-object,match,more-sugar,more-syntax-sugar,module-sugar,contract}.ss gerbil/core.ss)
 gerbil_runtime=$(echo gerbil/runtime/{gambit,util,table,control,system,c3,mop,mop-system-classes,error,interface,hash,thread,readtable,repl,loader,init}.ss gerbil/runtime.ss)
 gerbil_expander=$(echo gerbil/expander/{ast,common,stx,index,core,top,module,compile,root,stxcase,bootstrap,init}.ss gerbil/expander.ss)
-gerbil_compiler=$(echo gerbil/compiler/{base,method,contract,compile,inference,optimize-base,optimize-xform,optimize-flow,optimize-lift,optimize-top,optimize-spec,optimize-loop,optimize-predicates,optimize-proof,optimize-inference,optimize-arithmetic,optimize-ann,optimize-call,optimize,driver,ssxi}.ss gerbil/compiler.ss gerbil/interpreter.ss)
+gerbil_compiler=$(echo gerbil/compiler/{base,method,contract,compile,inference,optimize-base,optimize-xform,optimize-flow,optimize-lift,optimize-top,optimize-spec,optimize-loop,optimize-predicates,optimize-proof,optimize-inference,optimize-arithmetic,optimize-ann,optimize-call,optimize,js,driver,ssxi}.ss gerbil/compiler.ss gerbil/interpreter.ss)
 
 prepare() {
     rm -rf bootstrap/*

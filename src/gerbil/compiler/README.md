@@ -153,6 +153,7 @@ module boundaries.
 | What changes a call or loop? | [Calls](optimize-call.ss), [arithmetic](optimize-arithmetic.ss) and [loops](optimize-loop.ss) |
 | How does a fact cross a module boundary? | [Optimizer metadata](ssxi.ss) and [builtin declarations](../builtin.ssxi.ss) |
 | Where does Scheme come from? | [Code generation](compile.ss) and [the driver](driver.md) |
+| What is different for JavaScript? | [Its library and programs](js.ss) |
 
 When adding an operation with familiar semantics, look first at the
 declarations for its siblings. A rule attached to a binding also works

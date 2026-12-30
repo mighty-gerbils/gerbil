@@ -453,6 +453,14 @@ build_tools () {
   link_tools
 }
 
+# The code of Gerbil for gxc -target js, if Gambit has the target.
+build_js () {
+  if [ -e "${GERBIL_BUILD_PREFIX}/lib/_gambit.js" ]; then
+    feedback_low "Building Gerbil for JavaScript"
+    ./gerbil/js/lib.sh "${GERBIL_BUILD_PREFIX}/lib/js" || die
+  fi
+}
+
 link_tools () {
   gxi ./build/build-libgerbil.ss tools || die
   for tool in tools/gx*.ss; do
@@ -512,6 +520,7 @@ build_gerbil() {
     build_lang      || die
   fi
   build_tools      || die
+  build_js         || die
 }
 
 ## handling command line
@@ -567,6 +576,9 @@ else
       "tools")
          build_tools || die
          ;;
+      "js")
+         build_js || die
+         ;;
       "tags")
          build_tags || die
          ;;
@@ -589,7 +601,7 @@ else
       *)
          feedback_err "Unknown command."
          feedback_err \
-           "Correct usage: ./build.sh [prepare|gambit|boot-gxi|stage0|stage1|stdlib|libgerbil|lang|r7rs-large|srfi|tools|tags|doc-index|doc]"
+           "Correct usage: ./build.sh [prepare|gambit|boot-gxi|stage0|stage1|stdlib|libgerbil|lang|r7rs-large|srfi|tools|js|tags|doc-index|doc]"
          die
          ;;
   esac

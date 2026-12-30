@@ -11,19 +11,20 @@ namespace: gxc
         "../runtime/error"
         "base"
         "compile"
+        "js"
         "optimize-base"
         "optimize")
 (export compile-module compile-exe
         compile-module-source source-build-outputs source-build-native-jobs
         execute-native-compile-job! queue-native-compile-job!
-        compile-dependency-graph dependency-graph-modules
+        compile-dependency-graph dependency-graph-modules call-with-compilation-target user-libdir
         (struct-out ModuleDependencies)
         module-build-dependencies module-dependencies->datum datum->module-dependencies
         replace-output-file remove-output-file
         module-source-file? module-source-changed? module-stale-source module-file-id
         gambit-c-compiler preserve-dyld-command)
 
-(extern namespace: #f gerbil-path) ;; needed until bootstrap re-generated
+(extern namespace: #f gerbil-path __current-load-path) ;; needed until bootstrap re-generated
 
 (def default-gerbil-gsc
   (path-expand "gsc" (path-expand "bin" (path-expand "~~"))))
@@ -223,18 +224,35 @@ namespace: gxc
      (ModuleDependencies id imports files))
     (else (error "invalid module dependencies" datum))))
 
+;; Call thunk with the parameters of the expander and the library for the target in opts. All of
+;; it is in parameters, so another thread, or a call in thunk, can be for another target.
+(def (call-with-compilation-target opts thunk)
+  (def target (option-compilation-target opts))
+  (def (run)
+    (parameterize ((current-compilation-target target)
+                   (current-portable-fixnums? (option-portable-fixnums? opts)))
+      (thunk)))
+  (if (eq? target 'js)
+    (call-with-js-library run)
+    (parameterize ((__current-load-path #f))
+      (run))))
+
+;; The user's library for a target, where gxc puts modules without -d
+(def (user-libdir target)
+  (path-expand (if (eq? target 'js) "lib/js" "lib") (gerbil-path)))
+
 ;; Expand a batch in one compiler process. Its module cache is shared only for
 ;; this process lifetime; the parent receives plain names and edges, never ASTs.
 ;; No optimizer, code generation, output directories or native jobs are needed.
 (def (compile-dependency-graph (paths : List) (opts []))
   => List
   ['dependency-graph 1
-   (parameterize ((current-compilation-target (option-compilation-target opts))
-                  (current-portable-fixnums? (option-portable-fixnums? opts))
-                  (current-expander-compiling? #t))
-     (let (checked (make-hash-table-eq))
-       (map (lambda (path) (module-dependencies->datum (module-build-dependencies path checked)))
-         paths)))])
+   (call-with-compilation-target opts
+     (lambda ()
+       (parameterize ((current-expander-compiling? #t))
+         (let (checked (make-hash-table-eq))
+           (map (lambda (path) (module-dependencies->datum (module-build-dependencies path checked)))
+             paths)))))])
 
 (def (dependency-graph-modules packet)
   (match packet
@@ -423,14 +441,14 @@ namespace: gxc
                    (current-compile-context `((compile-module ,srcpath)))
                    (current-compile-identifiers (make-bound-identifier-table))
                    (current-compile-parallel parallel?)
-                   (current-compilation-target target)
-                   (current-portable-fixnums? (option-portable-fixnums? opts))
                    (current-expander-compiling? #t))
       (verbose "compile " srcpath)
-      (let (ctx (with-driver-mutex (import-module srcpath)))
-        (compile-top-module ctx opts)
-        (when outdir
-          (copy-provided-files ctx outdir))))))
+      (call-with-compilation-target opts
+        (lambda ()
+          (let (ctx (with-driver-mutex (import-module srcpath)))
+            (compile-top-module ctx opts)
+            (when outdir
+              (copy-provided-files ctx outdir))))))))
 
 ;; A library that is used elsewhere needs the modules that its macros made in the cache of the user. The files that a macro names
 ;; together are from one build, and can't be mixed with those of another one, even if it had the same source. So either all of
@@ -489,8 +507,6 @@ namespace: gxc
       (with-driver-mutex (create-directory* outdir)))
     (parameterize ((current-compile-output-dir outdir)
                    (current-compile-invoke-gsc invoke-gsc?)
-                   (current-compilation-target target)
-                   (current-portable-fixnums? (option-portable-fixnums? opts))
                    (current-compile-fixnum-bounds (target-fixnum-bounds target opts))
                    (current-compile-gsc-options gsc-options)
                    (current-compile-keep-scm keep-scm?)
@@ -507,12 +523,18 @@ namespace: gxc
                    (current-compile-parallel parallel?)
                    (current-expander-compiling? #t))
       (verbose "compile exe " srcpath)
-      (compile-executable-module (with-driver-mutex (import-module srcpath)) opts))))
+      (call-with-compilation-target opts
+        (lambda ()
+          (compile-executable-module (with-driver-mutex (import-module srcpath)) opts))))))
 
 (def (compile-executable-module ctx opts)
-  (if (pgetq full-program-optimization: opts)
-    (compile-executable-module/full-program-optimization ctx opts)
-    (compile-executable-module/separate ctx opts)))
+  (cond
+   ((eq? (current-compilation-target) 'js)
+    (compile-executable-module/js ctx opts))
+   ((pgetq full-program-optimization: opts)
+    (compile-executable-module/full-program-optimization ctx opts))
+   (else
+    (compile-executable-module/separate ctx opts))))
 
 (def (module-build-options (modules : List))
   ;; The first datum in a .ldd is the linker argument list. A second,
@@ -656,21 +678,156 @@ namespace: gxc
   (unless keep-scm?
     (delete-file output-scm)))
 
-(def (compile-executable-module/separate ctx opts)
-  (def (generate-stub builtin-modules)
-    (let (mod-main (find-runtime-symbol ctx 'main))
-      (write `(define builtin-modules (quote ,builtin-modules)))
-      (write `(define (gerbil-main)
-                (with-unwind-protect
-                 (lambda ()
-                   (gerbil-runtime-init! builtin-modules)
-                   (apply ,mod-main (cdr (command-line))))
-                 (lambda ()
-                   (with-catch void (lambda () (force-output (current-output-port))))
-                   (with-catch void (lambda () (force-output (current-error-port))))))))
-      (write '(gerbil-main))
-      (newline)))
+;; The program's stub: it starts the runtime with the modules that are linked in, and calls main.
+(def (generate-separate-stub ctx builtin-modules)
+  (let (mod-main (find-runtime-symbol ctx 'main))
+    (write `(define builtin-modules (quote ,builtin-modules)))
+    (write `(define (gerbil-main)
+              (with-unwind-protect
+               (lambda ()
+                 (gerbil-runtime-init! builtin-modules)
+                 (apply ,mod-main (cdr (command-line))))
+               (lambda ()
+                 (with-catch void (lambda () (force-output (current-output-port))))
+                 (with-catch void (lambda () (force-output (current-error-port))))))))
+    (write '(gerbil-main))
+    (newline)))
 
+;; The same for a whole program in one file, which includes its modules.
+(def (generate-full-program-stub ctx opts deps)
+  (def (reset-declare)
+    '(declare
+       (gambit-scheme)
+       (block)
+       (core)
+       (inline)
+       (inline-primitives)
+       (inlining-limit 350)
+       (constant-fold)
+       (lambda-lift)
+       (standard-bindings)
+       (extended-bindings)
+       (run-time-bindings)
+       (safe)
+       (interrupts-enabled)
+       (proper-tail-calls)
+       (not generative-lambda)
+       (optimize-dead-local-variables)
+       (optimize-dead-definitions)
+       (generic)
+       (mostly-fixnum-flonum)))
+
+  (def (user-declare)
+    (let* ((gsc-opts (pgetq gsc-options: opts))
+           (gsc-prelude (and gsc-opts (member "-prelude" gsc-opts)))
+           (gsc-prelude
+            (and gsc-prelude
+                 (read (open-input-string (cadr gsc-prelude))))))
+      (let lp ((rest [gsc-prelude]) (user-decls []))
+        (match rest
+          ([expr . rest]
+           (match expr
+             (['declare . decls]
+              (lp rest (foldl cons user-decls decls)))
+             (['begin . exprs]
+              (lp (append exprs rest) user-decls))
+             (else
+              (lp rest user-decls))))
+          (else
+           (if (null? user-decls)
+             #f
+             (cons 'declare (reverse user-decls))))))))
+
+  (let ((mod-main (find-runtime-symbol ctx 'main))
+        (reset-decl (reset-declare))
+        (user-decl (user-declare)))
+    (for-each
+      (lambda (dep)
+        (write '(##namespace ("")))
+        (newline)
+        (write reset-decl)
+        (newline)
+        (when user-decl
+          (write user-decl)
+          (newline))
+        (write `(include ,dep))
+        (newline))
+      deps)
+    (write `(define (gerbil-main)
+              ;; we don't know what the tree shaker will throw out
+              ;; so we cannot assume that compiled in modules are fully present
+              ;; thus we initialize the runtime with an empty builtin module list
+              ;; so that the user can actually load things if he needs to
+              (gerbil-runtime-init! '())
+              (apply ,mod-main (cdr (command-line)))))
+    (write '(gerbil-main))
+    (newline)))
+
+(def (compile-executable-module/js ctx opts)
+  (let* ((full? (pgetq full-program-optimization: opts))
+         (output-bin (path-expand (or (pgetq output-file: opts)
+                                      (string-append (compile-exe-output-file ctx opts) ".js"))))
+         (output-scm (string-append output-bin "__exe.scm"))
+         (keep-scm? (current-compile-keep-scm))
+         (libdir (path-expand "lib" (getenv "GERBIL_BUILD_PREFIX" (gerbil-home))))
+         ;; Code for C can't be used, neither the distribution's nor the user's.
+         (modules (resolve-link-modules ctx (js-distribution-libdir) (not full?)
+                                        exclude: [libdir (user-libdir 'C)] interfaces: libdir))
+         (sources (filter-map cdr modules))
+         (gsc-options
+          (js-gsc-options
+           ;; with -debug-source, a program prints each basic block that it enters
+           (parameterize ((current-compile-debug #f)) (gsc-link-options))
+           (include-source (path-expand "_gambit#.scm" libdir)))))
+    (with-driver-mutex (create-directory* (path-directory output-bin)))
+    (with-output-to-scheme-file output-scm
+      (if full?
+        (cut generate-full-program-stub ctx opts sources)
+        (cut generate-separate-stub ctx (map car modules))))
+    (when (current-compile-invoke-gsc)
+      ;; It can run later, without the parameters of this call.
+      (let* ((gsc (gerbil-gsc))
+             (compile-it
+              (lambda ()
+                (call-with-cleanup
+                 (lambda ()
+                   (call-with-cached-gsc gsc output-scm
+                     (lambda (compile-file)
+                       (link-js-program output-bin output-scm (if full? [] sources) gsc-options
+                                        (cut invoke gsc <>) compile-file))))
+                 (cut delete-exe-stub-files output-scm keep-scm? [])))))
+        (if (current-compile-parallel)
+          (add-compile-job! compile-it)
+          (compile-it))))))
+
+;; Call proc with a procedure that makes a file from another with gsc, unless it is there and
+;; newer, and returns its path. As for the objects of C, that is shared by all builds if its
+;; directory can be written, and otherwise only for this program.
+(def (call-with-cached-gsc gsc output-scm proc)
+  (def private #f)
+  (def (compile-file source target arguments)
+    (let (lock (string-append target ".lock"))
+      (cond
+       ((and (file-exists? target) (not (file-newer? source target)))
+        target)
+       ((writable-lock-path? lock)
+        (invoke-with-object-file-lock lock target source gsc arguments)
+        target)
+       (else
+        (unless private
+          (set! private
+            (create-temporary-directory
+             [path: (string-append output-scm ".objects") permissions: #o700])))
+        (let (tmp (path-expand (path-strip-directory target) private))
+          (invoke gsc (arguments tmp))
+          tmp)))))
+  (call-with-cleanup
+   (cut proc compile-file)
+   (lambda ()
+     (when (and private (file-exists? private))
+       (delete-directory* private)))))
+
+(def (compile-executable-module/separate ctx opts)
   (def (replace-extension path ext)
     (string-append (path-strip-extension path) ext))
 
@@ -716,7 +873,7 @@ namespace: gxc
 
       (with-driver-mutex (create-directory* (path-directory output-bin)))
       (with-output-to-scheme-file output-scm
-                                  (cut generate-stub builtin-modules))
+                                  (cut generate-separate-stub ctx builtin-modules))
       (when (current-compile-invoke-gsc)
         (let (compile-it
               (lambda ()
@@ -791,75 +948,6 @@ namespace: gxc
     (compile-stub output-scm output-bin)))
 
 (def (compile-executable-module/full-program-optimization ctx opts)
-  (def (reset-declare)
-    '(declare
-       (gambit-scheme)
-       (block)
-       (core)
-       (inline)
-       (inline-primitives)
-       (inlining-limit 350)
-       (constant-fold)
-       (lambda-lift)
-       (standard-bindings)
-       (extended-bindings)
-       (run-time-bindings)
-       (safe)
-       (interrupts-enabled)
-       (proper-tail-calls)
-       (not generative-lambda)
-       (optimize-dead-local-variables)
-       (optimize-dead-definitions)
-       (generic)
-       (mostly-fixnum-flonum)))
-
-  (def (generate-stub deps)
-    (let ((mod-main (find-runtime-symbol ctx 'main))
-          (reset-decl (reset-declare))
-          (user-decl (user-declare)))
-      (for-each
-        (lambda (dep)
-          (write '(##namespace ("")))
-          (newline)
-          (write reset-decl)
-          (newline)
-          (when user-decl
-            (write user-decl)
-            (newline))
-          (write `(include ,dep))
-          (newline))
-        deps)
-      (write `(define (gerbil-main)
-                ;; we don't know what the tree shaker will throw out
-                ;; so we cannot assume that compiled in modules are fully present
-                ;; thus we initialize the runtime with an empty builtin module list
-                ;; so that the user can actually load things if he needs to
-                (gerbil-runtime-init! '())
-                (apply ,mod-main (cdr (command-line)))))
-      (write '(gerbil-main))
-      (newline)))
-
-  (def (user-declare)
-    (let* ((gsc-opts (pgetq gsc-options: opts))
-           (gsc-prelude (and gsc-opts (member "-prelude" gsc-opts)))
-           (gsc-prelude
-            (and gsc-prelude
-                 (read (open-input-string (cadr gsc-prelude))))))
-      (let lp ((rest [gsc-prelude]) (user-decls []))
-        (match rest
-          ([expr . rest]
-           (match expr
-             (['declare . decls]
-              (lp rest (foldl cons user-decls decls)))
-             (['begin . exprs]
-              (lp (append exprs rest) user-decls))
-             (else
-              (lp rest user-decls))))
-          (else
-           (if (null? user-decls)
-             #f
-             (cons 'declare (reverse user-decls))))))))
-
   (def (compile-stub output-scm output-bin)
     (let* ((keep-scm? (current-compile-keep-scm))
            (gerbil-home (getenv "GERBIL_BUILD_PREFIX" (gerbil-home)))
@@ -888,7 +976,7 @@ namespace: gxc
             (gerbil-rpath gerbil-libdir)))
       (with-driver-mutex (create-directory* (path-directory output-bin)))
       (with-output-to-scheme-file output-scm
-        (cut generate-stub sources))
+        (cut generate-full-program-stub ctx opts sources))
       (when (current-compile-invoke-gsc)
         (let (compile-it
               (lambda ()
@@ -941,7 +1029,7 @@ namespace: gxc
             ;; this might have changed if we programmatically set it
             ;; can happen in tests
             (if user-libpath
-              (let (user-libpath (path-expand "lib" user-libpath))
+              (let (user-libpath (user-libdir (current-compilation-target)))
                 (if (member user-libpath dirs)
                   dirs
                   (cons user-libpath dirs)))
@@ -956,9 +1044,15 @@ namespace: gxc
 
 ;; Both executable linkers must choose the same implementation. Keep the
 ;; builtin IDs of empty re-exports, but omit them from the native inputs.
-(def (resolve-link-modules ctx libdir separate?)
+;; Those in the libraries to exclude can't be used, unless the output goes there too. The
+;; interfaces of modules can be in another library than their code.
+(def (resolve-link-modules ctx libdir separate? exclude: (exclude []) interfaces: (interfaces libdir))
   (def staticdir (path-expand "static" libdir))
-  (def dirs (static-module-search-path staticdir))
+  (def dirs
+    (let ((excluded (map (cut path-expand "static" <>) exclude))
+          (output (path-expand "static" (or (current-compile-output-dir) "."))))
+      (filter (lambda (dir) (or (equal? dir output) (not (member dir excluded))))
+              (static-module-search-path staticdir))))
   (def seen (make-hash-table))
   (def result [])
 
@@ -1001,7 +1095,11 @@ namespace: gxc
           (when (equal? (path-extension path) ".ssi")
             (let* ((owner (module-file-id (expander-context-id mod)))
                    (ssi (string-append (module-id->path-string owner) ".ssi")))
-              (check-origin id path (path-expand ssi libdir))))))
+              (check-origin id path
+                            (let (installed (path-expand ssi libdir))
+                              (if (file-exists? installed)
+                                installed
+                                (path-expand ssi interfaces))))))))
       (unless (hash-get seen id)
         (hash-put! seen id #t)
         (let* ((scm (resolve id))
@@ -1311,7 +1409,9 @@ namespace: gxc
           (extended-bindings)
           ,@(if inline? '((inlining-limit 200)) '())))
       (pretty-print code)))
-  (when (or (current-compile-native-job-collector) (current-compile-invoke-gsc))
+  ;; Only target C has objects. For js the code of a module stays Scheme: -exe or a loader
+  ;; makes the JavaScript, and the compiler runs the code of the macros from the .scm.
+  (when (native-phase-section?)
     (let (job (make-native-compile-job path phi? output-dir))
       (cond
        ((current-compile-native-job-collector) => (cut <> job))

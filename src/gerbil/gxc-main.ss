@@ -7,7 +7,8 @@
   (displayln "Options: ")
   (displayln " -v,--version                display version information")
   (displayln " -h,--help                   display this help message and exit")
-  (displayln " -d <dir>                    set compiler output directory; defaults to $GERBIL_PATH/lib")
+  (displayln " -d <dir>                    set compiler output directory; defaults to $GERBIL_PATH/lib,")
+  (displayln "                             or $GERBIL_PATH/lib/js for target js")
   (displayln " -exe                        compile an executable")
   (displayln " -deps                       write the dependency graph of the supplied modules")
   (displayln " -compile-source             emit one module and write its outputs and deferred native jobs")
@@ -38,7 +39,7 @@
   (force-output))
 
 (def (gxc-parse-args args)
-  (def outdir (path-expand "lib" (gerbil-path)))
+  (def outdir #f)
   (def invoke-gsc #t)
   (def target 'C)
   (def keep-scm #f)
@@ -83,7 +84,7 @@
      debug: debug
      static: #t
      gsc-options: gsc-options
-     output-dir: outdir
+     output-dir: (or outdir (user-libdir target))
      output-file: outfile])
 
   (let lp ((rest args))
@@ -296,7 +297,8 @@
     (when (and (pgetq compile-source: opts)
                (or compile-exe? (pgetq dependencies: opts)))
       (error "-compile-source cannot be combined with -deps or -exe"))
-    (set-lang! lang)
+    ;; the language can be a module of the library, and its macros choose code for the target
+    (call-with-compilation-target opts (cut set-lang! lang))
     (cond
      ((pgetq dependencies: opts)
       (gxc-write-dependencies files opts))

@@ -23,6 +23,8 @@
         compiler-syntax-test
         compiler-builtins-test)
 
+(extern namespace: #f __find-library-module)
+
 (def (file-contents file)
   (call-with-input-file file (cut read-line <> #f)))
 
@@ -442,62 +444,244 @@
                 (else #f))))
           (def (first-form path)
             (call-with-input-file path read))
+          (let* ((target 'C)
+                 (outdir (path-expand "C" dir))
+                 (result
+                  (parameterize ((current-expander-context (make-top-context)))
+                    (compile-module-source src
+                      [output-dir: outdir
+                       target: target
+                       optimize: #t
+                       debug: #t
+                       gsc-options: ["-e" "(include \"~~lib/_gambit#.scm\")"]])))
+                 (jobs (source-build-native-jobs result))
+                 (find-job
+                  (lambda (suffix)
+                    (find (lambda (job)
+                            (match job
+                              (['gsc 1 path _ _ _] (string-suffix? suffix path))
+                              (else #f)))
+                          jobs)))
+                 (job-path (lambda (job) (caddr job)))
+                 (job-opts (lambda (job) (list-ref job 5)))
+                 (runtime-job (find-job "sample~0.scm"))
+                 (loader-job  (find-job "sample.scm"))
+                 (meta-job    (find-job "sample~1.scm"))
+                 (types-job   (find-job "sample~0~types.scm"))
+                 (target-str  (symbol->string target)))
+            (check runtime-job ? pair?)
+            (check loader-job ? pair?)
+            (check meta-job ? pair?)
+            (check types-job ? pair?)
+            ;; Only numbered syntax sections enable inlining-limit.
+            (check (and (member '(inlining-limit 200) (first-form (job-path runtime-job))) #t) => #f)
+            (check (and (member '(inlining-limit 200) (first-form (job-path loader-job))) #t) => #f)
+            (check (and (member '(inlining-limit 200) (first-form (job-path meta-job))) #t) => #t)
+            (check (and (member '(inlining-limit 200) (first-form (job-path types-job))) #t) => #f)
+            ;; Runtime and syntax sections keep user gsc options (e.g. _gambit#.scm) and debug flags.
+            (check (has-flag? (job-opts runtime-job) "-target" target-str) => #t)
+            (check (and (member "-e" (job-opts runtime-job)) #t) => #t)
+            (check (and (member "-debug-source" (job-opts runtime-job)) #t) => #t)
+            (check (has-flag? (job-opts runtime-job) "-cc-options" "-g") => #t)
+            (check (has-flag? (job-opts meta-job) "-target" target-str) => #t)
+            (check (and (member "-e" (job-opts meta-job)) #t) => #t)
+            (check (and (member "-debug-source" (job-opts meta-job)) #t) => #t)
+            (check (has-flag? (job-opts meta-job) "-cc-options" "-g") => #t)
+            ;; Type sections drop user -e options and debug flags while preserving -target.
+            (check (has-flag? (job-opts types-job) "-target" target-str) => #t)
+            (check (and (member "-e" (job-opts types-job)) #t) => #f)
+            (check (and (member "-debug-source" (job-opts types-job)) #t) => #f)
+            (check (and (member "-track-scheme" (job-opts types-job)) #t) => #f)
+            (check (has-flag? (job-opts types-job) "-cc-options" "-g") => #f)
+            ;; Loader stubs drop user options and debug flags.
+            (check (and (member "-e" (job-opts loader-job)) #t) => #f)
+            (check (and (member "-debug-source" (job-opts loader-job)) #t) => #f)
+            (check (and (member "-track-scheme" (job-opts loader-job)) #t) => #f)
+            (check (has-flag? (job-opts loader-job) "-cc-options" "-g") => #f))
+          ;; The code of a module for js stays Scheme, also that of its macros. It is another
+          ;; module, as a process can't use one for two targets.
+          (def js-src (path-expand "sample-js.ss" dir))
+          (copy-file src js-src)
+          (check (source-build-native-jobs
+                  (parameterize ((current-expander-context (make-top-context)))
+                    (compile-module-source js-src
+                      [output-dir: (path-expand "js" dir) target: 'js optimize: #t])))
+                 => []))))
+    (test-case "target js leaves the loader of the process alone"
+      (call-with-temporary-directory "gxc-js-scope"
+        (lambda (dir)
+          (def (write-file! name . data)
+            (let (path (path-expand name dir))
+              (create-directory* (path-directory path))
+              (call-with-output-file path
+                (lambda (port)
+                  (for-each (lambda (datum) (write datum port) (newline port)) data)))))
+          (def (file name)
+            (path-normalize (path-expand name dir)))
+          (def (with-js thunk)
+            (call-with-compilation-target '(target: js) thunk))
+          (def (in-thread thunk)
+            ;; one with the parameters of here, and that runs while another is in the scope of js
+            (let ((start (make-mutex)) (thread #f))
+              (mutex-lock! start)
+              (set! thread
+                (spawn (lambda ()
+                         (mutex-lock! start)
+                         [(current-compilation-target) (thunk)])))
+              (lambda ()
+                (mutex-unlock! start)
+                (thread-join! thread))))
+          (def native-load-path (load-path))
+          (def native-prefix (getenv "GERBIL_BUILD_PREFIX" #f))
+          (create-directory* (path-expand "lib/js/std" dir))
+          (write-file! "lib/scope/mod.scm" '(void))
+          (write-file! "lib/js/scope/mod.scm" '(void))
+          (write-file! "lib/js/scope/only.ssi"
+            'prelude: ':<root> 'package: 'scope 'namespace: 'scope/only
+            '(%#begin (%#extern (load-module load-module)) (%#export))
+            '(%#call (%#ref load-module) (%#quote "scope/only~0")))
+          (unwind-protect
+            (begin
+              (setenv "GERBIL_BUILD_PREFIX" dir)
+              (add-load-path! (path-expand "lib" dir))
+              (let ((path (load-path))
+                    (observe (in-thread (cut __find-library-module "scope/mod"))))
+                (check (__find-library-module "scope/mod") => (file "lib/scope/mod.scm"))
+                (with-js
+                 (lambda ()
+                   (check (__find-library-module "scope/mod") => (file "lib/js/scope/mod.scm"))
+                   (check (observe) => ['C (file "lib/scope/mod.scm")])
+                   ;; another target in it, and back
+                   (call-with-compilation-target '(target: C)
+                     (lambda ()
+                       (check (current-compilation-target) => 'C)
+                       (check (load-path) => path)
+                       (check (__find-library-module "scope/mod") => (file "lib/scope/mod.scm"))))
+                   (check (__find-library-module "scope/mod") => (file "lib/js/scope/mod.scm"))))
+                (check (__find-library-module "scope/mod") => (file "lib/scope/mod.scm"))
+                ;; also after an error
+                (check-exception (with-js (cut error "failed"))
+                                 (lambda (exn) (equal? (Error-message exn) "failed")))
+                (check (load-path) => path)
+                (check (current-compilation-target) => 'C)
+                ;; a module without code for C has none to run, but can get it later
+                (with-js
+                 (lambda ()
+                   (parameterize ((current-expander-context (make-top-context)))
+                     (import-module ':scope/only #f #t))))
+                (check (assoc "scope/only~0" (list-modules)) => #f)
+                (check-exception (load-module "scope/only~0") true)
+                (write-file! "lib/scope/only~0.scm" '(define scope/only#value 42))
+                (load-module "scope/only~0")
+                (check (eval 'scope/only#value) => 42)))
+            (set-load-path! native-load-path)
+            (if native-prefix
+              (setenv "GERBIL_BUILD_PREFIX" native-prefix)
+              (setenv "GERBIL_BUILD_PREFIX"))))))
+    (test-case "a process can't use a module for two targets"
+      (call-with-temporary-directory "gxc-two-targets"
+        (lambda (dir)
+          (def (write-source! name . forms)
+            (call-with-output-file (path-expand (string-append name ".ss") dir)
+              (lambda (port)
+                (display "package: twotargets\n" port)
+                (for-each (lambda (form) (write form port) (newline port)) forms))))
+          (def (compile! name target)
+            (parameterize ((current-expander-context (make-top-context)))
+              (compile-module (path-expand (string-append name ".ss") dir)
+                [output-dir: (path-expand (symbol->string target) dir)
+                 target: target invoke-gsc: #f optimize: #t])))
+          (def (code name target)
+            (call-with-input-file
+                (path-expand (string-append "twotargets/" name "~0.scm")
+                             (path-expand (symbol->string target) dir))
+              (cut read-line <> #f)))
+          (def (refused? name)
+            (lambda (exn)
+              (let (message (call-with-output-string (cut display-exception exn <>)))
+                (and (string-contains message "for another target")
+                     (string-contains message (string-append "twotargets/" name "\n"))))))
+          (def forms
+            '((export where show)
+              (cond-expand
+                (,(compilation-target? js)
+                 (def where "for js")
+                 (defrules show () ((_) "macro for js")))
+                (else
+                 (def where "for C")
+                 (defrules show () ((_) "macro for C"))))))
+          (for-each (lambda (name) (apply write-source! name forms)) '("lib-c" "lib-js"))
           (for-each
-            (lambda (target)
-              (let* ((outdir (path-expand (symbol->string target) dir))
-                     (result
-                      (parameterize ((current-expander-context (make-top-context)))
-                        (compile-module-source src
-                          [output-dir: outdir
-                           target: target
-                           optimize: #t
-                           debug: #t
-                           gsc-options: ["-e" "(include \"~~lib/_gambit#.scm\")"]])))
-                     (jobs (source-build-native-jobs result))
-                     (find-job
-                      (lambda (suffix)
-                        (find (lambda (job)
-                                (match job
-                                  (['gsc 1 path _ _ _] (string-suffix? suffix path))
-                                  (else #f)))
-                              jobs)))
-                     (job-path (lambda (job) (caddr job)))
-                     (job-opts (lambda (job) (list-ref job 5)))
-                     (runtime-job (find-job "sample~0.scm"))
-                     (loader-job  (find-job "sample.scm"))
-                     (meta-job    (find-job "sample~1.scm"))
-                     (types-job   (find-job "sample~0~types.scm"))
-                     (target-str  (symbol->string target)))
-                (check runtime-job ? pair?)
-                (check loader-job ? pair?)
-                (check meta-job ? pair?)
-                (check types-job ? pair?)
-                ;; Only numbered syntax sections enable inlining-limit.
-                (check (and (member '(inlining-limit 200) (first-form (job-path runtime-job))) #t) => #f)
-                (check (and (member '(inlining-limit 200) (first-form (job-path loader-job))) #t) => #f)
-                (check (and (member '(inlining-limit 200) (first-form (job-path meta-job))) #t) => #t)
-                (check (and (member '(inlining-limit 200) (first-form (job-path types-job))) #t) => #f)
-                ;; Runtime and syntax sections keep user gsc options (e.g. _gambit#.scm) and debug flags.
-                (check (has-flag? (job-opts runtime-job) "-target" target-str) => #t)
-                (check (and (member "-e" (job-opts runtime-job)) #t) => #t)
-                (check (and (member "-debug-source" (job-opts runtime-job)) #t) => #t)
-                (check (has-flag? (job-opts runtime-job) "-cc-options" "-g") => #t)
-                (check (has-flag? (job-opts meta-job) "-target" target-str) => #t)
-                (check (and (member "-e" (job-opts meta-job)) #t) => #t)
-                (check (and (member "-debug-source" (job-opts meta-job)) #t) => #t)
-                (check (has-flag? (job-opts meta-job) "-cc-options" "-g") => #t)
-                ;; Type sections drop user -e options and debug flags while preserving -target.
-                (check (has-flag? (job-opts types-job) "-target" target-str) => #t)
-                (check (and (member "-e" (job-opts types-job)) #t) => #f)
-                (check (and (member "-debug-source" (job-opts types-job)) #t) => #f)
-                (check (and (member "-track-scheme" (job-opts types-job)) #t) => #f)
-                (check (has-flag? (job-opts types-job) "-cc-options" "-g") => #f)
-                ;; Loader stubs drop user options and debug flags.
-                (check (and (member "-e" (job-opts loader-job)) #t) => #f)
-                (check (and (member "-debug-source" (job-opts loader-job)) #t) => #f)
-                (check (and (member "-track-scheme" (job-opts loader-job)) #t) => #f)
-                (check (has-flag? (job-opts loader-job) "-cc-options" "-g") => #f)))
-            '(C js)))))))
+            (lambda (user)
+              (with ([name . lib] user)
+                (write-source! name `(import ,lib) '(export shown) '(def shown [where (show)]))))
+            '(("user-c" . "lib-c") ("user-c2" . "lib-c") ("stale-js" . "lib-c")
+              ("user-js" . "lib-js") ("stale-c" . "lib-js")))
+          (compile! "lib-c" 'C)
+          (compile! "user-c" 'C)
+          (check (code "user-c" 'C) ? (cut string-contains <> "macro for C"))
+          ;; other modules can be for another target
+          (compile! "lib-js" 'js)
+          (compile! "user-js" 'js)
+          (check (code "user-js" 'js) ? (cut string-contains <> "macro for js"))
+          ;; but not the same one, or a module that imports it
+          (check-exception (compile! "lib-c" 'js) (refused? "lib-c"))
+          (check-exception (compile! "stale-js" 'js) (refused? "lib-c"))
+          ;; and back
+          (compile! "user-c2" 'C)
+          (check (code "user-c2" 'C) ? (cut string-contains <> "macro for C"))
+          (check-exception (compile! "stale-c" 'C) (refused? "lib-js"))
+          ;; an ordinary import is for C, also when the last compilation was for js
+          (def (import! name)
+            (parameterize ((current-expander-context (make-top-context)))
+              (import-module (path-expand (string-append name ".ss") dir))))
+          (for-each (lambda (name) (apply write-source! name forms))
+                    '("starter" "seen" "seen-c" "made-js"))
+          (def native-load-path (load-path))
+          (compile! "starter" 'js)
+          (check (load-path) => native-load-path)
+          (import! "seen")
+          (check-exception (compile! "seen" 'js) (refused? "seen"))
+          (import! "seen-c")
+          (compile! "seen-c" 'C)
+          (check (code "seen-c" 'C) ? (cut string-contains <> "for C"))
+          (compile! "made-js" 'js)
+          (check (code "made-js" 'js) ? (cut string-contains <> "for js"))
+          (check-exception (import! "made-js") (refused? "made-js"))
+          ;; a prelude is a module too
+          (def (write-prelude-user! name lib)
+            (call-with-output-file (path-expand (string-append name ".ss") dir)
+              (lambda (port)
+                (for-each (cut display <> port) ["prelude: \"./" lib "\"\npackage: twotargets\n"])
+                (write '(export shown) port)
+                (write '(def shown (show)) port))))
+          (for-each
+            (lambda (name)
+              (apply write-source! name
+                '(import :gerbil/base)
+                '(export (import: :gerbil/base) show)
+                (cdr forms)))
+            '("language" "language-c"))
+          (write-prelude-user! "prelude-js" "language")
+          (write-prelude-user! "prelude-c" "language")
+          (compile! "prelude-js" 'js)
+          (check (code "prelude-js" 'js) ? (cut string-contains <> "macro for js"))
+          (check-exception (import! "prelude-c") (refused? "language"))
+          (check-exception (compile! "prelude-c" 'C) (refused? "language"))
+          (write-prelude-user! "import-c" "language-c")
+          (write-prelude-user! "prelude-js2" "language-c")
+          (import! "import-c")
+          (check-exception (compile! "prelude-js2" 'js) (refused? "language-c"))
+          ;; also the default one, as that of gxi -l
+          (for-each (lambda (name) (write-source! name '(export shown) '(def shown (show))))
+                    '("default-js" "default-c"))
+          (let (language (make-prelude-context (import! "language-c")))
+            (def (compile-default! name target)
+              (parameterize ((current-expander-module-prelude language))
+                (compile! name target)))
+            (check-exception (compile-default! "default-js" 'js) (refused? "language-c"))
+            (compile-default! "default-c" 'C)
+            (check (code "default-c" 'C) ? (cut string-contains <> "macro for C"))))))))
 
 (def (must-compile-and-execute path (dependencies []) (inspect-source #f))
   (let ((output-dir (make-temporary-file-name "compiler.out"))
@@ -692,22 +876,25 @@
       (call-with-temporary-directory "gxc-phase-data"
         (lambda (dir)
           (def src (path-expand "compiler-test-support/phase-data-provider.ss" (this-source-directory)))
-          (def (data-forms compile name opts)
+          (def (data-forms compile name)
             (let (out (path-expand name dir))
               (parameterize ((current-expander-context (make-top-context)))
-                (compile src [output-dir: out opts ...]))
+                (compile out))
               (map (lambda (section)
                      (let (code (call-with-input-file
                                     (path-expand (string-append "test/phase-data-provider~" section ".scm") out)
                                   read-all))
                        (length (append (forms 'gx#phase-quotes code) (forms 'gx#phase-value code)))))
                    '("0" "1" "0~types"))))
-          (with ([runtime syntax types] (data-forms compile-module-source "native" []))
+          (with ([runtime syntax types] (data-forms (lambda (out) (compile-module-source src [output-dir: out])) "native"))
             (check runtime => 0)
             (check syntax ? positive?)
             (check types ? positive?))
-          (check (data-forms compile-module "scheme" [keep-scm: #t]) => '(0 0 0))
-          (check (data-forms compile-module-source "js" [target: 'js]) => '(0 0 0)))))
+          (check (data-forms (lambda (out) (compile-module src [output-dir: out keep-scm: #t])) "scheme")
+                 => '(0 0 0))
+          ;; a process can't use a module for two targets
+          (check (data-forms (lambda (out) (run-process ["gxc" "-target" "js" "-S" "-d" out src])) "js")
+                 => '(0 0 0)))))
     (test-case "types, interfaces, marks and phases across modules"
       (must-compile-and-execute "compiler-test-support/phase-data-client.ss"
         ["compiler-test-support/phase-data-provider.ss"]))))

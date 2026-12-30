@@ -29,6 +29,10 @@ BUILD_DIR="$OLDPWD/build-js" pnpm build
 pnpm test
 ```
 
+`gxc -target js -exe` doesn't need any of that. The build of Gerbil runs `lib.sh`, which puts the
+code of Gerbil and the standard library for this target in `lib/js`. To do only that, run
+`make js`, which does nothing if the sources are the same as last time.
+
 ## Versions
 
 `gerbil-scheme` has the version of Gerbil: `0.19.0` for v0.19, and `0.19.1` for v0.19.1.

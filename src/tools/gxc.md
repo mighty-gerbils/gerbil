@@ -32,6 +32,42 @@ the program's module before linking the executable:
 (compile-exe "hello.ss" [output-dir: "lib" output-file: "hello" invoke-gsc: #t])
 ```
 
+## JavaScript
+
+With `-target js`, a module is compiled to Gambit Scheme for JavaScript, as with
+`-S`, without native objects (`.o1`). To get JavaScript, make a program with
+`-exe`. For a web application, [gerbil-loader](../gerbil/js/gerbil-loader/README.md)
+compiles the modules.
+
+With `-target js`, `-exe` makes one JavaScript file with the program, the
+modules it uses and the runtime. It runs in Node.js:
+
+```sh
+gxc -target js -exe -o hello.js hello.ss
+./hello.js
+```
+
+Without `-o`, the file has the name of the module and the extension `.js`.
+This needs a Gerbil that was configured with `--enable-targets=js`.
+Node.js runs it as a CommonJS module. In a package with `"type": "module"`,
+use the extension `.cjs`, as in `-o hello.cjs`.
+
+Compile the program's own modules for the same target. They go to
+`$GERBIL_PATH/lib/js`, which is on the load path for this target:
+
+```sh
+gxc -target js util.ss
+gxc -target js -exe -o hello.js hello.ss
+```
+
+With `-d`, use a directory other than that of the native modules, as both
+have the same file names. Put it in `GERBIL_LOADPATH` for the program.
+
+The options for the C compiler and linker, such as `-static`, `-cc-options`
+and `-ld-options`, have no effect here. A module that needs a C library,
+such as one that uses `:std/ffi`, can't be compiled for JavaScript. Neither
+can a program in `#lang :javascript`, as its runtime library is only built for C.
+
 ## Linking standard library overlays
 
 Both `gxc -exe` and `gxc -exe -full-program-optimization` allow new
@@ -46,7 +82,7 @@ for a compatibility package example and the risks of unchecked calls.
 
 | Option | Effect |
 | --- | --- |
-| `-d dir` | Write compiled modules to this library directory. |
+| `-d dir` | Write compiled modules to this library directory. The default is `$GERBIL_PATH/lib`, or `$GERBIL_PATH/lib/js` for `-target js`. |
 | `-exe` | Build an executable. |
 | `-o file` | Name the executable or build result. |
 | `-static` | Link external library dependencies statically. |
@@ -54,7 +90,7 @@ for a compatibility package example and the risks of unchecked calls.
 | `-l lang`, `--lang lang` | Select the prelude language. |
 | `-deps` | Write the dependency graph for the supplied modules. |
 | `-s` | Keep intermediate Scheme source. |
-| `-S` | Stop before invoking Gambit's compiler. |
+| `-S` | Stop before invoking Gambit's compiler. Modules for `-target js` always do. |
 
 ## Optimization and diagnostics
 

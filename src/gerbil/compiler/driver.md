@@ -34,6 +34,15 @@ when you want native compilation. Common options include `output-dir:`,
 target is `C` and optimization defaults to true. Use `portable-fixnums: #t`
 to use fixnum bounds common to 32-bit and 64-bit targets.
 
+One process can compile for several targets, also at the same time in
+different threads: the target and the load path are parameters. But it
+can't use a module for two targets. The expander remembers the modules it has
+imported, and the macros of a module have the same names for each target.
+So use one process per target when they share modules. It is an error to compile or import a module for one target in a process
+that has already used it for another. An ordinary import is for the target of
+the process, which is `C` for `gxi`. The modules of `:gerbil` are the same for
+each target, and any process can use them.
+
 ## Discover dependencies
 
 ```scheme
@@ -87,7 +96,8 @@ when the module is compiled.
 `(compile-module-source srcpath [opts])` keeps the generated Scheme and
 collects the native jobs rather than running them. The returned packet
 contains data, so a separate worker can run the jobs. Keep the output
-files in place until the jobs consuming them have finished.
+files in place until the jobs consuming them have finished. A module
+for `target: 'js` has no native jobs.
 
 - `(execute-native-compile-job! job [run])` executes one job in its
   recorded directory. An optional runner receives the program and a

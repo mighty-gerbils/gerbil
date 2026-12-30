@@ -123,6 +123,7 @@
     "gerbil/compiler/optimize-arithmetic"
     "gerbil/compiler/optimize-call"
     "gerbil/compiler/optimize"
+    "gerbil/compiler/js"
     "gerbil/compiler/driver"
     "gerbil/compiler/ssxi"
     "gerbil/compiler"

@@ -24,14 +24,7 @@ cd "${here}/../.."                      # src
 try="$(pwd -P)/gambit/contrib/try"
 codemirror=https://registry.npmjs.org/codemirror/-/codemirror-5.65.18.tgz
 
-core="runtime expander sugar mop macro-object match more-sugar more-syntax-sugar
-      module-sugar contract"
-runtime="gambit util table control system c3 mop mop-system-classes error
-         interface hash thread readtable repl loader init"
-expander="ast common stx index core top module compile root stxcase bootstrap init"
-compiler="base method contract compile inference optimize-base optimize-xform optimize-flow
-          optimize-lift optimize-top optimize-spec optimize-ann optimize-loop optimize-predicates
-          optimize-proof optimize-inference optimize-arithmetic optimize-call optimize ssxi driver"
+. "${here}/modules.sh"
 
 # compile <module> ...: compile the modules in one process, as the types of a module are
 # only known to the modules that import its source when the same compiler has compiled it
@@ -39,13 +32,6 @@ compile() {
     files=""
     for m in "$@"; do files="${files} gerbil/${m}.ss"; done
     gxc -target js -S -O -d "${out}/lib" ${files}
-}
-
-# package <package> <module> ...: the paths of the modules, and of the package itself
-package() {
-    package="$1"; shift
-    for m in "$@"; do echo "${package}/${m}"; done
-    echo "${package}"
 }
 
 # static <package> <module> ...: the names of the modules' static files

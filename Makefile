@@ -40,6 +40,10 @@ libgerbil:
 tools:
 	$(BUILD) tools
 
+# lib/js, for gxc -target js, if Gambit has the target
+js:
+	$(BUILD) js
+
 rebootstrap:
 	$(BUILD) env ./bootstrap.sh
 
@@ -113,4 +117,4 @@ real-clean:
 	rm -rf bootstrap
 	cd src/gambit && make real-clean
 
-.PHONY: all build alpine-image release install boot stage0 stage1 stdlib tools rebootstrap repl bash check doc doc-pages doc-index doc-check doc-examples doc-app stdlib-clean tools-clean mostly-clean boot-clean clean real-clean
+.PHONY: all build alpine-image release install boot stage0 stage1 stdlib tools js rebootstrap repl bash check doc doc-pages doc-index doc-check doc-examples doc-app stdlib-clean tools-clean mostly-clean boot-clean clean real-clean

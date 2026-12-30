@@ -55,6 +55,7 @@
     "gerbil/compiler/optimize-arithmetic.ss"
     "gerbil/compiler/optimize-call.ss"
     "gerbil/compiler/optimize.ss"
+    "gerbil/compiler/js.ss"
     "gerbil/compiler/driver.ss"
     "gerbil/compiler/ssxi.ss"
     "gerbil/compiler.ss"

@@ -14,6 +14,10 @@ namespace: gx
 (extern namespace: #f fetch-library-module)
 
 (def __module-registry (make-hash-table))
+;; The compilation target of the expansion of each module, or #t if it is the same for all.
+(def __module-targets (make-hash-table-eq weak-keys: #t))
+;; the module of each prelude context
+(def __prelude-modules (make-hash-table-eq weak-keys: #t))
 (def __module-pkg-cache (make-hash-table))
 
 (defstruct module-import (source name phi weak?)
@@ -78,6 +82,7 @@ namespace: gx
           (set! self.table (make-symbolic-table (length in) 0))
           (set! self.path path)
           (set! self.import in)
+          (hash-put! __prelude-modules self ctx)
           (set! self.e e)
           (for-each (cut core-bind-weak-import! <> self) in))
         (begin
@@ -281,7 +286,38 @@ namespace: gx
       (hash-put! __module-prelude-registry ctx pre)
       pre))))
 
+;; Macros can choose code for the target, and that of the macros of a module has the same names
+;; for each. So one process can't use a module for two targets: that is an error, and not a
+;; program with the code of the other target.
+(def (check-module-target! ctx)
+  (when (module-context? ctx)
+    (let (target (hash-get __module-targets ctx))
+      (unless (or (not target) (eq? target #t) (eq? target (current-compilation-target)))
+        (if (module-for-all-targets? ctx)
+          (hash-put! __module-targets ctx #t)
+          (raise-syntax-error #f
+            "This process has already used the module for another target; use one process per target"
+            (expander-context-id ctx) target (current-compilation-target)))))))
+
+;; A module of this Gerbil that isn't in lib/js, such as those of :gerbil. The compiler has these
+;; when it compiles their source for js, to make lib/js.
+(def (module-for-all-targets? ctx)
+  (let ((libdir (path-expand "lib/" (getenv "GERBIL_BUILD_PREFIX" (gerbil-home))))
+        (source (module-source-path ctx)))
+    (and (string? source) (file-exists? libdir)
+         (let (libdir (path-normalize libdir))
+           (and (string-prefix? libdir source)
+                (let (name (substring source (string-length libdir) (string-length source)))
+                  (not (or (string-prefix? "js/" name)
+                           (file-exists? (path-expand name (path-expand "js" libdir)))))))))))
+
 (def (core-import-module rpath (reload? #f))
+  ;; => #f if the module isn't there, or has to be read again
+  (def (imported-module key)
+    (alet (ctx (and (not reload?) (hash-get __module-registry key)))
+      (check-module-target! ctx)
+      ctx))
+
   (def (import-source path)
     (when (member path (current-expander-path))
       (raise-syntax-error #f "Cyclic expansion"
@@ -307,6 +343,8 @@ namespace: gx
                       (make-prelude-context #f)))
                  (else
                   (error "cannot import module; unknown prelude" rpath pre))))
+               ;; it can be a context from before, such as the language of gxi
+               (_ (check-module-target! (hash-get __prelude-modules prelude)))
                ;; A file or package prelude is known only after reading the
                ;; directives. Re-read only for a language that supplies a
                ;; different reader. #lang has already read its own body.
@@ -342,6 +380,10 @@ namespace: gx
                 (delay-atomic (eval-syntax* body)))
               (set! (&module-context-code ctx)
                 body)))
+          ;; another file for this module, such as that in lib/js
+          (unless reload?
+            (check-module-target! (hash-get __module-registry id)))
+          (hash-put! __module-targets ctx (current-compilation-target))
           (hash-put! __module-registry path ctx)
           (hash-put! __module-registry id ctx)
           ctx))))
@@ -362,7 +404,7 @@ namespace: gx
             (else ctx))))))
 
   (cond
-   ((and (not reload?) (hash-get __module-registry rpath)))
+   ((imported-module rpath))
    ((list? rpath)
     (import-submodule rpath))
    ((core-library-module-path? rpath)
@@ -373,7 +415,7 @@ namespace: gx
    (else
     (let (npath (path-normalize rpath))
       (cond
-       ((and (not reload?) (hash-get __module-registry npath)))
+       ((imported-module npath))
        (else (import-source npath)))))))
 
 ;; Language hooks live at phase one. Resolve through the prelude so

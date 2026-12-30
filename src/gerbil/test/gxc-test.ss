@@ -38,6 +38,12 @@
         (error "compilation failed"))
       status)))
 
+;; macOS has no static system library, so it can't link a fully static program
+(def static-executables?
+  (cond-expand
+    (darwin #f)
+    (else (not (member "--enable-shared" (string-split (configure-command-string) #\'))))))
+
 (def (compile-module source . opts)
   (displayln "compile " source)
   (invoke "gxc" ["-O" opts ... source]))
@@ -52,8 +58,25 @@
     (filter (lambda (file) (string-prefix? stub file))
             (directory-files (path-directory (path-expand bin))))))
 
-(def (execute bin)
-  (let* ((proc (open-input-process [path: bin stderr-redirection: #f]))
+;; Files next to a program with the names of the intermediate files for another target. The
+;; compiler didn't make them, so they have to stay.
+(def (check-exe-keeps-files bin suffixes compile)
+  (let (files (map (lambda (suffix) (string-append bin "__exe" suffix)) suffixes))
+    (for-each
+      (lambda (file) (call-with-output-file [path: file truncate: #t] (cut display "mine" <>)))
+      files)
+    (compile)
+    (check (list-sort string<? (exe-leftovers bin))
+           => (list-sort string<? (map path-strip-directory files)))
+    (for-each
+      (lambda (file)
+        (when (file-exists? file)
+          (check (call-with-input-file file read-line) => "mine")
+          (delete-file file)))
+      files)))
+
+(def (execute bin . args)
+  (let* ((proc (open-input-process [path: bin arguments: args stderr-redirection: #f]))
          (result (read-line proc)))
     (unless (zero? (process-status proc))
       (error "execution failed"))
@@ -958,7 +981,197 @@
               [[] ["-full-program-optimization"]]))
           (setenv "GERBIL_PATH" gerbil-path))))
 
-    (unless (member "--enable-shared" (string-split (configure-command-string) #\'))
+    (test-case "an executable leaves the files of other targets alone"
+      (call-with-test-compiler "gxc-exe-files"
+        (lambda (dir write-source! compile!)
+          (write-source! "hello.ss" '((export main) (def (main . args) (displayln "hello"))))
+          (for-each
+            (lambda (flags)
+              (let (bin (path-expand "hello" dir))
+                (check-exe-keeps-files bin [".js" "_.js" "_settings.scm" "_settings.js"]
+                  (lambda () (apply compile! "hello.ss" #t "-exe" "-o" bin flags)))
+                (check (execute bin) => "hello")))
+            [[] ["-full-program-optimization"]]))))
+
+    (test-case "library module for target js"
+      (call-with-test-compiler "gxc-js-module"
+        (lambda (dir write-source! compile!)
+          (write-source! "macro.ss"
+            '((export #t)
+              (begin-syntax (def (twice x) (* 2 x)))
+              (defsyntax (double stx)
+                (syntax-case stx () ((_ n) (twice (stx-e #'n)))))))
+          (write-source! "user.ss"
+            '((import ./macro) (export value) (def value (double 21))))
+          ;; the second one runs the macro of the first
+          (check (compile! "macro.ss" #t "-target" "js") => "")
+          (check (compile! "user.ss" #t "-target" "js") => "")
+          (for-each
+            (lambda (file) (check (file-exists? (path-expand file dir)) => #t))
+            ["test/macro.ssi" "test/macro.ssxi" "test/macro.scm" "test/macro~1.scm"
+             "test/user.ssi" "test/user.ssxi" "test/user.scm" "test/user~0.scm"
+             "static/test__user.scm"])
+          ;; no objects, which the native Gerbil would load
+          (check (filter (lambda (file) (string-prefix? ".o" (path-extension file)))
+                         (directory-files (path-expand "test" dir)))
+                 => []))))
+
+    (test-case "the macros of the language of -l are for the target"
+      (call-with-test-compiler "gxc-language-target"
+        (lambda (dir write-source! compile!)
+          (write-source! "language.ss"
+            '((import :gerbil/base)
+              (export (import: :gerbil/base) selected)
+              (cond-expand
+                (,(compilation-target? js) (defrules selected () ((_) "language for js")))
+                (else (defrules selected () ((_) "language for C"))))))
+          (write-source! "user.ss" '((export where) (def where (selected))))
+          (for-each
+            (lambda (target)
+              (compile! "user.ss" #t "-S" "-target" target "-l" (path-expand "language.ss" dir))
+              (check (call-with-input-file (path-expand "test/user~0.scm" dir) (cut read-line <> #f))
+                     ? (cut string-contains <> (string-append "language for " target))))
+            ["js" "C"]))))
+
+    ;; only a build with target js has its runtime, and the program needs node
+    (when (and (file-exists? (path-expand "lib/js/static" (getenv "GERBIL_BUILD_PREFIX" (gerbil-home))))
+               (zero? (shell-command "command -v node >/dev/null 2>&1")))
+      (test-case "executable for target js"
+        (call-with-test-compiler "gxc-js-exe"
+          (lambda (dir write-source! compile!)
+            (write-source! "hello.ss"
+              '((import :std/format)
+                (export main)
+                (def (main . args)
+                  (def table (make-hash-table))
+                  (hash-put! table 'args args)
+                  (displayln (format "%s %d" (hash-ref table 'args) 42)))))
+            (for-each
+              (lambda (flags)
+                (let (bin (path-expand "hello.js" dir))
+                  (apply compile! "hello.ss" #t "-target" "js" "-exe" "-o" bin flags)
+                  (check (exe-leftovers bin) => [])
+                  (check (execute bin "a" "b c") => "(\"a\" \"b c\") 42")))
+              [[] ["-prelude" "(declare (safe)) ; comment" "-prelude" "(declare (block)) ; comment"]
+               ["-full-program-optimization"]])
+            (for-each
+              (lambda (flags)
+                (let (bin (path-expand "files.js" dir))
+                  (check-exe-keeps-files bin [".c" "_.c" ".o" "_.o"]
+                    (lambda () (apply compile! "hello.ss" #t "-target" "js" "-exe" "-o" bin flags)))
+                  (check (execute bin "a") => "(\"a\") 42")))
+              [[] ["-full-program-optimization"]])
+            ;; nothing stays behind when gsc fails
+            (for-each
+              (lambda (flags)
+                (let (bin (path-expand "broken.js" dir))
+                  (apply compile! "hello.ss" #f "-target" "js" "-exe" "-o" bin "-prelude" "(" flags)
+                  (check (exe-leftovers bin) => [])
+                  (check (file-exists? bin) => #f)))
+              [[] ["-full-program-optimization"]])
+            ;; -g keeps the Scheme code, and the program prints nothing more
+            (let (bin (path-expand "debug.js" dir))
+              (compile! "hello.ss" #t "-target" "js" "-exe" "-g" "-o" bin)
+              (check (execute bin "a") => "(\"a\") 42"))
+            ;; a macro can use modules of :std that import others in C than in js, or only have code in js
+            (write-source! "macro.ss"
+              '((import (for-syntax :std/crypto/hmac :std/crypto/digest :std/os/socket :std/log/interface
+                                    :std/format/api))
+                (export main)
+                (begin-syntax
+                  (def (mac key data)
+                    (number->string (u8vector-length (hmac-sha256 (string->utf8 key) (string->utf8 data))))))
+                (defsyntax (mac-length stx)
+                  (syntax-case stx () ((_ key data) (mac (stx-e #'key) (stx-e #'data)))))
+                (def (main . args) (displayln (mac-length "key" "data")))))
+            (let (bin (path-expand "macro.js" dir))
+              (compile! "macro.ss" #t "-target" "js" "-exe" "-o" bin)
+              (check (execute bin) => "32"))
+            ;; js-sync replaces procedures of the runtime
+            (write-source! "sync.ss"
+              '((import :std/js)
+                (export main)
+                (def (try thunk) (with-catch error-message thunk))
+                (def (main . args)
+                  (display (js-call (vector 3 1 2) 'sort (js-sync -)))
+                  (display (try (cut js-call (js-sync (cut thread-sleep! .01)) 'call)))
+                  (thread-sleep! .01)
+                  (displayln " end"))))
+            (for-each
+              (lambda (flags)
+                (let (bin (path-expand "sync.js" dir))
+                  (apply compile! "sync.ss" #t "-target" "js" "-exe" "-o" bin flags)
+                  (check (execute bin) => "#(1 2 3)Error: would block in a synchronous call end")))
+              [[] ["-full-program-optimization"]])
+            ;; the compiler as a library, without gxc
+            (let ((bin (path-expand "api.js" dir)) (source (path-expand "hello.ss" dir)))
+              (invoke "gxi"
+                ["-e" "(import :gerbil/compiler)"
+                 "-e" (object->string `(compile-module ,source '(target: js output-dir: ,dir)))
+                 "-e" (object->string
+                       `(compile-exe ,source '(target: js output-dir: ,dir output-file: ,bin invoke-gsc: #t)))])
+              (check (execute bin "a") => "(\"a\") 42"))
+            ;; as in C, an error ends the program instead of starting a REPL, also before main
+            (write-source! "fail.ss" '((export main) (def (main . args) (error "failed"))))
+            (write-source! "fail-early.ss" '((export main) (def x (error "failed")) (def (main . args) x)))
+            (for-each
+              (lambda (name)
+                (let (bin (path-expand "fail.js" dir))
+                  (compile! name #t "-target" "js" "-exe" "-o" bin)
+                  (let* ((proc (open-input-process [path: bin stderr-redirection: #t]))
+                         (out (read-line proc #f)))
+                    (check (process-status proc) => (* 70 256))
+                    (check (string-contains out "failed") ? values))))
+              ["fail.ss" "fail-early.ss"]))))
+
+      (test-case "the targets have separate libraries in GERBIL_PATH"
+        (call-with-test-compiler "gxc-js-library"
+          (lambda (dir write-source! _)
+            ;; as an installed Gerbil, which has the user's library on the load path
+            (def (start . args)
+              (open-process
+                [path: "env" directory: dir stdout-redirection: #f
+                 arguments: ["-u" "GERBIL_BUILD_PREFIX"
+                             (string-append "GERBIL_HOME=" (getenv "GERBIL_BUILD_PREFIX" (gerbil-home)))
+                             (string-append "GERBIL_PATH=" (path-expand "gerbil" dir))
+                             "GERBIL_LOADPATH=" "gxc" args ...]]))
+            (def (build! . args)
+              (check (process-status (apply start args)) => 0))
+            (def (build-both! c-args js-args)
+              (let ((c (apply start c-args)) (js (apply start "-target" "js" js-args)))
+                (check (process-status c) => 0)
+                (check (process-status js) => 0)))
+            (def where
+              '(cond-expand
+                 (,(compilation-target? C) (def where "C"))
+                 (,(compilation-target? js) (def where "js"))))
+            (def (check-programs)
+              (check (execute (path-expand "program" dir)) => "C C")
+              (check (execute (path-expand "program.js" dir)) => "js js"))
+            (write-source! "library.ss" ['(export (rename: where library-where)) where])
+            (write-source! "program.ss"
+              ['(import :test/library) '(export main) where
+               '(def (main . args) (displayln where " " library-where))])
+            ;; without the library for js, the one for C doesn't get into the program
+            (build! "library.ss")
+            (check (process-status (start "-target" "js" "-exe" "-o" "program.js" "program.ss"))
+                   ? (lambda (status) (not (zero? status))))
+            (build! "-target" "js" "library.ss")
+            (build! "-exe" "-o" "program" "program.ss")
+            (build! "-target" "js" "-exe" "-o" "program.js" "program.ss")
+            (check-programs)
+            (delete-file-or-directory (path-expand "gerbil" dir) #t)
+            (build! "-target" "js" "library.ss")
+            (build! "library.ss")
+            (build! "-target" "js" "-exe" "-o" "program.js" "program.ss")
+            (build! "-exe" "-o" "program" "program.ss")
+            (check-programs)
+            (delete-file-or-directory (path-expand "gerbil" dir) #t)
+            (build-both! ["library.ss"] ["library.ss"])
+            (build-both! ["-exe" "-o" "program" "program.ss"] ["-exe" "-o" "program.js" "program.ss"])
+            (check-programs)))))
+
+    (when static-executables?
       (test-case "static executable"
         (let (bin (string-append (path-strip-extension program-source-file) ".static-bin"))
           (check (compile-exe program-source-file bin "-static") => 0)
@@ -970,7 +1183,7 @@
         (check (exe-leftovers bin) => [])
         (check (execute bin) => (string-append "hello " (gerbil-system-version-string)))))
 
-    (unless (member "--enable-shared" (string-split (configure-command-string) #\'))
+    (when static-executables?
       (test-case "optimized static executable"
         (let (bin (string-append (path-strip-extension program-source-file) ".opt-static-bin"))
           (check (compile-exe program-source-file bin "-static" "-full-program-optimization") => 0)
@@ -986,7 +1199,7 @@
       (check (execute (path-expand "bin/test-program" gerbil-path))
              => (string-append "hello " (gerbil-system-version-string))))
 
-    (unless (member "--enable-shared" (string-split (configure-command-string) #\'))
+    (when static-executables?
       (test-case "build static executable"
         (when (file-exists? gerbil-path)
           (delete-file-or-directory gerbil-path #t))
@@ -1003,7 +1216,7 @@
       (check (execute (path-expand "bin/test-program" gerbil-path))
              => (string-append "hello " (gerbil-system-version-string))))
 
-    (unless (member "--enable-shared" (string-split (configure-command-string) #\'))
+    (when static-executables?
       (test-case "build optimized static executable"
         (when (file-exists? gerbil-path)
           (delete-file-or-directory gerbil-path #t))
