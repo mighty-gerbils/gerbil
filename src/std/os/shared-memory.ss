@@ -5,7 +5,6 @@
 ;;; (a rate limit's counters, a list of refused addresses), with no locks: compare-and-swap and add.
 ;;; A cell holds a fixnum (to 2^60 - 1 on 64-bit Gambit), so no value is ever a bignum.
 (import :std/error
-        :std/ffi
         ./error)
 (export shared-memory
         open-shared-memory
@@ -18,9 +17,12 @@
         shared-memory-cas!
         shared-memory-add!)
 
-(C-ffi-macrology)
-(C-include "<sys/types.h>" "<sys/stat.h>" "<sys/mman.h>" "<sys/file.h>" "<fcntl.h>" "<unistd.h>" "<errno.h>" "<stdint.h>")
-(C-declare #<<END-C
+(cond-expand
+  (,(compilation-target? C)
+   (import :std/ffi)
+   (C-ffi-macrology)
+   (C-include "<sys/types.h>" "<sys/stat.h>" "<sys/mman.h>" "<sys/file.h>" "<fcntl.h>" "<unistd.h>" "<errno.h>" "<stdint.h>")
+   (C-declare #<<END-C
 /* the mappings, by handle: Scheme holds a small number, never a pointer */
 #define GERBIL_SHM_MAX 256
 static int64_t *gerbil_shm_base[GERBIL_SHM_MAX];
@@ -130,17 +132,21 @@ static int gerbil_shm_cas (int h, int64_t i, int64_t old, int64_t new)
 static int64_t gerbil_shm_add (int h, int64_t i, int64_t n)
 { return GERBIL_SHM_CELL (h, i) ? __atomic_add_fetch (&gerbil_shm_base[h][i], n, __ATOMIC_ACQ_REL) : 0; }
 END-C
-)
+   )
 
-(def-C-lambda __shm-open (UTF-8-string int64 int) int "gerbil_shm_open")
-(def-C-lambda __shm-unlock (int) void "gerbil_shm_unlock")
-(def-C-lambda __shm-new? (int) bool "gerbil_shm_new_p")
-(def-C-lambda __shm-length (int) int64 "gerbil_shm_length")
-(def-C-lambda __shm-close (int) int "gerbil_shm_close")
-(def-C-lambda __shm-ref (int int64) int64 "gerbil_shm_ref")
-(def-C-lambda __shm-set (int int64 int64) void "gerbil_shm_set")
-(def-C-lambda __shm-cas (int int64 int64 int64) bool "gerbil_shm_cas")
-(def-C-lambda __shm-add (int int64 int64) int64 "gerbil_shm_add")
+   (def-C-lambda __shm-open (UTF-8-string int64 int) int "gerbil_shm_open")
+   (def-C-lambda __shm-unlock (int) void "gerbil_shm_unlock")
+   (def-C-lambda __shm-new? (int) bool "gerbil_shm_new_p")
+   (def-C-lambda __shm-length (int) int64 "gerbil_shm_length")
+   (def-C-lambda __shm-close (int) int "gerbil_shm_close")
+   (def-C-lambda __shm-ref (int int64) int64 "gerbil_shm_ref")
+   (def-C-lambda __shm-set (int int64 int64) void "gerbil_shm_set")
+   (def-C-lambda __shm-cas (int int64 int64 int64) bool "gerbil_shm_cas")
+   (def-C-lambda __shm-add (int int64 int64) int64 "gerbil_shm_add"))
+  (,(compilation-target? js)
+   (def-js-missing "JavaScript has no shared memory"
+     __shm-open __shm-unlock __shm-new? __shm-length __shm-close
+     __shm-ref __shm-set __shm-cas __shm-add)))
 
 (defstruct shared-memory
   ((handle :- :fixnum)

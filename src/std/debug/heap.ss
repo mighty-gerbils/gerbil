@@ -103,6 +103,10 @@
 (def (walk-heap! walk: (walk :? :procedure := #f)
                  root: (root : :t := #f))
   => HashTable
+  (cond-expand
+    (,(compilation-target? C))
+    (,(compilation-target? js)
+     (count-still-objects)))            ; an error
   (let (seen (make-hash-table-eq))
 
     (def (visit container i obj)
@@ -367,15 +371,17 @@
     (macro-walk-object obj)))
 
 ;;; still object accounting
-(extern
-  count-still-objects count-still-objects/refcount
-  get-still-objects get-still-objects/refcount)
-(begin-foreign
-  (namespace ("std/debug/heap#"
-              count-still-objects count-still-objects/refcount
-              get-still-objects get-still-objects/refcount))
+(cond-expand
+  (,(compilation-target? C)
+   (extern
+     count-still-objects count-still-objects/refcount
+     get-still-objects get-still-objects/refcount)
+   (begin-foreign
+     (namespace ("std/debug/heap#"
+                 count-still-objects count-still-objects/refcount
+                 get-still-objects get-still-objects/refcount))
 
-(c-declare #<<END-C
+   (c-declare #<<END-C
 // Still object layout in Gambit lib/mem.c.
 #define ___STILL_LINK_OFS 0
 #define ___STILL_REFCOUNT_OFS 1
@@ -429,18 +435,26 @@ static int debug_still_objects (___processor_state ps, ___SCMOBJ vec, int refcou
   return count;
 }
 END-C
-)
+   )
 
-(define count-still-objects
-  (c-lambda () int "___return(debug_still_objects(___ps, ___FAL, 0));"))
+   (define count-still-objects
+     (c-lambda () int "___return(debug_still_objects(___ps, ___FAL, 0));"))
 
-(define count-still-objects/refcount
-  (c-lambda () int "___return(debug_still_objects(___ps, ___FAL, 1));"))
+   (define count-still-objects/refcount
+     (c-lambda () int "___return(debug_still_objects(___ps, ___FAL, 1));"))
 
-(define get-still-objects
-  (c-lambda (scheme-object) int "___return(debug_still_objects(___ps, ___arg1, 0));"))
+   (define get-still-objects
+     (c-lambda (scheme-object) int "___return(debug_still_objects(___ps, ___arg1, 0));"))
 
-(define get-still-objects/refcount
-  (c-lambda (scheme-object) int "___return(debug_still_objects(___ps, ___arg1, 1));"))
-
-)
+   (define get-still-objects/refcount
+     (c-lambda (scheme-object) int "___return(debug_still_objects(___ps, ___arg1, 1));"))
+   ))
+  (,(compilation-target? js)
+   (def (count-still-objects)
+     (error "JavaScript doesn't let a program see its heap"))
+   (def (count-still-objects/refcount)
+     (count-still-objects))
+   (def (get-still-objects _)
+     (count-still-objects))
+   (def (get-still-objects/refcount _)
+     (count-still-objects))))

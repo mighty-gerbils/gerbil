@@ -1124,6 +1124,46 @@
                     (check (string-contains out "failed") ? values))))
               ["fail.ss" "fail-early.ss"]))))
 
+      (test-case "a signal that the host of a js program doesn't have isn't sent as 0"
+        (call-with-test-compiler "gxc-js-signal"
+          (lambda (dir write-source! compile!)
+            (def bin (path-expand "signal.js" dir))
+            (def host (path-expand "host.cjs" dir))
+            (def real-time? (cond-expand (linux #t) (else #f)))
+            (write-source! "signal.ss"
+              '((import :std/os/signal)
+                (export main)
+                (def (try-kill signo)
+                  (display (with-catch (lambda (e) "error ") (lambda () (kill 42 signo) "ok "))))
+                (def (main . args)
+                  (for-each try-kill [0 SIGTERM SIGUSR2])
+                  (cond-expand (linux (for-each try-kill [SIGRTMIN SIGRTMAX])) (else (void)))
+                  (force-output))))
+            (compile! "signal.ss" #t "-target" "js" "-exe" "-o" bin)
+            ;; a process whose kill only prints, with the signals in $SIGNALS, or with none to ask for
+            (call-with-output-file host
+              (cut write-string #<<END
+const signals = JSON.parse(process.env.SIGNALS), real = process.getBuiltinModule ?? require;
+process.getBuiltinModule = signals
+  ? (name) => name === 'os' ? { ...real(name), constants: { signals } } : real(name)
+  : undefined;
+process.kill = (pid, signo) => { process.stdout.write(`${pid}:${signo} `); return true; };
+END
+                <>))
+            ;; both write to the same line, in any order
+            (def (run signals)
+              (list-sort string<?
+                (string-split (execute "env" (string-append "SIGNALS=" signals) "node" "-r" host bin) #\space)))
+            ;; node has no real-time signals
+            (def missing (if real-time? ["error" "error"] []))
+            (check (run "{\"SIGTERM\":15,\"SIGUSR2\":12}")
+                   => ["42:0" "42:12" "42:15" missing ... "ok" "ok" "ok"])
+            (check (run "{\"SIGTERM\":15}") => ["42:0" "42:15" "error" missing ... "ok" "ok"])
+            (check (run "null") => ["42:0" "error" "error" missing ... "ok"])
+            (when real-time?
+              (check (run "{\"SIGRTMIN\":34,\"SIGRTMAX\":64}")
+                     => '("42:0" "42:34" "42:64" "error" "error" "ok" "ok" "ok"))))))
+
       (test-case "the targets have separate libraries in GERBIL_PATH"
         (call-with-test-compiler "gxc-js-library"
           (lambda (dir write-source! _)

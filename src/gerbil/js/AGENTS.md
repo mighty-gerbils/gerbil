@@ -136,6 +136,7 @@ Give it a branch for each target:
 - The error numbers are those of Gambit's JavaScript runtime, which are like those of macOS
   (EAGAIN is 35).
 - For what JavaScript doesn't have, such as file locks on a disk, raise an error that says so.
+  `def-js-missing` in `os/error` defines procedures that only do that.
 
 To check a change, compile it for both targets, with the modules that it imports first, in the
 environment of `./run.sh`. That sets `GERBIL_LOADPATH` itself, so change it inside:
@@ -222,6 +223,10 @@ the proxy does the TLS. `test/proxy.mjs` runs the same tests in node, Chromium a
 run the proxy with a list that lets everybody connect to everything: it refuses `*:443`, so don't
 get around that.
 
+Signals (`os/signal-handler.js`) are events of node's `process`. There are no real-time signals and no
+signal masks. Processes, terminals and shared memory raise an error when used, so that what imports
+them can still be linked into a program.
+
 Things to know:
 
 - `os/device.js` has the devices that aren't files, with their own numbers from 2^20.
@@ -267,7 +272,7 @@ Each process releases its expansion state on exit. Then gsc compiles each `.scm`
   that has loaded the C version of a module can't compile the js one: the expander mixes them,
   with errors like `Unbound variable |std/struct/queue[:0:]#...|`. So `std.ss` imports only
   the compiler.
-- `ffi` fails, as it stays C only. Any other failure stops the build. The first one is the real
+- `ffi` and `os/kqueue` fail, as they stay C only. Any other failure stops the build. The first one is the real
   one: those after it are modules that import it.
 
 ### The REPL
@@ -292,7 +297,7 @@ page has no `@sqlite.org/sqlite-wasm`.
 3. SQLite in bun, deno and browsers, and saving databases.
 4. Make the first import of `:std` in the REPL faster. It takes 4 to 7 seconds, the ones after it
    less than one.
-5. The rest of `:std`: processes, signals and `db/postgresql`. Most need something different in
+5. The rest of `:std`: processes and `db/postgresql`. Most need something different in
    JavaScript, or don't make sense there.
 6. Before the PR: `make check` with both musl and glibc, a clean build of everything,
    the REPL in a browser, `configure` support, and the rebootstrap.

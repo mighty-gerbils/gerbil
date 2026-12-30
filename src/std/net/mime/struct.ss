@@ -43,9 +43,10 @@
             (path (source-location-path (AST-locat stx)))
             (dir (if path (path-directory path) (current-directory)))
             (lst (read-mime.types (path-expand file dir))))
-       (with-syntax ((mts lst))
-	 #'(begin (for-each (cut apply add-mime-type <>)
-			    'mts)
+       ;; a vector: node can't parse the JavaScript of such a long list
+       (with-syntax ((mts (list->vector lst)))
+	 #'(begin (vector-for-each (cut apply add-mime-type <>)
+				   'mts)
 		  (macro rest ...)))))
     ((macro (name exts ...) rest ...)
      #'(begin (add-mime-type name exts ...)

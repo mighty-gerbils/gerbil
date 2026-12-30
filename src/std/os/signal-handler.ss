@@ -3,7 +3,6 @@
 ;;; OS signal handler interface
 
 (import :std/error
-        :std/ffi
         :std/log
         :std/time/timeout
         ./device
@@ -11,8 +10,12 @@
         ./signal)
 
 (cond-expand
-  (bsd (import ./kqueue))
-  (else))
+  (,(compilation-target? C)
+   (import :std/ffi)
+   (cond-expand
+     (bsd (import ./kqueue))
+     (else)))
+  (,(compilation-target? js)))
 
 (export add-signal-handler! remove-signal-handler!)
 
@@ -39,7 +42,7 @@
     (signal-handler-remove! handler signo)))
 
 (cond-expand
-  (linux
+  ((and linux ,(compilation-target? C))
    ;; POSIX handlers can run on any native processor; the self-pipe transfers dispatch to a Scheme thread.
    (defstruct signal-handler
      ((handlers :- :vector)
@@ -317,7 +320,7 @@ END-C
                                  (previous :- ffi_signal_action))
      "ffi_restore_signal_handler(___arg1, ___arg2)"))
 
-  (bsd
+  ((and bsd ,(compilation-target? C))
    (def no-signal-handler
      (gensym 'no-signal-handler))
 
@@ -476,6 +479,55 @@ END-C
      (ffi-restore-bsd-signal (signo   :- :fixnum)
                              (previous :- ffi_bsd_signal_action))
      "ffi_restore_bsd_signal(___arg1, ___arg2)"))
+
+  (,(compilation-target? js)
+   (def signals (include-js "signal-handler.js"))
+
+   (defstruct signal-handler
+     ((handlers :- :vector))
+     final: #t constructor: :init!)
+
+   (defmethod {:init! signal-handler}
+     (lambda (self)
+       (set! self.handlers (make-vector SIGMAX #f))
+       (spawn/name 'signal-handler signal-handler-wait self)))
+
+   ;; this returns a promise, so that only the current thread waits
+   (def next-signal
+     (##inline-host-expression "@host2scm@(() => @foreign2host@(@1@).next())" signals))
+
+   (def (signal-handler-wait (sh : signal-handler))
+     (let wait-loop ()
+       (let (handler (vector-ref sh.handlers (:- (next-signal) :fixnum)))
+         (when handler
+           (signal-handler-dispatch (:- handler :procedure))))
+       (wait-loop)))
+
+   (def (signal-handler-add! (sh    : signal-handler)
+                             (signo : :fixnum)
+                             (thunk : :procedure))
+     => :void
+     (unless (vector-ref sh.handlers signo)
+       (do-syscall (add-signal-listener! signo)))
+     (vector-set! sh.handlers signo thunk))
+
+   (def (signal-handler-remove! (sh : signal-handler) (signo : :fixnum))
+     => :void
+     (when (vector-ref sh.handlers signo)
+       (do-syscall (remove-signal-listener! signo))
+       (vector-set! sh.handlers signo #f)))
+
+   (def (add-signal-listener! (signo :- :fixnum))
+     => :fixnum
+     (:- (##inline-host-expression
+          "@host2scm@(@foreign2host@(@1@).add(@scm2host@(@2@)))" signals signo)
+         :fixnum))
+
+   (def (remove-signal-listener! (signo :- :fixnum))
+     => :fixnum
+     (:- (##inline-host-expression
+          "@host2scm@(@foreign2host@(@1@).remove(@scm2host@(@2@)))" signals signo)
+         :fixnum)))
 
   (else
    (def (make-signal-handler)

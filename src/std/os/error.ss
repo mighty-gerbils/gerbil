@@ -240,4 +240,8 @@
         #'(def (name (arg sigil type) ...)
             => :fixnum
             (:- (##inline-host-expression code-string arg ...)
-                :fixnum)))))))
+                :fixnum)))))
+
+   ;; for what JavaScript doesn't have: procedures that raise an error that says so
+   (defrule (def-js-missing message name ...)
+     (begin (def (name . args) (error message)) ...))))

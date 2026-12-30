@@ -1,8 +1,6 @@
 ;;; -*- Gerbil -*-
 ;;; © vyzo
 ;;; Host identification
-(import (only-in :std/error raise-io-error)
-        (only-in :std/C/import def-C-header))
 (export hostname
         hostid)
 
@@ -29,6 +27,9 @@
 
 (cond-expand
   (,(compilation-target? C)
+   (import (only-in :std/error raise-io-error)
+           (only-in :std/C/import def-C-header))
+
    (def-C-header "unistd.h" only: (gethostname gethostid))
 
    (def (read-hostname)

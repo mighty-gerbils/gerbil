@@ -2,11 +2,11 @@
 ;;; (C) vyzo at hackzen.org
 ;;; OS pid
 
-(import (only-in :std/C/import def-C-header))
 (export getpid getppid)
 
 (cond-expand
   (,(compilation-target? C)
+   (import (only-in :std/C/import def-C-header))
    (def-C-header "unistd.h" only: (getpid getppid)))
   (,(compilation-target? js)
    (def (getpid)
